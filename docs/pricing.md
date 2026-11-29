@@ -284,17 +284,23 @@ Claude 로그는 기본 모델명을 유지하면서 응답 사용량의 `usage.
 명시값이 없으면 일반 계산은 200k 초과부터 장문 요율 적용.
 GPT-5.4·GPT-5.5와 해당 Pro 모델, GPT-5.6 Sol·Terra·Luna, GPT-6 Astra·Sol·Luna·Rosalind, GPT-6.1 Sol·Terra, GPT-6.2 Astra·Sol의 Codex 요청은 기본 기준 272k 초과에서 전환.
 Codex 로그와 Pi·OMP의 Codex 추정에는 같은 요청별 규칙을 사용하며, 일반 입력과 캐시 읽기·쓰기를 합친 수로 구간 판정.
+Codex native 누적 증가분은 마지막 요청 사용량과 일치할 때만 단일 요청으로 확인.
+요청 경계가 불명확한 누적량에는 장문 요율 미적용.
+원장 차감 후 잔여량은 갱신된 마지막 요청과 일치하고 해당 요청이 차감되지 않았을 때만 요청 경계 복원.
 Codex 로그는 한 번의 집계 안에서 같은 가격 산정용 모델 이름·Ultrafast 구분의 요율 해석 결과를 재사용하며, 가격 미확정 결과도 포함.
 토큰 수·Fast 요청 여부·장문 요금 구간은 이벤트마다 계산.
 집계가 끝나면 해석 결과를 폐기하므로, 다음 집계는 그때 확보한 가격표로 다시 결정.
 해당 Codex 장문 구간은 현재 기본 단가의 입력·캐시 2배, 출력 1.5배로 계산하므로 기본 단가 갱신도 함께 반영.
+GPT-6 Cyber의 Codex 요청은 기본 기준 272k 초과에서 입력·캐시 읽기 2배, 출력 1.5배 적용. [OpenAI 공식 요금](https://developers.openai.com/api/docs/models/gpt-6-cyber)
+Cyber의 명시된 장문 단가·기준은 우선 사용하며, 장문 캐시 쓰기 단가가 없으면 해당 요청의 토큰을 유지하고 비용 생략.
+요청 경계가 없는 집계 자료에는 장문 구간을 적용하지 않으며, 제공자가 보고한 비용은 유지.
 GPT-6 Astra, GPT-6.1 Sol, GPT-6.2 Astra·Sol의 Ultrafast 비용 추정에는 일반 요금의 6배인 공개 정가 적용.
 GPT-6.2 Ultrafast의 한시 가격은 미국 태평양 시각 2027년 2월 28일까지 일반 요금의 3배. [OpenAI 모델별 요금](https://developers.openai.com/api/docs/models/gpt-6.2-astra)
 Codex의 `ultrafast-fast`처럼 두 속도를 결합한 모델 이름은 가격 미확정 처리.
 Codex 로그의 `thread_settings_applied.service_tier` 또는 그 안의 `thread_settings.service_tier`가 `ultrafast`이면 해당 요금 적용.
 같은 시각·모델·토큰 수라도 Standard·Fast·Ultrafast 이벤트는 구분하여 집계하고, 같은 티어의 동일 사본만 중복 제거.
 모델 이름의 `-ultrafast`·`.ultrafast`·`@ultrafast` 표기도 지원하며, 공개 가격이 없는 Ultrafast 모델은 가격 미확정 처리.
-기존 Codex 스캔 캐시는 새 버전에서 다시 파싱하여 과거 로그의 Ultrafast 구분 복원.
+기존 Codex 스캔 캐시는 다시 파싱하여 요청 경계와 Ultrafast 구분 복원.
 Pi의 제공자 보고 비용(`cost.totalFromProvider=true`)은 0도 유지.
 Pi에서 플래그가 없는 비용과 OMP의 단가표 비용은 추정액으로 구분.
 추정 비용은 양수이면 그대로 사용하고, 0이거나 없을 때만 다시 추정.
