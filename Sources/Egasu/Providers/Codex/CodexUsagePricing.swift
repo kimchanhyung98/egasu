@@ -11,7 +11,9 @@ enum CodexUsagePricing {
             self.pricing = pricing
         }
 
-        mutating func estimate(model: String, tokens: TokenBreakdown, isUltrafast: Bool = false) -> Double? {
+        mutating func estimate(
+            model: String, tokens: TokenBreakdown, isUltrafast: Bool = false, applyLongContextRates: Bool = true
+        ) -> Double? {
             let key = Key(model: model, isUltrafast: isUltrafast)
             let resolution: Resolution?
             if let cached = cache[key] {
@@ -21,7 +23,7 @@ enum CodexUsagePricing {
                 // 단가를 찾지 못한 결과도 저장해 같은 모델의 반복 조회 방지.
                 cache.updateValue(resolution, forKey: key)
             }
-            return resolution?.cost(for: tokens)
+            return resolution?.cost(for: tokens, applyLongContextRates: applyLongContextRates)
         }
     }
 
@@ -33,12 +35,23 @@ enum CodexUsagePricing {
     private struct Resolution {
         let rates: ModelRates
         let fastOverride: Bool?
+        let requiresExplicitLongContextCacheWriteRate: Bool
 
         func cost(for tokens: TokenBreakdown, applyLongContextRates: Bool = true) -> Double? {
+            guard !hasUnpricedLongContextCacheWrite(for: tokens, applyLongContextRates: applyLongContextRates) else {
+                return nil
+            }
             var request = tokens
             if let fastOverride { request.isFast = fastOverride }
             let cost = rates.costDollars(for: request, applyLongContextRates: applyLongContextRates)
             return cost.isFinite && cost >= 0 ? cost : nil
+        }
+
+        func hasUnpricedLongContextCacheWrite(for tokens: TokenBreakdown, applyLongContextRates: Bool) -> Bool {
+            requiresExplicitLongContextCacheWriteRate && applyLongContextRates
+                && tokens.promptTokens > (rates.longContextThresholdTokens ?? 272_000)
+                && (tokens.cacheWrite5m > 0 || tokens.cacheWrite1h > 0)
+                && rates.cacheWriteAbove200kPerMillion == nil
         }
     }
 
@@ -72,7 +85,10 @@ enum CodexUsagePricing {
                     ?? resolveRates(model: qualified, pricing: pricing)
                     ?? resolveRates(model: base + "-ultrafast", pricing: pricing)
             else { return nil }
-            return Resolution(rates: adjusted(rates: rates, model: base), fastOverride: false)
+            return Resolution(
+                rates: adjusted(rates: rates, model: base), fastOverride: false,
+                requiresExplicitLongContextCacheWriteRate: datedBaseModel(base) == "gpt-6-cyber"
+            )
         }
         let fastBase = ModelPricing.fastBaseName(canonical)
         if let fastBase,
@@ -103,7 +119,8 @@ enum CodexUsagePricing {
         }
         return Resolution(
             rates: adjusted(rates: effectiveRates, model: rateModel),
-            fastOverride: isFastAlias ? baseRates != nil : nil
+            fastOverride: isFastAlias ? baseRates != nil : nil,
+            requiresExplicitLongContextCacheWriteRate: datedBaseModel(rateModel) == "gpt-6-cyber"
         )
     }
 
@@ -114,9 +131,14 @@ enum CodexUsagePricing {
         if let tier, !["default", "standard", "priority", "fast", "ultrafast"].contains(tier) { return .unsupportedUsage }
         if tier == "priority" || tier == "fast" { tokens.isFast = true }
         guard let model = record.effectiveModel else { return .unpriced }
-        return .init(resolve(model: model, pricing: pricing, isUltrafast: tier == "ultrafast")?.cost(
-            for: tokens, applyLongContextRates: record.granularity == .request
-        ))
+        guard let resolution = resolve(model: model, pricing: pricing, isUltrafast: tier == "ultrafast") else {
+            return .unpriced
+        }
+        let applyLongContextRates = record.granularity == .request
+        if resolution.hasUnpricedLongContextCacheWrite(for: tokens, applyLongContextRates: applyLongContextRates) {
+            return .unsupportedUsage
+        }
+        return .init(resolution.cost(for: tokens, applyLongContextRates: applyLongContextRates))
     }
 
     static func adjusted(rates: ModelRates, model: String) -> ModelRates {
@@ -138,6 +160,14 @@ enum CodexUsagePricing {
         if base == "gpt-5.4-pro" || base == "gpt-5.5-pro" || !rates.cacheReadIsExplicit {
             effective.cacheReadPerMillion = effective.inputPerMillion
             effective.cacheReadAbove200kPerMillion = effective.inputAbove200kPerMillion
+        }
+        if base == "gpt-6-cyber" {
+            effective.inputAbove200kPerMillion = rates.inputAbove200kPerMillion ?? rates.inputPerMillion * 2
+            effective.outputAbove200kPerMillion = rates.outputAbove200kPerMillion ?? rates.outputPerMillion * 1.5
+            effective.cacheReadAbove200kPerMillion =
+                rates.cacheReadAbove200kPerMillion
+                ?? (rates.cacheReadIsExplicit ? rates.cacheReadPerMillion * 2 : effective.inputAbove200kPerMillion)
+            effective.longContextThresholdTokens = rates.longContextThresholdTokens ?? 272_000
         }
         switch base {
         case "gpt-5.5", "gpt-5.5-pro":
