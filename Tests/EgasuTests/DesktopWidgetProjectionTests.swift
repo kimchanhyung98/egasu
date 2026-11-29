@@ -69,6 +69,23 @@ final class DesktopWidgetProjectionTests: XCTestCase {
         }
     }
 
+    func testLoneCurrentLoginUsesProviderNameAndSavedSiblingKeepsDistinctLabel() {
+        L10n.withLanguage(.english) {
+            let lone = DesktopWidgetSource.make(
+                card: card("codex"), profile: nil, descriptors: [], hasSharedMetrics: true)
+            XCTAssertEqual(lone.map(\.id), ["codex/current", "codex/shared"])
+            XCTAssertEqual(lone[0].displayName(in: lone, hidingNames: false), "Codex")
+            XCTAssertEqual(lone[0].displayName(in: lone, hidingNames: true), "Codex")
+            XCTAssertEqual(lone[1].displayName(in: lone, hidingNames: false), "Shared Usage")
+
+            let saved = DesktopWidgetSource.make(
+                card: card("codex@profile-b"), profile: profile("b"), descriptors: [], hasSharedMetrics: false)[0]
+            let sources = lone + [saved]
+            XCTAssertEqual(lone[0].displayName(in: sources, hidingNames: false), "Current Login")
+            XCTAssertEqual(saved.displayName(in: sources, hidingNames: false), "Work")
+        }
+    }
+
     func testMatchesDashboardUnitsAndSeparatesNoReadingFromMeasuredZero() {
         L10n.withLanguage(.english) {
             var weekly = line("codex@profile-work", "weekly", used: 0)
