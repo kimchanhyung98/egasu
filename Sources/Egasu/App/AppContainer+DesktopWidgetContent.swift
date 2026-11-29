@@ -121,7 +121,11 @@ struct DesktopWidgetSource {
 
     func displayName(in sources: [Self], hidingNames: Bool) -> String {
         if shared { return L10n.accounts("Shared Usage") }
-        guard let profile else { return L10n.accounts("Current Login") }
+        guard let profile else {
+            // 같은 패밀리의 등록 계정과 구분할 때만 계정 이름 표시. 단독 로그인은 위젯이 프로바이더 이름 하나로 표시.
+            let hasSibling = sources.contains { $0.family == family && !$0.shared && $0.id != id }
+            return hasSibling ? L10n.accounts("Current Login") : providerName
+        }
         let profiles = sources.filter { $0.family == family && !$0.shared }.compactMap(\.profile)
         let safeLabel = !hidingNames && !profile.label.contains("@") ? profile.label : nil
         let matching = profiles.filter {
