@@ -18,16 +18,25 @@ struct UsageHistoryDocument: Hashable, Sendable, Codable, Identifiable {
 
     var id: String { deviceID }
 
+    func isFromDevice(_ deviceID: String) -> Bool {
+        Self.deviceKey(self.deviceID) == Self.deviceKey(deviceID)
+    }
+
+    private static func deviceKey(_ deviceID: String) -> String {
+        UUID(uuidString: deviceID)?.uuidString.lowercased() ?? deviceID
+    }
+
     static func newestByDevice(_ documents: [UsageHistoryDocument]) -> [UsageHistoryDocument] {
         var newest: [String: UsageHistoryDocument] = [:]
         for document in documents {
-            if let existing = newest[document.deviceID], existing.updatedAt >= document.updatedAt {
+            let key = deviceKey(document.deviceID)
+            if let existing = newest[key], existing.updatedAt >= document.updatedAt {
                 continue
             }
-            newest[document.deviceID] = document
+            newest[key] = document
         }
         // 합산 한계에서 기여 선택이 파일 나열 순서에 따라 달라지지 않도록 순서 고정.
-        return newest.values.sorted { $0.deviceID < $1.deviceID }
+        return newest.sorted { $0.key < $1.key }.map(\.value)
     }
 
     func validate() throws {

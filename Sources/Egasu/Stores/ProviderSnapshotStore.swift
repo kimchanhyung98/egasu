@@ -251,7 +251,7 @@ final class ProviderSnapshotStore {
     /// 다운로드한 다른 Mac의 이력 교체 — 기기별 최신 유효 문서만 유지하고 현재 Mac은 메모리 원본 사용.
     func setPeerHistoryDocuments(_ documents: [UsageHistoryDocument], ownDeviceID: String) {
         peerHistoryDocuments = UsageHistoryDocument.newestByDevice(documents)
-            .filter { $0.deviceID != ownDeviceID }
+            .filter { !$0.isFromDevice(ownDeviceID) }
     }
 
     func clearPeerHistoryDocuments() -> Bool {
@@ -273,7 +273,7 @@ final class ProviderSnapshotStore {
             let identity = familyTotalHistoryCardIDs.contains(providerID) ? nil : identityKeys[providerID]
             var history = localSnapshots[providerID]?.usageHistory
             if history == nil, !isUnresolvedClaude(providerID), let previous,
-                previous.deviceID == deviceID, previous.identities?[providerID] == identity
+                previous.isFromDevice(deviceID), previous.identities?[providerID] == identity
             {
                 history = previous.providers[providerID]
             }

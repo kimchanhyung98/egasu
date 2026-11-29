@@ -44,7 +44,7 @@ struct ICloudSyncSettingsSection: View {
                 .foregroundStyle(.secondary)
         } else {
             ForEach(sync.displayedDocuments) { document in
-                deviceRow(document, isThisMac: document.deviceID == sync.deviceID)
+                deviceRow(document, isThisMac: document.isFromDevice(sync.deviceID))
             }
         }
     }

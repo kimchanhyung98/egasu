@@ -242,8 +242,8 @@ final class ICloudUsageSyncStore {
 
     var displayedDocuments: [UsageHistoryDocument] {
         documents.sorted { lhs, rhs in
-            if lhs.deviceID == deviceID { return true }
-            if rhs.deviceID == deviceID { return false }
+            if lhs.isFromDevice(deviceID) { return true }
+            if rhs.isFromDevice(deviceID) { return false }
             return lhs.updatedAt > rhs.updatedAt
         }
     }
@@ -289,7 +289,7 @@ final class ICloudUsageSyncStore {
                     guard isCurrent(expectedEnabled: true, generation: generation), canReplaceOwnDocument else {
                         return false
                     }
-                    let previous = documents.first { $0.deviceID == deviceID }
+                    let previous = documents.first { $0.isFromDevice(deviceID) }
                     let document = dataStore.localHistoryDocument(
                         deviceID: deviceID, deviceName: deviceName, preserving: previous)
                     try await fileStore.write(document, replacing: previous)
