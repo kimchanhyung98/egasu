@@ -5,6 +5,14 @@ import XCTest
 final class CodexCyberPricingTests: XCTestCase {
     private let pricing = TestPricing.bundled
     private let date = Date(timeIntervalSince1970: 1_795_910_400)
+    private let specializedCases: [(model: String, atThreshold: Double, aboveThreshold: Double, cached: Double)] = [
+        ("gpt-6.2-astra-law", 2.576, 4.952016, 3.317616),
+        ("gpt-6-astra-law", 3.22, 6.19002, 4.21902),
+        ("gpt-6.2-astra-healthcare", 2.576, 4.952016, 3.317616),
+        ("gpt-6.2-sol-healthcare", 0.644, 1.238004, 0.829404),
+        ("gpt-6-astra-healthcare", 3.22, 6.19002, 4.21902),
+        ("gpt-6.1-sol-healthcare", 0.644, 1.238004, 0.829404)
+    ]
 
     func testBundledCyberBoundaryCountsCachedInputButNotOutputForQualifiedNames() throws {
         let cases: [(TokenBreakdown, Double)] = [
@@ -25,32 +33,119 @@ final class CodexCyberPricingTests: XCTestCase {
         }
     }
 
-    func testNativeAndSharedCyberRecordsUseEachRequestTierInEitherOrder() throws {
-        let events = [272_000, 272_001].enumerated().map { index, input in
-            CodexLogUsageScanner.Event(
-                timestamp: date.addingTimeInterval(Double(index) * 86_400), model: "gpt-6-cyber",
-                input: input, cached: 0, output: 10_000, reasoning: 0, total: input + 10_000
-            )
-        }
-        for ordered in [events, Array(events.reversed())] {
-            let native = CodexLogUsageScanner.aggregate(events: ordered, since: .distantPast, pricing: pricing)
-            XCTAssertEqual(native.series.daily.count, 2)
-            XCTAssertEqual(try XCTUnwrap(native.series.daily.first?.costUSD), 12.38004, accuracy: 1e-9)
-            XCTAssertEqual(try XCTUnwrap(native.series.daily.last?.costUSD), 6.44, accuracy: 1e-9)
-            for source in ["pi", "omp"] {
-                let records = ordered.map { event in
-                    UsageRecord(
-                        sourceID: source, formatID: source + "-session", kind: "message", timestamp: event.timestamp,
-                        providerID: "codex", model: event.model,
-                        tokens: .init(input: event.input, output: event.output), totalTokens: event.total
-                    )
+    func testBundledSpecializedModelsUseOfficialLongContextRates() throws {
+        for entry in specializedCases {
+            let cases: [(TokenBreakdown, Double)] = [
+                (.init(input: 272_000, output: 10_000), entry.atThreshold),
+                (.init(input: 272_001, output: 10_000), entry.aboveThreshold),
+                (.init(input: 200_001, cacheRead: 72_000, output: 1_000), entry.cached)
+            ]
+            for prefix in ["", "openai/"] {
+                for suffix in ["", "-20261108", "-2026-11-08"] {
+                    let model = prefix + entry.model + suffix
+                    for (tokens, expected) in cases {
+                        XCTAssertEqual(
+                            try XCTUnwrap(CodexUsagePricing.estimate(model: model, tokens: tokens, pricing: pricing)),
+                            expected, accuracy: 1e-9, model
+                        )
+                    }
                 }
-                let shared = UsageRecordFixture.history(
-                    records: records, providerID: "codex", since: .distantPast, pricing: pricing
+            }
+        }
+    }
+
+    func testNativeAndSharedSpecializedRecordsUseEachRequestTierInEitherOrder() throws {
+        let cases =
+            [("gpt-6-cyber", 6.44, 12.38004)]
+            + specializedCases.map { ($0.model, $0.atThreshold, $0.aboveThreshold) }
+        for (model, atThreshold, aboveThreshold) in cases {
+            let events = [272_000, 272_001].enumerated().map { index, input in
+                CodexLogUsageScanner.Event(
+                    timestamp: date.addingTimeInterval(Double(index) * 86_400), model: model,
+                    input: input, cached: 0, output: 10_000, reasoning: 0, total: input + 10_000
                 )
-                XCTAssertEqual(shared.series, native.series, source)
-                XCTAssertEqual(shared.modelUsage, native.modelUsage, source)
-                XCTAssertTrue(shared.unknownModelsByDay.isEmpty, source)
+            }
+            for ordered in [events, Array(events.reversed())] {
+                let native = CodexLogUsageScanner.aggregate(events: ordered, since: .distantPast, pricing: pricing)
+                XCTAssertEqual(native.series.daily.count, 2)
+                XCTAssertEqual(try XCTUnwrap(native.series.daily.first?.costUSD), aboveThreshold, accuracy: 1e-9, model)
+                XCTAssertEqual(try XCTUnwrap(native.series.daily.last?.costUSD), atThreshold, accuracy: 1e-9, model)
+                for source in ["pi", "omp"] {
+                    let records = ordered.map { event in
+                        UsageRecord(
+                            sourceID: source, formatID: source + "-session", kind: "message",
+                            timestamp: event.timestamp,
+                            providerID: "codex", model: event.model,
+                            tokens: .init(input: event.input, output: event.output), totalTokens: event.total
+                        )
+                    }
+                    let shared = UsageRecordFixture.history(
+                        records: records, providerID: "codex", since: .distantPast, pricing: pricing
+                    )
+                    XCTAssertEqual(shared.series, native.series, source)
+                    XCTAssertEqual(shared.modelUsage, native.modelUsage, source)
+                    XCTAssertTrue(shared.unknownModelsByDay.isEmpty, source)
+                }
+            }
+        }
+    }
+
+    func testPublishedSpecializedLongContextWritesUseTheirBaseWriteMultiplier() throws {
+        let cases = [
+            ("gpt-6.2-astra-law", 2.36, 4.700016),
+            ("gpt-6.2-astra-healthcare", 2.36, 4.700016),
+            ("gpt-6.2-sol-healthcare", 0.59, 1.175004)
+        ]
+        for (base, atThreshold, aboveThreshold) in cases {
+            for model in [base, "openai/" + base + "-20261108"] {
+                let short = TokenBreakdown(input: 200_000, cacheWrite5m: 72_000, output: 1_000)
+                let long = TokenBreakdown(input: 200_001, cacheWrite5m: 72_000, output: 1_000)
+                XCTAssertEqual(
+                    try XCTUnwrap(CodexUsagePricing.estimate(model: model, tokens: short, pricing: pricing)),
+                    atThreshold, accuracy: 1e-9, model
+                )
+                XCTAssertEqual(
+                    try XCTUnwrap(CodexUsagePricing.estimate(model: model, tokens: long, pricing: pricing)),
+                    aboveThreshold, accuracy: 1e-9, model
+                )
+                guard
+                    case .priced(let cost) = CodexUsagePricing.estimateRecord(
+                        record(model: model, tokens: long), pricing: pricing
+                    )
+                else {
+                    return XCTFail("Expected the published long-context write rate for \(model)")
+                }
+                XCTAssertEqual(cost, aboveThreshold, accuracy: 1e-9, model)
+            }
+        }
+    }
+
+    func testUnpublishedSpecializedLongContextWritesRemainUnsupported() {
+        let tokens = TokenBreakdown(input: 200_001, cacheWrite5m: 72_000, output: 1_000)
+        for base in ["gpt-6-astra-law", "gpt-6-astra-healthcare", "gpt-6.1-sol-healthcare"] {
+            for model in [base, "openai/" + base + "-20261108"] {
+                XCTAssertNil(CodexUsagePricing.estimate(model: model, tokens: tokens, pricing: pricing), model)
+                guard
+                    case .unsupportedUsage = CodexUsagePricing.estimateRecord(
+                        record(model: model, tokens: tokens), pricing: pricing
+                    )
+                else {
+                    return XCTFail("Expected an unpublished long-context write rate for \(model)")
+                }
+            }
+        }
+    }
+
+    func testSpecializedOneHourWritesRemainUnsupported() {
+        for model in ["gpt-6-cyber"] + specializedCases.map(\.model) {
+            for tokens in [TokenBreakdown(cacheWrite1h: 1_000), .init(input: 300_000, cacheWrite1h: 1_000)] {
+                guard
+                    case .unsupportedUsage = CodexUsagePricing.estimateRecord(
+                        record(model: model, tokens: tokens), pricing: pricing
+                    )
+                else {
+                    return XCTFail("Expected unsupported cache retention for \(model)")
+                }
             }
         }
     }
@@ -124,37 +219,39 @@ final class CodexCyberPricingTests: XCTestCase {
         }
     }
 
-    func testCyberExplicitLongContextRatesAndThresholdArePreserved() throws {
-        for explicitBaseRead in [false, true] {
-            let rates = ModelRates(
-                inputPerMillion: 20, outputPerMillion: 100, cacheWritePerMillion: 25, cacheReadPerMillion: 2,
-                inputAbove200kPerMillion: 41, outputAbove200kPerMillion: 151,
-                cacheWriteAbove200kPerMillion: 55, cacheReadAbove200kPerMillion: 5,
-                cacheReadIsExplicit: explicitBaseRead, longContextThresholdTokens: 300_000
-            )
-            let model = "openai/gpt-6-cyber-20261108"
-            let custom = ModelPricing(
-                supplement: PricingSupplement(), primary: PricingCatalog(entries: [model: rates]),
-                secondary: PricingCatalog()
-            )
-            let short = TokenBreakdown(input: 250_000, cacheWrite5m: 25_000, cacheRead: 25_000, output: 1_000)
-            let long = TokenBreakdown(input: 250_001, cacheWrite5m: 25_000, cacheRead: 25_000, output: 1_000)
-            XCTAssertEqual(
-                try XCTUnwrap(CodexUsagePricing.estimate(model: model, tokens: short, pricing: custom)),
-                explicitBaseRead ? 5.775 : 6.225, accuracy: 1e-9
-            )
-            XCTAssertEqual(
-                try XCTUnwrap(CodexUsagePricing.estimate(model: model, tokens: long, pricing: custom)),
-                11.901041, accuracy: 1e-9
-            )
-            guard
-                case .priced(let cost) = CodexUsagePricing.estimateRecord(
-                    record(model: model, tokens: long), pricing: custom
+    func testSpecializedExplicitLongContextRatesAndThresholdArePreserved() throws {
+        for base in ["gpt-6-cyber"] + specializedCases.map(\.model) {
+            for explicitBaseRead in [false, true] {
+                let rates = ModelRates(
+                    inputPerMillion: 20, outputPerMillion: 100, cacheWritePerMillion: 25, cacheReadPerMillion: 2,
+                    inputAbove200kPerMillion: 41, outputAbove200kPerMillion: 151,
+                    cacheWriteAbove200kPerMillion: 55, cacheReadAbove200kPerMillion: 5,
+                    cacheReadIsExplicit: explicitBaseRead, longContextThresholdTokens: 300_000
                 )
-            else {
-                return XCTFail("Expected the explicit long-context write rate")
+                let model = "openai/" + base + "-20261108"
+                let custom = ModelPricing(
+                    supplement: PricingSupplement(), primary: PricingCatalog(entries: [model: rates]),
+                    secondary: PricingCatalog()
+                )
+                let short = TokenBreakdown(input: 250_000, cacheWrite5m: 25_000, cacheRead: 25_000, output: 1_000)
+                let long = TokenBreakdown(input: 250_001, cacheWrite5m: 25_000, cacheRead: 25_000, output: 1_000)
+                XCTAssertEqual(
+                    try XCTUnwrap(CodexUsagePricing.estimate(model: model, tokens: short, pricing: custom)),
+                    explicitBaseRead ? 5.775 : 6.225, accuracy: 1e-9
+                )
+                XCTAssertEqual(
+                    try XCTUnwrap(CodexUsagePricing.estimate(model: model, tokens: long, pricing: custom)),
+                    11.901041, accuracy: 1e-9
+                )
+                guard
+                    case .priced(let cost) = CodexUsagePricing.estimateRecord(
+                        record(model: model, tokens: long), pricing: custom
+                    )
+                else {
+                    return XCTFail("Expected the explicit long-context write rate")
+                }
+                XCTAssertEqual(cost, 11.901041, accuracy: 1e-9)
             }
-            XCTAssertEqual(cost, 11.901041, accuracy: 1e-9)
         }
     }
 
@@ -177,11 +274,13 @@ final class CodexCyberPricingTests: XCTestCase {
         )
     }
 
-    func testCyberRulesDoNotExtendToOtherSpecializedModels() throws {
+    func testSpecializedRulesDoNotExtendToUnconfirmedPreviewModels() throws {
         let rates = ModelRates(
             inputPerMillion: 20, outputPerMillion: 100, cacheWritePerMillion: 25, cacheReadPerMillion: 2)
         for model in [
-            "gpt-6-astra-law", "gpt-6.2-astra-healthcare", "gpt-6.2-sol-healthcare", "gpt-6-cyber-preview"
+            "gpt-6-cyber-preview", "gpt-6.2-astra-law-preview", "gpt-6-astra-law-preview",
+            "gpt-6.2-astra-healthcare-preview", "gpt-6.2-sol-healthcare-preview",
+            "gpt-6-astra-healthcare-preview", "gpt-6.1-sol-healthcare-preview"
         ] {
             let custom = ModelPricing(
                 supplement: PricingSupplement(pricing: [model: rates]), primary: PricingCatalog(),
