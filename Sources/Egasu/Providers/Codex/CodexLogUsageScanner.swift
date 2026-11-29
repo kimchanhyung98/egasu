@@ -14,7 +14,7 @@ actor CodexLogUsageScanner {
     /// 같은 계정의 managed home — 기본 카드의 추가 history root로 병합.
     private let additionalRoots: [URL]
 
-    /// 응답 원장 또는 기존 누적 이벤트에서 정규화한 요청별 토큰.
+    /// 응답 원장 또는 기존 누적 이벤트에서 정규화한 토큰과 요청 경계.
     /// Fast·Ultrafast는 turn 실행 시점의 service tier — session 자체 log에서 추적, tier metadata 없으면 standard.
     struct Event: Codable, Sendable, Equatable {
         var timestamp: Date
@@ -32,10 +32,11 @@ actor CodexLogUsageScanner {
         var pricingModel: String? = nil
         var usageRecordID: String? = nil
         var reconciliation: LegacyReconciliation? = nil
+        var granularity: UsageRecord.Granularity = .request
     }
 
-    /// 세션 계보가 없는 이전 누적 원장 캐시 재파싱.
-    static let cacheSchemaVersion = 22
+    /// 요청 경계가 없는 이전 누적 원장 캐시 재파싱.
+    static let cacheSchemaVersion = 23
 
     /// 같은 Codex home을 해석하는 multi-account 카드가 공유하는 scanner — rollout당 1회 파싱.
     private static let sharedScanner = IncrementalJSONLScanner<Event>(
@@ -291,10 +292,20 @@ actor CodexLogUsageScanner {
         var seenSnapshots: Set<LegacySnapshot> = []
         var seenRecords: Set<String> = []
         var coverage: [LegacySnapshot: Set<Set<String>>] = [:]
+        // 요청 경계는 사본 선택 순서에 영향받지 않으며 중복 식별에는 사용하지 않음.
+        var requestEvents: Set<EventKey> = []
+        var requestSnapshots: [LegacySnapshot: Set<EventKey>] = [:]
         // 원장 사본의 중복 제거·기간 필터 전에 더 완전한 대조 증거 수집.
         for event in events where !event.invalidNumericValues && !event.invalidMetadata {
             if let reconciliation = event.reconciliation {
                 coverage[reconciliation.snapshot, default: []].insert(reconciliation.recordIDs)
+            }
+            if event.granularity == .request, event.usageRecordID == nil {
+                if let reconciliation = event.reconciliation {
+                    requestSnapshots[reconciliation.snapshot, default: []].insert(EventKey(event))
+                } else {
+                    requestEvents.insert(EventKey(event))
+                }
             }
         }
         var accumulator = DailyUsageAccumulator()
@@ -334,8 +345,17 @@ actor CodexLogUsageScanner {
                 output: event.output, isFast: event.isFast
             )
             let pricingModel = event.pricingModel ?? model
+            let applyLongContextRates: Bool
+            if event.granularity == .request {
+                applyLongContextRates = true
+            } else if let reconciliation = event.reconciliation {
+                applyLongContextRates = requestSnapshots[reconciliation.snapshot]?.contains(EventKey(event)) == true
+            } else {
+                applyLongContextRates = requestEvents.contains(EventKey(event))
+            }
             let eventCost = costEstimator.estimate(
-                model: pricingModel, tokens: tokens, isUltrafast: event.isUltrafast
+                model: pricingModel, tokens: tokens, isUltrafast: event.isUltrafast,
+                applyLongContextRates: applyLongContextRates
             )
             if eventCost == nil, event.total > 0 {
                 accumulator.addUnknownModel(day: day, model: event.isUltrafast ? model + " (Ultrafast)" : model)
@@ -365,11 +385,13 @@ actor CodexLogUsageScanner {
     ) -> Double {
         var effectiveRates = CodexUsagePricing.adjusted(rates: rates, model: model)
         effectiveRates.fastMultiplier = fastMultiplier
-        return effectiveRates.costDollars(for: TokenBreakdown(
-            input: max(0, event.input - event.cached),
-            cacheRead: event.cached,
-            output: event.output,
-            isFast: fastTier
-        ))
+        return effectiveRates.costDollars(
+            for: TokenBreakdown(
+                input: max(0, event.input - event.cached),
+                cacheRead: event.cached,
+                output: event.output,
+                isFast: fastTier
+            ), applyLongContextRates: event.granularity == .request
+        )
     }
 }

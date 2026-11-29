@@ -194,6 +194,7 @@ extension CodexLogUsageScanner {
 
             var usage: RawUsage
             var isCumulativeDelta = false
+            var granularity = UsageRecord.Granularity.aggregate
             // 잘못된 누적값과 정상 last를 섞어 내보내면 다음 totals delta에서 같은 사용량을 재집계.
             if let totals, totals.invalid {
                 usage = totals
@@ -201,8 +202,10 @@ extension CodexLogUsageScanner {
                 if !last.invalid, let totals, let previousTotals, totals.isAtLeast(previousTotals) {
                     usage = totals.subtracting(previousTotals)
                     isCumulativeDelta = true
+                    if usage.equalCounts(last) { granularity = .request }
                 } else {
                     usage = last
+                    if !last.invalid { granularity = .request }
                 }
             } else if let totals {
                 usage = totals.subtracting(previousTotals)
@@ -253,7 +256,8 @@ extension CodexLogUsageScanner {
                     total: usage.total,
                     isFast: currentTierIsFast,
                     isUltrafast: currentTierIsUltrafast,
-                    pricingModel: model == autoReviewModel ? autoReviewFallback(at: timestampRaw) : nil
+                    pricingModel: model == autoReviewModel ? autoReviewFallback(at: timestampRaw) : nil,
+                    granularity: granularity
                 ))
         }
         let recordsByBoundary = Dictionary(grouping: recordedEvents.keys.sorted()) { recordedEvents[$0]!.boundary }
@@ -330,6 +334,14 @@ extension CodexLogUsageScanner {
                 remaining.output -= usage.output
                 remaining.reasoning -= usage.reasoning
                 remaining.total -= usage.total
+                // 차감 전 요청 경계는 잔여량에 적용하지 않음.
+                remaining.granularity = .aggregate
+            }
+            // 새 last가 차감되지 않고 잔여량과 일치하면 단일 요청으로 복원.
+            if !consumedRecords.isEmpty, let last = updatedLastUsages[legacy.boundary],
+                last.equalCounts(remaining), !consumedRecords.contains(where: { last.equalCounts(events[$0]) })
+            {
+                remaining.granularity = .request
             }
             let reconciliation = LegacyReconciliation(
                 snapshot: LegacySnapshot(sessionIdentity: sessionIdentity, scope: legacy.scope,
@@ -406,6 +418,11 @@ extension CodexLogUsageScanner {
         func equalCounts(_ other: RawUsage) -> Bool {
             input == other.input && cached == other.cached && output == other.output
                 && reasoning == other.reasoning && total == other.total
+        }
+
+        func equalCounts(_ event: Event) -> Bool {
+            input == event.input && cached == event.cached && output == event.output
+                && reasoning == event.reasoning && total == event.total
         }
 
         func isAtLeast(_ other: RawUsage) -> Bool {
