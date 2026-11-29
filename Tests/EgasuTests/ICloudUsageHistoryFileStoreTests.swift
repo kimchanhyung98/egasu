@@ -40,6 +40,7 @@ final class ICloudUsageHistoryFileStoreTests: XCTestCase {
         let (root, store) = try makeFixture()
         let current = document(updatedAt: 100)
         var legacy = current
+        legacy.deviceID = current.deviceID.uppercased()
         legacy.deviceName = "Legacy Copy"
         try save(current, to: currentURL(root, current.deviceID))
         try save(legacy, to: legacyURL(root, legacy.deviceID))
@@ -130,11 +131,13 @@ final class ICloudUsageHistoryFileStoreTests: XCTestCase {
         try save(old, to: currentURL(root, old.deviceID))
         let alias = legacyURL(root, old.deviceID + "-copy")
         var delivered = old
+        delivered.deviceID = old.deviceID.uppercased()
         delivered.updatedAt = Date(timeIntervalSince1970: 200)
         try save(delivered, to: alias)
         let loaded = try await store.loadDocuments()
         XCTAssertEqual(loaded.documents, [delivered])
         var replacement = delivered
+        replacement.deviceID = old.deviceID
         replacement.updatedAt = Date(timeIntervalSince1970: 300)
 
         try await store.write(replacement, replacing: delivered)
@@ -150,6 +153,7 @@ final class ICloudUsageHistoryFileStoreTests: XCTestCase {
         try save(original, to: current)
         let loaded = try await store.loadDocuments()
         var delivered = original
+        delivered.deviceID = original.deviceID.uppercased()
         delivered.updatedAt = Date(timeIntervalSince1970: 200)
         let alias = currentURL(root, original.deviceID + "-copy")
         try save(delivered, to: alias)
@@ -159,6 +163,44 @@ final class ICloudUsageHistoryFileStoreTests: XCTestCase {
         XCTAssertTrue(error is ICloudHistoryChangedDuringWrite)
         XCTAssertEqual(try read(alias), delivered)
         XCTAssertEqual(try read(current), original)
+    }
+
+    func testSyncPreservesMixedCaseOwnHistoryBeforeLocalCollection() async throws {
+        let (root, fileStore) = try makeFixture()
+        var previous = document(updatedAt: 100)
+        previous.deviceID = previous.deviceID.uppercased()
+        previous.identities = ["claude": "account-a"]
+        try save(previous, to: legacyURL(root, "own-copy"))
+        let suite = "EgasuTests.HistoryIdentity.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let provider = ClaudeProvider.makeProvider()
+        let descriptor = WidgetDescriptor.usageTrend(provider: provider)
+            .exportingHistory(scope: .machineLocal, estimatedCost: true, sourceNote: "Fixture history")
+        let registry = WidgetRegistry(providers: [provider], descriptors: [descriptor])
+        let dataStore = WidgetDataStore(
+            registry: registry, providers: [],
+            cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
+            defaults: defaults, providerIdentityKeys: ["claude": "account-a"])
+        let sync = ICloudUsageSyncStore(
+            dataStore: dataStore, defaults: defaults, fileStore: fileStore,
+            deviceIDStore: HistoryIdentityDeviceIDStore(deviceID: previous.deviceID.lowercased()),
+            observesMetadataChanges: false)
+
+        sync.enabled = true
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while (sync.documents.isEmpty || sync.isSyncing), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        XCTAssertFalse(sync.isSyncing)
+        XCTAssertNil(sync.serviceError)
+        let stored = try read(currentURL(root, sync.deviceID))
+        XCTAssertEqual(stored.deviceID, sync.deviceID)
+        XCTAssertEqual(stored.providers, previous.providers)
+        XCTAssertEqual(stored.identities, previous.identities)
+        XCTAssertEqual(sync.documents, [stored])
+        XCTAssertTrue(dataStore.snapshots.isEmpty, "이 Mac의 이전 사본은 피어로 표시하지 않음")
     }
 
     func testCanonicalFilenameContainingAnotherDeviceCannotBeReplaced() async throws {
@@ -375,6 +417,12 @@ final class ICloudUsageHistoryFileStoreTests: XCTestCase {
             return error
         }
     }
+}
+
+private struct HistoryIdentityDeviceIDStore: ICloudDeviceIDStoring {
+    let deviceID: String
+    func readDeviceID() throws -> String? { deviceID }
+    func writeDeviceID(_ deviceID: String) throws {}
 }
 
 private final class DeletionRefusingHistoryPresenter: NSObject, NSFilePresenter {
