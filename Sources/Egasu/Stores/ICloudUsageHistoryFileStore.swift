@@ -83,7 +83,7 @@ actor ICloudUsageHistoryFileStore: UsageHistoryFileStoring {
             result = Result {
                 let stored = readDocuments(in: [current, legacy]) { try Data(contentsOf: $0) }
                 guard stored.canReplaceDocument(for: document.deviceID),
-                    stored.documents.first(where: { $0.deviceID == document.deviceID }) == previous
+                    stored.documents.first(where: { $0.isFromDevice(document.deviceID) }) == previous
                 else { throw ICloudHistoryChangedDuringWrite() }
                 try data.write(to: current.appendingPathComponent(name), options: .atomic)
                 do { try FileManager.default.removeItem(at: legacy.appendingPathComponent(name)) }
@@ -155,12 +155,14 @@ actor ICloudUsageHistoryFileStore: UsageHistoryFileStoring {
             }
             for url in urls {
                 do {
-                    let document = try decoder.decode(UsageHistoryDocument.self, from: Data(contentsOf: url))
-                    try document.validate()
-                    guard let storedDeviceID = UUID(uuidString: document.deviceID) else {
+                    let data = try Data(contentsOf: url)
+                    let identity = try decoder.decode(DocumentIdentity.self, from: data)
+                    guard let storedDeviceID = UUID(uuidString: identity.deviceID) else {
                         throw UsageHistoryDocumentError.invalidDevice
                     }
                     guard storedDeviceID == deviceID else { continue }
+                    let document = try decoder.decode(UsageHistoryDocument.self, from: data)
+                    try document.validate()
                     try FileManager.default.removeItem(at: url)
                 } catch {
                     recordFailure(error, at: url)
@@ -168,6 +170,10 @@ actor ICloudUsageHistoryFileStore: UsageHistoryFileStoring {
             }
         }
         if let firstError { throw firstError }
+    }
+
+    private struct DocumentIdentity: Decodable {
+        let deviceID: String
     }
 
     private func isMissingFile(_ error: Error) -> Bool {

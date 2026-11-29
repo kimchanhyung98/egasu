@@ -85,6 +85,39 @@ final class WidgetDataStorePipelineTests: XCTestCase {
         XCTAssertEqual(tokens(in: store.snapshots["codex"]), 300)
     }
 
+    func testMixedCaseOwnHistoryIsExcludedWhileNewestPeerHistoryIsAdded() async throws {
+        let fixture = makeFixture()
+        let store = fixture.store
+        await store.refresh(providerID: "codex", force: true)
+        let ownID = "a1234567-b123-c123-d123-e123456789ab"
+        let peerID = "b1234567-b123-c123-d123-e123456789ab"
+        let oldPeer = UsageHistoryDocument(
+            deviceID: peerID, deviceName: "Peer Mac", updatedAt: fixture.date,
+            providers: ["codex": history(tokens: 100, date: fixture.date)],
+            identities: ["codex": "account-A"])
+        var newestPeer = oldPeer
+        newestPeer.deviceID = peerID.uppercased()
+        newestPeer.updatedAt = fixture.date.addingTimeInterval(1)
+        newestPeer.providers["codex"] = history(tokens: 150, date: fixture.date)
+        newestPeer.providers["codex"]?.series.daily[0].costUSD = 1.5
+        for (ownDocumentID, ownDeviceID) in [(ownID.uppercased(), ownID), (ownID, ownID.uppercased())] {
+            let own = UsageHistoryDocument(
+                deviceID: ownDocumentID, deviceName: "This Mac", updatedAt: fixture.date,
+                providers: ["codex": history(tokens: 9_000, date: fixture.date)],
+                identities: ["codex": "account-A"])
+
+            store.setPeerHistoryDocuments([own, oldPeer, newestPeer], ownDeviceID: ownDeviceID)
+
+            XCTAssertEqual(tokens(in: store.snapshots["codex"]), 250)
+            let today = try XCTUnwrap(store.snapshots["codex"]?.line(label: "Today"))
+            guard case .values(_, let values, _, _, _, _) = today else {
+                return XCTFail("Expected today's rendered usage values")
+            }
+            XCTAssertEqual(values.first { $0.kind == .dollars }?.number, 2.5)
+            XCTAssertEqual(tokens(in: store.localSnapshots["codex"]), 100)
+        }
+    }
+
     func testHistoryMissKeepsReportedValuesButCannotFillMissingPeriods() async throws {
         let fixture = makeFixture()
         let store = fixture.store

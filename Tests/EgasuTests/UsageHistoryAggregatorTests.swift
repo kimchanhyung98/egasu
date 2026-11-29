@@ -2,6 +2,27 @@ import XCTest
 @testable import Egasu
 
 final class UsageHistoryAggregatorTests: XCTestCase {
+    func testMixedCaseUUIDCopiesContributeOnlyTheirNewestHistory() throws {
+        let deviceID = "a1234567-b123-c123-d123-e123456789ab"
+        let old = document(
+            deviceID: deviceID, updatedAt: 100,
+            providers: ["claude": history(tokens: 100, cost: 1, model: "Opus")])
+        let newest = document(
+            deviceID: deviceID.uppercased(), updatedAt: 200,
+            providers: ["claude": history(tokens: 150, cost: 1.5, model: "Opus")])
+
+        let merged = UsageHistoryAggregator.merged(
+            localSnapshots: [:], peerDocuments: [old, newest],
+            descriptors: [
+                "claude": UsageHistoryDescriptor(scope: .machineLocal, estimatedCost: true, sourceNote: "logs")
+            ], now: localDay(2026, 7, 13))
+
+        let result = try XCTUnwrap(merged["claude"])
+        XCTAssertEqual(result.series.daily, [DailyUsageEntry(date: "2026-07-13", totalTokens: 150, costUSD: 1.5)])
+        XCTAssertEqual(result.modelUsage?.daily.first?.models.first?.totalTokens, 150)
+        XCTAssertEqual(result.modelUsage?.daily.first?.models.first?.costUSD, 1.5)
+    }
+
     func testAggregationAddsMachineLocalHistoryAndIgnoresAccountWideHistory() throws {
         let local = ProviderSnapshot(
             providerID: "claude",

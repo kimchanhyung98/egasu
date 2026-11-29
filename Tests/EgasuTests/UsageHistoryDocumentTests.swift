@@ -54,6 +54,25 @@ final class UsageHistoryDocumentTests: XCTestCase {
         XCTAssertEqual(result.first { $0.deviceID == "same-mac" }?.updatedAt, newest.updatedAt)
     }
 
+    func testNewestDocumentUsesUUIDIdentityAndPreservesOriginalSpelling() {
+        let deviceID = "a1234567-b123-c123-d123-e123456789ab"
+        for (oldID, newID) in [(deviceID, deviceID.uppercased()), (deviceID.uppercased(), deviceID)] {
+            let old = makeDocument(deviceID: oldID, updatedAt: Date(timeIntervalSince1970: 100))
+            let newest = makeDocument(deviceID: newID, updatedAt: Date(timeIntervalSince1970: 200))
+
+            XCTAssertEqual(UsageHistoryDocument.newestByDevice([old, newest]), [newest])
+            XCTAssertEqual(UsageHistoryDocument.newestByDevice([newest, old]), [newest])
+        }
+    }
+
+    func testNonUUIDDeviceIDsRemainCaseSensitive() {
+        let lower = makeDocument(deviceID: "mac-a", updatedAt: Date(timeIntervalSince1970: 100))
+        let upper = makeDocument(deviceID: "MAC-A", updatedAt: Date(timeIntervalSince1970: 200))
+
+        XCTAssertEqual(Set(UsageHistoryDocument.newestByDevice([lower, upper])), Set([lower, upper]))
+        XCTAssertFalse(lower.isFromDevice(upper.deviceID))
+    }
+
     private func makeDocument(deviceID: String, updatedAt: Date) -> UsageHistoryDocument {
         UsageHistoryDocument(
             deviceID: deviceID,

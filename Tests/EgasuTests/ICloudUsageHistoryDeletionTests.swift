@@ -43,15 +43,19 @@ final class ICloudUsageHistoryDeletionTests: XCTestCase {
         }
     }
 
-    func testInvalidFilesArePreservedWhileValidOwnCopiesAreDeleted() async throws {
-        var unsupported = document()
+    func testInvalidOwnOrUnidentifiedFilesArePreservedWhileValidOwnCopiesAreDeleted() async throws {
+        let own = document()
+        var unsupported = own
         unsupported.schema = "unsupported"
-        var invalid = document()
+        var invalid = own
         invalid.deviceName = ""
-        let invalidFiles = [Data("not json".utf8), try encoded(unsupported), try encoded(invalid)]
+        let invalidFiles = [
+            Data("not json".utf8), Data("{}".utf8), Data(#"{"deviceID":"not-a-uuid"}"#.utf8),
+            Data("{\"deviceID\":\"\(document().deviceID)\",\"providers\":".utf8),
+            Data(#"{"deviceID":42}"#.utf8), try encoded(unsupported), try encoded(invalid)
+        ]
         for invalidData in invalidFiles {
             let (root, store) = try makeFixture()
-            let own = document()
             let peer = document()
             let locations = directories(root)
             for directory in locations {
@@ -70,6 +74,36 @@ final class ICloudUsageHistoryDeletionTests: XCTestCase {
                 XCTAssertFalse(exists(directory.appendingPathComponent("own-copy.json")))
                 XCTAssertEqual(try read(directory.appendingPathComponent("peer.json")), peer)
             }
+        }
+    }
+
+    func testIdentifiedPeerContentErrorsDoNotPreventDeletion() async throws {
+        let own = document()
+        var unsupported = document()
+        unsupported.schema = "future-schema"
+        var invalid = document()
+        invalid.deviceName = ""
+        let invalidFiles = [
+            try encoded(unsupported), try encoded(invalid),
+            try JSONSerialization.data(withJSONObject: [
+                "deviceID": invalid.deviceID.uppercased(), "providers": "unreadable-history"
+            ])
+        ]
+        for invalidData in invalidFiles {
+            let (root, store) = try makeFixture()
+            for directory in directories(root) {
+                try save(own, to: directory.appendingPathComponent("own-copy.json"))
+                try invalidData.write(to: directory.appendingPathComponent("peer-copy.json"))
+            }
+
+            try await store.delete(deviceID: own.deviceID)
+
+            for directory in directories(root) {
+                XCTAssertFalse(exists(directory.appendingPathComponent("own-copy.json")))
+                XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent("peer-copy.json")), invalidData)
+            }
+            let loaded = try await store.loadDocuments()
+            XCTAssertEqual(loaded.invalidFileMessages.count, 2, "읽기에서는 피어 내용 오류를 계속 보고")
         }
     }
 
@@ -142,7 +176,8 @@ final class ICloudUsageHistoryDeletionTests: XCTestCase {
     func testUnidentifiedDamagedFileKeepsPendingDeletionUntilRepaired() async throws {
         let (root, fileStore) = try makeFixture()
         let own = document()
-        let peer = document()
+        var peer = document()
+        peer.schema = "future-schema"
         let directory = directories(root)[0]
         let ownURL = directory.appendingPathComponent("own-copy.json")
         let damaged = directory.appendingPathComponent("unidentified.json")
