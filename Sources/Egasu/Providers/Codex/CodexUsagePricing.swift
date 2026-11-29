@@ -2,6 +2,14 @@ import Foundation
 
 /// Codex·Pi 요청의 정규화 토큰에 같은 장문·캐시 할인·서비스 등급 요율 적용.
 enum CodexUsagePricing {
+    private static let specializedLongContextModels: Set<String> = [
+        "gpt-6-cyber", "gpt-6.2-astra-law", "gpt-6-astra-law", "gpt-6.2-astra-healthcare",
+        "gpt-6.2-sol-healthcare", "gpt-6-astra-healthcare", "gpt-6.1-sol-healthcare"
+    ]
+    private static let publishedLongContextCacheWriteModels: Set<String> = [
+        "gpt-6.2-astra-law", "gpt-6.2-astra-healthcare", "gpt-6.2-sol-healthcare"
+    ]
+
     /// 한 집계에서 같은 가격 스냅샷 사용. 모델과 Ultrafast 여부별로 단가 조회 결과 재사용.
     struct Resolver {
         private let pricing: ModelPricing
@@ -87,7 +95,7 @@ enum CodexUsagePricing {
             else { return nil }
             return Resolution(
                 rates: adjusted(rates: rates, model: base), fastOverride: false,
-                requiresExplicitLongContextCacheWriteRate: datedBaseModel(base) == "gpt-6-cyber"
+                requiresExplicitLongContextCacheWriteRate: specializedLongContextModels.contains(datedBaseModel(base))
             )
         }
         let fastBase = ModelPricing.fastBaseName(canonical)
@@ -120,7 +128,7 @@ enum CodexUsagePricing {
         return Resolution(
             rates: adjusted(rates: effectiveRates, model: rateModel),
             fastOverride: isFastAlias ? baseRates != nil : nil,
-            requiresExplicitLongContextCacheWriteRate: datedBaseModel(rateModel) == "gpt-6-cyber"
+            requiresExplicitLongContextCacheWriteRate: specializedLongContextModels.contains(datedBaseModel(rateModel))
         )
     }
 
@@ -161,12 +169,17 @@ enum CodexUsagePricing {
             effective.cacheReadPerMillion = effective.inputPerMillion
             effective.cacheReadAbove200kPerMillion = effective.inputAbove200kPerMillion
         }
-        if base == "gpt-6-cyber" {
+        if specializedLongContextModels.contains(base) {
             effective.inputAbove200kPerMillion = rates.inputAbove200kPerMillion ?? rates.inputPerMillion * 2
             effective.outputAbove200kPerMillion = rates.outputAbove200kPerMillion ?? rates.outputPerMillion * 1.5
             effective.cacheReadAbove200kPerMillion =
                 rates.cacheReadAbove200kPerMillion
                 ?? (rates.cacheReadIsExplicit ? rates.cacheReadPerMillion * 2 : effective.inputAbove200kPerMillion)
+            if publishedLongContextCacheWriteModels.contains(base) {
+                effective.cacheWriteAbove200kPerMillion =
+                    rates.cacheWriteAbove200kPerMillion
+                    ?? rates.cacheWritePerMillion * 2
+            }
             effective.longContextThresholdTokens = rates.longContextThresholdTokens ?? 272_000
         }
         switch base {
