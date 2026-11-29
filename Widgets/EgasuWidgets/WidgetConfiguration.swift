@@ -51,7 +51,8 @@ struct ConfigureUsageWidget: WidgetConfigurationIntent {
     @Parameter(title: "Display Mode", default: .priority)
     var mode: UsageWidgetMode
 
-    @Parameter(title: "Account Metrics", size: .init(min: 1, max: 9_223_372_036_854_775_807))
+    // 선택 수 제한 없음. Int.max 같은 거대한 size 상한은 시스템 위젯 편집기를 overflow로 종료.
+    @Parameter(title: "Account Metrics")
     var items: [UsageMetricEntity]?
 
     static var parameterSummary: some ParameterSummary {

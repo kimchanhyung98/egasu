@@ -2,6 +2,35 @@ import Foundation
 import XCTest
 
 final class DesktopWidgetPackagingTests: XCTestCase {
+    func testBuildRejectsUnboundedCollectionMetadata() throws {
+        let result = try runWidgetBuild(
+            metadata: """
+                {"actions":{"ConfigureUsageWidget":{"parameters":[{
+                    "name":"items",
+                    "typeSpecificMetadata":["LNValueTypeMetadataKeyCollectionSizes",{
+                        "collectionSizes":{"sizes":{"*":{"min":1,"max":9223372036854775807}}}
+                    }]
+                }]}}}
+                """)
+
+        XCTAssertNotEqual(result.status, 0)
+        XCTAssertEqual(result.output, "")
+        XCTAssertTrue(result.error.contains("unbounded collection size"), result.error)
+    }
+
+    func testBuildAcceptsCollectionWithoutExplicitSize() throws {
+        let result = try runWidgetBuild(
+            metadata: """
+                {"actions":{"ConfigureUsageWidget":{"parameters":[{
+                    "name":"items","typeSpecificMetadata":[]
+                }]}}}
+                """)
+
+        XCTAssertEqual(result.status, 0, result.error)
+        XCTAssertEqual(result.output, result.productPath + "\n")
+        XCTAssertEqual(result.error, "")
+    }
+
     func testHostAndExtensionUseSeparateDevelopmentAndReleaseGroups() throws {
         for development in [true, false] {
             let staging = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -65,6 +94,52 @@ final class DesktopWidgetPackagingTests: XCTestCase {
             let types = hostInfo["CFBundleURLTypes"] as? [[String: Any]]
             XCTAssertEqual(types?.first?["CFBundleURLSchemes"] as? [String], [scheme])
         }
+    }
+
+    private func runWidgetBuild(metadata: String) throws -> (
+        status: Int32, output: String, error: String, productPath: String
+    ) {
+        let staging = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let scripts = staging.appendingPathComponent("script")
+        try FileManager.default.createDirectory(at: scripts, withIntermediateDirectories: true)
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let script = scripts.appendingPathComponent("build_widget_extension.sh")
+        try FileManager.default.copyItem(
+            at: root.appendingPathComponent("script/build_widget_extension.sh"), to: script)
+
+        let product = staging.appendingPathComponent(
+            ".build/widget-extension/com.example.egasu/Build/Products/Release/EgasuWidgets.appex")
+        let metadataFile = product.appendingPathComponent("Contents/Resources/Metadata.appintents/extract.actionsdata")
+        try FileManager.default.createDirectory(
+            at: metadataFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try metadata.write(to: metadataFile, atomically: true, encoding: .utf8)
+        for (name, body) in [
+            ("xcodebuild", "#!/bin/sh\nexit 0\n"),
+            ("lipo", "#!/bin/sh\nprintf '%s\\n' 'arm64 x86_64'\n")
+        ] {
+            let command = staging.appendingPathComponent(name)
+            try body.write(to: command, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: command.path)
+        }
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = [script.path, "com.example.egasu", "1.0", "42", "release", "arm64 x86_64"]
+        process.environment = ["PATH": staging.path + ":/usr/bin:/bin"]
+        let output = Pipe()
+        let error = Pipe()
+        process.standardOutput = output
+        process.standardError = error
+        try process.run()
+        let outputData = output.fileHandleForReading.readDataToEndOfFile()
+        let errorData = error.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return (
+            process.terminationStatus, String(decoding: outputData, as: UTF8.self),
+            String(decoding: errorData, as: UTF8.self), product.path
+        )
     }
 
     private func write(_ plist: [String: Any], to url: URL) throws {

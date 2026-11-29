@@ -25,8 +25,28 @@ for architecture in "${architectures[@]}"; do
     *) echo "Missing $architecture desktop widget slice: $slices" >&2; exit 1 ;;
   esac
 done
-if [ ! -s "$product/Contents/Resources/Metadata.appintents/extract.actionsdata" ]; then
+metadata="$product/Contents/Resources/Metadata.appintents/extract.actionsdata"
+if [ ! -s "$metadata" ]; then
   echo "Missing desktop widget configuration metadata" >&2
   exit 1
 fi
+# 시스템 위젯 편집기는 Int.max 같은 거대한 선택 수 상한에서 정수 overflow로 종료. 무제한 대용 값 차단.
+python3 - "$metadata" <<'PY'
+import json
+import sys
+
+def sizes(node):
+    if isinstance(node, dict):
+        if "collectionSizes" in node:
+            yield from node["collectionSizes"]["sizes"].values()
+        for value in node.values():
+            yield from sizes(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from sizes(value)
+
+with open(sys.argv[1]) as file:
+    if any(size["max"] > 2**31 - 1 for size in sizes(json.load(file))):
+        sys.exit("Desktop widget configuration uses an unbounded collection size")
+PY
 printf '%s\n' "$product"
