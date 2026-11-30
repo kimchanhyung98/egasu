@@ -11,6 +11,7 @@ final class ProviderEnablementStore {
     private static let enabledStorageKey = "openusage.enabledProviders.v1"
     private static let knownStorageKey = "openusage.knownProviders.v1"
     private static let initialDetectionPendingKey = "openusage.initialProviderDetectionPending.v1"
+    private static let initialDetectionUserChangeKey = "openusage.initialProviderDetectionUserChange.v1"
 
     /// 갱신 루프 조기 재개 신호 — 활성 프로바이더 변경 또는 구형 방식에서 활성 목록 방식으로 전환 시 게시.
     /// 전체 UserDefaults 변경 알림은 구독하지 않음 — 무관한 저장으로 불필요한 갱신 방지.
@@ -29,6 +30,8 @@ final class ProviderEnablementStore {
     /// 이 설치에서 확인한 프로바이더 ID — 설정 이전·첫 실행 초기화 후 새 항목을 계속 추가.
     private(set) var knownIDs: Set<String>
     private(set) var isInitialDetectionPending: Bool
+    /// 첫 탐지 중 사용자 조작으로 활성 목록이 바뀐 적이 있는지 — 목록이 초기 조합으로 돌아와도 탐지 결과보다 우선.
+    private(set) var hasUserChangeDuringInitialDetection: Bool
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -42,11 +45,27 @@ final class ProviderEnablementStore {
         }
         self.knownIDs = Set(defaults.stringArray(forKey: Self.knownStorageKey) ?? [])
         self.isInitialDetectionPending = defaults.bool(forKey: Self.initialDetectionPendingKey)
+        self.hasUserChangeDuringInitialDetection = defaults.bool(forKey: Self.initialDetectionUserChangeKey)
     }
 
     func setInitialDetectionPending(_ pending: Bool) {
         isInitialDetectionPending = pending
         defaults.set(pending, forKey: Self.initialDetectionPendingKey)
+        guard !pending, hasUserChangeDuringInitialDetection else { return }
+        hasUserChangeDuringInitialDetection = false
+        defaults.removeObject(forKey: Self.initialDetectionUserChangeKey)
+    }
+
+    /// 사용자 조작의 활성화 변경. 첫 탐지 중 활성 목록이 실제로 바뀌면 재시작 후 재탐지까지 기록 유지.
+    func setEnabledByUser(_ enabled: Bool, for id: String) {
+        let enabledBefore = enabledIDs
+        let disabledBefore = disabledIDs
+        setEnabled(enabled, for: id)
+        guard isInitialDetectionPending, !hasUserChangeDuringInitialDetection,
+            enabledIDs != enabledBefore || disabledIDs != disabledBefore
+        else { return }
+        hasUserChangeDuringInitialDetection = true
+        defaults.set(true, forKey: Self.initialDetectionUserChangeKey)
     }
 
     func isEnabled(_ id: String) -> Bool {

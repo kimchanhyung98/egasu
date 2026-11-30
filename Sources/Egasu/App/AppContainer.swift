@@ -711,10 +711,10 @@ final class AppContainer {
         let family = ProviderAccountID.family(of: providerID)
         if ProviderAccountID.families.contains(family) {
             for provider in providers where ProviderAccountID.family(of: provider.provider.id) == family {
-                enablement.setEnabled(enabled, for: provider.provider.id)
+                enablement.setEnabledByUser(enabled, for: provider.provider.id)
             }
         } else {
-            enablement.setEnabled(enabled, for: providerID)
+            enablement.setEnabledByUser(enabled, for: providerID)
         }
     }
 

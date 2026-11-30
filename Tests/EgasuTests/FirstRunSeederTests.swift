@@ -174,6 +174,81 @@ final class FirstRunSeederTests: XCTestCase {
         XCTAssertEqual(enablement.enabledIDs, ["claude"])
     }
 
+    func testUserToggleBackToFallbackDuringDetectionKeepsUserList() async {
+        let enablement = ProviderEnablementStore(defaults: makeDefaults("toggle-back"))
+        let providers = [
+            stub("claude", hasCredentials: true), stub("codex", hasCredentials: false),
+            stub("devin", hasCredentials: true)
+        ]
+
+        let task = FirstRunSeeder.seedIfNeeded(
+            isFreshInstall: true, providers: providers,
+            enablement: enablement
+        )
+        // 켰다가 다시 끄면 목록은 초기 조합과 같지만 사용자가 고른 목록.
+        enablement.setEnabledByUser(true, for: "devin")
+        enablement.setEnabledByUser(false, for: "devin")
+        await task?.value
+
+        XCTAssertEqual(enablement.enabledIDs, ["claude", "codex"])
+        XCTAssertFalse(enablement.isInitialDetectionPending)
+        XCTAssertFalse(enablement.hasUserChangeDuringInitialDetection)
+    }
+
+    func testUnchangedUserEnableDuringDetectionKeepsDetectedSet() async {
+        let enablement = ProviderEnablementStore(defaults: makeDefaults("unchanged-enable"))
+        let providers = [
+            stub("claude", hasCredentials: true), stub("codex", hasCredentials: false),
+            stub("devin", hasCredentials: true)
+        ]
+
+        let task = FirstRunSeeder.seedIfNeeded(
+            isFreshInstall: true, providers: providers,
+            enablement: enablement
+        )
+        // 이미 켜진 프로바이더를 다시 켜는 조작은 목록이 그대로라 사용자 변경으로 보지 않음.
+        enablement.setEnabledByUser(true, for: "claude")
+        await task?.value
+
+        XCTAssertEqual(enablement.enabledIDs, ["claude", "devin"])
+    }
+
+    func testUserToggleBackSurvivesCancelledDetectionAndRetry() async throws {
+        let defaults = makeDefaults("toggle-back-retry")
+        let enablement = ProviderEnablementStore(defaults: defaults)
+        let queue = BackgroundWorkQueue()
+        let acquired = await queue.acquire("test:block-first-detection")
+        let ticket = try XCTUnwrap(acquired)
+        let providers = [
+            stub("claude", hasCredentials: false), stub("codex", hasCredentials: false),
+            stub("cursor", hasCredentials: true)
+        ]
+        let first = try XCTUnwrap(
+            FirstRunSeeder.seedIfNeeded(
+                isFreshInstall: true, providers: providers, enablement: enablement,
+                workQueue: queue
+            ))
+        enablement.setEnabledByUser(true, for: "cursor")
+        enablement.setEnabledByUser(false, for: "cursor")
+        first.cancel()
+        await first.value
+        queue.finish(ticket)
+
+        let restarted = ProviderEnablementStore(defaults: defaults)
+        XCTAssertTrue(restarted.hasUserChangeDuringInitialDetection)
+        let retry = try XCTUnwrap(
+            FirstRunSeeder.seedIfNeeded(
+                isFreshInstall: false, providers: providers, enablement: restarted,
+                workQueue: queue
+            ))
+        await retry.value
+
+        let completed = ProviderEnablementStore(defaults: defaults)
+        XCTAssertEqual(completed.enabledIDs, ["claude", "codex"])
+        XCTAssertFalse(completed.isInitialDetectionPending)
+        XCTAssertFalse(completed.hasUserChangeDuringInitialDetection)
+    }
+
     // MARK: - Reset All reseed
 
     func testReseedOverwritesCurrentChoicesWithDetectedSet() async {
