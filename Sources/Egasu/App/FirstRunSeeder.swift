@@ -57,9 +57,11 @@ enum FirstRunSeeder {
         return Task {
             let detected = await detectLocalProviders(providers, workQueue: workQueue)
             guard !Task.isCancelled else { return }
+            // 완료 처리가 기록을 지우기 전에 확인. 켰다가 끄는 등 목록이 초기 조합으로 돌아와도 사용자 목록 유지.
+            let userChanged = enablement.hasUserChangeDuringInitialDetection
             enablement.setInitialDetectionPending(false)
             AppLog.info(.config, "\(logPrefix): detected credentials for \(detected.sorted())")
-            guard enablement.enabledIDs == fallback, !detected.isEmpty else { return }
+            guard !userChanged, enablement.enabledIDs == fallback, !detected.isEmpty else { return }
             enablement.seedEnabledProviders(detected)
         }
     }
