@@ -1,5 +1,7 @@
 import CryptoKit
+import Observation
 import XCTest
+import os
 @testable import Egasu
 
 /// 계정 전환 중 레이아웃 이전이 중단돼도 다음 실행 결과가 중단 없는 이전과 같은지 확인.
@@ -92,6 +94,7 @@ final class LayoutAccountRemapJournalTests: XCTestCase {
         XCTAssertFalse(persistence.reconcileAccountProfiles(switched, registry: .mock))
 
         XCTAssertTrue(persistence.hasUnresolvedProfileMapping)
+        XCTAssertTrue(persistence.hasUnreadableAccountRemapJournal)
         XCTAssertEqual(recording.writtenKeys, [])
         XCTAssertEqual(layoutDomain(suite), before)
 
@@ -99,6 +102,7 @@ final class LayoutAccountRemapJournalTests: XCTestCase {
         UserDefaults(suiteName: suite)?.removeObject(forKey: "layout.accountRemapJournal")
         XCTAssertTrue(persistence.reconcileAccountProfiles(switched, registry: .mock))
         XCTAssertFalse(persistence.hasUnresolvedProfileMapping)
+        XCTAssertFalse(persistence.hasUnreadableAccountRemapJournal)
         XCTAssertEqual(layoutDomain(suite), reconciledLayout(seed: seed, mappings: [switched]))
     }
 
@@ -119,9 +123,102 @@ final class LayoutAccountRemapJournalTests: XCTestCase {
             XCTAssertFalse(persistence.reconcileAccountProfiles(switched, registry: .mock), "mapping=\(index)")
 
             XCTAssertTrue(persistence.hasUnresolvedProfileMapping, "mapping=\(index)")
+            XCTAssertTrue(persistence.hasUnreadableAccountRemapJournal, "mapping=\(index)")
             XCTAssertEqual(recording.writtenKeys, [], "mapping=\(index)")
             XCTAssertEqual(layoutDomain(suite), before, "mapping=\(index)")
         }
+    }
+
+    func testLayoutStoreReportsUnreadableJournalAfterLaunchAndRelaunch() throws {
+        var seed = try initialLayout(legacy: false)
+        let invalidJournal = Data("invalid-journal".utf8)
+        seed["layout.accountRemapJournal"] = invalidJournal
+        let suite = makeSuite(seed: seed)
+
+        for _ in 0..<2 {
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            let store = LayoutStore(
+                registry: .mock, defaults: defaults, storageKey: "layout", profileIDsByCardID: switched)
+
+            XCTAssertTrue(store.hasUnreadableAccountRemapJournal)
+            XCTAssertEqual(defaults.data(forKey: "layout.accountRemapJournal"), invalidJournal)
+            XCTAssertEqual(
+                defaults.data(forKey: "layout.accountProfilesByCard"), seed["layout.accountProfilesByCard"] as? Data)
+        }
+    }
+
+    func testLayoutStoreObservesUnreadableJournalWithoutRegistryChangesAndClearsAfterRecovery() throws {
+        let seed = try initialLayout(legacy: false)
+        let suite = makeSuite(seed: seed)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let store = LayoutStore(
+            registry: .mock, defaults: defaults, storageKey: "layout", profileIDsByCardID: original)
+        XCTAssertFalse(store.hasUnreadableAccountRemapJournal)
+
+        let reported = OSAllocatedUnfairLock(initialState: false)
+        withObservationTracking {
+            _ = store.hasUnreadableAccountRemapJournal
+        } onChange: {
+            reported.withLock { $0 = true }
+        }
+        defaults.set("invalid", forKey: "layout.accountRemapJournal")
+        store.replaceRegistry(.mock, profileIDsByCardID: original)
+
+        XCTAssertTrue(store.hasUnreadableAccountRemapJournal)
+        XCTAssertTrue(reported.withLock { $0 })
+        XCTAssertEqual(defaults.string(forKey: "layout.accountRemapJournal"), "invalid")
+
+        let cleared = OSAllocatedUnfairLock(initialState: false)
+        withObservationTracking {
+            _ = store.hasUnreadableAccountRemapJournal
+        } onChange: {
+            cleared.withLock { $0 = true }
+        }
+        defaults.set(
+            [
+                "values": seed.filter { $0.key != "layout.accountProfilesByCard" },
+                "mapping": try XCTUnwrap(seed["layout.accountProfilesByCard"])
+            ],
+            forKey: "layout.accountRemapJournal")
+        store.replaceRegistry(.mock, profileIDsByCardID: original)
+
+        XCTAssertFalse(store.hasUnreadableAccountRemapJournal)
+        XCTAssertTrue(cleared.withLock { $0 })
+        XCTAssertNil(defaults.object(forKey: "layout.accountRemapJournal"))
+        XCTAssertFalse(store.isMetricEnabled("codex.weekly"))
+        XCTAssertTrue(store.isMetricPinned("codex.session"))
+    }
+
+    func testUnreadableJournalNoticeUpdatesWhileUpstreamImportIsPending() throws {
+        let journalKey = "openusage.layout.v1.accountRemapJournal"
+        let suite = makeSuite(seed: [
+            SettingsMigrator.upstreamLayoutImportPendingKey: true, journalKey: "invalid"
+        ])
+        let defaults = try XCTUnwrap(InterruptingDefaults(suiteName: suite))
+        let before = try XCTUnwrap(defaults.persistentDomain(forName: suite)) as NSDictionary
+        let store = LayoutStore(registry: .mock, defaults: defaults, profileIDsByCardID: original)
+
+        XCTAssertTrue(store.hasUnreadableAccountRemapJournal)
+        XCTAssertEqual(defaults.writtenKeys, [])
+        XCTAssertEqual(defaults.persistentDomain(forName: suite) as NSDictionary?, before)
+
+        UserDefaults(suiteName: suite)?.removeObject(forKey: journalKey)
+        store.replaceRegistry(.mock, profileIDsByCardID: original)
+
+        XCTAssertFalse(store.hasUnreadableAccountRemapJournal)
+        XCTAssertTrue(defaults.bool(forKey: SettingsMigrator.upstreamLayoutImportPendingKey))
+        XCTAssertEqual(defaults.writtenKeys, [])
+    }
+
+    func testUnreadableProfileMappingDoesNotReportAnUnreadableJournal() throws {
+        var seed = try initialLayout(legacy: false)
+        seed["layout.accountProfilesByCard"] = Data("invalid-mapping".utf8)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: makeSuite(seed: seed)))
+        let store = LayoutStore(
+            registry: .mock, defaults: defaults, storageKey: "layout", profileIDsByCardID: switched)
+
+        XCTAssertFalse(store.hasUnreadableAccountRemapJournal)
+        XCTAssertEqual(defaults.data(forKey: "layout.accountProfilesByCard"), Data("invalid-mapping".utf8))
     }
 
     // MARK: - Helpers
