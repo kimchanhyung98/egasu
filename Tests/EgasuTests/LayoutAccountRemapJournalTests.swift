@@ -102,6 +102,28 @@ final class LayoutAccountRemapJournalTests: XCTestCase {
         XCTAssertEqual(layoutDomain(suite), reconciledLayout(seed: seed, mappings: [switched]))
     }
 
+    func testUnreadableJournalMappingPreservesEveryStoredValueAndPausesAccountMoves() throws {
+        let invalidMappings: [Any?] = [
+            nil, "invalid-storage-type", Data("invalid-json".utf8), try JSONEncoder().encode(["codex": 1])
+        ]
+        for (index, mapping) in invalidMappings.enumerated() {
+            var seed = try initialLayout(legacy: false)
+            var journal: [String: Any] = ["values": ["layout.disabledMetrics": ["codex.session"]]]
+            if let mapping { journal["mapping"] = mapping }
+            seed["layout.accountRemapJournal"] = journal
+            let suite = makeSuite(seed: seed)
+            let before = layoutDomain(suite)
+            let recording = try XCTUnwrap(InterruptingDefaults(suiteName: suite))
+            let persistence = LayoutPersistence(defaults: recording, storageKey: "layout")
+
+            XCTAssertFalse(persistence.reconcileAccountProfiles(switched, registry: .mock), "mapping=\(index)")
+
+            XCTAssertTrue(persistence.hasUnresolvedProfileMapping, "mapping=\(index)")
+            XCTAssertEqual(recording.writtenKeys, [], "mapping=\(index)")
+            XCTAssertEqual(layoutDomain(suite), before, "mapping=\(index)")
+        }
+    }
+
     // MARK: - Helpers
 
     /// 두 계정의 숨김·순서·고정·별표·첫 레이아웃 기록. 구형 저장 방식은 배치와 보류 표시 선택 사용.

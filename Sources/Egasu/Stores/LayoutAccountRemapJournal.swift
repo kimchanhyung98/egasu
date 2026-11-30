@@ -29,8 +29,11 @@ struct LayoutAccountRemapJournal {
     /// 읽지 못한 기록은 원문을 보존하고 호출부가 계정별 이동을 보류.
     func restoreInterrupted() -> Restoration {
         guard defaults.object(forKey: journalKey) != nil else { return .none }
+        // 기록은 유효한 이전 매핑이 있을 때만 생성하므로 복원할 매핑도 필수.
         guard let journal = defaults.dictionary(forKey: journalKey),
-            let values = journal["values"] as? [String: Any]
+            let values = journal["values"] as? [String: Any],
+            let mapping = journal["mapping"] as? Data,
+            (try? JSONDecoder().decode([String: String].self, from: mapping)) != nil
         else {
             AppLog.error(.config, "Saved layout account switch record is invalid. Account layout changes are paused.")
             return .unreadable
@@ -38,7 +41,7 @@ struct LayoutAccountRemapJournal {
         for key in valueKeys {
             restore(values[key], forKey: key)
         }
-        restore(journal["mapping"], forKey: mappingKey)
+        restore(mapping, forKey: mappingKey)
         finish()
         AppLog.info(.config, "restored layout before an interrupted account switch")
         return .restored
