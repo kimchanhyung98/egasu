@@ -314,9 +314,11 @@ actor JSONLScanCacheWriter {
 
     /// 보존 scan window보다 오래 읽기/쓰기가 없던 identity 디렉토리 제거.
     /// 작은 lock 파일은 의도적으로 잔존 — 다른 프로세스가 inode를 쥔 lock 파일을 unlink하면 cross-process 배제가 깨짐.
+    /// `beforeLockedCheckForTesting`은 목록 조회와 잠금 사이의 다른 사용을 재현하는 테스트용 지점.
     func pruneStaleIdentities(
         persistence: JSONLScanCachePersistence,
-        before cutoff: Date
+        before cutoff: Date,
+        beforeLockedCheckForTesting: @Sendable (URL) -> Void = { _ in }
     ) {
         let prefix = "\(persistence.namespace)-"
         guard let contents = try? FileManager.default.contentsOfDirectory(
@@ -335,14 +337,19 @@ actor JSONLScanCacheWriter {
             else { continue }
 
             let lockURL = persistence.directory.appendingPathComponent(".\(directory.lastPathComponent).lock")
+            beforeLockedCheckForTesting(directory)
             do {
                 try Self.withExclusiveLock(at: lockURL, nonblocking: true) {
-                    guard let lockedValues = try? directory.resourceValues(
-                        forKeys: [.isDirectoryKey, .contentModificationDateKey]
-                    ),
-                    lockedValues.isDirectory == true,
-                    let lockedModified = lockedValues.contentModificationDate,
-                    lockedModified < cutoff
+                    // 목록 조회 때 캐시한 값이 아닌 잠금 시점의 수정 시각으로 재확인.
+                    var lockedDirectory = directory
+                    lockedDirectory.removeAllCachedResourceValues()
+                    guard
+                        let lockedValues = try? lockedDirectory.resourceValues(
+                            forKeys: [.isDirectoryKey, .contentModificationDateKey]
+                        ),
+                        lockedValues.isDirectory == true,
+                        let lockedModified = lockedValues.contentModificationDate,
+                        lockedModified < cutoff
                     else { return }
                     try FileManager.default.removeItem(at: directory)
                 }
