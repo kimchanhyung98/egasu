@@ -1,10 +1,10 @@
 import Carbon
 import Foundation
 
-/// ⌘ 단축키를 입력하는 키. 배열에 해당 문자를 입력하는 키가 없으면 U.S. 물리 위치 사용.
+/// ⌘ 단축키를 입력하는 키. nil은 다른 단축키와 충돌해 사용할 수 없는 대체 키.
 struct CommandShortcutKeys: Equatable, Sendable {
-    var undo: UInt16
-    var settings: UInt16
+    var undo: UInt16?
+    var settings: UInt16?
 
     /// U.S. 배열의 Z·쉼표 위치.
     static let physical = CommandShortcutKeys(undo: 6, settings: 43)
@@ -32,17 +32,26 @@ enum KeyboardLayoutCharacters {
         }
     }
 
-    /// 배열에서 ⌘와 함께 `z`·`,`를 입력하는 키. 해당 문자를 입력하는 키가 없는 배열은 물리 위치로 대체.
+    /// 배열에서 ⌘와 함께 `z`·`,`를 입력하는 키. 문자가 없으면 다른 단축키와 겹치지 않는 물리 위치로 대체.
     static func shortcutKeys(layoutData: Data, keyboardType: UInt32 = UInt32(LMGetKbdType())) -> CommandShortcutKeys {
-        func key(producing character: String, fallback: UInt16) -> UInt16 {
+        shortcutKeys { commandCharacter(keyCode: $0, layoutData: layoutData, keyboardType: keyboardType) }
+    }
+
+    /// 실제 문자 키를 먼저 선택하고 다른 단축키와 충돌하지 않는 물리 위치만 대체 키로 사용.
+    static func shortcutKeys(commandCharacter: (UInt16) -> String?) -> CommandShortcutKeys {
+        func key(producing character: String) -> UInt16? {
             (0..<128).lazy.map(UInt16.init).first {
-                !keypadKeyCodes.contains($0)
-                    && commandCharacter(keyCode: $0, layoutData: layoutData, keyboardType: keyboardType) == character
-            } ?? fallback
+                !keypadKeyCodes.contains($0) && commandCharacter($0) == character
+            }
         }
-        return CommandShortcutKeys(
-            undo: key(producing: "z", fallback: CommandShortcutKeys.physical.undo),
-            settings: key(producing: ",", fallback: CommandShortcutKeys.physical.settings))
+        var keys = CommandShortcutKeys(undo: key(producing: "z"), settings: key(producing: ","))
+        if keys.undo == nil, keys.settings != CommandShortcutKeys.physical.undo {
+            keys.undo = CommandShortcutKeys.physical.undo
+        }
+        if keys.settings == nil, keys.undo != CommandShortcutKeys.physical.settings {
+            keys.settings = CommandShortcutKeys.physical.settings
+        }
+        return keys
     }
 
     /// 현재 키 배열, ASCII 입력 배열 순서로 조회. 한글 입력기 등은 입력기가 쓰는 키 배열 사용.

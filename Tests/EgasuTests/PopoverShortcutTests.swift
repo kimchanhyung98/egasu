@@ -30,6 +30,37 @@ final class PopoverShortcutTests: XCTestCase {
         XCTAssertNil(shortcut(15, [.command], .physical))
     }
 
+    func testUndoFallbackDoesNotReplaceTheSettingsCharacterKey() {
+        let keys = KeyboardLayoutCharacters.shortcutKeys { $0 == 6 ? "," : nil }
+        XCTAssertEqual(keys, CommandShortcutKeys(undo: nil, settings: 6))
+        XCTAssertEqual(shortcut(6, [.command], keys), .settings)
+        XCTAssertNil(shortcut(43, [.command], keys))
+    }
+
+    func testSettingsFallbackDoesNotReplaceTheUndoCharacterKey() {
+        let keys = KeyboardLayoutCharacters.shortcutKeys { $0 == 43 ? "z" : nil }
+        XCTAssertEqual(keys, CommandShortcutKeys(undo: 43, settings: nil))
+        XCTAssertEqual(shortcut(43, [.command], keys), .undo)
+        XCTAssertNil(shortcut(6, [.command], keys))
+    }
+
+    func testDistinctCharacterKeysAndNonconflictingFallbacksRemainAvailable() {
+        let cases: [(characters: [UInt16: String], expected: CommandShortcutKeys)] = [
+            ([:], .physical),
+            ([16: "z"], CommandShortcutKeys(undo: 16, settings: 43)),
+            ([46: ","], CommandShortcutKeys(undo: 6, settings: 46)),
+            ([6: "z", 43: ","], .physical),
+            ([16: "z", 46: ","], CommandShortcutKeys(undo: 16, settings: 46)),
+            ([43: "z", 6: ","], CommandShortcutKeys(undo: 43, settings: 6))
+        ]
+        for (characters, expected) in cases {
+            let keys = KeyboardLayoutCharacters.shortcutKeys { characters[$0] }
+            XCTAssertEqual(keys, expected)
+            if let undo = expected.undo { XCTAssertEqual(shortcut(undo, [.command], keys), .undo) }
+            if let settings = expected.settings { XCTAssertEqual(shortcut(settings, [.command], keys), .settings) }
+        }
+    }
+
     func testSystemLayoutsResolveOneKeyForEachShortcut() throws {
         let cases: [(layout: String, undo: UInt16, settings: UInt16)] = [
             ("US", 6, 43),
