@@ -78,6 +78,7 @@
 
 "Moved metric %@ to position %lld of %lld." = "Moved metric %@ to position %lld of %lld.";
 "Claude login migration paused. %@" = "Claude login migration paused. %@";
+"Moving layout settings between accounts is paused because the saved recovery record could not be read. The original data is preserved. For help, choose Report an Issue… in Options." = "Moving layout settings between accounts is paused because the saved recovery record could not be read. The original data is preserved. For help, choose Report an Issue… in Options.";
 "To sign in to the default terminal account, run `codex login`." = "To sign in to the default terminal account, run `codex login`.";
 "Signed In" = "Signed In";
 "Check this account's sign-in status in Accounts." = "Check this account's sign-in status in Accounts.";

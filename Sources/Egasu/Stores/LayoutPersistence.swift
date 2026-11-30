@@ -20,6 +20,7 @@ final class LayoutPersistence {
     private var unresolvedProfileCards: Set<String> = []
     private var pendingProfileIDsByCard: [String: String]?
     private(set) var hasUnresolvedProfileMapping = false
+    private(set) var hasUnreadableAccountRemapJournal = false
 
     init(defaults: UserDefaults, storageKey: String) {
         self.defaults = defaults
@@ -223,13 +224,17 @@ final class LayoutPersistence {
     /// 공통 설정은 기본 프로바이더 ID에 유지하고, 부재 중 프로필은 스냅샷 카드 ID로 보관.
     @discardableResult
     func reconcileAccountProfiles(_ profileIDsByCard: [String: String], registry: WidgetRegistry) -> Bool {
+        // 이전 실행에서 중단된 계정 전환은 옮기기 전 상태로 되돌린 뒤 이번 매핑으로 다시 적용.
+        let restoration = accountRemapJournal.restoreInterrupted()
+        hasUnreadableAccountRemapJournal = restoration == .unreadable
         if isUpstreamImportPending {
             let changed = pendingProfileIDsByCard != profileIDsByCard
             pendingProfileIDsByCard = profileIDsByCard
             return changed
         }
         let previous = decode([String: String].self, forKey: keys.accountProfilesByCard)
-        if previous == nil, defaults.object(forKey: keys.accountProfilesByCard) != nil {
+        // 읽지 못한 매핑·전환 기록은 원문을 보존하고 복구 전까지 개인 설정 이동 보류.
+        if restoration == .unreadable || previous == nil && defaults.object(forKey: keys.accountProfilesByCard) != nil {
             hasUnresolvedProfileMapping = true
             unresolvedProfileCards = Set(profileIDsByCard.keys)
             return false
@@ -240,7 +245,12 @@ final class LayoutPersistence {
         let knownCards = Set(profileIDsByCard.keys).union(previous?.keys.map { $0 } ?? []).union(loadSeededCards() ?? [])
         let sharedMetricsChanged = removeSharedMetricAliases(knownCards: knownCards)
         guard previous != profileIDsByCard else { return sharedMetricsChanged || resolvedMapping }
-        defer { encode(profileIDsByCard, forKey: keys.accountProfilesByCard) }
+        var journaled = false
+        defer {
+            encode(profileIDsByCard, forKey: keys.accountProfilesByCard)
+            // 매핑까지 저장한 뒤에만 원본 기록 삭제.
+            if journaled { accountRemapJournal.finish() }
+        }
         guard let previous else { return sharedMetricsChanged }
 
         func cardsByProfile(_ mapping: [String: String]) -> [String: String] {
@@ -262,6 +272,8 @@ final class LayoutPersistence {
             if source != target { moves[source] = target }
         }
         guard !moves.isEmpty else { return true }
+        accountRemapJournal.begin()
+        journaled = true
         let replacedCards = Set(moves.values).subtracting(moves.keys)
         func metricID(_ id: String) -> String? {
             if ProviderAccountID.isSharedMetric(id) { return id }
@@ -324,6 +336,20 @@ final class LayoutPersistence {
             }))
         }
         return true
+    }
+
+    /// 계정 전환 이전이 바꿀 수 있는 저장 키. 매핑은 원본 기록이 따로 보관.
+    var accountRemapKeys: [String] {
+        [
+            keys.disabledMetrics, keys.deferredVisibility, keys.placed, keys.metricOrder, keys.migrationOrderWrites,
+            keys.priorityPins, keys.declinedMenuBarStars, keys.seededCards
+        ]
+    }
+
+    private var accountRemapJournal: LayoutAccountRemapJournal {
+        LayoutAccountRemapJournal(
+            defaults: defaults, journalKey: keys.accountRemapJournal, mappingKey: keys.accountProfilesByCard,
+            valueKeys: accountRemapKeys)
     }
 
     /// 추가 계정의 공통 저장값 제거 — 기본 카드의 꺼짐·고정 해제를 다른 계정 값으로 덮어쓰지 않음.
@@ -441,6 +467,7 @@ final class LayoutPersistence {
         let seededDefaults: String
         let seededCards: String
         let accountProfilesByCard: String
+        let accountRemapJournal: String
         let pins: String
         let priorityPins: String
         let deferredMenuBarStars: String
@@ -459,6 +486,7 @@ final class LayoutPersistence {
             seededDefaults = "\(storageKey).seededDefaults"
             seededCards = "\(storageKey).seededCards"
             accountProfilesByCard = "\(storageKey).accountProfilesByCard"
+            accountRemapJournal = "\(storageKey).accountRemapJournal"
             pins = "\(storageKey).menuBarPins"
             priorityPins = "\(storageKey).priorityPins"
             deferredMenuBarStars = "\(storageKey).deferredMenuBarStars"
