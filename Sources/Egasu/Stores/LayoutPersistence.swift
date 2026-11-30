@@ -20,6 +20,7 @@ final class LayoutPersistence {
     private var unresolvedProfileCards: Set<String> = []
     private var pendingProfileIDsByCard: [String: String]?
     private(set) var hasUnresolvedProfileMapping = false
+    private(set) var hasUnreadableAccountRemapJournal = false
 
     init(defaults: UserDefaults, storageKey: String) {
         self.defaults = defaults
@@ -225,6 +226,7 @@ final class LayoutPersistence {
     func reconcileAccountProfiles(_ profileIDsByCard: [String: String], registry: WidgetRegistry) -> Bool {
         // 이전 실행에서 중단된 계정 전환은 옮기기 전 상태로 되돌린 뒤 이번 매핑으로 다시 적용.
         let restoration = accountRemapJournal.restoreInterrupted()
+        hasUnreadableAccountRemapJournal = restoration == .unreadable
         if isUpstreamImportPending {
             let changed = pendingProfileIDsByCard != profileIDsByCard
             pendingProfileIDsByCard = profileIDsByCard

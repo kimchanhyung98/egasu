@@ -16,6 +16,7 @@ final class LayoutStore {
 
     /// Priority 고정 — 개인 지표는 계정 카드, 공통 지표는 프로바이더 기준으로 저장.
     private(set) var priorityPinIDs: Set<String>
+    private(set) var hasUnreadableAccountRemapJournal: Bool
 
     /// 레이아웃 customization용 bounded 앱 전역 undo stack — 비persist(세션 내 affordance),
     /// entry는 변경 전 `LayoutSnapshot`, `undo()`가 pop·복원.
@@ -53,6 +54,7 @@ final class LayoutStore {
         self.defaultPinnedMetricIDs = defaultPinnedMetricIDs
         self.isProviderEnabled = isProviderEnabled
         persistence.reconcileAccountProfiles(profileIDsByCardID, registry: registry)
+        hasUnreadableAccountRemapJournal = persistence.hasUnreadableAccountRemapJournal
 
         let initial = LayoutBootstrap.load(
             registry: registry,
@@ -77,6 +79,7 @@ final class LayoutStore {
     /// 개인 한도와 공통 이력을 구분하고, 프로필 변경 시 undo 이력 초기화.
     func replaceRegistry(_ registry: WidgetRegistry, profileIDsByCardID: [String: String]? = nil) {
         let profilesChanged = profileIDsByCardID.map { persistence.reconcileAccountProfiles($0, registry: registry) } ?? false
+        hasUnreadableAccountRemapJournal = persistence.hasUnreadableAccountRemapJournal
         guard profilesChanged || registry.providers != self.registry.providers || registry.descriptors != self.registry.descriptors else {
             return
         }
