@@ -40,16 +40,34 @@ struct PopoverKeyReader: NSViewRepresentable {
         eventWindowID == popoverWindowID
     }
 
+    enum Shortcut: Equatable {
+        case escape, returnKey, settings, undo
+    }
+
+    nonisolated static let escapeKeyCode: UInt16 = 53
+    nonisolated static let returnKeyCode: UInt16 = 36
+
+    /// 팝오버가 처리할 키 판별. ⌘ 단축키는 현재 키 배열에서 Z·쉼표를 입력하는 키(`commandKeys`)로 비교.
+    nonisolated static func shortcut(
+        keyCode: UInt16, modifiers: NSEvent.ModifierFlags, commandKeys: CommandShortcutKeys
+    ) -> Shortcut? {
+        let modifiers = modifiers.intersection([.command, .option, .control, .shift])
+        if keyCode == escapeKeyCode { return .escape }
+        // 무수식 Return만 navigation; ⌘⏎, ⌥⏎ 등은 다른 컨트롤 소유.
+        if keyCode == returnKeyCode { return modifiers.isEmpty ? .returnKey : nil }
+        // 순수 ⌘,·⌘Z만 처리; 타이핑, ⌥⌘,, ⇧⌘Z(redo) 등은 다른 곳 소유.
+        guard modifiers == [.command] else { return nil }
+        if keyCode == commandKeys.undo { return .undo }
+        if keyCode == commandKeys.settings { return .settings }
+        return nil
+    }
+
     final class MonitorView: NSView {
         var onEscape: (@MainActor () -> Bool)?
         var onReturn: (@MainActor () -> Bool)?
         var onSettings: (@MainActor () -> Bool)?
         var onUndo: (@MainActor () -> Bool)?
         private var monitor: Any?
-        private static let escapeKeyCode: UInt16 = 53
-        private static let returnKeyCode: UInt16 = 36
-        private static let commaKeyCode: UInt16 = 43
-        private static let zKeyCode: UInt16 = 6
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
@@ -60,28 +78,13 @@ struct PopoverKeyReader: NSViewRepresentable {
             guard window != nil else { return }
             monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 let keyCode = event.keyCode
-                guard keyCode == MonitorView.escapeKeyCode
-                    || keyCode == MonitorView.returnKeyCode
-                    || keyCode == MonitorView.commaKeyCode
-                    || keyCode == MonitorView.zKeyCode else {
-                    return event
-                }
-                let isReturn = keyCode == MonitorView.returnKeyCode
-                let isComma = keyCode == MonitorView.commaKeyCode
-                let isUndo = keyCode == MonitorView.zKeyCode
-                // 무수식 Return만 navigation; ⌘⏎, ⌥⏎ 등은 다른 컨트롤 소유.
-                if isReturn,
-                   !event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty {
-                    return event
-                }
-                // 순수 ⌘,만 navigation; bare comma(타이핑)나 ⌥⌘, 등은 다른 곳 소유.
-                if isComma,
-                   event.modifierFlags.intersection([.command, .option, .control, .shift]) != [.command] {
-                    return event
-                }
-                // 순수 ⌘Z만 undo; bare z(타이핑)나 ⇧⌘Z(redo)는 다른 곳 소유.
-                if isUndo,
-                   event.modifierFlags.intersection([.command, .option, .control, .shift]) != [.command] {
+                let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+                // Esc·Return 외에는 순수 ⌘ 입력만 확인 — 일반 타이핑마다 키 배열 조회 방지.
+                guard
+                    keyCode == PopoverKeyReader.escapeKeyCode
+                        || keyCode == PopoverKeyReader.returnKeyCode
+                        || modifiers == [.command]
+                else {
                     return event
                 }
                 let eventWindowID = event.window.map(ObjectIdentifier.init)
@@ -97,20 +100,27 @@ struct PopoverKeyReader: NSViewRepresentable {
                     if window.firstResponder is NSText {
                         return false
                     }
-                    if isComma {
+                    let commandKeys =
+                        modifiers == [.command] ? KeyboardLayoutCharacters.currentShortcutKeys() : .physical
+                    guard
+                        let shortcut = PopoverKeyReader.shortcut(
+                            keyCode: keyCode, modifiers: modifiers, commandKeys: commandKeys
+                        )
+                    else { return false }
+                    switch shortcut {
+                    case .settings:
                         return self.onSettings?() ?? false
-                    }
-                    if isUndo {
+                    case .undo:
                         return self.onUndo?() ?? false
-                    }
-                    if isReturn {
+                    case .returnKey:
                         return self.onReturn?() ?? false
-                    }
-                    if self.onEscape?() == true {
+                    case .escape:
+                        if self.onEscape?() == true {
+                            return true
+                        }
+                        MenuBarPopover.dismiss(fallback: window)
                         return true
                     }
-                    MenuBarPopover.dismiss(fallback: window)
-                    return true
                 }
                 return consumed ? nil : event
             }
