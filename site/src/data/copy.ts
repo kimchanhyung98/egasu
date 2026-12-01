@@ -6,7 +6,6 @@ const brand = site.brand;
 
 export const copy = {
   'nav-github': 'GitHub',
-  'nav-cta': 'Download',
 
   'hero-title': 'AI 사용량을 한눈에 확인하세요.',
   'hero-eyebrow': 'Mac 메뉴 막대 속 AI 사용량',
@@ -22,6 +21,13 @@ export const copy = {
   's03-label': '다운로드',
   's03-req': 'macOS 15 이상 · Apple Silicon 및 Intel',
   's03-cta': 'Download',
+
+  'join-description': 'AI에 붙여넣으면 기능 추가부터 버그 수정, PR 생성까지 진행합니다.',
+  'join-copy': 'Contribute with ai: copy prompt',
+  'join-copy-short': 'Contribute: prompt',
+  'join-copy-hint': '클릭하여 프롬프트 복사',
+  'join-copied': '복사했습니다',
+  'join-copy-failed': '복사하지 못했습니다. 아래 문장을 직접 복사해 주세요.',
 
   'footer-copyright': '© 2026 kimchanhyung98',
   // 푸터 포크 고지는 문장 안에 링크가 들어가 문자열 하나로 담기지 않으므로 Footer.astro가 직접 씀.
