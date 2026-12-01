@@ -223,7 +223,7 @@ enum KimiUsageMapper {
         default: return nil
         }
         let milliseconds = duration * multiplier
-        guard milliseconds <= Double(Int.max) else { throw KimiUsageError.invalidResponse }
+        guard milliseconds < Double(Int.max) else { throw KimiUsageError.invalidResponse }
         return Int(milliseconds)
     }
 
