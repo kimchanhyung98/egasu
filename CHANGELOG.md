@@ -2,6 +2,57 @@
 
 This changelog starts with v0.8.0, the first release of this fork.
 
+## v1.0.0-beta.7
+
+### New Features
+
+- DeepSeek의 통화별 계정 잔액 조회 추가. 총액·지급액·충전액 구분. [#274](https://github.com/kimchanhyung98/egasu/pull/274) by @kimchanhyung98
+- OpenAI API의 조직·프로젝트별 비용 조회 추가. 조회 기간과 응답 통화에 맞춰 합산. [#276](https://github.com/kimchanhyung98/egasu/pull/276) by @kimchanhyung98
+- QwenCloud 개인 Token Plan의 기본·추가 크레딧 사용률 조회 추가. [#277](https://github.com/kimchanhyung98/egasu/pull/277) by @kimchanhyung98
+- 메뉴 막대의 지표명·계정명 표시와 한도 초기화 카운트다운 설정 추가. [#272](https://github.com/kimchanhyung98/egasu/pull/272) · [#273](https://github.com/kimchanhyung98/egasu/pull/273) by @kimchanhyung98
+- Codex 초기화권 만료 알림과 Claude·Codex·Cursor의 주간·월간 한도 초기화 알림 추가. [#278](https://github.com/kimchanhyung98/egasu/pull/278) · [#279](https://github.com/kimchanhyung98/egasu/pull/279) by @kimchanhyung98
+
+### Bug Fixes
+
+- All Usage 데스크톱 위젯의 설정 크래시 수정. 현재 로그인 계정의 지표 이름 표시 개선. [#305](https://github.com/kimchanhyung98/egasu/pull/305) · [#306](https://github.com/kimchanhyung98/egasu/pull/306) by @kimchanhyung98
+- Codex 토큰 갱신·저장이 끝날 때까지 정상 종료 대기. 선제 갱신·조회 재시도·응답 처리에서 현재 사용자와 워크스페이스 재확인. [#265](https://github.com/kimchanhyung98/egasu/pull/265) · [#285](https://github.com/kimchanhyung98/egasu/pull/285) · [#291](https://github.com/kimchanhyung98/egasu/pull/291) · [#293](https://github.com/kimchanhyung98/egasu/pull/293) by @kimchanhyung98
+- Claude의 사용자 지정 OAuth와 Desktop 인증 분리. 조회 전용 계정에서 구독 타이머의 메시지 전송 생략. [#302](https://github.com/kimchanhyung98/egasu/pull/302) · [#268](https://github.com/kimchanhyung98/egasu/pull/268) by @kimchanhyung98
+- Grok의 토큰 회전 결과를 저장한 뒤 종료하고, QwenCloud 조회 중 로그인·저장 모드 변경 확인. [#295](https://github.com/kimchanhyung98/egasu/pull/295) · [#287](https://github.com/kimchanhyung98/egasu/pull/287) by @kimchanhyung98
+- 계정 추가·재로그인·조회 자식 프로세스 정리 후 앱 종료. 이미 끝난 프로세스와 실제 신호 전달 실패 구분. [#299](https://github.com/kimchanhyung98/egasu/pull/299) · [#300](https://github.com/kimchanhyung98/egasu/pull/300) · [#303](https://github.com/kimchanhyung98/egasu/pull/303) by @kimchanhyung98
+- 취소되거나 무효화된 구독 타이머 예약의 새 CLI 실행 차단. [#294](https://github.com/kimchanhyung98/egasu/pull/294) by @kimchanhyung98
+- 인증 변경과 초기화권 소비·재지급에 맞춰 Codex 알림 예약 갱신. 이전 계정의 알림을 취소하고 새 초기화권의 만료 알림 보존. [#284](https://github.com/kimchanhyung98/egasu/pull/284) · [#286](https://github.com/kimchanhyung98/egasu/pull/286) · [#292](https://github.com/kimchanhyung98/egasu/pull/292) by @kimchanhyung98
+- 구형 레이아웃 이전에서 새 지표 표시를 보존하고, 계정 전환 중 비정상 종료된 레이아웃 이동 복구. [#289](https://github.com/kimchanhyung98/egasu/pull/289) · [#313](https://github.com/kimchanhyung98/egasu/pull/313) by @kimchanhyung98
+- 첫 실행·새 프로바이더 자동 감지 중 사용자가 바꾼 켜기·끄기 선택 보존. 사용 중인 계정의 캐시가 삭제되지 않도록 정리 직전 활동 재확인. [#288](https://github.com/kimchanhyung98/egasu/pull/288) · [#314](https://github.com/kimchanhyung98/egasu/pull/314) · [#315](https://github.com/kimchanhyung98/egasu/pull/315) by @kimchanhyung98
+- iCloud에서 같은 기기의 이력 사본을 함께 삭제하고 기기 식별·중복 제거·합계 처리 통일. 손상되거나 기기를 확인할 수 없는 파일 보존. [#297](https://github.com/kimchanhyung98/egasu/pull/297) · [#311](https://github.com/kimchanhyung98/egasu/pull/311) by @kimchanhyung98
+- 서비스 장애 아이콘의 설명·상태 링크, 소프트 한도선, 긴 지표명과 조회 기간의 화면 배치 개선. [#269](https://github.com/kimchanhyung98/egasu/pull/269) · [#270](https://github.com/kimchanhyung98/egasu/pull/270) · [#271](https://github.com/kimchanhyung98/egasu/pull/271) · [#296](https://github.com/kimchanhyung98/egasu/pull/296) by @kimchanhyung98
+- 현재 키보드 배열에 맞춰 실행 취소·다시 실행·설정 단축키 처리. General 탭의 자동 실행 상태 중복 조회 제거. [#312](https://github.com/kimchanhyung98/egasu/pull/312) · [#267](https://github.com/kimchanhyung98/egasu/pull/267) by @kimchanhyung98
+- Keychain 읽기 실패 로그에서 서비스명 제외. [#266](https://github.com/kimchanhyung98/egasu/pull/266) by @kimchanhyung98
+- 프로바이더 공식 요율과 모델 별칭 갱신. Gemini Neon과 Codex 전문 모델의 요청별 Fast·장문·캐시 비용 추정 보정. [#280](https://github.com/kimchanhyung98/egasu/pull/280) · [#304](https://github.com/kimchanhyung98/egasu/pull/304) · [#310](https://github.com/kimchanhyung98/egasu/pull/310) by @kimchanhyung98
+- 사이트 미리보기의 지표 단위·계정명과 실제 앱 표시 정합성 수정. [#283](https://github.com/kimchanhyung98/egasu/pull/283) by @kimchanhyung98
+
+### Chores
+
+- zstd를 1.6.0으로 갱신해 손상된 스트리밍 압축 데이터 처리의 보안 수정 반영. [#309](https://github.com/kimchanhyung98/egasu/pull/309) by @dependabot
+- 첫 실행·오프라인 비용 추정에 사용하는 번들 가격표 갱신. LiteLLM 1개 추가, models.dev 49개 추가·39개 변경, 과거 모델 항목 보존. [#316](https://github.com/kimchanhyung98/egasu/pull/316) by @kimchanhyung98
+- PostHog SDK를 3.98.2, Astro를 7.4.13, Playwright를 1.65.1로 갱신. [#238](https://github.com/kimchanhyung98/egasu/pull/238) · [#237](https://github.com/kimchanhyung98/egasu/pull/237) · [#236](https://github.com/kimchanhyung98/egasu/pull/236) by @dependabot
+- 현재 동작에 맞춰 사용 안내·대표 화면과 통화·인증·동기화 설명 정리. Claude 초기화권의 공식 확인 위치와 앱 표시 범위 안내. [#281](https://github.com/kimchanhyung98/egasu/pull/281) · [#282](https://github.com/kimchanhyung98/egasu/pull/282) · [#290](https://github.com/kimchanhyung98/egasu/pull/290) · [#298](https://github.com/kimchanhyung98/egasu/pull/298) by @kimchanhyung98
+- 문서 이미지 용량 최적화. [#246](https://github.com/kimchanhyung98/egasu/pull/246) by @imgbot
+- 대시보드 헤더 드래그 회귀 테스트 안정화. [#275](https://github.com/kimchanhyung98/egasu/pull/275) by @kimchanhyung98
+- 개발 도구의 프로젝트 스킬 공유와 기본 설정·작성 지침 정리. [b732d87](https://github.com/kimchanhyung98/egasu/commit/b732d877396bcdff67427cd6f6062c6e159596be) · [dccc440](https://github.com/kimchanhyung98/egasu/commit/dccc440824a20b07cc77e42cbbe687692fced775) · [52f12de](https://github.com/kimchanhyung98/egasu/commit/52f12def1bb5ba11b447b29094a5fb306aae1bde) by @kimchanhyung98
+
+### Heads-up
+
+- Early Access 베타 릴리스. Beta Updates를 켠 설치에 제공.
+- iCloud 사용 이력을 계속 동기화하려면 참여하는 모든 Mac을 새 버전으로 업데이트. 구버전은 새 저장 경로의 이력을 읽지 못함.
+- 이전에 받은 가격 캐시가 있으면 네트워크 갱신이 성공할 때까지 해당 캐시의 단가를 사용할 수 있음.
+- 새 서명본의 기존 설치 업데이트, macOS 15 실기기, 위젯 갤러리, 두 Mac iCloud와 알림 실제 전달은 별도 검증 대상.
+
+---
+
+### Changelog
+
+**Full Changelog**: [v1.0.0-beta.6...v1.0.0-beta.7](https://github.com/kimchanhyung98/egasu/compare/d97e0c70b014452a84092de51e24fc795a528d1e...e0fbfa8b08c813d0d8a7cc0b2dc792f6cf5a7018)
+
 ## v1.0.0-beta.6
 
 ### New Features
