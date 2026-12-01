@@ -1,33 +1,30 @@
-<!-- egasu has a strict, issue-first PR policy. External pull requests are closed
-automatically unless they link an issue a maintainer has approved with the `approved`
-label, stay under 1,000 changed lines, and include screenshots for visual changes.
-See CONTRIBUTING.md. Maintainers and collaborators may open PRs directly. -->
+<!-- 이슈·사전 승인 없이 직접 PR 제출 가능. AI 사용 허용.
+한 PR에 한 관심사, 변경 크기·검증·UI 스크린샷 기준은 CONTRIBUTING.md 참조. -->
 
-## Approved issue
+## Related Issue
 
-<!-- External PRs require an open issue approved with the `approved` label. -->
-Fixes #
+<!-- 관련 이슈가 있으면 연결. 없으면 이 항목 삭제. -->
 
 ## TL;DR
 
-<!-- One or two plain-English sentences: what does this PR do? -->
+<!-- 해결한 문제와 변경 후 동작을 한두 문장으로 설명. -->
 
-## What was happening
+## What Was Happening
 
-<!-- The prior behavior, bug, or gap that motivated this change. -->
+<!-- 변경이 필요한 기존 동작·문제. -->
 
-## What this changes
+## What This Changes
 
-<!-- What this PR actually changes. -->
+<!-- 실제 구현 범위. -->
 
 ## Heads-up
 
-<!-- Optional: risks, follow-ups, or trade-offs a reviewer should know. Delete if none. -->
+<!-- 검토에 필요한 주의 사항. 없으면 삭제. -->
 
 ## Tests
 
-<!-- Optional: how you verified the change. Delete if none. -->
+<!-- 실행한 검사와 결과, 미검증 범위·환경 제약·skip 기록. 검증이 부족하면 draft PR로 제출. -->
 
 ## Screenshots
 
-<!-- Required for any visual change: include before/after images. Write "Not applicable" if this isn't a visual change. -->
+<!-- UI 변경은 전후 스크린샷 필수. 그 외에는 해당 없음으로 표시. -->

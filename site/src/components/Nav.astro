@@ -1,6 +1,7 @@
 ---
 import { site } from '../data/site';
 import { copy } from '../data/copy';
+import Contribute from './Contribute.astro';
 ---
 
 <div data-nav-sentinel aria-hidden="true"></div>
@@ -13,8 +14,8 @@ import { copy } from '../data/copy';
       </span>
     </a>
     <nav class="actions" aria-label="사이트">
+      <Contribute />
       <a class="btn btn-outline" href={site.repo}>{copy['nav-github']}</a>
-      <a class="btn btn-outline" href={site.releasesLatest} data-download data-preview-label>{copy['nav-cta']}</a>
     </nav>
   </div>
 </header>
@@ -91,7 +92,6 @@ import { copy } from '../data/copy';
       transition-delay: 0.3s;
     }
   }
-  /* GitHub·다운로드를 오른쪽에 한 쌍으로. 테두리 유무로만 위계를 둠. */
   .actions {
     margin-left: auto;
     display: flex;
@@ -108,7 +108,19 @@ import { copy } from '../data/copy';
       transition: none;
     }
   }
-  @media (max-width: 419px) {
+  @media (max-width: 767px) {
+    .inner {
+      gap: 16px;
+    }
+    .actions {
+      gap: 8px;
+    }
+    .actions .btn {
+      min-width: 0;
+      padding-inline: 10px;
+    }
+  }
+  @media (max-width: 359px) {
     .inner {
       gap: 12px;
     }
@@ -116,13 +128,7 @@ import { copy } from '../data/copy';
       gap: 4px;
     }
     .actions .btn {
-      min-width: 0;
-      padding: 0 10px;
-    }
-  }
-  @media (max-width: 359px) {
-    .actions .btn {
-      padding-inline: 6px;
+      padding-inline: 8px;
     }
   }
 </style>

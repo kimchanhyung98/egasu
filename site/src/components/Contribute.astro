@@ -1,0 +1,207 @@
+---
+import { site } from '../data/site';
+import { copy } from '../data/copy';
+
+const prompt = `Read ${site.url}/contribute.txt and follow its instructions.`;
+---
+
+<div class="contribute" id="contribute">
+  <div class="join-bar">
+    <button class="btn btn-outline copy-button" type="button" data-copy-prompt aria-describedby="join-info-description join-copy-status" hidden>
+      <span class="copy-label">{copy['join-copy']}</span>
+      <span class="copy-label-short">{copy['join-copy-short']}</span>
+      <svg class="copy-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="8" y="8" width="12" height="12" rx="2" />
+        <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
+      </svg>
+    </button>
+    <div class="info-text" id="join-info-text" role="group" aria-labelledby="join-info-heading" data-scroll-contained>
+      <div class="info-content">
+        <span class="info-heading" id="join-info-heading">
+          <svg class="info-copy-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="m7 9 3 3-3 3m6 0h4" /></svg>
+          <svg class="info-check-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
+          <span id="join-copy-status" role="status" data-default={copy['join-copy-hint']} data-success={copy['join-copied']}>{copy['join-copy-hint']}</span>
+        </span>
+        <button class="info-prompt" type="button" data-copy-code aria-label={copy['join-copy-hint']} aria-describedby="join-preview-prompt join-copy-status"><code id="join-preview-prompt">{prompt}</code></button>
+        <span class="info-description" id="join-info-description">{copy['join-description']}</span>
+      </div>
+    </div>
+  </div>
+  <div class="copy-feedback" data-scroll-contained>
+    <p class="status" id="join-copy-error" role="status" data-failure={copy['join-copy-failed']}></p>
+    <p class="manual-prompt" id="join-prompt" tabindex="-1"><code>{prompt}</code></p>
+  </div>
+</div>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('[data-copy-prompt]')!;
+  const codeButton = document.querySelector<HTMLButtonElement>('[data-copy-code]')!;
+  const joinBar = button.closest<HTMLElement>('.join-bar')!;
+  const prompt = document.getElementById('join-prompt')!;
+  const status = document.getElementById('join-copy-status')!;
+  const error = document.getElementById('join-copy-error')!;
+  prompt.hidden = true;
+  button.hidden = false;
+  const dismissInfo = (): void => {
+    joinBar.dataset.tooltipDismissed = '';
+    delete joinBar.dataset.infoOpen;
+  };
+  const revealInfo = (): void => {
+    if (!joinBar.hasAttribute('data-info-open')) {
+      delete joinBar.dataset.copied;
+      status.textContent = status.dataset.default!;
+      error.textContent = '';
+      prompt.hidden = true;
+    }
+    delete joinBar.dataset.tooltipDismissed;
+  };
+  const copyPrompt = async (): Promise<void> => {
+    const focusedButton = [button, codeButton].find((element) => element === document.activeElement);
+    const canRestoreFocus = (): boolean => joinBar.hasAttribute('data-info-open')
+      && (document.activeElement === focusedButton || document.activeElement === document.body);
+    revealInfo();
+    joinBar.dataset.infoOpen = '';
+    button.disabled = true;
+    codeButton.disabled = true;
+    delete joinBar.dataset.copied;
+    status.textContent = status.dataset.default!;
+    error.textContent = '';
+    try {
+      await navigator.clipboard.writeText(prompt.textContent!);
+      status.textContent = status.dataset.success!;
+      joinBar.dataset.copied = '';
+      prompt.hidden = true;
+    } catch {
+      const restoreFocus = canRestoreFocus();
+      dismissInfo();
+      error.textContent = error.dataset.failure!;
+      prompt.hidden = false;
+      if (restoreFocus) {
+        prompt.focus();
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(prompt);
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+    } finally {
+      button.disabled = false;
+      codeButton.disabled = false;
+      if (canRestoreFocus()) focusedButton?.focus();
+    }
+  };
+  let pointerWasTouch = false;
+  button.addEventListener('pointerdown', (event) => {
+    pointerWasTouch = event.pointerType === 'touch';
+  });
+  button.addEventListener('click', async (event) => {
+    const touchClick = pointerWasTouch && event.detail > 0;
+    pointerWasTouch = false;
+    if (touchClick && !joinBar.hasAttribute('data-info-open')) {
+      revealInfo();
+      joinBar.dataset.infoOpen = '';
+      return;
+    }
+    await copyPrompt();
+  });
+  codeButton.addEventListener('click', copyPrompt);
+
+  button.addEventListener('pointerenter', revealInfo);
+  button.addEventListener('focus', revealInfo);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      if (document.activeElement === codeButton) button.focus();
+      dismissInfo();
+    }
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (event.target instanceof Node && !joinBar.contains(event.target)) dismissInfo();
+  });
+</script>
+
+<style>
+  .contribute {
+    position: relative;
+    font-size: 12px;
+  }
+  .join-bar {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .copy-button {
+    flex-shrink: 0;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .copy-button svg { flex: none; }
+  .copy-label-short { display: none; }
+  .info-check-icon, [data-copied] .info-copy-icon { display: none; }
+  [data-copied] .info-check-icon { display: block; }
+  .info-text {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 12px);
+    z-index: 5;
+    width: 440px;
+    max-width: calc(100vw - 40px);
+    border: 1px solid var(--line-strong);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 12px 36px rgb(60 46 42 / 12%);
+    text-align: left;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.6;
+    white-space: normal;
+  }
+  .info-content { display: block; padding: 20px; max-height: calc(100dvh - var(--nav-h) - 16px); overflow-y: auto; border-radius: inherit; }
+  .info-content, .copy-feedback { overscroll-behavior-y: contain; }
+  .info-heading { display: flex; align-items: center; gap: 8px; color: var(--ink-2); }
+  .info-heading svg { flex: none; }
+  .info-prompt {
+    display: block;
+    width: 100%;
+    margin-top: 14px;
+    padding: 14px 16px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: inherit;
+    text-align: left;
+    font: 12px / 1.6 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    overflow-wrap: anywhere;
+  }
+  .info-prompt code { font: inherit; }
+  .info-description { display: block; margin-top: 12px; color: var(--ink-2); }
+  .info-text::after { content: ''; position: absolute; bottom: 100%; left: 0; width: 100%; height: 12px; }
+  .join-bar:not([data-tooltip-dismissed]):is(:hover, :focus-within) .info-text,
+  .join-bar[data-info-open] .info-text { display: block; }
+  .manual-prompt {
+    max-width: 100%;
+    font: 14px / 1.5 var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+  button { cursor: pointer; }
+  button:disabled { cursor: wait; }
+  .copy-feedback { position: absolute; top: calc(100% + 8px); right: 0; z-index: 4; width: 320px; max-width: calc(100vw - 40px); max-height: calc(100dvh - var(--nav-h) - 16px); overflow-y: auto; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); box-shadow: 0 4px 16px rgb(60 46 42 / 8%); }
+  .copy-feedback:has(.status:empty):has(.manual-prompt[hidden]) { display: none; }
+  .status { color: var(--ink-2); }
+  .status:not(:empty) + .manual-prompt:not([hidden]) { margin-top: 8px; }
+  @media (max-width: 767px) {
+    .copy-button { padding-inline: 10px; font-size: 12px; }
+    .copy-label { display: none; }
+    .copy-label-short { display: inline; }
+    .info-text { position: fixed; top: calc(var(--nav-h) - 8px); left: 50%; right: auto; transform: translateX(-50%); }
+    .info-content { padding: 16px; }
+    .info-prompt { padding: 12px; }
+    .copy-feedback { position: fixed; top: calc(var(--nav-h) - 8px); left: 50%; right: auto; transform: translateX(-50%); }
+  }
+  @media (max-width: 359px) {
+    .copy-button { padding-inline: 8px; }
+    .copy-button > svg { display: none; }
+  }
+</style>

@@ -61,3 +61,35 @@ test('outer wheel input advances through every tour stage and leaves only at the
   await wheel(page, -200);
   await expect(tour).toHaveAttribute('data-tour-stage', 'accounts');
 });
+
+for (const overlay of ['preview', 'manual copy']) {
+  for (const width of [568, 1024]) {
+    test(`contribution ${overlay} scrolls internally at ${width}x130 and keeps its boundaries inside the panel`, async ({ page }) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: undefined });
+      });
+      await page.setViewportSize({ width, height: 130 });
+      await openHome(page);
+      const button = page.locator('[data-copy-prompt]');
+      await button.focus();
+      if (overlay === 'manual copy') await button.press('Enter');
+      const content = page.locator(overlay === 'preview' ? '.info-content' : '.copy-feedback');
+      await expect(content).toBeVisible();
+      expect(await content.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(1);
+      await content.hover({ position: { x: 10, y: 10 } });
+      await content.evaluate((element) => { element.scrollTop = 0; });
+      const y = await page.evaluate(() => scrollY);
+      await wheel(page, 30);
+      await expect.poll(() => content.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+      expect(await page.evaluate(() => scrollY)).toBe(y);
+      await content.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+      await wheel(page, 800);
+      expect(await page.evaluate(() => scrollY)).toBe(y);
+      await wheel(page, -30);
+      await expect.poll(() => content.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeGreaterThan(1);
+      await content.evaluate((element) => { element.scrollTop = 0; });
+      await wheel(page, -800);
+      expect(await page.evaluate(() => scrollY)).toBe(y);
+    });
+  }
+}
