@@ -9,9 +9,13 @@ struct UsageHistoryLoadResult: Sendable {
     private var unreadableFileNames: Set<String> = []
     private var directoryReadFailed = false
 
-    /// 읽기 실패를 문서 부재로 오인하여 기존 이력을 덮어쓰지 않도록 교체 가능 여부 확인.
+    /// 읽지 못한 파일의 기기를 식별할 수 없으면 이 Mac의 이전 사본일 수 있어 교체 보류.
     func canReplaceDocument(for deviceID: String) -> Bool {
-        !directoryReadFailed && !unreadableFileNames.contains(deviceID.lowercased() + ".json")
+        !directoryReadFailed
+            && unreadableFileNames.allSatisfy { fileName in
+                let name = String(fileName.dropLast(".json".count))
+                return UUID(uuidString: name) != nil && name != deviceID.lowercased()
+            }
     }
 
     init(documents: [UsageHistoryDocument]) { self.documents = documents }
