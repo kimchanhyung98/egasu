@@ -9,6 +9,7 @@ final class ICloudUncollectedHistoryTests: XCTestCase {
         case activeWithMissingCache
         case deliveryAfterLoad
         case unreadableOwn
+        case unreadableOwnCopy
         case unreadablePeer
         case activeWithFamilyTotal
         case activeWithFailedCollection
@@ -59,11 +60,16 @@ final class ICloudUncollectedHistoryTests: XCTestCase {
         try await checkStartup(.unreadableOwn)
     }
 
+    func testUnreadableNamedOwnCopyDefersReplacementUntilAccessReturns() async throws {
+        try await checkStartup(.unreadableOwnCopy)
+    }
+
     func testUnreadablePeerDoesNotBlockOwnDocument() async throws {
         try await checkStartup(.unreadablePeer)
     }
 
     private func checkStartup(_ input: Input) async throws {
+        let unreadableOwn = input == .unreadableOwn || input == .unreadableOwnCopy
         let suite = "ICloudUncollectedHistoryTests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -88,7 +94,8 @@ final class ICloudUncollectedHistoryTests: XCTestCase {
             providers: ["claude": oldHistory, "codex": oldHistory],
             identities: input == .activeWithFamilyTotal ? nil : ["claude": "claude", "codex": "codex"]
         )
-        let legacy = root.appendingPathComponent("OpenUsage/History/v1/" + deviceID + ".json")
+        let fileName = input == .unreadableOwnCopy ? "own-copy" : deviceID
+        let legacy = root.appendingPathComponent("OpenUsage/History/v1/" + fileName + ".json")
         try FileManager.default.createDirectory(
             at: legacy.deletingLastPathComponent(),
             withIntermediateDirectories: true
@@ -152,8 +159,8 @@ final class ICloudUncollectedHistoryTests: XCTestCase {
             XCTAssertEqual(result, .failed)
         }
 
-        if input == .unreadableOwn || input == .unreadablePeer {
-            let blocked = input == .unreadableOwn ? legacy : peerFile
+        if unreadableOwn || input == .unreadablePeer {
+            let blocked = unreadableOwn ? legacy : peerFile
             try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: blocked.path)
             XCTAssertThrowsError(try Data(contentsOf: blocked))
         }
@@ -169,7 +176,7 @@ final class ICloudUncollectedHistoryTests: XCTestCase {
         )
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: .seconds(8))
-        if input == .unreadableOwn {
+        if unreadableOwn {
             while sync.isSyncing || sync.documents.isEmpty {
                 guard clock.now < deadline else { return XCTFail("첫 동기화 대기 시간 초과") }
                 try await Task.sleep(for: .milliseconds(10))
@@ -208,7 +215,7 @@ final class ICloudUncollectedHistoryTests: XCTestCase {
         XCTAssertEqual(own.deviceID, deviceID)
         XCTAssertEqual(own.providers["codex"], refreshedHistory)
         switch input {
-        case .unreadableOwn, .unreadablePeer, .activeWithMissingCache, .activeWithFamilyTotal,
+        case .unreadableOwn, .unreadableOwnCopy, .unreadablePeer, .activeWithMissingCache, .activeWithFamilyTotal,
             .activeWithFailedCollection, .activeThenEmptyCollection, .deliveryAfterLoad:
             XCTAssertEqual(
                 own.providers["claude"],

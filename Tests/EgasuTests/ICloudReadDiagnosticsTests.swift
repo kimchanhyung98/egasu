@@ -21,6 +21,8 @@ final class ICloudReadDiagnosticsTests: XCTestCase {
         let sync = makeSync(fileStore: fileStore)
 
         sync.enabled = true
+        try await waitUntil { sync.invalidFileMessages.count == 5 && !sync.isSyncing }
+        sync.scheduleWrite()
         try await waitUntil { await fileStore.loadInFlight && sync.invalidFileMessages.count == 5 }
 
         let reads = diagnostics.events.filter { $0.operation == .iCloudRead }
@@ -39,11 +41,12 @@ final class ICloudReadDiagnosticsTests: XCTestCase {
         XCTAssertFalse(encoded.contains("PRIVATE_"))
 
         await fileStore.releaseLoad()
-        try await waitUntil { await fileStore.completedLoads == 2 && !sync.isSyncing }
+        try await waitUntil { await fileStore.completedLoads == 3 && !sync.isSyncing }
         XCTAssertEqual(
             diagnostics.events.filter { $0.operation == .iCloudRead },
             reads + [
-                DiagnosticEvent(.iCloudRead, result: .success)
+                DiagnosticEvent(.iCloudRead, result: .success),
+                DiagnosticEvent(.iCloudRead, result: .success),
             ]
         )
         XCTAssertTrue(sync.invalidFileMessages.isEmpty)
@@ -94,6 +97,7 @@ final class ICloudReadDiagnosticsTests: XCTestCase {
             defaults: defaults,
             fileStore: fileStore,
             deviceIDStore: DeviceIDStore(),
+            writeDebounce: .milliseconds(10),
             observesMetadataChanges: false
         )
     }

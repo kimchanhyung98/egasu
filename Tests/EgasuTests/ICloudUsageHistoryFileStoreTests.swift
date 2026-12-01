@@ -166,6 +166,30 @@ final class ICloudUsageHistoryFileStoreTests: XCTestCase {
         XCTAssertEqual(try read(current), original)
     }
 
+    func testUnreadableNamedCopyArrivingAfterReadBlocksReplacement() async throws {
+        for location in [currentURL, legacyURL] {
+            let (root, store) = try makeFixture()
+            let loaded = try await store.loadDocuments()
+            let original = document(updatedAt: 100)
+            let alias = location(root, "own-copy")
+            try save(original, to: alias)
+            let originalBytes = try Data(contentsOf: alias)
+            try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: alias.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: alias.path) }
+            XCTAssertThrowsError(try Data(contentsOf: alias))
+            var replacement = original
+            replacement.updatedAt = Date(timeIntervalSince1970: 200)
+            replacement.providers = [:]
+
+            let error = await assertFailure { try await store.write(replacement, replacing: loaded.documents.first) }
+
+            XCTAssertTrue(error is ICloudHistoryChangedDuringWrite)
+            XCTAssertFalse(exists(currentURL(root, original.deviceID)))
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: alias.path)
+            XCTAssertEqual(try Data(contentsOf: alias), originalBytes)
+        }
+    }
+
     func testSyncPreservesMixedCaseOwnHistoryBeforeLocalCollection() async throws {
         let (root, fileStore) = try makeFixture()
         var previous = document(updatedAt: 100)

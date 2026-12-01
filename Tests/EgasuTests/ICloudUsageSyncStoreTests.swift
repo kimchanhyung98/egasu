@@ -171,7 +171,7 @@ final class ICloudUsageSyncStoreTests: XCTestCase {
         XCTAssertFalse(sync.isSyncing)
     }
 
-    func testMalformedPeerMessageIsVisibleAndValidDocumentsStillLoad() async throws {
+    func testMalformedUnidentifiedFileBlocksWritesButValidDocumentsStillLoad() async throws {
         let diagnostics = DiagnosticEventRecorder()
         let defaults = makeDefaults("malformed")
         let peer = UsageHistoryDocument(
@@ -194,9 +194,11 @@ final class ICloudUsageSyncStoreTests: XCTestCase {
 
         sync.enabled = true
         try await waitUntil {
-            await fileStore.writeCount == 1 && sync.invalidFileMessages.count == 1 && !sync.isSyncing
+            sync.invalidFileMessages.count == 1 && !sync.isSyncing
         }
 
+        let writeCount = await fileStore.writeCount
+        XCTAssertEqual(writeCount, 0)
         XCTAssertTrue(sync.displayedDocuments.contains { $0.deviceID == "peer" })
         XCTAssertNotNil(sync.serviceError)
         let reads = diagnostics.events.filter { $0.operation == .iCloudRead }
