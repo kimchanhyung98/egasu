@@ -1,0 +1,23 @@
+# egasu AI Contribution Guide
+
+- Help the user add a feature or fix a bug, then open a pull request.
+- Repository: https://github.com/kimchanhyung98/egasu
+
+## Workflow
+
+1. Ask which feature to add or bug to fix if the user has not already provided the requirements.
+2. Read the relevant README, docs, code, and tests to understand the current behavior and the impact of the change.
+   Assess the request's purpose, expected outcome, and fit for the project, and ask questions as needed.
+3. Define the expected behavior, then write or update the necessary documentation, tests, and code, in that order.
+   Add regression tests for behavior changes and update related documentation and translations.
+4. Run the relevant static checks, builds, and tests, verify the behavior, and review the diff.
+   Fix any problems found and verify again.
+5. Commit and push the changes, then open a PR against `kimchanhyung98/egasu:main` using the repository's PR template.
+   Share a brief summary of the changes, validation results, and the PR link with the user.
+
+## Project Rules
+
+- Follow `AGENTS.md`, `CONTRIBUTING.md`, and the development guidelines for the area being changed.
+- Create a working branch from the latest `main` and preserve existing work.
+- Keep each PR focused on one purpose and change only what is needed, following the existing architecture and code patterns.
+- Write documentation and comments in Korean, and manage user-facing strings through the project's translation resources.
