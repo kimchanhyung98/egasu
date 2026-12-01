@@ -295,7 +295,12 @@ The repository must be public (Sparkle fetches the DMG and appcast anonymously),
 
 ## Contributing
 
-Issues are welcome. Pull requests are **strict and issue-first**: external PRs must link an issue a maintainer has approved with the `approved` label, and automation closes anything that doesn't follow the rules — so **most external PRs are closed by design**. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening one. Report security issues privately per [SECURITY.md](SECURITY.md). The upstream OpenUsage brand is covered by its [trademark policy](TRADEMARK.md).
+새 기능·버그 수정·문서 개선은 이슈나 사전 승인 없이 직접 PR 제출 가능.
+AI에 기여 프롬프트를 붙여넣으면 추가할 기능이나 고칠 버그를 질문.
+관련 문서·코드·테스트를 분석하고 프로젝트 규칙에 따라 필요한 변경·검증 후 PR 생성.
+복사할 프롬프트와 제출 기준은 [기여 가이드](/CONTRIBUTING.md) 참조.
+보안 문제는 [보안 정책](/SECURITY.md)에 따라 비공개 제보.
+원본 OpenUsage 브랜드에는 해당 [상표 정책](/TRADEMARK.md) 적용.
 
 ## License
 

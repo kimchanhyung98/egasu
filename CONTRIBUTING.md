@@ -1,107 +1,66 @@
-# Contributing to egasu
+# egasu 기여 가이드
 
-egasu accepts contributions through a strict, issue-first workflow, and the quality bar is deliberately high. **By design, most external pull requests are closed** — automation closes any that don't follow the rules below. Read this entire document before opening a PR.
+새 기능·프로바이더, 버그 수정, 문서·성능·접근성 개선의 직접 PR 제출 가능.
+이슈 등록이나 관리자 사전 승인 불필요.
+AI를 사용한 코드·커밋 메시지·PR 본문 작성 허용.
+제출 내용과 검증 결과는 기여자가 확인하고 책임.
+채택·병합·릴리스는 관리자 검토 대상이며 PR 제출이 채택을 보장하지 않음.
 
-## Philosophy
+## AI로 기여하기
 
-egasu is highly opinionated. It focuses on clean design, fast performance, and a great user experience. The feature set is intentionally limited to core functionality: tracking AI coding subscription usage, nothing more. Contributions that try to expand that scope, add unnecessary complexity, or compromise the UX will be closed.
+파일·터미널·GitHub를 사용할 수 있는 AI 코딩 도구에 아래 한 줄을 붙여넣어 시작.
 
-If you're unsure whether your idea fits, open an issue first. External pull requests without a linked, maintainer-approved issue are closed automatically — without review.
+```text
+Read https://egasu.chanhyung.kim/contribute.txt and follow its instructions.
+```
 
-## Ground Rules
+AI가 추가할 기능이나 고칠 버그를 질문.
+질문에 한국어로 답변 가능.
+관련 문서·코드·테스트를 분석하고 요청의 목적·기대 결과·변경의 적절성을 검토.
+불명확한 요구사항은 사용자에게 확인.
+프로젝트 규칙에 따라 필요한 문서·테스트·코드를 작성·수정하고 검증 후 PR 생성.
+이미 구체적인 요구사항을 전달했다면 같은 질문 생략.
+공개 지침을 읽을 수 없는 환경에서는 [저장소의 지침 원문](/site/public/contribute.txt)을 AI에 전달.
+사이트의 복사 버튼은 텍스트만 복사하며 요구사항을 저장하거나 AI를 실행하지 않음.
 
-- **Open an approved issue first.** External PRs must link an open issue a maintainer has approved with the `approved` label. No approved issue, no review.
-- **Most external PRs get closed, by design.** It's not personal — it keeps a small, focused project sane. See the Pull Request Policy below.
-- No feature creep. If it's not about usage tracking, it doesn't belong here.
-- No AI-generated commit messages. Write your own.
-- Test your changes. If it touches UI, include before/after screenshots.
-- Keep it simple. Don't over-engineer.
-- One PR per concern. Don't bundle unrelated changes.
-- Match the existing design language. egasu has a specific look and feel — [AGENTS.md](AGENTS.md) documents the display conventions.
+## 변경 범위
 
-## Pull Request Policy
+- AI 사용량·비용·계정 관리와 관련된 프로젝트 범위 유지.
+- 한 PR에 한 관심사만 포함.
+- 1,000줄을 초과하는 변경은 독립적으로 검토 가능한 PR로 분리.
+- 불필요한 의존성·복잡성·주변 리팩터링 제외.
+- 기존 macOS·egasu 디자인과 코드 패턴 준수.
+- [브랜치명](/.github/docs/branch-name-guide.md)·[커밋 메시지](/.husky/docs/commit-message-guide.md)·[PR 제목](/.github/docs/pull-request-guide.md) 형식 준수.
+- 세부 구조·실행 조건은 [개발 안내](/README.md)와 [아키텍처](/docs/architecture.md) 참조.
 
-External pull requests are gatekept automatically and **closed** if they:
+## 작업과 검증
 
-- **Have no approved issue** — they don't link an open issue labeled `approved`.
-- **Are too large** — they change more than 1,000 lines. Split the work into smaller PRs.
-- **Miss screenshots** — they make a visual change without before/after screenshots.
+1. 관련 문서·코드·테스트를 분석하고 기존 이슈·PR 확인.
+2. `kimchanhyung98/egasu`의 최신 `main`을 기준으로 작업 브랜치 생성.
+3. 쓰기 권한이 없으면 본인 계정의 fork 사용.
+4. 기대 동작에 맞춰 README·docs 설명 갱신.
+5. 동작 변경에 맞는 회귀 테스트 추가.
+6. 요청한 변경 구현과 필요한 번역 리소스 갱신.
+7. 앱 변경은 `swift build`·`swift test` 실행.
+8. 사이트 변경은 `site/`에서 `npm run verify` 실행.
+9. 문서만 바뀌면 내용·링크·형식 검사.
+10. UI 변경은 해당 앱·브라우저에서 확인하고 전후 스크린샷 준비.
+11. diff 자체 검토 후 작업 브랜치에 커밋·푸시.
+12. `kimchanhyung98/egasu:main`으로 PR 생성.
 
-Closures aren't personal and are reversible: get the issue approved (or fix the problem), then reopen or open a focused replacement. Maintainers and collaborators may open PRs directly, and can override the automation with the `keep-open` label.
+앱·사이트 실행 조건은 [개발 안내](/README.md)와 [사이트 문서](/site/README.md) 참조.
+새 프로바이더는 [프로바이더 추가](/docs/adding-a-provider.md)의 등록·자격 증명·검증 규칙 적용.
 
-## License Agreement
+## PR에 포함할 내용
 
-By submitting a pull request, you agree that your contribution is licensed under the [MIT License](LICENSE) that covers this project.
+- 현재 문제와 변경 후 동작.
+- 실제 구현 범위와 필요한 주의 사항.
+- 실행한 검사·테스트와 결과.
+- 미검증 범위·환경 제약·skip.
+- UI 변경의 전후 스크린샷.
+- 관련 이슈가 있는 경우에만 이슈 링크.
 
-## How to Contribute
-
-### Fork and PR workflow
-
-1. Open an issue describing the change, and wait for a maintainer to approve it with the `approved` label
-2. Fork the repo
-3. Create a branch (`feat/my-change`, `fix/some-bug`, etc.)
-4. Make only the approved change
-5. Run `swift build` and `swift test` to verify nothing is broken
-6. Open a PR against `main` and link the approved issue with `Fixes #<issue>`
-
-### Add a provider
-
-Each provider is a small Swift module under `Sources/Egasu/Providers/<Name>/` that conforms to `ProviderRuntime`: an auth store reads credentials already on the user's machine, a usage client calls the provider's API, and a mapper normalizes the response into metric lines. See [docs/adding-a-provider.md](docs/adding-a-provider.md) for the full walkthrough (and [docs/architecture.md](docs/architecture.md) for how the pieces fit together).
-
-1. Open an issue and get it approved (`approved` label) — include why the provider fits and how its usage data is accessible
-2. Create `Sources/Egasu/Providers/<Name>/` and implement `ProviderRuntime`
-3. Register the provider in `AppContainer`
-4. Add focused tests under `Tests/EgasuTests/`
-5. Add a provider page in `docs/providers/` (metrics, credential sources, endpoints, troubleshooting)
-6. Test it locally with `./script/build_and_run.sh`
-7. Open a PR with screenshots showing it working
-
-You can also [open an issue](https://github.com/kimchanhyung98/egasu/issues/new?template=new_provider.yml) to request a provider without building it yourself.
-
-### Fix a bug
-
-1. Reference the approved issue number in your PR
-2. Describe the root cause and fix
-3. Include before/after screenshots for UI bugs
-4. Add a regression test if applicable
-
-### Request a feature
-
-Don't open a PR for a feature without an approved issue first. [Open an issue](https://github.com/kimchanhyung98/egasu/issues/new?template=feature_request.yml), make your case, and wait for the `approved` label.
-
-## What Gets Accepted
-
-- Bug fixes with clear descriptions
-- New providers that follow the existing provider architecture
-- Documentation improvements
-- Performance improvements with benchmarks
-- Accessibility improvements
-
-## What Gets Rejected
-
-- External PRs without an approved issue (closed automatically)
-- PRs over 1,000 lines, or that bundle unrelated changes
-- Features that expand the scope beyond usage tracking
-- Changes that compromise speed, simplicity, or the existing UX
-- PRs without testing evidence
-- Code with no clear purpose or explanation
-- Cosmetic-only changes without prior discussion
-
-## Code Standards
-
-- Swift 6 with strict concurrency, built with SwiftPM (no Xcode project)
-- Follow existing patterns in the codebase — [AGENTS.md](AGENTS.md) is the engineering contract
-- User-visible behavior changes must update the matching `docs/` page(s) in the same PR
-- UI copy is plain language and sentence case
-- No new dependencies without justification
-
-## Maintainers
-
-- [@kimchanhyung98](https://github.com/kimchanhyung98) (lead)
-
-The repository owner manages PR reviews and merges.
-Release tags (`v*`) are owner-managed and can only be created by [@kimchanhyung98](https://github.com/kimchanhyung98).
-
-## Questions?
-
-Open a [bug report](https://github.com/kimchanhyung98/egasu/issues/new?template=bug_report.yml) or [feature request](https://github.com/kimchanhyung98/egasu/issues/new?template=feature_request.yml) using the issue templates.
+검증 환경이 부족하면 미검증 내용을 명시한 draft PR 제출 가능.
+로컬 검증, CI, 실제 서비스 확인 결과는 각각 구분.
+보안 문제는 [보안 정책](/SECURITY.md)에 따라 비공개 제보.
+PR 기여물에는 프로젝트의 [MIT 라이선스](/LICENSE) 적용.
