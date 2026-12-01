@@ -1,6 +1,6 @@
 import Foundation
 
-/// 고정된 SDK 3.64.5의 큐 파일만 관리 — 인증·다른 앱 데이터 삭제 금지.
+/// 고정된 SDK 4.1.1과 이전 버전의 큐 파일만 관리 — 인증·다른 앱 데이터 삭제 금지.
 struct TelemetrySDKStorage {
     let root: URL
     let project: URL
@@ -8,6 +8,7 @@ struct TelemetrySDKStorage {
     private static let queueNames = [
         "posthog.queueFolder.uuid", "posthog.queueFolder", "posthog.queue.plist",
         "posthog.replayFolder.uuid", "posthog.replayFolder", "posthog.replayBufferFolder", "posthog.logsFolder",
+        "posthog.aiFolder",
     ]
 
     init(token: String, root: URL? = nil) {
