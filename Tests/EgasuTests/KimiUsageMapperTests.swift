@@ -195,6 +195,39 @@ final class KimiUsageMapperTests: XCTestCase {
         )
     }
 
+    func testRejectsLegacyWindowDurationsAtOrAboveIntegerLimit() {
+        for duration in ["9223372036854776", #""9223372036854776""#, "9223372036854778", "1e308"] {
+            let data = Data(
+                """
+                {"limits":[{
+                  "window":{"duration":\(duration),"timeUnit":"TIME_UNIT_SECOND"},
+                  "detail":{"limit":100,"used":25}
+                }],"usage":{"limit":100,"used":60}}
+                """.utf8
+            )
+
+            XCTAssertThrowsError(try KimiUsageMapper.map(data), duration) { error in
+                XCTAssertEqual(error as? KimiUsageError, .invalidResponse)
+            }
+        }
+    }
+
+    func testRepresentableNonSessionWindowNearIntegerLimitPreservesWeeklyQuota() throws {
+        let mapped = try KimiUsageMapper.map(
+            Data(
+                #"""
+                {"limits":[{
+                  "window":{"duration":9223372036854774,"timeUnit":"TIME_UNIT_SECOND"},
+                  "detail":{"limit":100,"used":25}
+                }],"usage":{"limit":100,"used":60}}
+                """#.utf8
+            )
+        )
+
+        XCTAssertEqual(mapped.lines.map(\.label), ["Weekly"])
+        XCTAssertEqual(kimiProgress(mapped.lines, "Weekly")?.used, 60)
+    }
+
     func testUsedAboveLimitIsNotClamped() throws {
         let mapped = try KimiUsageMapper.map([
             "usage": ["limit": 100, "used": 125]
