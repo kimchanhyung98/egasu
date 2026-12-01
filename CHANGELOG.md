@@ -2,6 +2,179 @@
 
 This changelog starts with v0.8.0, the first release of this fork.
 
+## v1.0.0
+
+OpenUsage 이후 첫 정식 egasu 릴리스.
+마지막 정식 v0.14.3 이후의 변경 포함.
+
+### New Features
+
+- 표시 설정에 패널과 내용을 125%로 확대하는 옵션 추가.
+  대시보드·계정·설정에 즉시 적용하고 앱 재실행 후에도 선택 유지.
+  사이트 미리보기에서도 동일한 확대 지원.
+  [#319](https://github.com/kimchanhyung98/egasu/pull/319) by @kimchanhyung98
+- macOS 데스크톱에 Priority·All Usage 위젯 추가.
+  위젯별 계정·지표 선택과 소형·중형·대형 표시 지원.
+  [#263](https://github.com/kimchanhyung98/egasu/pull/263) by @kimchanhyung98
+- DeepSeek의 통화별 잔액, OpenAI API의 조직·프로젝트별 비용, QwenCloud 개인 구독의 크레딧 사용률 조회 추가.
+  [#274](https://github.com/kimchanhyung98/egasu/pull/274) · [#276](https://github.com/kimchanhyung98/egasu/pull/276) · [#277](https://github.com/kimchanhyung98/egasu/pull/277) by @kimchanhyung98
+- All Usage에 Minimal·Cards 화면과 지출 상세 추가.
+  대시보드 공유 지원.
+  [#188](https://github.com/kimchanhyung98/egasu/pull/188) · [#190](https://github.com/kimchanhyung98/egasu/pull/190) by @kimchanhyung98
+- Priority의 고정·한도 조건으로 메뉴 막대 지표 선택.
+  지표명·계정명·초기화 카운트다운 표시 설정 추가.
+  [#185](https://github.com/kimchanhyung98/egasu/pull/185) · [#189](https://github.com/kimchanhyung98/egasu/pull/189) · [#272](https://github.com/kimchanhyung98/egasu/pull/272) · [#273](https://github.com/kimchanhyung98/egasu/pull/273) by @kimchanhyung98
+- 대시보드 패널 안에서 계정 목록·상세·추가·전환 관리.
+  설정을 기능별 탭으로 정리.
+  [#186](https://github.com/kimchanhyung98/egasu/pull/186) · [#192](https://github.com/kimchanhyung98/egasu/pull/192) by @kimchanhyung98
+- 격리된 CLI로 구독 세션을 시작하는 타이머와 전역 자동 시작 설정 추가.
+  [#183](https://github.com/kimchanhyung98/egasu/pull/183) · [#262](https://github.com/kimchanhyung98/egasu/pull/262) by @kimchanhyung98
+- Claude·Codex·Cursor 한도 회복 및 주간·월간 초기화 알림 추가.
+  Codex 초기화권 만료 알림과 계정명 표시 지원.
+  [#224](https://github.com/kimchanhyung98/egasu/pull/224) · [#278](https://github.com/kimchanhyung98/egasu/pull/278) · [#279](https://github.com/kimchanhyung98/egasu/pull/279) · [#133](https://github.com/kimchanhyung98/egasu/pull/133) by @kimchanhyung98
+- Codex Business 개인 크레딧 한도와 사용률 표시.
+  초기화권의 만료 시각별 수량과 Flex 잔액 처리 보완.
+  [#221](https://github.com/kimchanhyung98/egasu/pull/221) · [#232](https://github.com/kimchanhyung98/egasu/pull/232) · [#243](https://github.com/kimchanhyung98/egasu/pull/243) · [#255](https://github.com/kimchanhyung98/egasu/pull/255) by @kimchanhyung98
+- Cursor 서버의 사용 이벤트와 통합 계정 한도·선불 잔액·추가 지출 표시.
+  개인·팀의 지출과 한도를 같은 범위로 계산.
+  [#180](https://github.com/kimchanhyung98/egasu/pull/180) · [#220](https://github.com/kimchanhyung98/egasu/pull/220) · [#250](https://github.com/kimchanhyung98/egasu/pull/250) by @kimchanhyung98
+- Kimi CLI의 공식 서버·OAuth·API 키 인증과 Total Usage·Extra Usage·Extra Balance 지원.
+  서버가 제공한 세션 초기화 시각 표시.
+  [#178](https://github.com/kimchanhyung98/egasu/pull/178) · [#214](https://github.com/kimchanhyung98/egasu/pull/214) by @kimchanhyung98
+- OpenCode Go의 세션·주간·월간 사용률과 초기화 시각 조회.
+  인증 출처와 키 변경을 반영해 이전 한도 응답 제외.
+  [#223](https://github.com/kimchanhyung98/egasu/pull/223) by @kimchanhyung98
+- Z.ai·Kimi·Devin의 로컬 토큰·추정 비용 통계와 Kiro의 크레딧 환산 비용·토큰 추정 통계 추가.
+  [#140](https://github.com/kimchanhyung98/egasu/pull/140) · [#141](https://github.com/kimchanhyung98/egasu/pull/141) · [#142](https://github.com/kimchanhyung98/egasu/pull/142) · [#143](https://github.com/kimchanhyung98/egasu/pull/143) by @kimchanhyung98
+- Gemini CLI·Qwen CLI·OpenClaw·Hermes Agent·DeepSeek Harness·Kilo Code·Kilo CLI·Junie 등 로컬 사용 기록 수집 확대.
+  [#155](https://github.com/kimchanhyung98/egasu/pull/155) · [#158](https://github.com/kimchanhyung98/egasu/pull/158) · [#159](https://github.com/kimchanhyung98/egasu/pull/159) · [#160](https://github.com/kimchanhyung98/egasu/pull/160) by @kimchanhyung98
+- Beta Updates를 켰을 때 실험실에서 Soft Limit과 Terminal Helper 관리.
+  한도 확인 후 CLI 시작 명령과 Claude·Codex 계정 전환 추천 제공.
+  [#208](https://github.com/kimchanhyung98/egasu/pull/208) · [#210](https://github.com/kimchanhyung98/egasu/pull/210) · [#241](https://github.com/kimchanhyung98/egasu/pull/241) · [#245](https://github.com/kimchanhyung98/egasu/pull/245) · [#247](https://github.com/kimchanhyung98/egasu/pull/247) by @kimchanhyung98
+- 사이트의 대시보드·계정·설정 미리보기 확대.
+  Spotlight 색인 후 openusage·usage 이름으로 egasu 검색 지원.
+  [#193](https://github.com/kimchanhyung98/egasu/pull/193) · [#194](https://github.com/kimchanhyung98/egasu/pull/194) · [#216](https://github.com/kimchanhyung98/egasu/pull/216) by @kimchanhyung98
+- 사이트 로고의 egasu→usage 애니메이션 추가.
+  [90a9bea](https://github.com/kimchanhyung98/egasu/commit/90a9bea377b75120a90cb3ee6f9e55db091e5a6b) by @kimchanhyung98
+- 사이트에서 AI 코딩 도구용 기여 프롬프트 복사 지원.
+  모바일·키보드 접근과 직접 PR 제출 안내 제공.
+  [#317](https://github.com/kimchanhyung98/egasu/pull/317) by @kimchanhyung98
+
+### Bug Fixes
+
+- Claude 토큰 갱신·사용량·프로필 요청의 리디렉션을 차단해 인증정보 재전송 방지.
+  [#320](https://github.com/kimchanhyung98/egasu/pull/320) by @kimchanhyung98
+- Kimi의 지원 범위를 벗어난 한도 기간 응답을 조회 오류로 처리해 앱 종료 방지.
+  [#321](https://github.com/kimchanhyung98/egasu/pull/321) by @kimchanhyung98
+- 기기를 식별할 수 없는 iCloud 이력 사본의 읽기 실패 시 새 파일 저장 보류.
+  첫 로컬 수집 전에도 기존 이력 보존.
+  [#322](https://github.com/kimchanhyung98/egasu/pull/322) by @kimchanhyung98
+- 외부 가격표의 Fast 배율 제공 여부와 무관하게 Claude Opus 4.8의 과거 Fast 비용 추정 보존.
+  [#323](https://github.com/kimchanhyung98/egasu/pull/323) by @kimchanhyung98
+- Claude 기본 CLI·Desktop 로그인과 기존 권한을 보존하고 계정·조직을 확인해 사용량 조회.
+  사용자 지정 OAuth와 Desktop 인증을 분리하고 토큰 회전 중 종료·취소 보호.
+  [#174](https://github.com/kimchanhyung98/egasu/pull/174) · [#206](https://github.com/kimchanhyung98/egasu/pull/206) · [#219](https://github.com/kimchanhyung98/egasu/pull/219) · [#228](https://github.com/kimchanhyung98/egasu/pull/228) · [#235](https://github.com/kimchanhyung98/egasu/pull/235) · [#239](https://github.com/kimchanhyung98/egasu/pull/239) · [#302](https://github.com/kimchanhyung98/egasu/pull/302) by @kimchanhyung98
+- Codex 재로그인·계정 전환·조회 재시도에서 현재 사용자와 워크스페이스 재확인.
+  이후 CLI 로그인을 보존하고 토큰 저장이 끝날 때까지 정상 종료 대기.
+  [#139](https://github.com/kimchanhyung98/egasu/pull/139) · [#240](https://github.com/kimchanhyung98/egasu/pull/240) · [#244](https://github.com/kimchanhyung98/egasu/pull/244) · [#256](https://github.com/kimchanhyung98/egasu/pull/256) · [#265](https://github.com/kimchanhyung98/egasu/pull/265) · [#285](https://github.com/kimchanhyung98/egasu/pull/285) · [#291](https://github.com/kimchanhyung98/egasu/pull/291) · [#293](https://github.com/kimchanhyung98/egasu/pull/293) by @kimchanhyung98
+- Kimi 조회 중 로그인 변경 시 이전 사용량 게시 차단.
+  Kimi·Grok 토큰 회전 결과를 저장한 뒤 종료.
+  [#249](https://github.com/kimchanhyung98/egasu/pull/249) · [#259](https://github.com/kimchanhyung98/egasu/pull/259) · [#295](https://github.com/kimchanhyung98/egasu/pull/295) by @kimchanhyung98
+- OpenRouter·Z.ai API 키 접근 오류 표시와 기존 설정 보존.
+  QwenCloud 조회 중 로그인·저장 모드 변경 확인.
+  [#207](https://github.com/kimchanhyung98/egasu/pull/207) · [#212](https://github.com/kimchanhyung98/egasu/pull/212) · [#287](https://github.com/kimchanhyung98/egasu/pull/287) by @kimchanhyung98
+- 계정별 인증·할당량·잔액 처리 보완.
+  Antigravity 한도와 종료된 대화 이력, Copilot Free 감지, Cursor 시간 초과 후 정상 이력 보존 개선.
+  [#151](https://github.com/kimchanhyung98/egasu/pull/151) · [#163](https://github.com/kimchanhyung98/egasu/pull/163) · [#179](https://github.com/kimchanhyung98/egasu/pull/179) · [#201](https://github.com/kimchanhyung98/egasu/pull/201) · [#211](https://github.com/kimchanhyung98/egasu/pull/211) by @kimchanhyung98
+- 구독 타이머와 실험실 명령 실행 직전 로그인·한도 재검증.
+  취소되거나 무효화된 예약의 새 CLI 실행 차단.
+  [#202](https://github.com/kimchanhyung98/egasu/pull/202) · [#213](https://github.com/kimchanhyung98/egasu/pull/213) · [#294](https://github.com/kimchanhyung98/egasu/pull/294) by @kimchanhyung98
+- 계정 추가·재로그인·조회 자식 프로세스 정리 후 앱 종료.
+  이미 끝난 프로세스와 실제 신호 전달 실패 구분.
+  [#258](https://github.com/kimchanhyung98/egasu/pull/258) · [#299](https://github.com/kimchanhyung98/egasu/pull/299) · [#300](https://github.com/kimchanhyung98/egasu/pull/300) · [#303](https://github.com/kimchanhyung98/egasu/pull/303) by @kimchanhyung98
+- 인증 변경과 초기화권 소비·재지급에 맞춰 알림 예약 갱신.
+  Cursor 한도 회복을 같은 사용량 범위에서 비교.
+  [#284](https://github.com/kimchanhyung98/egasu/pull/284) · [#286](https://github.com/kimchanhyung98/egasu/pull/286) · [#292](https://github.com/kimchanhyung98/egasu/pull/292) · [#229](https://github.com/kimchanhyung98/egasu/pull/229) by @kimchanhyung98
+- 기존 OpenUsage의 저장소·Keychain·설정·레이아웃 이전과 중단 복구 보완.
+  숨김·순서·신규 지표와 계정별 사용자 선택 보존.
+  [#172](https://github.com/kimchanhyung98/egasu/pull/172) · [#195](https://github.com/kimchanhyung98/egasu/pull/195) · [#253](https://github.com/kimchanhyung98/egasu/pull/253) · [#289](https://github.com/kimchanhyung98/egasu/pull/289) · [#313](https://github.com/kimchanhyung98/egasu/pull/313) by @kimchanhyung98
+- iCloud 첫 수집 전 정상 이력과 기기 식별을 보존하고 같은 기기의 이력 사본 삭제 범위 통일.
+  읽기 실패·충돌 시 기존 파일 교체와 삭제 보류.
+  [#176](https://github.com/kimchanhyung98/egasu/pull/176) · [#251](https://github.com/kimchanhyung98/egasu/pull/251) · [#297](https://github.com/kimchanhyung98/egasu/pull/297) · [#311](https://github.com/kimchanhyung98/egasu/pull/311) by @kimchanhyung98
+- Codex 압축·중단 응답, OpenCode fork, Grok 세션과 Pi 압축 호출의 사용량 누락·중복·모델 오귀속 수정.
+  기존 CLI 원장과 특수 기록 보존.
+  [#144](https://github.com/kimchanhyung98/egasu/pull/144) · [#145](https://github.com/kimchanhyung98/egasu/pull/145) · [#146](https://github.com/kimchanhyung98/egasu/pull/146) · [#147](https://github.com/kimchanhyung98/egasu/pull/147) · [#157](https://github.com/kimchanhyung98/egasu/pull/157) by @kimchanhyung98
+- 가격 미확정 기록의 토큰과 마지막 정상 이력 보존.
+  조회 시각 이후 기록과 합산 범위를 넘는 이력을 제외하고 비용 완전성 표시.
+  [#153](https://github.com/kimchanhyung98/egasu/pull/153) · [#161](https://github.com/kimchanhyung98/egasu/pull/161) · [#248](https://github.com/kimchanhyung98/egasu/pull/248) · [#257](https://github.com/kimchanhyung98/egasu/pull/257) by @kimchanhyung98
+- 앱·CLI의 교차 캐시 저장에서 최신 결과 보존.
+  사용 중인 계정의 캐시가 정리되지 않도록 삭제 직전 활동 재확인.
+  [#254](https://github.com/kimchanhyung98/egasu/pull/254) · [#315](https://github.com/kimchanhyung98/egasu/pull/315) by @kimchanhyung98
+- CLI 사용 후에도 앱 첫 실행 감지 수행.
+  자동 프로바이더 감지 중 사용자가 바꾼 켜기·끄기 선택 보존.
+  [#199](https://github.com/kimchanhyung98/egasu/pull/199) · [#288](https://github.com/kimchanhyung98/egasu/pull/288) · [#314](https://github.com/kimchanhyung98/egasu/pull/314) by @kimchanhyung98
+- 업데이트 안내와 계정 패널 높이·탐색 상태 동기화.
+  긴 지표명·조회 기간의 넘침, 한도선·상태 링크와 키보드 배열별 단축키 처리 수정.
+  빈 Priority와 조회 전용 계정의 안내 보완.
+  [#134](https://github.com/kimchanhyung98/egasu/pull/134) · [#191](https://github.com/kimchanhyung98/egasu/pull/191) · [#225](https://github.com/kimchanhyung98/egasu/pull/225) · [#261](https://github.com/kimchanhyung98/egasu/pull/261) · [#268](https://github.com/kimchanhyung98/egasu/pull/268) · [#269](https://github.com/kimchanhyung98/egasu/pull/269) · [#270](https://github.com/kimchanhyung98/egasu/pull/270) · [#271](https://github.com/kimchanhyung98/egasu/pull/271) · [#296](https://github.com/kimchanhyung98/egasu/pull/296) · [#312](https://github.com/kimchanhyung98/egasu/pull/312) by @kimchanhyung98
+- All Usage 위젯 설정 충돌 방지와 현재 로그인 지표의 이름 표시 개선.
+  [#305](https://github.com/kimchanhyung98/egasu/pull/305) · [#306](https://github.com/kimchanhyung98/egasu/pull/306) by @kimchanhyung98
+- 새 설정의 개인정보 보호 모드·자동 업데이트 확인 기본값을 꺼짐으로 설정.
+  기존 선택을 유지하고 자동 실행 상태 중복 조회 제거.
+  [#252](https://github.com/kimchanhyung98/egasu/pull/252) · [#267](https://github.com/kimchanhyung98/egasu/pull/267) by @kimchanhyung98
+- 공식 정가·공급 경로에 맞춰 모델 별칭과 가격 갱신.
+  Codex 요청별 전문 모델·장문·Fast 계산, Neon 별칭, 손상 가격표 재조회와 과거 모델 보존 보완.
+  [#150](https://github.com/kimchanhyung98/egasu/pull/150) · [#162](https://github.com/kimchanhyung98/egasu/pull/162) · [#177](https://github.com/kimchanhyung98/egasu/pull/177) · [#230](https://github.com/kimchanhyung98/egasu/pull/230) · [#231](https://github.com/kimchanhyung98/egasu/pull/231) · [#264](https://github.com/kimchanhyung98/egasu/pull/264) · [#280](https://github.com/kimchanhyung98/egasu/pull/280) · [#304](https://github.com/kimchanhyung98/egasu/pull/304) · [#310](https://github.com/kimchanhyung98/egasu/pull/310) by @kimchanhyung98
+- 진단 로그에서 HTTP 본문·Keychain 서비스명 등 민감 정보 제외.
+  인증·조회 실패를 구분하고 프록시 포트 검증.
+  [#173](https://github.com/kimchanhyung98/egasu/pull/173) · [#205](https://github.com/kimchanhyung98/egasu/pull/205) · [#266](https://github.com/kimchanhyung98/egasu/pull/266) · [#217](https://github.com/kimchanhyung98/egasu/pull/217) by @kimchanhyung98
+- 셸 시작 파일이 배너를 출력해도 PATH를 보존해 Codex 실행 파일 탐색 오류 수정.
+  [#204](https://github.com/kimchanhyung98/egasu/pull/204) by @shlifedev
+- 사이트 미리보기의 계정 이름·지표 단위와 숨긴 지표 안내 정합성 수정.
+  [#198](https://github.com/kimchanhyung98/egasu/pull/198) · [#283](https://github.com/kimchanhyung98/egasu/pull/283) by @kimchanhyung98
+- 익명 사용량 공유 동의를 철회하면 대기 중인 분석 이벤트를 폐기하고 재전송 차단.
+  [#308](https://github.com/kimchanhyung98/egasu/pull/308) by @dependabot
+
+### Refactor
+
+- 앱·CLI·사이트 이름을 egasu로 변경.
+  기존 계정·설정·이력·CLI 명령을 이어 사용하고 앱 이름 이전 및 중단 복구 지원.
+  iCloud 이력 동기화를 계속 사용할 모든 Mac에 새 버전 설치 필요.
+  [#148](https://github.com/kimchanhyung98/egasu/pull/148) by @kimchanhyung98
+- 프로바이더 갱신 조정·스냅샷 처리를 분리하고 백그라운드·내부 분석 요청을 순차 실행.
+  대기 상태와 계정별 부분 실패 처리 정리.
+  [#175](https://github.com/kimchanhyung98/egasu/pull/175) · [#152](https://github.com/kimchanhyung98/egasu/pull/152) · [#154](https://github.com/kimchanhyung98/egasu/pull/154) by @kimchanhyung98
+- Codex 타이머 엔진을 한도별로 공유하고 지표 표시·숨김·순서를 계정 및 사용 이력에 맞춰 관리.
+  기존 전송 기록과 레이아웃 설정 유지.
+  [#182](https://github.com/kimchanhyung98/egasu/pull/182) · [#184](https://github.com/kimchanhyung98/egasu/pull/184) by @kimchanhyung98
+
+### Chores
+
+- 앱·사이트·가격표 게시를 버전 태그에 연결하고 개발 빌드·리소스 패키징 정리.
+  Sparkle 빌드 순서, 공개 DMG 재사용과 Pages 재시도 검증 보강.
+  [#170](https://github.com/kimchanhyung98/egasu/pull/170) · [#171](https://github.com/kimchanhyung98/egasu/pull/171) · [#226](https://github.com/kimchanhyung98/egasu/pull/226) · [#234](https://github.com/kimchanhyung98/egasu/pull/234) · [#149](https://github.com/kimchanhyung98/egasu/pull/149) by @kimchanhyung98
+- 첫 실행·오프라인 비용 추정용 LiteLLM·models.dev 번들 가격표 갱신.
+  과거 모델 항목 보존.
+  [#227](https://github.com/kimchanhyung98/egasu/pull/227) · [#233](https://github.com/kimchanhyung98/egasu/pull/233) · [#316](https://github.com/kimchanhyung98/egasu/pull/316) · [#323](https://github.com/kimchanhyung98/egasu/pull/323) by @kimchanhyung98
+- 한국어 설치·사용·인증·동기화 문서와 대표 화면 갱신.
+  이미지 색상 정보를 보존하면서 용량 최적화.
+  [#156](https://github.com/kimchanhyung98/egasu/pull/156) · [#196](https://github.com/kimchanhyung98/egasu/pull/196) · [#197](https://github.com/kimchanhyung98/egasu/pull/197) · [#200](https://github.com/kimchanhyung98/egasu/pull/200) · [#209](https://github.com/kimchanhyung98/egasu/pull/209) · [#218](https://github.com/kimchanhyung98/egasu/pull/218) · [#222](https://github.com/kimchanhyung98/egasu/pull/222) · [#260](https://github.com/kimchanhyung98/egasu/pull/260) · [#281](https://github.com/kimchanhyung98/egasu/pull/281) · [#282](https://github.com/kimchanhyung98/egasu/pull/282) · [#290](https://github.com/kimchanhyung98/egasu/pull/290) · [#298](https://github.com/kimchanhyung98/egasu/pull/298) · [#215](https://github.com/kimchanhyung98/egasu/pull/215) · [#246](https://github.com/kimchanhyung98/egasu/pull/246) · [#301](https://github.com/kimchanhyung98/egasu/pull/301) by @kimchanhyung98, @imgbot
+- 터미널 도우미 확인창과 대시보드 헤더 드래그 회귀 테스트 안정화.
+  [#242](https://github.com/kimchanhyung98/egasu/pull/242) · [#275](https://github.com/kimchanhyung98/egasu/pull/275) by @kimchanhyung98
+- Sparkle·PostHog·Astro·Playwright·zstd 및 Node.js 타입 의존성 갱신.
+  손상된 스트리밍 압축 데이터 처리의 보안 수정 반영.
+  [#135](https://github.com/kimchanhyung98/egasu/pull/135) · [#136](https://github.com/kimchanhyung98/egasu/pull/136) · [#137](https://github.com/kimchanhyung98/egasu/pull/137) · [#138](https://github.com/kimchanhyung98/egasu/pull/138) · [#164](https://github.com/kimchanhyung98/egasu/pull/164) · [#165](https://github.com/kimchanhyung98/egasu/pull/165) · [#167](https://github.com/kimchanhyung98/egasu/pull/167) · [#168](https://github.com/kimchanhyung98/egasu/pull/168) · [#169](https://github.com/kimchanhyung98/egasu/pull/169) · [#236](https://github.com/kimchanhyung98/egasu/pull/236) · [#237](https://github.com/kimchanhyung98/egasu/pull/237) · [#238](https://github.com/kimchanhyung98/egasu/pull/238) · [#307](https://github.com/kimchanhyung98/egasu/pull/307) · [#308](https://github.com/kimchanhyung98/egasu/pull/308) · [#309](https://github.com/kimchanhyung98/egasu/pull/309) by @dependabot
+- Swift 코드 포맷과 주요 함수·복구 조건의 한국어 주석 정리.
+  [#318](https://github.com/kimchanhyung98/egasu/pull/318) by @kimchanhyung98
+- 개발 에이전트 설정·공유 스킬과 베타 변경 이력 정리.
+  [52f12de](https://github.com/kimchanhyung98/egasu/commit/52f12def1bb5ba11b447b29094a5fb306aae1bde) by @kimchanhyung98
+
+---
+
+### Changelog
+
+**Full Changelog**: [v0.14.3...v1.0.0](https://github.com/kimchanhyung98/egasu/compare/aad6ff61e2a07ed58499c9843059aff7d1ccf103...42f1d33899c234bc369481239c1d4293623f80d6)
+
 ## v1.0.0-beta.7
 
 ### New Features
