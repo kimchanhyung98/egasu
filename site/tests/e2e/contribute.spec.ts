@@ -59,6 +59,7 @@ test('contribution button copies one line without a requirements field and repor
   expect(await page.locator('#join-info-text').boundingBox()).toEqual(panelBounds);
   await expect(page.locator('.copy-feedback')).toBeHidden();
   await expect(button).toBeEnabled();
+  await expect(button).toBeFocused();
   await expect(prompt).toBeHidden();
   await button.press('Escape');
   await expect(page.locator('#join-info-text')).toBeHidden();
@@ -126,6 +127,63 @@ test('the code block supports keyboard navigation and copies with Enter', async 
   await expect(codeButton).toBeFocused();
   await expect(page.locator('#join-copy-status')).toHaveText('복사했습니다');
   expect(await page.evaluate(() => Reflect.get(window, 'copiedPrompt'))).toBe(prompt);
+  await codeButton.press('Escape');
+  await expect(page.locator('#join-info-text')).toBeHidden();
+  await expect(page.getByRole('button', { name: contributionButtonName })).toBeFocused();
+});
+
+for (const outcome of ['success', 'failure']) {
+  test(`pending copy preserves navigation focus after ${outcome}`, async ({ page, browserName }) => {
+    await page.addInitScript((outcome) => {
+      Object.defineProperty(navigator, 'clipboard', { value: {
+        writeText: () => new Promise<void>((resolve, reject) => {
+          Reflect.set(window, 'finishPromptCopy', () => outcome === 'success' ? resolve() : reject(new Error('Clipboard denied')));
+        }),
+      } });
+    }, outcome);
+    await openHome(page);
+    const button = page.getByRole('button', { name: contributionButtonName });
+    await button.focus();
+    await button.press('Enter');
+    await expect(button).toBeDisabled();
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    const github = page.locator('.nav a[href="https://github.com/kimchanhyung98/egasu"]');
+    await expect(github).toBeFocused();
+    const selection = await page.evaluate(() => window.getSelection()?.toString());
+    await page.evaluate(() => Reflect.get(window, 'finishPromptCopy')());
+    await expect(button).toBeEnabled();
+    await expect(github).toBeFocused();
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(selection);
+    if (outcome === 'failure') await expect(page.locator('#join-prompt')).toBeVisible();
+    else await expect(page.locator('#join-copy-status')).toHaveText('복사했습니다');
+  });
+}
+
+test('pending copy failure preserves a selection made outside the panel', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      writeText: () => new Promise<void>((_, reject) => {
+        Reflect.set(window, 'finishPromptCopy', () => reject(new Error('Clipboard denied')));
+      }),
+    } });
+  });
+  await openHome(page);
+  const button = page.getByRole('button', { name: contributionButtonName });
+  await button.focus();
+  await button.press('Enter');
+  await expect(button).toBeDisabled();
+  const heading = page.locator('#top h1');
+  await page.mouse.click(6, 6);
+  await heading.selectText();
+  await expect(page.locator('#join-info-text')).toBeHidden();
+  const selection = await page.evaluate(() => window.getSelection()?.toString());
+  expect(selection?.length).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  await page.evaluate(() => Reflect.get(window, 'finishPromptCopy')());
+  await expect(button).toBeEnabled();
+  await expect(page.locator('#join-prompt')).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(selection);
 });
 
 test('touch previews the prompt before copying and dismisses it outside the panel', async ({ page, isMobile }) => {
