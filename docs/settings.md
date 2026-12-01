@@ -96,6 +96,13 @@ Display의 **Menu Bar Icons** 미리보기는 고른 스타일·개수와 추가
 | Menu Bar Items(메뉴 막대 표시 항목) | Running Out / Priority / Pinned Only | 기본값 Running Out은 고정 여부와 관계없이 소진 임박 한도 표시.<br>Priority는 Pinned → Running Out → Use It or Lose It → Used Up 순서이며 고정한 지표는 소진 완료여도 앞쪽 고정 목록 유지.<br>Pinned Only는 직접 고정한 지표만 저장된 계정·지표 순서로 표시.<br>저장한 표시 기준이 있으면 유지.<br>저장값이 없고 이전 **Always Show In Menu Bar**가 켜져 있으면 Priority, 그 외 Running Out.<br>App Icon Only에서는 비활성.<br>[표시 기준](/docs/menu-bar.md#표시-항목) 참조. |
 | Show Extra Indicators(추가 표시) | 켜기 / 끄기 | 메뉴 막대의 생략된 항목 수(`+N`)와 업데이트 표시 제어.<br>기본값 켜기.<br>끄면 Bars는 막대 아이콘만 표시.<br>즉시 적용하고 재실행 뒤에도 유지.<br>macOS 알림·업데이트 확인·대시보드 안내와 독립. |
 
+### 패널 확대
+
+표시 → 화면 표시의 **패널 확대**는 기본값 꺼짐.
+켜면 메뉴 막대 패널의 너비가 340pt에서 425pt로 늘고, 대시보드·계정·설정의 글자와 컨트롤도 125%로 확대.
+화면 높이를 넘는 내용은 패널 안에서 스크롤.
+변경 즉시 적용하며 앱 재실행 뒤에도 선택 유지.
+
 ### 전체 사용량 레이아웃
 
 Display의 **Appearance** 구역에서 선택.
