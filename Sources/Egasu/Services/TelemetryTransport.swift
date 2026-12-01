@@ -38,7 +38,7 @@ final class TelemetryTransport: @unchecked Sendable {
         var outbound = request
         outbound.setValue(nil, forHTTPHeaderField: TelemetryURLProtocol.sessionHeader)
         let taskID = UUID()
-        let endpoint = request.url?.path.hasPrefix("/batch") == true ? "batch" : "configuration"
+        let endpoint = request.url?.path == "/i/v1/analytics/events" ? "batch" : "configuration"
         let task = session.dataTask(with: outbound) { [weak self] data, response, error in
             guard let self else { return }
             let allowed = self.lock.withLock {

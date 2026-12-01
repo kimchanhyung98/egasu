@@ -75,7 +75,8 @@ final class TelemetrySDKIntegrationTests: XCTestCase {
 
     func testActualSDKPayloadDropsAccountIDsAndUnexpectedNestedProperties() async throws {
         TelemetryFixtureURLProtocol.reset()
-        let sink = makeSink(enabled: true, token: "phc_fixture_" + UUID().uuidString.replacingOccurrences(of: "-", with: ""))
+        let token = "phc_fixture_" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        let sink = makeSink(enabled: true, token: token)
         defer { sink.setEnabled(false) }
         sink.capture("provider_refresh_daily", [
             "provider_id": "claude@profile-private", "success_count": 1,
@@ -85,8 +86,19 @@ final class TelemetrySDKIntegrationTests: XCTestCase {
         ])
         sink.flush()
         try await waitForBatch()
+        let request = try XCTUnwrap(TelemetryFixtureURLProtocol.batches.first)
+        XCTAssertEqual(request.headers["Authorization"], "Bearer " + token)
+        XCTAssertEqual(request.headers["Content-Type"], "application/json")
+        XCTAssertNotNil(request.headers["PostHog-Request-Id"])
+        XCTAssertNil(request.headers[TelemetryURLProtocol.sessionHeader])
+        XCTAssertFalse(TelemetryFixtureURLProtocol.requests.contains { $0.path.hasPrefix("/batch") })
         let events = try TelemetryFixtureURLProtocol.events()
+        XCTAssertEqual(events.count, 1)
+        XCTAssertNotNil(events.first?["distinct_id"] as? String)
+        let options = try XCTUnwrap(events.first?["options"] as? [String: Any])
+        XCTAssertEqual(options["process_person_profile"] as? Bool, false)
         let properties = try XCTUnwrap(events.first?["properties"] as? [String: Any])
+        XCTAssertEqual(properties["$geoip_disable"] as? Bool, true)
         XCTAssertEqual(properties["provider_id"] as? String, "claude")
         XCTAssertEqual(properties["error_categories"] as? [String: Int], ["network": 1])
         XCTAssertEqual(properties["app_version"] as? String, "0.7.99")
@@ -204,22 +216,30 @@ final class TelemetrySDKIntegrationTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let storage = TelemetrySDKStorage(token: "phc_fixture", root: root)
         let queue = storage.project.appendingPathComponent("posthog.queueFolder.uuid")
+        let aiQueue = storage.project.appendingPathComponent("posthog.aiFolder")
         let legacyQueue = root.appendingPathComponent("posthog.queue.plist")
         let retained = root.appendingPathComponent("unrelated.json")
         try FileManager.default.createDirectory(at: queue, withIntermediateDirectories: true)
         try Data("old-secret".utf8).write(to: queue.appendingPathComponent("event"))
         try Data("old-secret".utf8).write(to: legacyQueue)
+        try FileManager.default.createDirectory(at: aiQueue, withIntermediateDirectories: true)
+        try Data("old-secret".utf8).write(to: aiQueue.appendingPathComponent("event"))
         try Data("keep".utf8).write(to: retained)
         try storage.prepare()
         XCTAssertFalse(FileManager.default.fileExists(atPath: queue.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: legacyQueue.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: aiQueue.path))
         XCTAssertEqual(try String(contentsOf: retained, encoding: .utf8), "keep")
         try FileManager.default.createDirectory(at: queue, withIntermediateDirectories: true)
         try Data("safe".utf8).write(to: queue.appendingPathComponent("event"))
+        try FileManager.default.createDirectory(at: aiQueue, withIntermediateDirectories: true)
+        try Data("safe".utf8).write(to: aiQueue.appendingPathComponent("event"))
         try storage.prepare()
         XCTAssertTrue(FileManager.default.fileExists(atPath: queue.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: aiQueue.path))
         try storage.discardQueues()
         XCTAssertFalse(FileManager.default.fileExists(atPath: queue.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: aiQueue.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: retained.path))
     }
 
@@ -235,7 +255,7 @@ final class TelemetrySDKIntegrationTests: XCTestCase {
         defer { session.invalidateAndCancel() }
         transport.revoke()
         do {
-            _ = try await session.data(from: URL(string: "https://telemetry-fixture.invalid/batch")!)
+            _ = try await session.data(from: URL(string: "https://telemetry-fixture.invalid/i/v1/analytics/events")!)
             XCTFail("revoked transport must reject a queued request")
         } catch {
             XCTAssertTrue(TelemetryFixtureURLProtocol.requests.isEmpty)
@@ -261,7 +281,7 @@ private final class TelemetryFixtureURLProtocol: URLProtocol, @unchecked Sendabl
     private nonisolated(unsafe) static var recorded: [Request] = []
     private nonisolated(unsafe) static var status = 200
     static var requests: [Request] { lock.withLock { recorded } }
-    static var batches: [Request] { requests.filter { $0.path == "/batch" || $0.path == "/batch/" } }
+    static var batches: [Request] { requests.filter { $0.path == "/i/v1/analytics/events" } }
     static func reset(status: Int = 200) {
         lock.withLock { recorded = []; self.status = status }
     }
@@ -293,7 +313,9 @@ private final class TelemetryFixtureURLProtocol: URLProtocol, @unchecked Sendabl
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil,
                                        headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(#"{"errorTracking":{"autocaptureExceptions":false},"status":1}"#.utf8))
+        let payload = request.url?.path == "/i/v1/analytics/events"
+            ? #"{"results":{}}"# : #"{"errorTracking":{"autocaptureExceptions":false},"status":1}"#
+        client?.urlProtocol(self, didLoad: Data(payload.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
