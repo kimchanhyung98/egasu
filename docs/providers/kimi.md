@@ -15,6 +15,7 @@ egasu 안에서 별도 로그인이나 API 키 재입력 불필요.
 
 [공식 CLI의 할당량 파서](https://github.com/MoonshotAI/kimi-code/blob/1364ab4741a07fb24a73634ffeea5e1503599068/packages/oauth/src/managed-usage.ts)의 `usages.limit_5h`·`limit_7d`·`limit_month_total`에서 `used_ratio`와 `reset_time` 사용.
 구형 응답의 `limits`·`usage`도 지원.
+구형 한도 기간을 밀리초로 변환한 값이 지원 정수 범위를 벗어나면 응답 오류로 처리.
 월간 한도만 있는 응답도 Total Usage로 표시.
 `limit_month_code`는 [공식 사용량 표시 코드](https://github.com/MoonshotAI/kimi-code/blob/1364ab4741a07fb24a73634ffeea5e1503599068/apps/kimi-code/src/utils/usage/usage-format.ts)와 같이 월간 총사용량에 포함된 Code 사용분.
 같은 사용분의 중복 표시를 피하기 위해 독립 지표·설정 스위치·API 리소스로 노출하지 않음.

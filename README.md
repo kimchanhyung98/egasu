@@ -53,6 +53,7 @@ Spotlight에서도 `egasu`, `openusage`, `usage`로 검색해 앱 실행 가능.
   세션 사용량이 0%여도 서버가 보고한 초기화 시각 표시.
   미충전 지갑의 금액도 0으로 표시.
   세션 한도만 있어도 게시 전 로그인 유지 여부 확인.
+  구형 응답의 한도 기간이 지원 범위를 벗어나면 조회 오류로 표시.
 - **[Kiro](/docs/providers/kiro.md)** — 코딩 크레딧과 구독 요금제.
 - **[OpenAI API](/docs/providers/openai-api.md)** — 현재 관리자 키의 조직이나 선택한 프로젝트의 최근 30일 API 비용.
   전체 프로젝트 ID는 계정 상세의 **Edit Billing Connection… → Project IDs**에서 확인·편집.
