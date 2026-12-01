@@ -61,7 +61,7 @@ pre-commit 훅은 `make check` 실행 전에 Git의 저장소별 환경 변수 �
 
 [swift-format](https://github.com/swiftlang/swift-format)의 `.swift-format` 규칙 사용.
 들여쓰기 4칸, 줄 길이 기준 120자, 기존 줄바꿈 우선 유지.
-별도 구문 변환 규칙은 끄고, 여러 줄 문자열의 내용과 줄바꿈 유지.
+여러 줄 문자열의 내용과 줄바꿈 유지.
 대상은 `Package.swift`와 `Sources/`·`Tests/` 아래 Swift 파일.
 의존성·빌드 산출물·웹 사이트 파일은 대상에서 제외.
 
