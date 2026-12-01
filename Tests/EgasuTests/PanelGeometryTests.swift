@@ -24,6 +24,7 @@ final class PanelGeometryTests: XCTestCase {
         let controller = PanelHeightController(
             panel: panel,
             defaults: defaults,
+            displaySettings: DisplaySettingsStore(defaults: defaults),
             currentScreen: { .accounts },
             currentTab: { .allUsage }
         )
@@ -64,6 +65,79 @@ final class PanelGeometryTests: XCTestCase {
     }
 
     @MainActor
+    func testZoomResizesTheOpenPanelAndRestoresItsLogicalHeightOnReopen() async throws {
+        let name = "EgasuTests.PanelZoom.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let display = DisplaySettingsStore(defaults: defaults)
+        let panel = MenuBarPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 120))
+        panel.isReleasedWhenClosed = false
+        panel.alphaValue = 0
+        var labelSize = CGSize.zero
+        let host = NSHostingView(
+            rootView: Text("Panel Zoom")
+                .frame(width: 80, height: 20)
+                .onGeometryChange(for: CGSize.self) {
+                    $0.frame(in: .global).size
+                } action: {
+                    labelSize = $0
+                }
+                .modifier(PanelContentScale())
+        )
+        panel.host(host)
+        let controller = PanelHeightController(
+            panel: panel,
+            defaults: defaults,
+            displaySettings: display,
+            currentScreen: { .settings },
+            currentTab: { .allUsage }
+        )
+        controller.installBridge()
+        defer {
+            controller.finishClosing()
+            MenuBarPopover.applyHeight = nil
+            MenuBarPopover.clampHeight = nil
+            MenuBarPopover.presentedHeight = nil
+            panel.close()
+        }
+
+        let visible = try XCTUnwrap(NSScreen.main).visibleFrame
+        let button = NSRect(x: visible.maxX - 24, y: visible.maxY, width: 24, height: 24)
+        controller.prepareForOpening(below: button, tab: .allUsage)
+        panel.orderFrontRegardless()
+        MenuBarPopover.applyHeight?(120)
+        try await waitForHeight { labelSize == CGSize(width: 80, height: 20) }
+        let standard = panel.frame
+        XCTAssertEqual(standard.size, NSSize(width: 340, height: 120))
+
+        display.isPanelZoomed = true
+        MenuBarPopover.applyHeight?(120)
+        XCTAssertEqual(panel.frame.size, NSSize(width: 425, height: 150))
+        try await waitForHeight { labelSize == CGSize(width: 100, height: 25) }
+        XCTAssertEqual(panel.frame.maxX, standard.maxX)
+        XCTAssertEqual(panel.frame.maxY, standard.maxY)
+        XCTAssertEqual(MenuBarPopover.presentedHeight?(), 120)
+        XCTAssertTrue(DisplaySettingsStore(defaults: defaults).isPanelZoomed)
+
+        controller.saveBeforeClosing()
+        panel.orderOut(nil)
+        controller.finishClosing()
+        controller.prepareForOpening(below: button, tab: .allUsage)
+        XCTAssertEqual(panel.frame.size, NSSize(width: 425, height: 150))
+        panel.orderFrontRegardless()
+        let maximum = PanelGeometry.maximumHeight(below: button, visibleFrame: visible)
+        let capped = try XCTUnwrap(MenuBarPopover.clampHeight?(10_000))
+        XCTAssertEqual(capped, maximum / 1.25, accuracy: 0.01)
+        MenuBarPopover.applyHeight?(capped)
+        XCTAssertEqual(panel.frame.height, maximum, accuracy: 1)
+
+        display.isPanelZoomed = false
+        MenuBarPopover.applyHeight?(120)
+        XCTAssertEqual(panel.frame, standard)
+        XCTAssertFalse(DisplaySettingsStore(defaults: defaults).isPanelZoomed)
+    }
+
+    @MainActor
     private func waitForHeight(_ condition: () -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(6)
         while !condition() {
@@ -97,7 +171,7 @@ final class PanelGeometryTests: XCTestCase {
         let visible = NSRect(x: 0, y: 0, width: 1200, height: 1000)
 
         XCTAssertEqual(
-            PanelGeometry.maximumHeight(topLeft: NSPoint(x: 100, y: 900), visibleFrame: visible),
+            PanelGeometry.maximumHeight(below: NSRect(x: 100, y: 904, width: 20, height: 20), visibleFrame: visible),
             850
         )
     }
@@ -105,7 +179,7 @@ final class PanelGeometryTests: XCTestCase {
     func testShortDisplayMayShrinkBelowNormalMinimum() {
         let visible = NSRect(x: 0, y: 0, width: 500, height: 200)
         let maximum = PanelGeometry.maximumHeight(
-            topLeft: NSPoint(x: 100, y: 190),
+            below: NSRect(x: 100, y: 194, width: 20, height: 20),
             visibleFrame: visible
         )
 
