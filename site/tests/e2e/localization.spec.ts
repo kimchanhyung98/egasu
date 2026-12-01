@@ -159,7 +159,7 @@ test('language cycles through Korean, Japanese, and English across interactive a
   const tour = page.locator('[data-tour-mock]');
   const sheet = page.locator('[data-tour-sheet]');
   const downloads = page.locator('[data-download]');
-  await expect(downloads).toHaveText(['Download', 'Download', 'Download v0.99.2']);
+  await expect(downloads).toHaveText(['Download', 'Download v0.99.2']);
   await openSettings(page);
   await app.getByRole('switch', { name: 'Beta Updates', exact: true }).click();
   for (const [language, locale, title, label, sheetTitle, downloadLabel, labsLabel] of [
@@ -179,7 +179,7 @@ test('language cycles through Korean, Japanese, and English across interactive a
     await expect(app.locator('[data-picker="language"] [data-picker-value]')).toHaveText(language);
     await expect(app.locator('[data-picker="language"] [data-picker-value]')).toHaveAttribute('lang', locale);
     await expect(sheet.locator('.tour-sheet-head > b')).toHaveText(sheetTitle);
-    await expect(downloads).toHaveText([downloadLabel, downloadLabel, `${downloadLabel} v0.99.2`]);
+    await expect(downloads).toHaveText([downloadLabel, `${downloadLabel} v0.99.2`]);
   }
   await expect(app.locator('[data-language-notice]')).toHaveText('This preview changes language immediately. The Mac app applies it after restarting.');
   await app.locator('[data-scr="settings"] .am-back').click();
