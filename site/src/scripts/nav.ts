@@ -39,7 +39,8 @@ function fitHeight(mock: HTMLElement): void {
       ? Array.from(part.children).reduce((height, child) => height + (child as HTMLElement).offsetHeight, 0)
       : part.offsetHeight;
   }
-  const height = `${Math.min(natural, MAX_H)}px`;
+  const scale = mock.dataset.panelZoom === 'true' ? 1.25 : 1;
+  const height = `${Math.min(natural, MAX_H / scale)}px`;
   if (mock.style.height !== height) mock.style.height = height;
 }
 

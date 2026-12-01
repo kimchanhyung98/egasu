@@ -142,6 +142,7 @@ export function applySettingsToMock(mock: HTMLElement): void {
   mock.dataset.reset = preferences.resetTimes === 'Countdown' ? 'relative' : 'absolute';
   mock.dataset.pacing = String(preferences.paceMarks);
   mock.dataset.layout = String(preferences.allUsageLayout).toLowerCase();
+  mock.dataset.panelZoom = String(preferences.panelZoom);
   mock.dataset.privacy = String(preferences.privacyMode);
   mock.dataset.softLimit = preferences.softLimitEnabled ? String(preferences.softLimitWindow) : 'off';
   const threshold = Number(preferences.softLimitThreshold);

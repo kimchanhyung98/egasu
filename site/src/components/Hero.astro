@@ -146,5 +146,6 @@ const words = copy['hero-title'].split(' ');
     .hero-copy { gap: 14px; }
     .description { font-size: 15px; max-width: 380px; }
     .device-slot :global(.am) { max-height: clamp(300px, 46svh, 420px); }
+    .device-slot :global(.am[data-panel-zoom='true']) { max-height: calc(clamp(300px, 46svh, 420px) / var(--hero-scale, 1)); }
   }
 </style>
