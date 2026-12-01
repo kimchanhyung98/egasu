@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 func recommendationCodexBinding(account: String, source: CodexAuthState.Source) -> CodexResetClaimBinding? {
@@ -14,30 +15,49 @@ final class AccountRecommendationIdentityTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let provider = Provider(
-            id: snapshot.providerID, displayName: profile.family, icon: .providerMark(profile.family))
+            id: snapshot.providerID,
+            displayName: profile.family,
+            icon: .providerMark(profile.family)
+        )
         let runtime = TestProviderRuntime(provider: provider, descriptors: [], snapshot: snapshot)
         let store = WidgetDataStore(
-            registry: .from([runtime]), providers: [runtime], cache: ProviderSnapshotCache(userDefaults: defaults),
-            defaults: defaults, now: { snapshot.refreshedAt }, providerIdentityKeys: [provider.id: profile.identityKey])
+            registry: .from([runtime]),
+            providers: [runtime],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
+            now: { snapshot.refreshedAt },
+            providerIdentityKeys: [provider.id: profile.identityKey]
+        )
         await store.refresh(providerID: provider.id, force: true)
         return store.recommendationQuota(for: profile, cardID: provider.id, at: snapshot.refreshedAt)
     }
 
     func testOnlySharedCodexFileCanSupplyCurrentAccountButSavedCardCanSupplyCandidate() async {
         let profile = AccountProfile(
-            id: "saved", family: "codex", label: "Work", identityKey: "account", createdAt: .now)
+            id: "saved",
+            family: "codex",
+            label: "Work",
+            identityKey: "account",
+            createdAt: .now
+        )
         let shared = AccountCredentialSwitcher().sharedHomePath(family: "codex") + "/auth.json"
         let saved = AccountUsageCardPlanner.cardID(family: "codex", profileID: profile.id)
         let cases: [(String, CodexAuthState.Source, Bool)] = [
             ("codex", .file(path: shared), true), ("codex", .file(path: "/custom/codex/auth.json"), false),
-            ("codex", .keychain, false), (saved, .accountSnapshot(profileID: profile.id), true)
+            ("codex", .keychain, false), (saved, .accountSnapshot(profileID: profile.id), true),
         ]
         for (card, source, expected) in cases {
             let binding = recommendationCodexBinding(account: profile.identityKey, source: source)
             let now = Date()
             var snapshot = ProviderSnapshot(
-                providerID: card, displayName: "Codex", lines: [], refreshedAt: now, liveQuotaObservedAt: now,
-                liveQuotaAccountKey: binding?.verifiedAccountKey, codexResetClaimBinding: binding)
+                providerID: card,
+                displayName: "Codex",
+                lines: [],
+                refreshedAt: now,
+                liveQuotaObservedAt: now,
+                liveQuotaAccountKey: binding?.verifiedAccountKey,
+                codexResetClaimBinding: binding
+            )
             snapshot.codexSwitchQuota = .init(windows: [.session: .init(percent: 20, reset: now.addingTimeInterval(30))]
             )
             snapshot.codexSwitchIdentity = profile.identityKey
@@ -53,32 +73,52 @@ final class AccountRecommendationIdentityTests: XCTestCase {
         entry.claudeOAuthAccount = #"{"accountUuid":"acct-a"}"#
         try fixture.switcher.saveSnapshot(entry, for: profile)
         let auth = ClaudeAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles([:]), keychain: fixture.keychain,
-            scope: .accountSnapshot(profileID: profile.id), allowsDesktopFallback: false)
+            environment: FakeEnvironment(),
+            files: FakeFiles([:]),
+            keychain: fixture.keychain,
+            scope: .accountSnapshot(profileID: profile.id),
+            allowsDesktopFallback: false
+        )
         let response = HTTPResponse(
-            statusCode: 200, headers: [:],
+            statusCode: 200,
+            headers: [:],
             body: Data(
-                #"{"account":{"uuid":"acct-a"},"organization":{"uuid":"org-a"},"five_hour":{"utilization":95}}"#.utf8))
+                #"{"account":{"uuid":"acct-a"},"organization":{"uuid":"org-a"},"five_hour":{"utilization":95}}"#.utf8
+            )
+        )
         let http = FakeHTTPClient(response: response)
         let provider = ClaudeProvider(
-            authStore: auth, usageClient: .init(httpClient: http), usageStateStore: isolatedClaudeUsageStore())
+            authStore: auth,
+            usageClient: .init(httpClient: http),
+            usageStateStore: isolatedClaudeUsageStore()
+        )
         let load = auth.loadCredentialSet()
         var credential = try XCTUnwrap(load.candidates.first)
         var generation = ClaudeCredentialGeneration(load.candidates)
         var rejectedGrant: ClaudeUsageStateStore.AuthenticationFailure?
         let mapped = try await provider.fetchLiveUsage(
-            state: &credential, credentialGeneration: &generation, rejectedGrant: &rejectedGrant, requestedAt: .now)
+            state: &credential,
+            credentialGeneration: &generation,
+            rejectedGrant: &rejectedGrant,
+            requestedAt: .now
+        )
         XCTAssertEqual(http.requests.map(\.url.path), ["/api/oauth/profile", "/api/oauth/usage"])
         let proof = try XCTUnwrap(mapped.legacySwitchIdentity)
         XCTAssertEqual(proof.identityKey, "acct-a|org-a")
         XCTAssertTrue(proof.matches(entry))
         XCTAssertNil(
-            try JSONDecoder().decode(ClaudeMappedUsage.self, from: JSONEncoder().encode(mapped)).legacySwitchIdentity)
+            try JSONDecoder().decode(ClaudeMappedUsage.self, from: JSONEncoder().encode(mapped)).legacySwitchIdentity
+        )
 
         let now = try XCTUnwrap(mapped.liveQuotaObservedAt)
         var snapshot = ProviderSnapshot(
-            providerID: "claude", displayName: "Claude", lines: mapped.lines, refreshedAt: now,
-            liveQuotaObservedAt: now, liveQuotaAccountKey: mapped.liveQuotaAccountKey)
+            providerID: "claude",
+            displayName: "Claude",
+            lines: mapped.lines,
+            refreshedAt: now,
+            liveQuotaObservedAt: now,
+            liveQuotaAccountKey: mapped.liveQuotaAccountKey
+        )
         snapshot.legacyClaudeSwitchIdentity = proof
         let serialized = try JSONEncoder().encode(snapshot)
         XCTAssertFalse(String(decoding: serialized, as: UTF8.self).contains("org-a"))
@@ -99,16 +139,23 @@ final class AccountRecommendationIdentityTests: XCTestCase {
         let readings = [
             legacy.id: AccountSwitchQuota(
                 windows: [.session: .init(percent: 95, reset: nil)],
-                legacyClaudeIdentity: .init(identityKey: "acct-a|org-a", accessToken: "first")),
+                legacyClaudeIdentity: .init(identityKey: "acct-a|org-a", accessToken: "first")
+            ),
             fixture.a.id: AccountSwitchQuota(windows: [.session: .init(percent: 10, reset: now.addingTimeInterval(10))]
             ),
             other.id: AccountSwitchQuota(
                 windows: [.session: .init(percent: 10, reset: now.addingTimeInterval(90))],
-                legacyClaudeIdentity: .init(identityKey: "acct-a|org-b", accessToken: "second"))
+                legacyClaudeIdentity: .init(identityKey: "acct-a|org-b", accessToken: "second")
+            ),
         ]
         let recommendation = try XCTUnwrap(
             AccountSwitchRecommendation.choose(
-                current: legacy, profiles: [fixture.a, other], at: now, quota: { readings[$0.id] }))
+                current: legacy,
+                profiles: [fixture.a, other],
+                at: now,
+                quota: { readings[$0.id] }
+            )
+        )
         XCTAssertEqual(recommendation.target, other)
         XCTAssertNoThrow(try recommendation.validate(departure: "acct-a|org-a", latest: recommendation))
         XCTAssertThrowsError(try recommendation.validate(departure: "acct-a|org-b", latest: recommendation))
@@ -124,8 +171,11 @@ final class AccountRecommendationIdentityTests: XCTestCase {
         pending.legacyTargetIdentity = .init(identityKey: "acct-b|other-org", accessToken: "old-token")
         do {
             try await fixture.selectionSwitcher.switchAuthentication(
-                to: target, in: fixture.store, validateTarget: pending.validateTarget,
-                validateDeparture: { try pending.validate(departure: $0, latest: pending) })
+                to: target,
+                in: fixture.store,
+                validateTarget: pending.validateTarget,
+                validateDeparture: { try pending.validate(departure: $0, latest: pending) }
+            )
             XCTFail("The observed token changed")
         } catch is AccountSwitchRecommendation.NoLongerAvailable {}
         XCTAssertNil(try fixture.journal.load())
@@ -133,8 +183,11 @@ final class AccountRecommendationIdentityTests: XCTestCase {
         XCTAssertEqual(fixture.store.preferredProfileID(family: "claude"), fixture.a.id)
         pending.legacyTargetIdentity = .init(identityKey: "acct-b|org-b", accessToken: "token-b")
         try await fixture.selectionSwitcher.switchAuthentication(
-            to: target, in: fixture.store, validateTarget: pending.validateTarget,
-            validateDeparture: { try pending.validate(departure: $0, latest: pending) })
+            to: target,
+            in: fixture.store,
+            validateTarget: pending.validateTarget,
+            validateDeparture: { try pending.validate(departure: $0, latest: pending) }
+        )
         XCTAssertEqual(fixture.store.preferredProfileID(family: "claude"), target.id)
     }
 
@@ -154,8 +207,11 @@ final class AccountRecommendationIdentityTests: XCTestCase {
         }
         do {
             try await fixture.selectionSwitcher.switchAuthentication(
-                to: fixture.b, in: fixture.store, validateTarget: pending.validateTarget,
-                validateDeparture: { try pending.validate(departure: $0, latest: pending) })
+                to: fixture.b,
+                in: fixture.store,
+                validateTarget: pending.validateTarget,
+                validateDeparture: { try pending.validate(departure: $0, latest: pending) }
+            )
             XCTFail("The target changed")
         } catch is AccountSwitchRecommendation.NoLongerAvailable {}
         XCTAssertNil(try fixture.journal.load())

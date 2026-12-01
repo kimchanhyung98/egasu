@@ -1,5 +1,6 @@
 import XCTest
 import os
+
 @testable import Egasu
 
 @MainActor
@@ -14,7 +15,10 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
             _ = await fixture.provider.refresh()
             let observation = try XCTUnwrap(fixture.provider.usageTimerObservations.first { $0.timerID == timerID })
             let executor = ModelRecordingExecutor()
-            let prepared = try await fixture.provider.prepareUsageTimer(observation, executors: .init(codex: executor, cli: UnexpectedUsageTimerCLI()))
+            let prepared = try await fixture.provider.prepareUsageTimer(
+                observation,
+                executors: .init(codex: executor, cli: UnexpectedUsageTimerCLI())
+            )
             let session = try XCTUnwrap(prepared)
             XCTAssertEqual(session.observation.timerID, timerID)
 
@@ -40,7 +44,10 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
             for pool in ["default", "spark"] {
                 let timerID = "codex.\(pool).session"
                 let observation = try XCTUnwrap(observations.first { $0.timerID == timerID })
-                let session = try await fixture.provider.prepareUsageTimer(observation, executors: .init(codex: executor, cli: UnexpectedUsageTimerCLI()))
+                let session = try await fixture.provider.prepareUsageTimer(
+                    observation,
+                    executors: .init(codex: executor, cli: UnexpectedUsageTimerCLI())
+                )
                 XCTAssertEqual(session == nil, pool == exhaustedPool, timerID)
                 if let session {
                     let result = await session.send { true }
@@ -102,22 +109,30 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
                 {"rate_limit":{"primary_window":{"used_percent":95,"limit_window_seconds":604800,"reset_after_seconds":2}},
                  "additional_rate_limits":[{"metered_feature":"spark","rate_limit":{
                    "primary_window":{"used_percent":95,"limit_window_seconds":604800,"reset_after_seconds":3}}}]}
-                """.utf8)
+                """.utf8
+            )
             return HTTPResponse(statusCode: 200, headers: [:], body: body)
         }
         let provider = makeProvider(
-            files: files, http: http,
+            files: files,
+            http: http,
             now: {
-            http.requests.contains { $0.url == CodexUsageClient.resetCreditsURL }
-                ? Self.instant.addingTimeInterval(5) : Self.instant
-            })
+                http.requests.contains { $0.url == CodexUsageClient.resetCreditsURL }
+                    ? Self.instant.addingTimeInterval(5) : Self.instant
+            }
+        )
 
         let snapshot = await provider.refresh()
         XCTAssertEqual(snapshot.liveQuotaObservedAt, Self.instant)
         XCTAssertEqual(snapshot.refreshedAt, Self.instant.addingTimeInterval(5))
         let reading = try XCTUnwrap(
             SoftLimitObservation.project(
-                snapshot: snapshot, descriptors: provider.widgetDescriptors, window: .weekly, now: Self.instant))
+                snapshot: snapshot,
+                descriptors: provider.widgetDescriptors,
+                window: .weekly,
+                now: Self.instant
+            )
+        )
         XCTAssertEqual(reading.nextExpiry(after: Self.instant), Self.instant.addingTimeInterval(2))
         XCTAssertEqual(reading.quotaState(thresholdPercent: 90, at: Self.instant.addingTimeInterval(2)), .reached)
         XCTAssertEqual(reading.quotaState(thresholdPercent: 90, at: Self.instant.addingTimeInterval(3)), .unknown)
@@ -172,10 +187,18 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
         let keychain = FakeKeychain(text)
         let http = FakeHTTPClient(response: Self.quotaResponse)
         let provider = CodexProvider(
-            authStore: CodexAuthStore(environment: FakeEnvironment(), files: files, keychain: keychain, now: { Self.instant }),
-            usageClient: CodexUsageClient(http: http), now: { Self.instant }
+            authStore: CodexAuthStore(
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: keychain,
+                now: { Self.instant }
+            ),
+            usageClient: CodexUsageClient(http: http),
+            now: { Self.instant }
         )
-        let session = try await provider.prepareWeeklyTimerSession(expectedAccountKey: XCTUnwrap(CodexWeeklyTimerIdentity.accountKey(for: auth)))
+        let session = try await provider.prepareWeeklyTimerSession(
+            expectedAccountKey: XCTUnwrap(CodexWeeklyTimerIdentity.accountKey(for: auth))
+        )
         XCTAssertEqual(session.authState.source, .file(path: "~/.config/codex/auth.json"))
         files.files.removeValue(forKey: "~/.config/codex/auth.json")
 
@@ -214,14 +237,25 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
         let files = FakeFiles([Self.path: try Self.text(auth)])
         let http = FakeHTTPClient(response: Self.quotaResponse)
         let provider = CodexProvider(
-            authStore: CodexAuthStore(environment: FakeEnvironment(), files: files, keychain: FakeKeychain(),
-                                      scope: .home(path: "/timer-test"), now: { Self.instant }),
-            usageClient: CodexUsageClient(http: http), now: { Self.instant.addingTimeInterval(61) }
+            authStore: CodexAuthStore(
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: FakeKeychain(),
+                scope: .home(path: "/timer-test"),
+                now: { Self.instant }
+            ),
+            usageClient: CodexUsageClient(http: http),
+            now: { Self.instant.addingTimeInterval(61) }
         )
         let session = CodexWeeklyTimerSession(
-            observation: UsageTimerObservation(accountKey: try XCTUnwrap(CodexWeeklyTimerIdentity.accountKey(for: auth)),
-                                                      usedPercent: 0, resetsAt: nil, observedAt: Self.instant),
-            authState: try XCTUnwrap(provider.authStore.loadAuth(at: Self.path)), authStore: provider.authStore
+            observation: UsageTimerObservation(
+                accountKey: try XCTUnwrap(CodexWeeklyTimerIdentity.accountKey(for: auth)),
+                usedPercent: 0,
+                resetsAt: nil,
+                observedAt: Self.instant
+            ),
+            authState: try XCTUnwrap(provider.authStore.loadAuth(at: Self.path)),
+            authStore: provider.authStore
         )
         do {
             try await provider.validateWeeklyTimerSession(session)
@@ -235,10 +269,14 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
     func testPreparationKeepsTheSuccessfulFallbackSourceWithoutQueryingExpiredAccountAgain() async throws {
         let expired = try Self.auth(subject: "expired-account", expiresIn: 30, refresh: nil)
         let active = try Self.auth()
-        let files = FakeFiles(["~/.config/codex/auth.json": try Self.text(expired), "~/.codex/auth.json": try Self.text(active)])
+        let files = FakeFiles([
+            "~/.config/codex/auth.json": try Self.text(expired), "~/.codex/auth.json": try Self.text(active),
+        ])
         let expiredHeader = "Bearer \(try XCTUnwrap(expired.tokens?.accessToken))"
         let http = RoutingHTTPClient { request in
-            if request.headers["Authorization"] == expiredHeader { return HTTPResponse(statusCode: 401, headers: [:], body: Data()) }
+            if request.headers["Authorization"] == expiredHeader {
+                return HTTPResponse(statusCode: 401, headers: [:], body: Data())
+            }
             return Self.quotaResponse
         }
         let provider = standardProvider(files: files, http: http)
@@ -260,7 +298,9 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
             if startsWithExpiredCredential { files.files["~/.config/codex/auth.json"] = try Self.text(expired) }
             let expiredHeader = "Bearer \(try XCTUnwrap(expired.tokens?.accessToken))"
             let http = RoutingHTTPClient { request in
-                if request.headers["Authorization"] == expiredHeader { return HTTPResponse(statusCode: 401, headers: [:], body: Data()) }
+                if request.headers["Authorization"] == expiredHeader {
+                    return HTTPResponse(statusCode: 401, headers: [:], body: Data())
+                }
                 return Self.quotaResponse
             }
             let provider = standardProvider(files: files, http: http)
@@ -290,7 +330,9 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
         }
         let provider = makeProvider(files: files, http: http)
         do {
-            _ = try await provider.prepareWeeklyTimerSession(expectedAccountKey: XCTUnwrap(CodexWeeklyTimerIdentity.accountKey(for: auth)))
+            _ = try await provider.prepareWeeklyTimerSession(
+                expectedAccountKey: XCTUnwrap(CodexWeeklyTimerIdentity.accountKey(for: auth))
+            )
             XCTFail("A stale source generation must not reach execution")
         } catch {
             XCTAssertEqual(error as? CodexWeeklyTimerProviderError, .credentialsChanged)
@@ -310,14 +352,16 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
         let files = FakeFiles([Self.path: try Self.text(Self.auth())])
         let http = FakeHTTPClient(response: Self.quotaResponse)
         let provider = makeProvider(
-            files: files, http: http,
+            files: files,
+            http: http,
             pricing: {
                 await withCheckedContinuation { continuation in
                     release.withLock { $0 = continuation }
                     entered.fulfill()
                 }
                 return .empty
-            })
+            }
+        )
         let regular = Task { await provider.refresh() }
         await fulfillment(of: [entered], timeout: 3)
         let observed = try XCTUnwrap(provider.weeklyTimerObservation)
@@ -332,15 +376,25 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
                     dequeued.fulfill()
                 }
                 return true
-            }, usageTimerSetting: setting,
-            executor: fixture.executor(), store: fixture.store, report: { _, _ in }, refresh: { _, _ in },
-            now: { Self.instant }, workQueue: queue)
+            },
+            usageTimerSetting: setting,
+            executor: fixture.executor(),
+            store: fixture.store,
+            report: { _, _ in },
+            refresh: { _, _ in },
+            now: { Self.instant },
+            workQueue: queue
+        )
         let initial = await queue.acquire("hold-timer")
         router.receive(
             .init(
-                providerID: provider.provider.id, displayName: "Codex", lines: [],
-                liveQuotaObservedAt: observed.observedAt),
-            trigger: .weeklyTimerCheck)
+                providerID: provider.provider.id,
+                displayName: "Codex",
+                lines: [],
+                liveQuotaObservedAt: observed.observedAt
+            ),
+            trigger: .weeklyTimerCheck
+        )
         let deadline = ContinuousClock.now + .seconds(3)
         while queue.pendingCount == 0, ContinuousClock.now < deadline { await Task.yield() }
         XCTAssertEqual(queue.pendingCount, 1)
@@ -369,7 +423,7 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
         let files = FakeFiles([Self.path: try Self.text(Self.auth())])
         let rotated = try Self.auth(expiresIn: 7_200, refresh: "rotated")
         let refreshBody = try JSONEncoder().encode([
-            "access_token": try XCTUnwrap(rotated.tokens?.accessToken), "refresh_token": "rotated"
+            "access_token": try XCTUnwrap(rotated.tokens?.accessToken), "refresh_token": "rotated",
         ])
         let http = RoutingHTTPClient { request in
             if request.url == CodexUsageClient.refreshURL {
@@ -386,9 +440,15 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
         let initialRequests = http.requests.count
         files.files[Self.path] = try Self.text(Self.auth(expiresIn: 120))
         let router = UsageTimerRouter(
-            providers: [provider], isProviderEnabled: { _ in true }, usageTimerSetting: setting,
-            executor: fixture.executor(), store: fixture.store, report: { _, _ in }, refresh: { _, _ in },
-            now: { Self.instant })
+            providers: [provider],
+            isProviderEnabled: { _ in true },
+            usageTimerSetting: setting,
+            executor: fixture.executor(),
+            store: fixture.store,
+            report: { _, _ in },
+            refresh: { _, _ in },
+            now: { Self.instant }
+        )
         router.receive(snapshot, trigger: .weeklyTimerCheck)
         await router.waitForPendingWork(providerIDs: [provider.provider.id])
         XCTAssertEqual(Array(http.requests.dropFirst(initialRequests)).map(\.url), [CodexUsageClient.refreshURL])
@@ -402,7 +462,7 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
         let files = FakeFiles([Self.path: try Self.text(original)])
         let newToken = try XCTUnwrap(refreshed.tokens?.accessToken)
         let refreshBody = try JSONSerialization.data(withJSONObject: [
-            "access_token": newToken, "refresh_token": "rotated-refresh"
+            "access_token": newToken, "refresh_token": "rotated-refresh",
         ])
         let http = RoutingHTTPClient { request in
             if request.url == CodexUsageClient.refreshURL {
@@ -426,7 +486,7 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
         let files = FakeFiles([Self.path: try Self.text(original)])
         let externalText = try Self.text(external)
         let refreshBody = try JSONSerialization.data(withJSONObject: [
-            "access_token": try XCTUnwrap(external.tokens?.accessToken), "refresh_token": "app-refresh"
+            "access_token": try XCTUnwrap(external.tokens?.accessToken), "refresh_token": "app-refresh",
         ])
         let http = RoutingHTTPClient { _ in
             files.files[Self.path] = externalText
@@ -434,7 +494,9 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
         }
         let provider = makeProvider(files: files, http: http)
         do {
-            _ = try await provider.prepareWeeklyTimerSession(expectedAccountKey: XCTUnwrap(CodexWeeklyTimerIdentity.accountKey(for: original)))
+            _ = try await provider.prepareWeeklyTimerSession(
+                expectedAccountKey: XCTUnwrap(CodexWeeklyTimerIdentity.accountKey(for: original))
+            )
             XCTFail("A concurrent credential rotation must reject writeback")
         } catch {
             XCTAssertEqual(error as? CodexWeeklyTimerProviderError, .credentialsChanged)
@@ -447,7 +509,9 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
         let auth = try Self.auth(expiresIn: 30, refresh: nil)
         let fixture = try fixture(auth: auth)
         do {
-            _ = try await fixture.provider.prepareWeeklyTimerSession(expectedAccountKey: XCTUnwrap(CodexWeeklyTimerIdentity.accountKey(for: auth)))
+            _ = try await fixture.provider.prepareWeeklyTimerSession(
+                expectedAccountKey: XCTUnwrap(CodexWeeklyTimerIdentity.accountKey(for: auth))
+            )
             XCTFail("Execution needs an access token valid beyond its deadline")
         } catch {
             XCTAssertEqual(error as? CodexAuthError, .tokenExpired)
@@ -469,7 +533,10 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
             XCTAssertEqual(error as? CodexWeeklyTimerProviderError, .credentialsChanged)
         }
         do {
-            try await fixture.provider.persistUpdatedWeeklyTimerAuth(try Self.auth(subject: "other"), original: original)
+            try await fixture.provider.persistUpdatedWeeklyTimerAuth(
+                try Self.auth(subject: "other"),
+                original: original
+            )
             XCTFail("A different subject must never be written to this account")
         } catch {
             XCTAssertEqual(error as? CodexWeeklyTimerProviderError, .accountChanged)
@@ -480,15 +547,30 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
     func testSavedAccountPreparationAndWritebackDoNotTouchSharedCredentials() async throws {
         let auth = try Self.auth()
         let keychain = ServiceKeychain(values: [CodexAuthStore.keychainService: "shared-untouched"])
-        let profile = AccountProfile(id: "saved", family: "codex", label: "Saved", identityKey: "workspace", createdAt: .distantPast)
+        let profile = AccountProfile(
+            id: "saved",
+            family: "codex",
+            label: "Saved",
+            identityKey: "workspace",
+            createdAt: .distantPast
+        )
         let vault = AccountCredentialVault(keychain: keychain)
         try vault.save(.init(credential: Self.text(auth), claudeOAuthAccount: nil), profile: profile)
         let store = CodexAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-            scope: .accountSnapshot(profileID: profile.id), now: { Self.instant }
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
+            keychain: keychain,
+            scope: .accountSnapshot(profileID: profile.id),
+            now: { Self.instant }
         )
-        let provider = CodexProvider(authStore: store, usageClient: CodexUsageClient(http: FakeHTTPClient(response: Self.quotaResponse)), now: { Self.instant })
-        let session = try await provider.prepareWeeklyTimerSession(expectedAccountKey: XCTUnwrap(CodexWeeklyTimerIdentity.accountKey(for: auth)))
+        let provider = CodexProvider(
+            authStore: store,
+            usageClient: CodexUsageClient(http: FakeHTTPClient(response: Self.quotaResponse)),
+            now: { Self.instant }
+        )
+        let session = try await provider.prepareWeeklyTimerSession(
+            expectedAccountKey: XCTUnwrap(CodexWeeklyTimerIdentity.accountKey(for: auth))
+        )
         XCTAssertEqual(session.authState.source, .accountSnapshot(profileID: profile.id))
 
         let rotated = try Self.auth(expiresIn: 7_200, refresh: "saved-rotated")
@@ -510,7 +592,9 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
         XCTAssertEqual(maximum, 1)
     }
 
-    private func fixture(auth: CodexAuth? = nil) throws -> (provider: CodexProvider, files: FakeFiles, http: FakeHTTPClient, auth: CodexAuth) {
+    private func fixture(
+        auth: CodexAuth? = nil
+    ) throws -> (provider: CodexProvider, files: FakeFiles, http: FakeHTTPClient, auth: CodexAuth) {
         let resolved = try auth ?? Self.auth()
         let files = FakeFiles([Self.path: try Self.text(resolved)])
         let http = FakeHTTPClient(response: Self.quotaResponse)
@@ -518,45 +602,73 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
     }
 
     private func makeProvider(
-        files: FakeFiles, http: any HTTPClient,
+        files: FakeFiles,
+        http: any HTTPClient,
         pricing: @escaping @Sendable () async -> ModelPricing = { .empty },
         now: @escaping @Sendable () -> Date = { CodexWeeklyTimerProviderTests.instant }
     ) -> CodexProvider {
         CodexProvider(
             authStore: CodexAuthStore(
-                environment: FakeEnvironment(), files: files, keychain: FakeKeychain(),
-                scope: .home(path: "/timer-test"), now: { Self.instant }
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: FakeKeychain(),
+                scope: .home(path: "/timer-test"),
+                now: { Self.instant }
             ),
             usageClient: CodexUsageClient(http: http),
             logUsageScanner: CodexLogUsageScanner(cacheIdentityOverride: "weekly-timer-tests", rootsOverride: []),
-            includeSharedUsage: false, now: now, pricing: pricing
+            includeSharedUsage: false,
+            now: now,
+            pricing: pricing
         )
     }
 
     private func standardProvider(files: FakeFiles, http: any HTTPClient) -> CodexProvider {
         CodexProvider(
-            authStore: CodexAuthStore(environment: FakeEnvironment(), files: files, keychain: FakeKeychain(), now: { Self.instant }),
+            authStore: CodexAuthStore(
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: FakeKeychain(),
+                now: { Self.instant }
+            ),
             usageClient: CodexUsageClient(http: http),
-            logUsageScanner: CodexLogUsageScanner(cacheIdentityOverride: "weekly-timer-fallback-tests", rootsOverride: []),
-            includeSharedUsage: false, now: { Self.instant }, pricing: { .empty }
+            logUsageScanner: CodexLogUsageScanner(
+                cacheIdentityOverride: "weekly-timer-fallback-tests",
+                rootsOverride: []
+            ),
+            includeSharedUsage: false,
+            now: { Self.instant },
+            pricing: { .empty }
         )
     }
 
     private nonisolated static var quotaResponse: HTTPResponse {
-        HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"rate_limit":{"secondary_window":{"used_percent":0,"limit_window_seconds":604800,"reset_at":1800604800}}}"#.utf8))
+        HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"rate_limit":{"secondary_window":{"used_percent":0,"limit_window_seconds":604800,"reset_at":1800604800}}}"#
+                    .utf8
+            )
+        )
     }
 
     private nonisolated static func allTimerQuotaResponse(exhaustedPool: String? = nil) throws -> HTTPResponse {
         func rate(_ pool: String) -> [String: Any] {
             [
                 "primary_window": ["limit_window_seconds": 18_000, "used_percent": 0, "reset_at": 1_800_018_000],
-                "secondary_window": ["limit_window_seconds": 604_800, "used_percent": pool == exhaustedPool ? 100 : 0,
-                                     "reset_at": 1_800_604_800]
+                "secondary_window": [
+                    "limit_window_seconds": 604_800, "used_percent": pool == exhaustedPool ? 100 : 0,
+                    "reset_at": 1_800_604_800,
+                ],
             ]
         }
-        let body: [String: Any] = ["rate_limit": rate("default"), "additional_rate_limits": [
-            ["limit_name": "GPT-5.3-Codex-Spark", "rate_limit": rate("spark")]
-        ]]
+        let body: [String: Any] = [
+            "rate_limit": rate("default"),
+            "additional_rate_limits": [
+                ["limit_name": "GPT-5.3-Codex-Spark", "rate_limit": rate("spark")]
+            ],
+        ]
         return HTTPResponse(statusCode: 200, headers: [:], body: try JSONSerialization.data(withJSONObject: body))
     }
 
@@ -564,24 +676,39 @@ final class CodexWeeklyTimerProviderTests: XCTestCase {
     private final class ModelRecordingExecutor: CodexWeeklyTimerExecuting {
         var models: [String?] = []
 
-        func execute(auth: CodexAuth, canLaunch: @escaping @MainActor () async -> Bool) async -> CodexWeeklyTimerExecutionResult {
+        func execute(
+            auth: CodexAuth,
+            canLaunch: @escaping @MainActor () async -> Bool
+        ) async -> CodexWeeklyTimerExecutionResult {
             await execute(auth: auth, model: nil, canLaunch: canLaunch)
         }
 
-        func execute(auth: CodexAuth, model: String?, canLaunch: @escaping @MainActor () async -> Bool) async -> CodexWeeklyTimerExecutionResult {
-            guard await canLaunch() else { return .init(launched: false, completed: false, updatedAuth: nil, failureDescription: nil) }
+        func execute(
+            auth: CodexAuth,
+            model: String?,
+            canLaunch: @escaping @MainActor () async -> Bool
+        ) async -> CodexWeeklyTimerExecutionResult {
+            guard await canLaunch() else {
+                return .init(launched: false, completed: false, updatedAuth: nil, failureDescription: nil)
+            }
             models.append(model)
             return .init(launched: true, completed: true, updatedAuth: nil, failureDescription: nil)
         }
     }
 
-    private nonisolated static func auth(subject: String = "subject", expiresIn: TimeInterval = 3_600, refresh: String? = "refresh") throws -> CodexAuth {
+    private nonisolated static func auth(
+        subject: String = "subject",
+        expiresIn: TimeInterval = 3_600,
+        refresh: String? = "refresh"
+    ) throws -> CodexAuth {
         let payload = try JSONSerialization.data(withJSONObject: [
             "sub": subject, "exp": 1_800_000_000 + expiresIn,
-            "https://api.openai.com/auth": ["chatgpt_account_id": "workspace"]
+            "https://api.openai.com/auth": ["chatgpt_account_id": "workspace"],
         ]).base64EncodedString().replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
-        return CodexAuth(tokens: CodexTokens(accessToken: "e30.\(payload).signature", refreshToken: refresh, accountID: "workspace"))
+        return CodexAuth(
+            tokens: CodexTokens(accessToken: "e30.\(payload).signature", refreshToken: refresh, accountID: "workspace")
+        )
     }
 
     private nonisolated static func text(_ auth: CodexAuth) throws -> String {

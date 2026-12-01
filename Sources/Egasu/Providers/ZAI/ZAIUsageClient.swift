@@ -27,7 +27,7 @@ struct ZAIUsageClient: Sendable {
         components.queryItems = [
             URLQueryItem(name: "type", value: "1"),
             URLQueryItem(name: "startTime", value: window.startTime),
-            URLQueryItem(name: "endTime", value: window.endTime)
+            URLQueryItem(name: "endTime", value: window.endTime),
         ]
         return try await get(components.url!, apiKey: apiKey)
     }
@@ -38,21 +38,23 @@ struct ZAIUsageClient: Sendable {
             URLQueryItem(name: "type", value: "1"),
             URLQueryItem(name: "usageType", value: "MODEL"),
             URLQueryItem(name: "startTime", value: window.startTime),
-            URLQueryItem(name: "endTime", value: window.endTime)
+            URLQueryItem(name: "endTime", value: window.endTime),
         ]
         return try await get(components.url!, apiKey: apiKey)
     }
 
     private func get(_ url: URL, apiKey: String) async throws -> HTTPResponse {
-        try await http.send(HTTPRequest(
-            method: "GET",
-            url: url,
-            headers: [
-                "Authorization": apiKey,
-                "Accept": "application/json"
-            ],
-            timeout: 15
-        ))
+        try await http.send(
+            HTTPRequest(
+                method: "GET",
+                url: url,
+                headers: [
+                    "Authorization": apiKey,
+                    "Accept": "application/json",
+                ],
+                timeout: 15
+            )
+        )
     }
 }
 

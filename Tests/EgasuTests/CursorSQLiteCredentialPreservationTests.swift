@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class CursorSQLiteCredentialPreservationTests: XCTestCase {
@@ -69,7 +70,7 @@ final class CursorSQLiteCredentialPreservationTests: XCTestCase {
             ("original-access", "external-refresh"),
             (nil, "original-refresh"),
             ("original-access", nil),
-            (nil, nil)
+            (nil, nil),
         ]
         for (access, refresh) in replacements {
             let database = try CursorPreservationSQLite()
@@ -150,10 +151,12 @@ final class CursorSQLiteCredentialPreservationTests: XCTestCase {
             XCTAssertEqual(error as? CursorAuthError, .credentialsChanged)
         }
 
-        XCTAssertNil(try database.queryValue(
-            path: CursorAuthStore.stateDBPath,
-            sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'ItemTable';"
-        ))
+        XCTAssertNil(
+            try database.queryValue(
+                path: CursorAuthStore.stateDBPath,
+                sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'ItemTable';"
+            )
+        )
     }
 
     func testMissingOriginalAuthenticationCannotCreateCredentialRows() throws {
@@ -194,11 +197,13 @@ final class CursorSQLiteCredentialPreservationTests: XCTestCase {
         defer { database.remove() }
         let inserted = try database.executeChanges(
             path: CursorAuthStore.stateDBPath,
-            sql: "INSERT INTO ItemTable (key, value) VALUES (?, ?);", bindings: ["nullable", nil]
+            sql: "INSERT INTO ItemTable (key, value) VALUES (?, ?);",
+            bindings: ["nullable", nil]
         )
         let skipped = try database.executeChanges(
             path: CursorAuthStore.stateDBPath,
-            sql: "UPDATE ItemTable SET value = ? WHERE key = ?;", bindings: ["value", "missing"]
+            sql: "UPDATE ItemTable SET value = ? WHERE key = ?;",
+            bindings: ["value", "missing"]
         )
         let updated = try database.executeChanges(
             path: CursorAuthStore.stateDBPath,
@@ -254,7 +259,8 @@ final class CursorPreservationSQLite: SQLiteAccessing, @unchecked Sendable {
         if let value {
             try execute(
                 path: CursorAuthStore.stateDBPath,
-                sql: "INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?);", bindings: [key, value]
+                sql: "INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?);",
+                bindings: [key, value]
             )
         } else {
             try execute(path: CursorAuthStore.stateDBPath, sql: "DELETE FROM ItemTable WHERE key = ?;", bindings: [key])
@@ -324,13 +330,19 @@ private final class CursorPreservationProcessRecorder: ProcessRunning, @unchecke
     }
 
     func run(
-        executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
     ) throws -> ProcessResult {
         lock.lock()
         recordedArguments.append(arguments)
         lock.unlock()
         return try SystemProcessRunner().run(
-            executable: executable, arguments: arguments, environment: environment, timeout: timeout
+            executable: executable,
+            arguments: arguments,
+            environment: environment,
+            timeout: timeout
         )
     }
 }

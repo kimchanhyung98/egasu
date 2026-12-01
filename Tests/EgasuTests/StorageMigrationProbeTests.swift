@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -6,10 +7,11 @@ final class StorageMigrationProbeTests: XCTestCase {
     func testUnreadableSourcesDoNotCompleteAndRetryAfterAccessReturns() throws {
         for path in [
             "support/OpenUsage/AccountSignIn", "support/OpenUsage/claude-usage-state",
-            "config/openusage/openrouter.json"
+            "config/openusage/openrouter.json",
         ] {
             let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-                "StorageProbe-\(UUID().uuidString)")
+                "StorageProbe-\(UUID().uuidString)"
+            )
             let domain = "StorageMigrationProbeTests.\(UUID().uuidString)"
             let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
             defer {
@@ -19,7 +21,9 @@ final class StorageMigrationProbeTests: XCTestCase {
             let source = root.appendingPathComponent(path)
             if path.hasSuffix(".json") {
                 try FileManager.default.createDirectory(
-                    at: source.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    at: source.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
                 try Data("fixture".utf8).write(to: source)
             } else {
                 try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
@@ -28,8 +32,11 @@ final class StorageMigrationProbeTests: XCTestCase {
             let environment = StorageMigration.Environment(
                 namespace: StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage.dev"),
                 applicationSupportRoot: root.appendingPathComponent("support"),
-                configRoot: root.appendingPathComponent("config"), defaults: defaults,
-                pending: PendingKeychainMigration(defaults: defaults), fileManager: files)
+                configRoot: root.appendingPathComponent("config"),
+                defaults: defaults,
+                pending: PendingKeychainMigration(defaults: defaults),
+                fileManager: files
+            )
             XCTAssertThrowsError(try StorageMigration.runIfNeeded(environment), path)
             XCTAssertFalse(defaults.bool(forKey: StorageMigration.completedKey), path)
             if path.contains("config/") { XCTAssertFalse(defaults.bool(forKey: StorageMigration.configCompletedKey)) }
@@ -39,7 +46,9 @@ final class StorageMigrationProbeTests: XCTestCase {
             let destinationPath = path.replacingOccurrences(of: "OpenUsage", with: "egasu.dev")
                 .replacingOccurrences(of: "openusage", with: "egasu.dev")
             XCTAssertTrue(
-                FileManager.default.fileExists(atPath: root.appendingPathComponent(destinationPath).path), path)
+                FileManager.default.fileExists(atPath: root.appendingPathComponent(destinationPath).path),
+                path
+            )
         }
     }
 
@@ -54,24 +63,31 @@ final class StorageMigrationProbeTests: XCTestCase {
         let source = root.appendingPathComponent("config/openusage/openrouter.json")
         let destination = root.appendingPathComponent("config/egasu.dev/openrouter.json")
         try FileManager.default.createDirectory(
-            at: source.deletingLastPathComponent(), withIntermediateDirectories: true)
+            at: source.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try FileManager.default.createDirectory(
-            at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+            at: destination.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try Data("old".utf8).write(to: source)
         try Data("winner".utf8).write(to: destination)
         let environment = StorageMigration.Environment(
             namespace: StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage.dev"),
             applicationSupportRoot: root.appendingPathComponent("support"),
-            configRoot: root.appendingPathComponent("config"), defaults: defaults,
+            configRoot: root.appendingPathComponent("config"),
+            defaults: defaults,
             pending: PendingKeychainMigration(defaults: defaults),
-            fileManager: DeniedProbeFileManager(deniedPath: source.path))
+            fileManager: DeniedProbeFileManager(deniedPath: source.path)
+        )
         XCTAssertTrue(try StorageMigration.runIfNeeded(environment))
         XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "winner")
     }
 
     func testExistingStateDirectoryRemainsAuthoritativeWhenSourceCannotBeProbed() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "StorageExistingState-\(UUID().uuidString)")
+            "StorageExistingState-\(UUID().uuidString)"
+        )
         let domain = "StorageMigrationProbeTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
         defer {
@@ -86,9 +102,11 @@ final class StorageMigrationProbeTests: XCTestCase {
         let environment = StorageMigration.Environment(
             namespace: StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage.dev"),
             applicationSupportRoot: root.appendingPathComponent("support"),
-            configRoot: root.appendingPathComponent("config"), defaults: defaults,
+            configRoot: root.appendingPathComponent("config"),
+            defaults: defaults,
             pending: PendingKeychainMigration(defaults: defaults),
-            fileManager: DeniedProbeFileManager(deniedPath: source.path))
+            fileManager: DeniedProbeFileManager(deniedPath: source.path)
+        )
         XCTAssertTrue(try StorageMigration.runIfNeeded(environment))
         XCTAssertEqual(try String(contentsOf: destination.appendingPathComponent("fixture"), encoding: .utf8), "winner")
     }
@@ -104,8 +122,10 @@ final class StorageMigrationProbeTests: XCTestCase {
         let environment = StorageMigration.Environment(
             namespace: StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage.dev"),
             applicationSupportRoot: root.appendingPathComponent("support"),
-            configRoot: root.appendingPathComponent("config"), defaults: defaults,
-            pending: PendingKeychainMigration(defaults: defaults))
+            configRoot: root.appendingPathComponent("config"),
+            defaults: defaults,
+            pending: PendingKeychainMigration(defaults: defaults)
+        )
         XCTAssertTrue(try StorageMigration.runIfNeeded(environment))
         XCTAssertTrue(defaults.bool(forKey: StorageMigration.completedKey))
     }
@@ -126,9 +146,13 @@ final class StorageMigrationProbeTests: XCTestCase {
         let keychain = ServiceKeychain(values: [oldService: encoded])
         let pending = PendingKeychainMigration(defaults: defaults)
         let environment = StorageMigration.Environment(
-            namespace: namespace, applicationSupportRoot: root.appendingPathComponent("support"),
-            configRoot: root.appendingPathComponent("config"), defaults: defaults,
-            keychain: keychain, pending: pending)
+            namespace: namespace,
+            applicationSupportRoot: root.appendingPathComponent("support"),
+            configRoot: root.appendingPathComponent("config"),
+            defaults: defaults,
+            keychain: keychain,
+            pending: pending
+        )
         let corrupted = Data("invalid".utf8)
         let diagnostics = DiagnosticEventRecorder()
         defaults.set(corrupted, forKey: AccountProfilesStore.storageKey)
@@ -147,7 +171,8 @@ final class StorageMigrationProbeTests: XCTestCase {
         let profile = AccountProfile(id: "p1", family: "codex", label: "Profile", identityKey: "id", createdAt: Date())
         defaults.set(
             try JSONEncoder().encode(AccountProfilesStore.Blob(profiles: [profile], preferredByFamily: [:])),
-            forKey: AccountProfilesStore.storageKey)
+            forKey: AccountProfilesStore.storageKey
+        )
         XCTAssertTrue(try StorageMigration.runIfNeeded(environment))
         XCTAssertTrue(defaults.bool(forKey: StorageMigration.completedKey))
         XCTAssertEqual(keychain.values[oldService], encoded)
@@ -158,7 +183,10 @@ final class StorageMigrationProbeTests: XCTestCase {
 private final class DeniedProbeFileManager: FileManager, @unchecked Sendable {
     let deniedPath: String
     var denied = true
-    init(deniedPath: String) { self.deniedPath = deniedPath; super.init() }
+    init(deniedPath: String) {
+        self.deniedPath = deniedPath
+        super.init()
+    }
     override func fileExists(atPath path: String) -> Bool {
         if denied && path == deniedPath { return false }
         return super.fileExists(atPath: path)

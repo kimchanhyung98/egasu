@@ -35,20 +35,26 @@ enum JSONLScanning {
         // 심볼릭 링크 루트도 열거할 수 있도록 실제 경로로 변환.
         let dir = dir.resolvingSymlinksInPath()
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
-        guard let enumerator = FileManager.default.enumerator(
-            at: dir, includingPropertiesForKeys: keys, options: []
-        ) else { return [] }
+        guard
+            let enumerator = FileManager.default.enumerator(
+                at: dir,
+                includingPropertiesForKeys: keys,
+                options: []
+            )
+        else { return [] }
         var files: [DiscoveredFile] = []
         for case let url as URL in enumerator {
             guard url.pathExtension == "jsonl",
-                  let values = try? url.resourceValues(forKeys: Set(keys)),
-                  values.isRegularFile == true
+                let values = try? url.resourceValues(forKeys: Set(keys)),
+                values.isRegularFile == true
             else { continue }
-            files.append(DiscoveredFile(
-                path: url.path,
-                size: values.fileSize ?? 0,
-                mtime: values.contentModificationDate ?? .distantPast
-            ))
+            files.append(
+                DiscoveredFile(
+                    path: url.path,
+                    size: values.fileSize ?? 0,
+                    mtime: values.contentModificationDate ?? .distantPast
+                )
+            )
         }
         return files.sorted { $0.path < $1.path }
     }

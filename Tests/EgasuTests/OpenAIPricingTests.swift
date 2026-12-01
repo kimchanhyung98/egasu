@@ -11,7 +11,7 @@ final class OpenAIPricingTests: XCTestCase {
         aboveLimit.input += 1
         for (model, shortCost, longCost) in [
             ("gpt-6.2-astra", 1.784, 3.548016),
-            ("gpt-6.2-sol", 0.446, 0.887004)
+            ("gpt-6.2-sol", 0.446, 0.887004),
         ] {
             for (suffix, multiplier) in [("", 1.0), ("-fast", 2.0), ("-ultrafast", 6.0)] {
                 let name = "openai/" + model + "-high" + suffix + "-20261117"
@@ -23,7 +23,8 @@ final class OpenAIPricingTests: XCTestCase {
             }
             aboveLimit.isFast = true
             let ultra = try XCTUnwrap(
-                CodexUsagePricing.estimate(model: model, tokens: aboveLimit, pricing: pricing, isUltrafast: true))
+                CodexUsagePricing.estimate(model: model, tokens: aboveLimit, pricing: pricing, isUltrafast: true)
+            )
             XCTAssertEqual(ultra, longCost * 6, accuracy: 1e-9, model)
             aboveLimit.isFast = false
             XCTAssertNil(pricing.supplement.canonicalName(for: model + "-none"))
@@ -77,35 +78,60 @@ final class OpenAIPricingTests: XCTestCase {
 
     func testUltrafastKeepsExplicitQualifiedRates() throws {
         let rates = ModelRates(
-            inputPerMillion: 7, outputPerMillion: 21, cacheWritePerMillion: 7, cacheReadPerMillion: 1)
+            inputPerMillion: 7,
+            outputPerMillion: 21,
+            cacheWritePerMillion: 7,
+            cacheReadPerMillion: 1
+        )
         for name in [
             "openai/gpt-6-astra-ultrafast", "gpt-6-astra-high-ultrafast-20260929",
-            "openai/gpt-6.2-astra-ultrafast", "gpt-6.2-sol-high-ultrafast-20261117"
+            "openai/gpt-6.2-astra-ultrafast", "gpt-6.2-sol-high-ultrafast-20261117",
         ] {
             for secondary in [false, true] {
                 let catalog = PricingCatalog(entries: [name: rates])
                 let snapshot = ModelPricing(
                     supplement: pricing.supplement,
                     primary: secondary ? PricingCatalog() : catalog,
-                    secondary: secondary ? catalog : PricingCatalog())
+                    secondary: secondary ? catalog : PricingCatalog()
+                )
                 XCTAssertEqual(
                     try XCTUnwrap(
                         CodexUsagePricing.estimate(
-                            model: name, tokens: .init(input: 300_000, isFast: true), pricing: snapshot
-                        )), 4.2, accuracy: 1e-9, name)
+                            model: name,
+                            tokens: .init(input: 300_000, isFast: true),
+                            pricing: snapshot
+                        )
+                    ),
+                    4.2,
+                    accuracy: 1e-9,
+                    name
+                )
                 XCTAssertEqual(
                     try XCTUnwrap(
                         CodexUsagePricing.estimate(
                             model: name.replacingOccurrences(of: "-ultrafast", with: ""),
-                            tokens: .init(input: 300_000), pricing: snapshot, isUltrafast: true
-                        )), 4.2, accuracy: 1e-9, name)
+                            tokens: .init(input: 300_000),
+                            pricing: snapshot,
+                            isUltrafast: true
+                        )
+                    ),
+                    4.2,
+                    accuracy: 1e-9,
+                    name
+                )
                 for separator in [".", "@"] {
                     XCTAssertEqual(
                         try XCTUnwrap(
                             CodexUsagePricing.estimate(
                                 model: name.replacingOccurrences(of: "-ultrafast", with: separator + "ultrafast"),
-                                tokens: .init(input: 300_000), pricing: snapshot
-                            )), 4.2, accuracy: 1e-9, name)
+                                tokens: .init(input: 300_000),
+                                pricing: snapshot
+                            )
+                        ),
+                        4.2,
+                        accuracy: 1e-9,
+                        name
+                    )
                 }
             }
         }
@@ -126,13 +152,25 @@ final class OpenAIPricingTests: XCTestCase {
                     XCTAssertEqual(
                         try XCTUnwrap(
                             CodexUsagePricing.estimate(
-                                model: model + suffix, tokens: boundary, pricing: pricing
-                            )), boundaryCost * multiplier, accuracy: 1e-9)
+                                model: model + suffix,
+                                tokens: boundary,
+                                pricing: pricing
+                            )
+                        ),
+                        boundaryCost * multiplier,
+                        accuracy: 1e-9
+                    )
                     XCTAssertEqual(
                         try XCTUnwrap(
                             CodexUsagePricing.estimate(
-                                model: "openai/" + model + suffix, tokens: long, pricing: pricing
-                            )), longCost * multiplier, accuracy: 1e-9)
+                                model: "openai/" + model + suffix,
+                                tokens: long,
+                                pricing: pricing
+                            )
+                        ),
+                        longCost * multiplier,
+                        accuracy: 1e-9
+                    )
                 }
                 XCTAssertEqual(
                     try XCTUnwrap(
@@ -140,15 +178,24 @@ final class OpenAIPricingTests: XCTestCase {
                             model: model + "-max-fast-20260929",
                             tokens: .init(input: 200_001, cacheRead: 72_000, output: 1_000, isFast: fast),
                             pricing: pricing
-                        )), longCost * 2, accuracy: 1e-9)
+                        )
+                    ),
+                    longCost * 2,
+                    accuracy: 1e-9
+                )
             }
         }
         XCTAssertEqual(
             try XCTUnwrap(
                 CodexUsagePricing.estimate(
-                    model: "gpt-6.1-sol", tokens: .init(input: 200_001, cacheWrite5m: 72_000, output: 1_000),
+                    model: "gpt-6.1-sol",
+                    tokens: .init(input: 200_001, cacheWrite5m: 72_000, output: 1_000),
                     pricing: pricing
-                )), 1.175004, accuracy: 1e-9)
+                )
+            ),
+            1.175004,
+            accuracy: 1e-9
+        )
     }
 
     func testPublishedLegacyFastRatesApplyToAliasesAndRequestMetadata() throws {
@@ -171,9 +218,15 @@ final class OpenAIPricingTests: XCTestCase {
             XCTAssertEqual(
                 try XCTUnwrap(
                     CodexUsagePricing.estimate(
-                        model: model, tokens: .init(input: 1_000, cacheRead: 1_000, output: 1_000, isFast: true),
+                        model: model,
+                        tokens: .init(input: 1_000, cacheRead: 1_000, output: 1_000, isFast: true),
                         pricing: pricing
-                    )), (input + read + output) / 1_000, accuracy: 1e-9, model)
+                    )
+                ),
+                (input + read + output) / 1_000,
+                accuracy: 1e-9,
+                model
+            )
         }
     }
 
@@ -186,7 +239,9 @@ final class OpenAIPricingTests: XCTestCase {
         object["fast_multipliers_exact"] = multipliers
         let refreshed = ModelPricing(
             supplement: try PricingSupplement.decode(from: JSONSerialization.data(withJSONObject: object)),
-            primary: pricing.primary, secondary: pricing.secondary)
+            primary: pricing.primary,
+            secondary: pricing.secondary
+        )
 
         for model in models {
             for (name, fastName) in [
@@ -197,18 +252,31 @@ final class OpenAIPricingTests: XCTestCase {
                 let standard = try XCTUnwrap(CodexUsagePricing.estimate(model: name, tokens: tokens, pricing: pricing))
                 XCTAssertEqual(
                     try XCTUnwrap(CodexUsagePricing.estimate(model: name, tokens: tokens, pricing: refreshed)),
-                    standard, accuracy: 1e-9, name)
+                    standard,
+                    accuracy: 1e-9,
+                    name
+                )
                 XCTAssertEqual(
                     try XCTUnwrap(refreshed.estimatedCostDollars(model: fastName, tokens: tokens)),
-                    standard * 3, accuracy: 1e-9, name)
+                    standard * 3,
+                    accuracy: 1e-9,
+                    name
+                )
                 var fast = tokens
                 fast.isFast = true
                 for (requestModel, requestTokens) in [(name, fast), (fastName, tokens)] {
                     XCTAssertEqual(
                         try XCTUnwrap(
                             CodexUsagePricing.estimate(
-                                model: requestModel, tokens: requestTokens, pricing: refreshed
-                            )), standard * 3, accuracy: 1e-9, requestModel)
+                                model: requestModel,
+                                tokens: requestTokens,
+                                pricing: refreshed
+                            )
+                        ),
+                        standard * 3,
+                        accuracy: 1e-9,
+                        requestModel
+                    )
                 }
             }
         }
@@ -225,9 +293,15 @@ final class OpenAIPricingTests: XCTestCase {
             XCTAssertEqual(
                 try XCTUnwrap(
                     CodexUsagePricing.estimate(
-                        model: model, tokens: .init(input: 1_000, cacheRead: 1_000, output: 1_000, isFast: true),
+                        model: model,
+                        tokens: .init(input: 1_000, cacheRead: 1_000, output: 1_000, isFast: true),
                         pricing: pricing
-                    )), expected, accuracy: 1e-9, model)
+                    )
+                ),
+                expected,
+                accuracy: 1e-9,
+                model
+            )
         }
     }
 
@@ -240,41 +314,70 @@ final class OpenAIPricingTests: XCTestCase {
                 XCTAssertEqual(
                     try XCTUnwrap(
                         CodexUsagePricing.estimate(
-                            model: alias, tokens: .init(input: 272_000, output: 1_000, isFast: fast), pricing: pricing
-                        )), 16.62, accuracy: 1e-9)
+                            model: alias,
+                            tokens: .init(input: 272_000, output: 1_000, isFast: fast),
+                            pricing: pricing
+                        )
+                    ),
+                    16.62,
+                    accuracy: 1e-9
+                )
                 XCTAssertEqual(
                     try XCTUnwrap(
                         CodexUsagePricing.estimate(
                             model: alias,
                             tokens: .init(
-                                input: 200_001, cacheWrite5m: 50_000, cacheRead: 22_000, output: 1_000, isFast: fast),
+                                input: 200_001,
+                                cacheWrite5m: 50_000,
+                                cacheRead: 22_000,
+                                output: 1_000,
+                                isFast: fast
+                            ),
                             pricing: pricing
-                        )), 32.21412, accuracy: 1e-9)
+                        )
+                    ),
+                    32.21412,
+                    accuracy: 1e-9
+                )
             }
         }
     }
 
     func testUnpublishedUltrafastRatesNeverUseStandardFuzzyMatch() {
         let rates = ModelRates(
-            inputPerMillion: 4, outputPerMillion: 20, cacheWritePerMillion: 5, cacheReadPerMillion: 0.4)
+            inputPerMillion: 4,
+            outputPerMillion: 20,
+            cacheWritePerMillion: 5,
+            cacheReadPerMillion: 0.4
+        )
         let snapshot = ModelPricing(
             supplement: pricing.supplement,
-            primary: PricingCatalog(entries: ["gpt-5.6-sol": rates]), secondary: PricingCatalog())
+            primary: PricingCatalog(entries: ["gpt-5.6-sol": rates]),
+            secondary: PricingCatalog()
+        )
         for suffix in ["-ultrafast", ".ultrafast", "@ultrafast", "-ultrafast-20260929"] {
             XCTAssertNil(snapshot.resolve(model: "gpt-5.6-sol" + suffix))
             XCTAssertNil(
                 CodexUsagePricing.estimate(
-                    model: "gpt-5.6-sol" + suffix, tokens: .init(input: 1_000), pricing: snapshot
-                ))
+                    model: "gpt-5.6-sol" + suffix,
+                    tokens: .init(input: 1_000),
+                    pricing: snapshot
+                )
+            )
         }
         XCTAssertNil(
             CodexUsagePricing.estimate(
-                model: "gpt-5.6-sol", tokens: .init(input: 1_000), pricing: snapshot, isUltrafast: true
-            ))
+                model: "gpt-5.6-sol",
+                tokens: .init(input: 1_000),
+                pricing: snapshot,
+                isUltrafast: true
+            )
+        )
         let ultrafastOnly = ModelPricing(
             supplement: PricingSupplement(),
             primary: PricingCatalog(entries: ["openai/custom-ultrafast-20260929": rates]),
-            secondary: PricingCatalog())
+            secondary: PricingCatalog()
+        )
         XCTAssertNil(ultrafastOnly.resolve(model: "custom"))
     }
 
@@ -283,13 +386,16 @@ final class OpenAIPricingTests: XCTestCase {
         for (index, tier) in ["ultrafast", "fast", "default"].enumerated() {
             lines.append(
                 CodexLogFixture.threadSettingsApplied(
-                    timestamp: "2026-09-30T00:00:0\(index)Z", serviceTier: tier
-                ))
+                    timestamp: "2026-09-30T00:00:0\(index)Z",
+                    serviceTier: tier
+                )
+            )
             lines.append(
                 CodexLogFixture.tokenCount(
                     timestamp: "2026-09-30T00:01:0\(index)Z",
                     last: CodexLogFixture.usage(input: 1_000, output: 100)
-                ))
+                )
+            )
         }
         let events = CodexLogUsageScanner.parseFile(Data(lines.joined(separator: "\n").utf8))
         XCTAssertEqual(events.map(\.isUltrafast), [true, false, false])
@@ -320,18 +426,28 @@ final class OpenAIPricingTests: XCTestCase {
         let directory = home.appendingPathComponent("cache")
         let old = IncrementalJSONLScanner<CodexLogUsageScanner.Event>(
             persistence:
-                .init(namespace: "codex", schemaVersion: 10, directory: directory, writeDebounce: .milliseconds(1)))
+                .init(namespace: "codex", schemaVersion: 10, directory: directory, writeDebounce: .milliseconds(1))
+        )
         let oldEvent = CodexLogUsageScanner.Event(
-            timestamp: try XCTUnwrap(EgasuISO8601.date(from: timestamp)), model: "gpt-6-astra",
-            input: 1_000, cached: 0, output: 100, reasoning: 0, total: 1_100
+            timestamp: try XCTUnwrap(EgasuISO8601.date(from: timestamp)),
+            model: "gpt-6-astra",
+            input: 1_000,
+            cached: 0,
+            output: 100,
+            reasoning: 0,
+            total: 1_100
         )
         _ = await old.items(from: files, since: .distantPast, cacheIdentity: "ultrafast") { _ in [oldEvent] }
         await old.waitForPendingWritesForTesting()
         let scanner = IncrementalJSONLScanner<CodexLogUsageScanner.Event>(
             persistence:
-                .init(namespace: "codex", schemaVersion: CodexLogUsageScanner.cacheSchemaVersion, directory: directory))
+                .init(namespace: "codex", schemaVersion: CodexLogUsageScanner.cacheSchemaVersion, directory: directory)
+        )
         let parsed = await scanner.items(
-            from: files, since: .distantPast, cacheIdentity: "ultrafast", parse: CodexLogUsageScanner.parseFile
+            from: files,
+            since: .distantPast,
+            cacheIdentity: "ultrafast",
+            parse: CodexLogUsageScanner.parseFile
         )
         let events = try XCTUnwrap(parsed)
         XCTAssertEqual(events.map(\.isUltrafast), [true])

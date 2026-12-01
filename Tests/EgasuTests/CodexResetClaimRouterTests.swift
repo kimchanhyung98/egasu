@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -14,19 +15,23 @@ final class CodexResetClaimRouterTests: XCTestCase {
     }
 
     private func binding(
-        token: String, accountID: String = "acct-default", source: CodexAuthState.Source
+        token: String,
+        accountID: String = "acct-default",
+        source: CodexAuthState.Source
     ) throws -> CodexResetClaimBinding {
         let auth = try XCTUnwrap(CodexAuthStore.parseAuth(Self.auth(token: token, accountID: accountID)))
         return try XCTUnwrap(CodexResetClaimBinding(authState: CodexAuthState(auth: auth, source: source)))
     }
 
     private nonisolated static func listBody() -> Data {
-        Data("""
-        {"credits": [
-            {"id": "RateLimitResetCredit_target", "status": "available",
-             "expires_at": "\(EgasuISO8601.string(from: expiry))"}
-        ], "available_count": 1}
-        """.utf8)
+        Data(
+            """
+            {"credits": [
+                {"id": "RateLimitResetCredit_target", "status": "available",
+                 "expires_at": "\(EgasuISO8601.string(from: expiry))"}
+            ], "available_count": 1}
+            """.utf8
+        )
     }
 
     /// list GET·consume POST 라우팅 — 항상 성공
@@ -57,7 +62,8 @@ final class CodexResetClaimRouterTests: XCTestCase {
     }
 
     /// managed-profile account card — 등록된 home 위의 `.home` scoped store
-    private func makeCardProvider(cardID: String, home: String, token: String, http: RoutingHTTPClient) -> CodexProvider {
+    private func makeCardProvider(cardID: String, home: String, token: String, http: RoutingHTTPClient) -> CodexProvider
+    {
         CodexProvider(
             provider: CodexProvider.makeProvider(id: cardID, displayName: cardID),
             authStore: CodexAuthStore(
@@ -98,12 +104,18 @@ final class CodexResetClaimRouterTests: XCTestCase {
         let cardService = try XCTUnwrap(router.service(for: "codex@ab12cd34"))
 
         let defaultOutcome = await defaultService.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "redeem-default",
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "redeem-default",
             binding: try binding(token: "token-default", source: .file(path: "/tmp/codex-default/auth.json"))
         )
         let cardOutcome = await cardService.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "redeem-card",
-            binding: try binding(token: "token-work", accountID: "acct-card", source: .file(path: "/tmp/codex-work/auth.json"))
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "redeem-card",
+            binding: try binding(
+                token: "token-work",
+                accountID: "acct-card",
+                source: .file(path: "/tmp/codex-work/auth.json")
+            )
         )
 
         XCTAssertEqual(defaultOutcome, .success)
@@ -119,8 +131,11 @@ final class CodexResetClaimRouterTests: XCTestCase {
             "Bearer token-work",
             "the account card's consume never falls back to the default card's login"
         )
-        XCTAssertEqual(refreshes.values, ["codex", "codex@ab12cd34"],
-                       "a successful claim refreshes the card it was tapped on")
+        XCTAssertEqual(
+            refreshes.values,
+            ["codex", "codex@ab12cd34"],
+            "a successful claim refreshes the card it was tapped on"
+        )
     }
 
     func testReconfigureReplacesTheServiceOfARescopedBareCard() async throws {
@@ -131,13 +146,18 @@ final class CodexResetClaimRouterTests: XCTestCase {
         )
 
         router.reconfigure(providers: [
-            makeSharedHomeProvider(home: "/tmp/codex-shared", token: "token-new", http: http),
+            makeSharedHomeProvider(home: "/tmp/codex-shared", token: "token-new", http: http)
         ])
 
         let service = try XCTUnwrap(router.service(for: "codex"))
         let outcome = await service.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "redeem-1",
-            binding: try binding(token: "token-new", accountID: "acct-shared", source: .file(path: "/tmp/codex-shared/auth.json"))
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "redeem-1",
+            binding: try binding(
+                token: "token-new",
+                accountID: "acct-shared",
+                source: .file(path: "/tmp/codex-shared/auth.json")
+            )
         )
 
         XCTAssertEqual(outcome, .success)
@@ -167,7 +187,9 @@ final class CodexResetClaimRouterTests: XCTestCase {
         )
         let original = try XCTUnwrap(router.service(for: "codex"))
         let binding = try binding(token: "token-A", source: .file(path: "/tmp/claim-A/auth.json"))
-        let claim = Task { await original.claim(creditExpiringAt: Self.expiry, redeemRequestID: "fixture", binding: binding) }
+        let claim = Task {
+            await original.claim(creditExpiringAt: Self.expiry, redeemRequestID: "fixture", binding: binding)
+        }
         await fulfillment(of: [reachedConsume], timeout: 2)
         router.reconfigure(
             providers: [makeSharedHomeProvider(home: "/tmp/claim-B", token: "token-B", http: http)],
@@ -213,7 +235,9 @@ final class CodexResetClaimRouterTests: XCTestCase {
         )
         let original = try XCTUnwrap(router.service(for: "codex"))
         let binding = try binding(token: "token-A", source: .file(path: "/tmp/claim-A/auth.json"))
-        let claim = Task { await original.claim(creditExpiringAt: Self.expiry, redeemRequestID: "fixture", binding: binding) }
+        let claim = Task {
+            await original.claim(creditExpiringAt: Self.expiry, redeemRequestID: "fixture", binding: binding)
+        }
         await fulfillment(of: [reachedConsume], timeout: 2)
         router.reconfigure(
             providers: [makeDefaultProvider(home: "/tmp/claim-A", token: "token-A", http: http)],
@@ -223,7 +247,11 @@ final class CodexResetClaimRouterTests: XCTestCase {
         let outcome = await claim.value
         XCTAssertEqual(outcome, .success)
         XCTAssertEqual(Set(http.requests.compactMap { $0.headers["Authorization"] }), ["Bearer token-A"])
-        XCTAssertEqual(refreshes.values, ["codex"], "an unrelated catalog change must still refresh the claimed account")
+        XCTAssertEqual(
+            refreshes.values,
+            ["codex"],
+            "an unrelated catalog change must still refresh the claimed account"
+        )
     }
 
     func testReconfigureDropsCardsThatLeftTheCatalog() {
@@ -237,11 +265,13 @@ final class CodexResetClaimRouterTests: XCTestCase {
         )
 
         router.reconfigure(providers: [
-            makeDefaultProvider(home: "/tmp/codex-default", token: "token-default", http: http),
+            makeDefaultProvider(home: "/tmp/codex-default", token: "token-default", http: http)
         ])
 
-        XCTAssertNil(router.service(for: "codex@ab12cd34"),
-                     "a card that left the catalog is no longer claimable")
+        XCTAssertNil(
+            router.service(for: "codex@ab12cd34"),
+            "a card that left the catalog is no longer claimable"
+        )
         XCTAssertNotNil(router.service(for: "codex"))
     }
 
@@ -268,7 +298,8 @@ final class CodexResetClaimRouterTests: XCTestCase {
         ])
 
         let outcome = await original.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "old-confirmation",
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "old-confirmation",
             binding: try binding(token: "token-A", source: .file(path: "/tmp/claim-A/auth.json"))
         )
 
@@ -296,7 +327,9 @@ final class CodexResetClaimRouterTests: XCTestCase {
         )
         let original = try XCTUnwrap(router.service(for: "codex"))
         let binding = try binding(token: "token-A", source: .file(path: "/tmp/claim-A/auth.json"))
-        let claim = Task { await original.claim(creditExpiringAt: Self.expiry, redeemRequestID: "fixture", binding: binding) }
+        let claim = Task {
+            await original.claim(creditExpiringAt: Self.expiry, redeemRequestID: "fixture", binding: binding)
+        }
         await fulfillment(of: [reachedList], timeout: 2)
         router.reconfigure(
             providers: [makeSharedHomeProvider(home: "/tmp/claim-B", token: "token-B", http: http)],
@@ -316,17 +349,26 @@ final class CodexResetClaimRouterTests: XCTestCase {
             CodexAuthStore.keychainService: Self.auth(token: "shared-token", accountID: "acct-shared")
         ])
         let profile = AccountProfile(
-            id: "claim-snapshot", family: "codex", label: "Saved", identityKey: "acct-saved", createdAt: .distantPast
+            id: "claim-snapshot",
+            family: "codex",
+            label: "Saved",
+            identityKey: "acct-saved",
+            createdAt: .distantPast
         )
-        try AccountCredentialVault(keychain: keychain).save(.init(
-            credential: Self.auth(token: "saved-token", accountID: "acct-saved"), claudeOAuthAccount: nil
-        ), profile: profile)
+        try AccountCredentialVault(keychain: keychain).save(
+            .init(
+                credential: Self.auth(token: "saved-token", accountID: "acct-saved"),
+                claudeOAuthAccount: nil
+            ),
+            profile: profile
+        )
         let http = makeHTTP()
         let provider = CodexProvider(
             authStore: CodexAuthStore(
                 environment: FakeEnvironment(["CODEX_HOME": "/tmp/shared"]),
                 files: FakeFiles(["/tmp/shared/auth.json": Self.auth(token: "file-token", accountID: "acct-file")]),
-                keychain: keychain, scope: .accountSnapshot(profileID: profile.id)
+                keychain: keychain,
+                scope: .accountSnapshot(profileID: profile.id)
             ),
             usageClient: CodexUsageClient(http: http)
         )
@@ -334,8 +376,13 @@ final class CodexResetClaimRouterTests: XCTestCase {
         let service = try XCTUnwrap(router.service(for: "codex"))
 
         let outcome = await service.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "snapshot",
-            binding: try binding(token: "saved-token", accountID: "acct-saved", source: .accountSnapshot(profileID: profile.id))
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "snapshot",
+            binding: try binding(
+                token: "saved-token",
+                accountID: "acct-saved",
+                source: .accountSnapshot(profileID: profile.id)
+            )
         )
 
         XCTAssertEqual(outcome, .success)
@@ -360,7 +407,8 @@ final class CodexResetClaimRouterTests: XCTestCase {
         let service = try XCTUnwrap(router.service(for: "codex"))
 
         let outcome = await service.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "keychain",
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "keychain",
             binding: try binding(token: "keychain-token", accountID: "acct-keychain", source: .keychain)
         )
 
@@ -375,11 +423,19 @@ final class CodexResetClaimRouterTests: XCTestCase {
         let keychain = ServiceKeychain(values: [CodexAuthStore.keychainService: credential])
         for id in ["saved", "other"] {
             let profile = AccountProfile(
-                id: id, family: "codex", label: id, identityKey: "acct-same", createdAt: .distantPast
+                id: id,
+                family: "codex",
+                label: id,
+                identityKey: "acct-same",
+                createdAt: .distantPast
             )
-            try AccountCredentialVault(keychain: keychain).save(.init(
-                credential: credential, claudeOAuthAccount: nil
-            ), profile: profile)
+            try AccountCredentialVault(keychain: keychain).save(
+                .init(
+                    credential: credential,
+                    claudeOAuthAccount: nil
+                ),
+                profile: profile
+            )
         }
         let cases: [(CodexCredentialScope, CodexAuthState.Source)] = [
             (.home(path: "/tmp/scoped"), .file(path: "/tmp/other/auth.json")),
@@ -393,7 +449,8 @@ final class CodexResetClaimRouterTests: XCTestCase {
                 authStore: CodexAuthStore(
                     environment: FakeEnvironment(),
                     files: FakeFiles(["/tmp/scoped/auth.json": credential, "/tmp/other/auth.json": credential]),
-                    keychain: keychain, scope: scope
+                    keychain: keychain,
+                    scope: scope
                 ),
                 usageClient: CodexUsageClient(http: http)
             )
@@ -401,7 +458,8 @@ final class CodexResetClaimRouterTests: XCTestCase {
             let service = try XCTUnwrap(router.service(for: "codex"))
 
             let outcome = await service.claim(
-                creditExpiringAt: Self.expiry, redeemRequestID: "outside-scope",
+                creditExpiringAt: Self.expiry,
+                redeemRequestID: "outside-scope",
                 binding: try binding(token: "same-token", accountID: "acct-same", source: source)
             )
 
@@ -412,7 +470,7 @@ final class CodexResetClaimRouterTests: XCTestCase {
 
     func testScopedCardClaimNeverFallsBackToTheSharedKeychainItem() async throws {
         let keychain = ServiceKeychain(values: [
-            CodexAuthStore.keychainService: Self.auth(token: "keychain-token", accountID: "acct-other"),
+            CodexAuthStore.keychainService: Self.auth(token: "keychain-token", accountID: "acct-other")
         ])
         let http = RoutingHTTPClient { _ in
             XCTFail("no request may be sent when the scoped home has no credential")
@@ -432,8 +490,13 @@ final class CodexResetClaimRouterTests: XCTestCase {
 
         let service = try XCTUnwrap(router.service(for: "codex@ab12cd34"))
         let outcome = await service.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "redeem-1",
-            binding: try binding(token: "old-token", accountID: "acct-card", source: .file(path: "/tmp/codex-empty/auth.json"))
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "redeem-1",
+            binding: try binding(
+                token: "old-token",
+                accountID: "acct-card",
+                source: .file(path: "/tmp/codex-empty/auth.json")
+            )
         )
 
         XCTAssertEqual(outcome, .failed)

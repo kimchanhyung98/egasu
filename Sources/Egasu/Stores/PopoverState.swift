@@ -147,7 +147,8 @@ final class PopoverState {
     let shareNotice = TransientNotice<Bool>(clearedValue: false, timeout: .seconds(2.5))
 
     init(
-        dashboardTab: DashboardTab? = nil, defaults: UserDefaults = .standard,
+        dashboardTab: DashboardTab? = nil,
+        defaults: UserDefaults = .standard,
         displaySettings: DisplaySettingsStore? = nil
     ) {
         self.displaySettings = displaySettings ?? DisplaySettingsStore(defaults: defaults)

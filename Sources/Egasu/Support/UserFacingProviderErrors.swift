@@ -234,7 +234,9 @@ extension AntigravityError: UserPresentableError {
         case .notSignedIn:
             .init("Start Antigravity or run `agy` and try again.")
         case .credentialStoreUnreadable:
-            .init("Couldn't read Antigravity credentials from Keychain. Unlock Keychain or sign in to Antigravity again.")
+            .init(
+                "Couldn't read Antigravity credentials from Keychain. Unlock Keychain or sign in to Antigravity again."
+            )
         case .invalidCredentialData:
             .init("Antigravity credentials are invalid. Open Antigravity or run `agy` to sign in again.")
         case .authExpired:
@@ -294,7 +296,9 @@ extension OpenRouterAuthError: UserPresentableError {
         switch self {
         case .missingKey:
             .init(
-                "No OpenRouter API key. Set OPENROUTER_API_KEY or add it to %@.", [OpenRouterAuthStore.configPaths[0]])
+                "No OpenRouter API key. Set OPENROUTER_API_KEY or add it to %@.",
+                [OpenRouterAuthStore.configPaths[0]]
+            )
         case .invalidKey:
             .init("OpenRouter API key invalid. Check your key at openrouter.ai/keys.")
         case .saveFailed:
@@ -363,7 +367,9 @@ extension OpenCodeUsageError: UserPresentableError {
         case .invalidResponse:
             .init("Usage response invalid. Try again later.")
         case .databaseUnreadable:
-            .init("Couldn't read OpenCode's local database. Quit OpenCode and refresh, or check the data directory's permissions.")
+            .init(
+                "Couldn't read OpenCode's local database. Quit OpenCode and refresh, or check the data directory's permissions."
+            )
         }
     }
 }

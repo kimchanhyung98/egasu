@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -42,10 +43,13 @@ final class SoftLimitCoordinatorTests: XCTestCase {
         let cliCache = ProviderSnapshotCache(userDefaults: cliDefaults, now: { [instant] in instant })
         let adapter = RecordingSoftLimitAdapter("codex", operations: ["first"])
         let coordinator = SoftLimitCoordinator(
-            settings: makeSettings(), adapters: [adapter], isProviderEnabled: { _ in true },
+            settings: makeSettings(),
+            adapters: [adapter],
+            isProviderEnabled: { _ in true },
             isCancellationScopeVerified: { _ in true },
             isQuotaInvalidated: { appCache.isQuotaInvalidated(providerID: $0, observedAt: $1) },
-            now: { [instant] in instant })
+            now: { [instant] in instant }
+        )
         observe("codex", used: 100, coordinator: coordinator)
         XCTAssertEqual(coordinator.quotaState(for: "codex"), .reached)
 
@@ -78,10 +82,12 @@ final class SoftLimitCoordinatorTests: XCTestCase {
             (Double.infinity, 100, MetricPeriod.weekMs),
             (100, 0, MetricPeriod.weekMs),
             (-1, 100, MetricPeriod.weekMs),
-            (100, 100, MetricPeriod.sessionMs)
+            (100, 100, MetricPeriod.sessionMs),
         ] {
             var value = snapshot("codex", used: used)
-            value.lines = [.progress(label: "Weekly", used: used, limit: limit, format: .percent, periodDurationMs: period)]
+            value.lines = [
+                .progress(label: "Weekly", used: used, limit: limit, format: .percent, periodDurationMs: period)
+            ]
             coordinator.receive(value, descriptors: [descriptor("codex")])
             await coordinator.check()
         }
@@ -197,8 +203,11 @@ final class SoftLimitCoordinatorTests: XCTestCase {
         let settings = makeSettings()
         var current = instant
         let coordinator = SoftLimitCoordinator(
-            settings: settings, adapters: [adapter], isProviderEnabled: { _ in true },
-            isCancellationScopeVerified: { _ in true }, now: { current }
+            settings: settings,
+            adapters: [adapter],
+            isProviderEnabled: { _ in true },
+            isCancellationScopeVerified: { _ in true },
+            now: { current }
         )
         settings.onChange = { [weak coordinator] in coordinator?.settingsDidChange() }
         let earlierQuota = snapshot("codex", used: 95)
@@ -223,7 +232,13 @@ final class SoftLimitCoordinatorTests: XCTestCase {
         let settings = makeSettings()
         var current = instant
         var providerEnabled = true
-        let coordinator = SoftLimitCoordinator(settings: settings, adapters: [adapter], isProviderEnabled: { _ in providerEnabled }, isCancellationScopeVerified: { _ in true }, now: { current })
+        let coordinator = SoftLimitCoordinator(
+            settings: settings,
+            adapters: [adapter],
+            isProviderEnabled: { _ in providerEnabled },
+            isCancellationScopeVerified: { _ in true },
+            now: { current }
+        )
         observe("codex", used: 95, coordinator: coordinator)
         current = instant.addingTimeInterval(300)
         await coordinator.check()
@@ -254,7 +269,12 @@ final class SoftLimitCoordinatorTests: XCTestCase {
 
     func testUnverifiedAccountScopeNeverEnumeratesOrCancels() async {
         let adapter = RecordingSoftLimitAdapter("codex", operations: ["other-account"])
-        let coordinator = SoftLimitCoordinator(settings: makeSettings(), adapters: [adapter], isProviderEnabled: { _ in true }, now: { [instant] in instant })
+        let coordinator = SoftLimitCoordinator(
+            settings: makeSettings(),
+            adapters: [adapter],
+            isProviderEnabled: { _ in true },
+            now: { [instant] in instant }
+        )
         observe("codex", used: 95, coordinator: coordinator)
         await coordinator.check()
         XCTAssertEqual(adapter.listCalls, 0)
@@ -266,8 +286,11 @@ final class SoftLimitCoordinatorTests: XCTestCase {
         let adapter = RecordingSoftLimitAdapter("codex", operations: ["first"])
         var verified = true
         let coordinator = SoftLimitCoordinator(
-            settings: makeSettings(), adapters: [adapter], isProviderEnabled: { _ in true },
-            isCancellationScopeVerified: { _ in verified }, now: { [instant] in instant }
+            settings: makeSettings(),
+            adapters: [adapter],
+            isProviderEnabled: { _ in true },
+            isCancellationScopeVerified: { _ in verified },
+            now: { [instant] in instant }
         )
         adapter.onList = { verified = false }
         observe("codex", used: 95, coordinator: coordinator)
@@ -284,8 +307,11 @@ final class SoftLimitCoordinatorTests: XCTestCase {
         adapter.failedOperations = ["first"]
         var current = instant
         let coordinator = SoftLimitCoordinator(
-            settings: makeSettings(), adapters: [adapter], isProviderEnabled: { _ in true },
-            isCancellationScopeVerified: { _ in true }, now: { current }
+            settings: makeSettings(),
+            adapters: [adapter],
+            isProviderEnabled: { _ in true },
+            isCancellationScopeVerified: { _ in true },
+            now: { current }
         )
         observe("codex", used: 95, coordinator: coordinator)
 
@@ -308,7 +334,7 @@ final class SoftLimitCoordinatorTests: XCTestCase {
         let changes: [(String, (WidgetDataStore) -> Void)] = [
             ("reauthentication", { $0.invalidateAuthentication(for: "codex") }),
             ("credentials", { _ = $0.credentialsDidChange(for: "codex") }),
-            ("reconciliation", { $0.setExternalProviderError("Account reconciliation failed", for: "codex") })
+            ("reconciliation", { $0.setExternalProviderError("Account reconciliation failed", for: "codex") }),
         ]
         for (name, change) in changes {
             let adapter = RecordingSoftLimitAdapter("codex", operations: ["first"])
@@ -316,7 +342,8 @@ final class SoftLimitCoordinatorTests: XCTestCase {
             let metric = descriptor("codex")
             let runtime = TestProviderRuntime(
                 provider: .init(id: "codex", displayName: "Codex", icon: .providerMark("codex")),
-                descriptors: [metric], snapshot: snapshot("codex", used: 95)
+                descriptors: [metric],
+                snapshot: snapshot("codex", used: 95)
             )
             let suite = "EgasuTests.SoftLimitBoundary.\(UUID().uuidString)"
             let defaults = UserDefaults(suiteName: suite)!
@@ -327,7 +354,9 @@ final class SoftLimitCoordinatorTests: XCTestCase {
                 cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
                 defaults: defaults
             )
-            store.onFreshSnapshot = { snapshot, descriptors, _ in coordinator.receive(snapshot, descriptors: descriptors) }
+            store.onFreshSnapshot = { snapshot, descriptors, _ in
+                coordinator.receive(snapshot, descriptors: descriptors)
+            }
             store.onQuotaInvalidated = { coordinator.accountsDidChange($0) }
             await store.refresh(providerID: "codex", force: true)
             observe("claude", used: 40, coordinator: coordinator)
@@ -349,7 +378,8 @@ final class SoftLimitCoordinatorTests: XCTestCase {
         let providers = ids.map { id in
             TestProviderRuntime(
                 provider: .init(id: id, displayName: id, icon: .providerMark(id)),
-                descriptors: [descriptor(id)], snapshot: snapshot(id, used: 40)
+                descriptors: [descriptor(id)],
+                snapshot: snapshot(id, used: 40)
             )
         }
         let registry = WidgetRegistry.from(providers)
@@ -358,18 +388,26 @@ final class SoftLimitCoordinatorTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = WidgetDataStore(
-            registry: registry, providers: providers, cache: ProviderSnapshotCache(userDefaults: defaults),
-            defaults: defaults, isProviderEnabled: { enabledIDs.contains($0) },
+            registry: registry,
+            providers: providers,
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
+            isProviderEnabled: { enabledIDs.contains($0) },
             providerIdentityKeys: ["claude": "first", "codex": "same"]
         )
         let coordinator = SoftLimitCoordinator(
-            settings: makeSettings(), adapters: [], isProviderEnabled: { enabledIDs.contains($0) },
+            settings: makeSettings(),
+            adapters: [],
+            isProviderEnabled: { enabledIDs.contains($0) },
             now: { [instant] in instant }
         )
         store.onQuotaInvalidated = { coordinator.accountsDidChange($0) }
         for id in ids { observe(id, used: 40, coordinator: coordinator) }
         store.replaceProviderCatalog(
-            registry: registry, providers: providers, identityKeys: ["claude": "second", "codex": "same"])
+            registry: registry,
+            providers: providers,
+            identityKeys: ["claude": "second", "codex": "same"]
+        )
         XCTAssertEqual(coordinator.quotaState(for: "claude"), .unknown)
         XCTAssertEqual(coordinator.quotaState(for: "codex"), .belowLimit)
 
@@ -406,8 +444,11 @@ final class SoftLimitCoordinatorTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = WidgetDataStore(
-            registry: .from([runtime]), providers: [runtime],
-            cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults, providerRefreshTimeout: 0.05
+            registry: .from([runtime]),
+            providers: [runtime],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
+            providerRefreshTimeout: 0.05
         )
         store.onFreshSnapshot = { snapshot, descriptors, _ in coordinator.receive(snapshot, descriptors: descriptors) }
         store.onRefreshOutcome = { providerID, outcome, _, _, _ in
@@ -458,21 +499,46 @@ final class SoftLimitCoordinatorTests: XCTestCase {
         return settings
     }
 
-    private func makeCoordinator(_ adapters: [any SoftLimitCancelling], settings: SoftLimitSettingsStore? = nil) -> SoftLimitCoordinator {
+    private func makeCoordinator(
+        _ adapters: [any SoftLimitCancelling],
+        settings: SoftLimitSettingsStore? = nil
+    ) -> SoftLimitCoordinator {
         let settings = settings ?? makeSettings()
-        let coordinator = SoftLimitCoordinator(settings: settings, adapters: adapters, isProviderEnabled: { _ in true }, isCancellationScopeVerified: { _ in true }, now: { [instant] in instant })
+        let coordinator = SoftLimitCoordinator(
+            settings: settings,
+            adapters: adapters,
+            isProviderEnabled: { _ in true },
+            isCancellationScopeVerified: { _ in true },
+            now: { [instant] in instant }
+        )
         settings.onChange = { [weak coordinator] in coordinator?.settingsDidChange() }
         return coordinator
     }
 
     private func snapshot(_ providerID: String, used: Double) -> ProviderSnapshot {
-        .init(providerID: providerID, displayName: providerID,
-              lines: [.progress(label: "Weekly", used: used, limit: 100, format: .percent, periodDurationMs: MetricPeriod.weekMs)],
-              refreshedAt: instant, liveQuotaObservedAt: instant)
+        .init(
+            providerID: providerID,
+            displayName: providerID,
+            lines: [
+                .progress(
+                    label: "Weekly",
+                    used: used,
+                    limit: 100,
+                    format: .percent,
+                    periodDurationMs: MetricPeriod.weekMs
+                )
+            ],
+            refreshedAt: instant,
+            liveQuotaObservedAt: instant
+        )
     }
 
     private func descriptor(_ providerID: String) -> WidgetDescriptor {
-        .percent(id: "\(providerID).weekly", provider: .init(id: providerID, displayName: providerID, icon: .providerMark("codex")), title: "Weekly")
+        .percent(
+            id: "\(providerID).weekly",
+            provider: .init(id: providerID, displayName: providerID, icon: .providerMark("codex")),
+            title: "Weekly"
+        )
         .supportingSoftLimit(.weekly)
         .exportingLimit("weekly", unit: "percent")
     }
@@ -504,7 +570,10 @@ private final class RecordingSoftLimitAdapter: SoftLimitCancelling {
         return tasks
     }
 
-    func cancel(_ task: SoftLimitTask, isAuthorized: @escaping @MainActor () -> Bool) async throws -> SoftLimitCancellationOutcome {
+    func cancel(
+        _ task: SoftLimitTask,
+        isAuthorized: @escaping @MainActor () -> Bool
+    ) async throws -> SoftLimitCancellationOutcome {
         guard isAuthorized() else { throw CancellationError() }
         if interruptedOperations.contains(task.operationID) { throw CancellationError() }
         requests.append(task)

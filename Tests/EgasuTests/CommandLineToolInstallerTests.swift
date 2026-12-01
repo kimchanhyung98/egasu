@@ -1,5 +1,6 @@
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -8,7 +9,10 @@ final class CommandLineToolInstallerTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let source = root.appendingPathComponent("egasu.app/Contents/Helpers/egasu")
         let destination = root.appendingPathComponent("bin/egasu")
-        try FileManager.default.createDirectory(at: source.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: source.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try Data().write(to: source)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: source.path)
         return (root, source.path, destination.path)
@@ -70,7 +74,7 @@ final class CommandLineToolInstallerTests: XCTestCase {
             (nil, .install, .other),
             (-999, .uninstall, .other),
             (0, .install, .other),
-            (256, .install, .other)
+            (256, .install, .other),
         ]
         for (code, operation, category) in cases {
             let fixture = try fixture()
@@ -89,7 +93,10 @@ final class CommandLineToolInstallerTests: XCTestCase {
                     atPath: (fixture.destination as NSString).deletingLastPathComponent,
                     withIntermediateDirectories: true
                 )
-                try FileManager.default.createSymbolicLink(atPath: fixture.destination, withDestinationPath: fixture.source)
+                try FileManager.default.createSymbolicLink(
+                    atPath: fixture.destination,
+                    withDestinationPath: fixture.source
+                )
             }
             let installer = CommandLineToolInstaller(
                 sourcePath: fixture.source,
@@ -120,7 +127,10 @@ final class CommandLineToolInstallerTests: XCTestCase {
             }
             XCTAssertFalse(line.contains("authorization_error_code"), line)
             XCTAssertFalse(line.contains("PRIVATE_COMMAND_FAILURE"), line)
-            XCTAssertEqual(diagnostics.events, [DiagnosticEvent(expectedOperation, result: .failure, category: category)])
+            XCTAssertEqual(
+                diagnostics.events,
+                [DiagnosticEvent(expectedOperation, result: .failure, category: category)]
+            )
             XCTAssertTrue(installer.errorMessage?.contains("PRIVATE_COMMAND_FAILURE") == true)
         }
     }
@@ -144,17 +154,19 @@ final class CommandLineToolInstallerTests: XCTestCase {
 
     func testVerificationRequiresTheExpectedLinkAndAnExecutable() async throws {
         for expectedStatus in [
-            CommandLineToolInstaller.Status.notInstalled, .conflict, .installed
+            CommandLineToolInstaller.Status.notInstalled, .conflict, .installed,
         ] {
             let fixture = try fixture()
             defer { try? FileManager.default.removeItem(at: fixture.root) }
             let destination = URL(fileURLWithPath: fixture.destination)
             try FileManager.default.createDirectory(
                 at: destination.deletingLastPathComponent(),
-                withIntermediateDirectories: true)
+                withIntermediateDirectories: true
+            )
             let diagnostics = DiagnosticEventRecorder()
             let installer = CommandLineToolInstaller(
-                sourcePath: fixture.source, destinationPath: fixture.destination,
+                sourcePath: fixture.source,
+                destinationPath: fixture.destination,
                 waitForVerification: {
                     do {
                         switch expectedStatus {
@@ -163,14 +175,18 @@ final class CommandLineToolInstallerTests: XCTestCase {
                             try Data().write(to: destination)
                         case .installed:
                             try FileManager.default.createSymbolicLink(
-                                atPath: destination.path, withDestinationPath: fixture.source)
+                                atPath: destination.path,
+                                withDestinationPath: fixture.source
+                            )
                             try FileManager.default.setAttributes(
                                 [.posixPermissions: 0o644],
-                                ofItemAtPath: fixture.source)
+                                ofItemAtPath: fixture.source
+                            )
                         }
                     } catch { XCTFail(error.localizedDescription) }
                 },
-                performPrivileged: { _, _, _ in .success })
+                performPrivileged: { _, _, _ in .success }
+            )
 
             await installer.install()
             XCTAssertEqual(installer.status, expectedStatus)
@@ -186,11 +202,13 @@ final class CommandLineToolInstallerTests: XCTestCase {
         try FileManager.default.removeItem(atPath: fixture.source)
         try FileManager.default.createDirectory(atPath: fixture.source, withIntermediateDirectories: false)
         let installer = CommandLineToolInstaller(
-            sourcePath: fixture.source, destinationPath: fixture.destination,
+            sourcePath: fixture.source,
+            destinationPath: fixture.destination,
             performPrivileged: { _, _, _ in
                 XCTFail("A directory cannot provide the terminal command")
                 return .success
-            })
+            }
+        )
 
         await installer.install()
 
@@ -204,20 +222,26 @@ final class CommandLineToolInstallerTests: XCTestCase {
         let destination = URL(fileURLWithPath: fixture.destination)
         try FileManager.default.createDirectory(
             at: destination.deletingLastPathComponent(),
-            withIntermediateDirectories: true)
+            withIntermediateDirectories: true
+        )
         try FileManager.default.createSymbolicLink(atPath: destination.path, withDestinationPath: fixture.source)
         var authorizationRequests = 0
         let installer = CommandLineToolInstaller(
-            sourcePath: fixture.source, destinationPath: destination.path,
+            sourcePath: fixture.source,
+            destinationPath: destination.path,
             performPrivileged: { operation, _, _ in
                 XCTAssertEqual(operation, .uninstall)
                 authorizationRequests += 1
                 return .cancelled
-            })
+            }
+        )
         let host = NSHostingView(rootView: Form { TerminalHelperSettingsSection(commandLineTool: installer) })
         let window = NSWindow(
             contentRect: .init(x: 0, y: 0, width: 360, height: 180),
-            styleMask: [.titled], backing: .buffered, defer: false)
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         window.contentView = host
         window.alphaValue = 0
@@ -310,10 +334,15 @@ final class CommandLineToolInstallerTests: XCTestCase {
     func testReplacementCommandPreservesQuotedPathsAndCleansTemporaryDirectory() throws {
         let fixture = try fixture()
         defer { try? FileManager.default.removeItem(at: fixture.root) }
-        let directory = fixture.root.appendingPathComponent("bin ' $(touch injected-directory) `touch injected-backtick`")
+        let directory = fixture.root.appendingPathComponent(
+            "bin ' $(touch injected-directory) `touch injected-backtick`"
+        )
         let command = directory.appendingPathComponent("egasu ' $(touch injected-command)")
-        let expected = fixture.root.appendingPathComponent("OpenUsage ' $(touch injected-source).app/Contents/Helpers/openusage").path
-        let target = fixture.root.appendingPathComponent("egasu ' $(touch injected-target).app/Contents/Helpers/egasu").path
+        let expected = fixture.root.appendingPathComponent(
+            "OpenUsage ' $(touch injected-source).app/Contents/Helpers/openusage"
+        ).path
+        let target = fixture.root.appendingPathComponent("egasu ' $(touch injected-target).app/Contents/Helpers/egasu")
+            .path
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(atPath: command.path, withDestinationPath: expected)
 
@@ -322,7 +351,9 @@ final class CommandLineToolInstallerTests: XCTestCase {
         XCTAssertEqual(result.status, 0, result.output)
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: command.path), target)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [command.lastPathComponent])
-        for name in ["injected-directory", "injected-backtick", "injected-command", "injected-source", "injected-target"] {
+        for name in [
+            "injected-directory", "injected-backtick", "injected-command", "injected-source", "injected-target",
+        ] {
             XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.root.appendingPathComponent(name).path), name)
         }
     }
@@ -336,7 +367,12 @@ final class CommandLineToolInstallerTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(atPath: command.path, withDestinationPath: foreignTarget)
 
-        let result = try runReplacementCommand(at: command, expected: fixture.source, target: "/new/helper", in: fixture.root)
+        let result = try runReplacementCommand(
+            at: command,
+            expected: fixture.source,
+            target: "/new/helper",
+            in: fixture.root
+        )
 
         XCTAssertEqual(result.status, 75, result.output)
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: command.path), foreignTarget)
@@ -351,7 +387,12 @@ final class CommandLineToolInstallerTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data("user command".utf8).write(to: command)
 
-        let result = try runReplacementCommand(at: command, expected: fixture.source, target: "/new/helper", in: fixture.root)
+        let result = try runReplacementCommand(
+            at: command,
+            expected: fixture.source,
+            target: "/new/helper",
+            in: fixture.root
+        )
 
         XCTAssertEqual(result.status, 74, result.output)
         XCTAssertEqual(try Data(contentsOf: command), Data("user command".utf8))
@@ -370,7 +411,12 @@ final class CommandLineToolInstallerTests: XCTestCase {
         try Data("preserved".utf8).write(to: marker)
         try FileManager.default.createSymbolicLink(atPath: command.path, withDestinationPath: previousTarget.path)
 
-        let result = try runReplacementCommand(at: command, expected: previousTarget.path, target: fixture.source, in: fixture.root)
+        let result = try runReplacementCommand(
+            at: command,
+            expected: previousTarget.path,
+            target: fixture.source,
+            in: fixture.root
+        )
 
         XCTAssertEqual(result.status, 0, result.output)
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: command.path), fixture.source)
@@ -380,12 +426,17 @@ final class CommandLineToolInstallerTests: XCTestCase {
     }
 
     private func runReplacementCommand(
-        at url: URL, expected: String, target: String, in directory: URL
+        at url: URL,
+        expected: String,
+        target: String,
+        in directory: URL
     ) throws -> (status: Int32, output: String) {
         let process = Process()
         let output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", CommandLineToolInstaller.replacementCommand(at: url, expected: expected, target: target)]
+        process.arguments = [
+            "-c", CommandLineToolInstaller.replacementCommand(at: url, expected: expected, target: target),
+        ]
         process.currentDirectoryURL = directory
         process.standardOutput = output
         process.standardError = output

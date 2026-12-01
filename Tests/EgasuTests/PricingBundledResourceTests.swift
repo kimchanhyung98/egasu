@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class PricingBundledResourceTests: XCTestCase {
@@ -37,7 +38,10 @@ final class PricingBundledResourceTests: XCTestCase {
         XCTAssertEqual(pricing.resolve(model: "auto", source: .cursor)?.inputPerMillion, 1.25)
         XCTAssertEqual(pricing.resolve(model: "claude-4.5-sonnet-thinking", source: .cursor)?.inputPerMillion, 3)
         XCTAssertEqual(pricing.resolve(model: "claude-4.6-opus-max-thinking", source: .cursor)?.inputPerMillion, 5)
-        XCTAssertEqual(pricing.resolve(model: "claude-4.6-opus-max-thinking-fast", source: .cursor)?.inputPerMillion, 30)
+        XCTAssertEqual(
+            pricing.resolve(model: "claude-4.6-opus-max-thinking-fast", source: .cursor)?.inputPerMillion,
+            30
+        )
         XCTAssertEqual(pricing.resolve(model: "gpt-5.5-xhigh-fast", source: .cursor)?.inputPerMillion, 12.5)
         XCTAssertEqual(pricing.resolve(model: "gpt-5.6-sol-ultra", source: .cursor)?.inputPerMillion, 5)
         XCTAssertEqual(pricing.resolve(model: "gpt-5.6-sol-ultra-fast", source: .cursor)?.inputPerMillion, 10)
@@ -54,7 +58,10 @@ final class PricingBundledResourceTests: XCTestCase {
         XCTAssertEqual(pricing.resolve(model: "kimi-k2.7-code", source: .cursor)?.inputPerMillion, 0.95)
         XCTAssertEqual(pricing.resolve(model: "kimi-k2p7", source: .cursor)?.inputPerMillion, 0.95)
         XCTAssertEqual(pricing.resolve(model: "claude-4.7-opus-high-thinking", source: .cursor)?.inputPerMillion, 5)
-        XCTAssertEqual(pricing.resolve(model: "claude-4.7-opus-max-thinking-fast", source: .cursor)?.inputPerMillion, 30)
+        XCTAssertEqual(
+            pricing.resolve(model: "claude-4.7-opus-max-thinking-fast", source: .cursor)?.inputPerMillion,
+            30
+        )
         XCTAssertEqual(pricing.resolve(model: "glm-5.2-max", source: .cursor)?.inputPerMillion, 1.4)
         XCTAssertEqual(pricing.resolve(model: "github_bugbot", source: .cursor)?.outputPerMillion, 30)
         XCTAssertEqual(pricing.resolve(model: "Premium (GPT-5.3-Codex)", source: .cursor)?.inputPerMillion, 1.75)
@@ -80,7 +87,7 @@ final class PricingBundledResourceTests: XCTestCase {
             ("claude-opus-4-1", 15, 75, 18.75, 1.5),
             ("claude-opus-4-1-20250805", 15, 75, 18.75, 1.5),
             ("claude-opus-4-20250514", 15, 75, 18.75, 1.5),
-            ("claude-sonnet-4-20250514", 3, 15, 3.75, 0.3)
+            ("claude-sonnet-4-20250514", 3, 15, 3.75, 0.3),
         ]
         for (name, input, output, write, read) in cases {
             let rates = try XCTUnwrap(Self.pricing.resolve(model: name), name)
@@ -97,9 +104,11 @@ final class PricingBundledResourceTests: XCTestCase {
             XCTAssertEqual(rates.cacheWriteAbove200kPerMillion, 7.5, name)
             XCTAssertEqual(rates.cacheReadAbove200kPerMillion, 0.6, name)
         }
-        let gov = try XCTUnwrap(Self.pricing.resolve(
-            model: "bedrock/us-gov-east-1/anthropic.claude-3-7-sonnet-20250219-v1:0"
-        ))
+        let gov = try XCTUnwrap(
+            Self.pricing.resolve(
+                model: "bedrock/us-gov-east-1/anthropic.claude-3-7-sonnet-20250219-v1:0"
+            )
+        )
         XCTAssertEqual(gov.inputPerMillion, 3.6, accuracy: 1e-9)
         XCTAssertEqual(gov.outputPerMillion, 18)
     }
@@ -137,7 +146,7 @@ final class PricingBundledResourceTests: XCTestCase {
         }
         for (model, input, output) in [
             ("vertex_ai/gemini-2.0-flash", 0.15, 0.6),
-            ("azure/eu/gpt-4o-realtime-preview-2024-12-17", 5.5, 22.0)
+            ("azure/eu/gpt-4o-realtime-preview-2024-12-17", 5.5, 22.0),
         ] {
             let rates = try XCTUnwrap(Self.pricing.resolve(model: model), model)
             XCTAssertEqual(rates.inputPerMillion, input, accuracy: 1e-9, model)
@@ -283,17 +292,21 @@ final class PricingBundledResourceTests: XCTestCase {
     }
 
     func testGrokBuildAliasesKeepPublishedBaseAndLongContextCosts() throws {
-        let models = ["grok-code-fast", "xai/grok-code-fast", "grok-code-fast-1",
-                      "grok-code-fast-1-0825", "grok-build-0.1"]
+        let models = [
+            "grok-code-fast", "xai/grok-code-fast", "grok-code-fast-1",
+            "grok-code-fast-1-0825", "grok-build-0.1",
+        ]
         let cases: [(TokenBreakdown, Double)] = [
             (.init(input: 1_000, output: 100), 0.0012),
             (.init(input: 199_999, cacheRead: 1, output: 100), 0.2001992),
-            (.init(input: 150_000, cacheRead: 50_001, output: 100), 0.3204004)
+            (.init(input: 150_000, cacheRead: 50_001, output: 100), 0.3204004),
         ]
         for source in [ModelPricing.Source.api, .cursor] {
             for model in models {
                 for (tokens, expected) in cases {
-                    let cost = try XCTUnwrap(Self.pricing.estimatedCostDollars(model: model, tokens: tokens, source: source))
+                    let cost = try XCTUnwrap(
+                        Self.pricing.estimatedCostDollars(model: model, tokens: tokens, source: source)
+                    )
                     XCTAssertEqual(cost, expected, accuracy: 1e-9, model)
                 }
             }
@@ -344,7 +357,8 @@ final class PricingBundledResourceTests: XCTestCase {
         let pricing = Self.pricing
         let entry = try XCTUnwrap(pricing.resolve(model: "composer-1"))
         let tokens = TokenBreakdown(input: 1_000_000, cacheWrite5m: 1_000_000, cacheRead: 1_000_000, output: 1_000_000)
-        let expected = entry.inputPerMillion + entry.cacheWritePerMillion + entry.cacheReadPerMillion + entry.outputPerMillion
+        let expected =
+            entry.inputPerMillion + entry.cacheWritePerMillion + entry.cacheReadPerMillion + entry.outputPerMillion
         XCTAssertEqual(pricing.estimatedCostDollars(model: "composer-1", tokens: tokens)!, expected, accuracy: 1e-9)
         XCTAssertNil(pricing.estimatedCostDollars(model: "nope", tokens: tokens))
     }
@@ -357,7 +371,7 @@ final class PricingBundledResourceTests: XCTestCase {
             ("grok-4.6-fast", 4, 4, 1, 12),
             ("claude-fable-5.1", 10, 12.5, 0.25, 50),
             ("kimi-k3", 3, 3, 0.3, 15),
-            ("muse-spark-1.3", 1.25, 1.25, 0.15, 4.25)
+            ("muse-spark-1.3", 1.25, 1.25, 0.15, 4.25),
         ]
         for (model, input, write, read, output) in cases {
             let rates = try XCTUnwrap(Self.pricing.resolve(model: model), model)
@@ -383,11 +397,15 @@ final class PricingBundledResourceTests: XCTestCase {
             ("meta/muse-spark-1.3", "muse-spark-1.3"),
             ("muse-spark-1.3-extra-high", "muse-spark-1.3"),
             ("muse-spark-1.3-minimal", "muse-spark-1.3"),
-            ("zai/glm-5.3", "glm-5.3")
+            ("zai/glm-5.3", "glm-5.3"),
         ]
         for (slug, canonical) in cases {
             XCTAssertEqual(Self.pricing.supplement.canonicalName(for: slug), canonical, slug)
-            XCTAssertEqual(Self.pricing.resolve(model: slug), try XCTUnwrap(Self.pricing.resolve(model: canonical)), slug)
+            XCTAssertEqual(
+                Self.pricing.resolve(model: slug),
+                try XCTUnwrap(Self.pricing.resolve(model: canonical)),
+                slug
+            )
         }
         XCTAssertEqual(Self.pricing.resolve(model: "gpt-6-astra-fast")?.outputPerMillion, 100)
         XCTAssertEqual(Self.pricing.resolve(model: "grok-4.5-fast")?.outputPerMillion, 18)
@@ -395,8 +413,10 @@ final class PricingBundledResourceTests: XCTestCase {
     }
 
     func testUnverifiedNewAliasesRemainUnmatched() {
-        for slug in ["gpt-6-astra-unrecognized", "gpt-7-astra", "grok-bot-default",
-                     "grok-bot-automation", "grok-bot-cua", "claude-fable-5.1-fast", "gemini-default"] {
+        for slug in [
+            "gpt-6-astra-unrecognized", "gpt-7-astra", "grok-bot-default",
+            "grok-bot-automation", "grok-bot-cua", "claude-fable-5.1-fast", "gemini-default",
+        ] {
             XCTAssertNil(Self.pricing.supplement.canonicalName(for: slug), slug)
             XCTAssertNil(Self.pricing.resolve(model: slug), slug)
         }
@@ -405,7 +425,7 @@ final class PricingBundledResourceTests: XCTestCase {
     func testPublishedCatalogVariantsKeepTheirOwnRates() throws {
         for (model, base, input, output, cached) in [
             ("kimi-k3-fast", "kimi-k3", 4.5, 22.5, 0.45),
-            ("muse-spark-1.3-contributor", "muse-spark-1.3", 0.1, 0.2, 0.002)
+            ("muse-spark-1.3-contributor", "muse-spark-1.3", 0.1, 0.2, 0.002),
         ] {
             XCTAssertNotEqual(Self.pricing.supplement.canonicalName(for: model), base, model)
             let rates = try XCTUnwrap(Self.pricing.resolve(model: model), model)
@@ -423,15 +443,28 @@ final class PricingBundledResourceTests: XCTestCase {
                     let model = prefix + base + suffix
                     XCTAssertEqual(
                         try XCTUnwrap(Self.pricing.estimatedCostDollars(model: model, tokens: .init(input: 1_000))),
-                        0.005, accuracy: 1e-9, model)
+                        0.005,
+                        accuracy: 1e-9,
+                        model
+                    )
                     XCTAssertEqual(
-                        try XCTUnwrap(Self.pricing.estimatedCostDollars(model: model, tokens: .init(input: 1_000, isFast: true))),
-                        0.03, accuracy: 1e-9, model)
+                        try XCTUnwrap(
+                            Self.pricing.estimatedCostDollars(model: model, tokens: .init(input: 1_000, isFast: true))
+                        ),
+                        0.03,
+                        accuracy: 1e-9,
+                        model
+                    )
                 }
             }
             XCTAssertEqual(
-                try XCTUnwrap(Self.pricing.estimatedCostDollars(model: base + "-fast", tokens: .init(input: 1_000, isFast: true))),
-                0.03, accuracy: 1e-9, base)
+                try XCTUnwrap(
+                    Self.pricing.estimatedCostDollars(model: base + "-fast", tokens: .init(input: 1_000, isFast: true))
+                ),
+                0.03,
+                accuracy: 1e-9,
+                base
+            )
         }
     }
 
@@ -450,11 +483,13 @@ final class PricingBundledResourceTests: XCTestCase {
             ("o3-pro", 20, 80, 20),
             ("o3-pro-2025-06-10", 20, 80, 20),
             ("o3-deep-research", 10, 40, 2.5),
-            ("o4-mini-deep-research", 2, 8, 0.5)
+            ("o4-mini-deep-research", 2, 8, 0.5),
         ]
         for (model, input, output, cached) in cases {
             let tokens = TokenBreakdown(input: 1_000, cacheRead: 1_000, output: 1_000)
-            let cost = try XCTUnwrap(CodexUsagePricing.estimate(model: "openai/" + model, tokens: tokens, pricing: Self.pricing))
+            let cost = try XCTUnwrap(
+                CodexUsagePricing.estimate(model: "openai/" + model, tokens: tokens, pricing: Self.pricing)
+            )
             XCTAssertEqual(cost, (input + output + cached) / 1_000, accuracy: 1e-9, model)
         }
     }
@@ -467,10 +502,16 @@ final class PricingBundledResourceTests: XCTestCase {
             let standard = try XCTUnwrap(Self.pricing.estimatedCostDollars(model: model, tokens: standardTokens))
             XCTAssertEqual(
                 try XCTUnwrap(Self.pricing.estimatedCostDollars(model: model, tokens: fastTokens)),
-                standard * multiplier, accuracy: 1e-9, model)
+                standard * multiplier,
+                accuracy: 1e-9,
+                model
+            )
             XCTAssertEqual(
                 try XCTUnwrap(CodexUsagePricing.estimate(model: model, tokens: fastTokens, pricing: Self.pricing)),
-                standard * multiplier, accuracy: 1e-9, model)
+                standard * multiplier,
+                accuracy: 1e-9,
+                model
+            )
         }
     }
 

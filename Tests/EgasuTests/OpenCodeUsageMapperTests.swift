@@ -1,18 +1,24 @@
 import XCTest
+
 @testable import Egasu
 
 final class OpenCodeUsageMapperTests: XCTestCase {
     func testMeterLinesCarryCapsFormatsResetsAndPeriods() {
         let reset = EgasuISO8601.date(from: "2026-07-12T13:30:00.000Z")!
         let windows = OpenCodeGoWindows(
-            sessionSpend: 6.0, sessionResetsAt: reset,
-            weeklySpend: 12.0, weeklyResetsAt: reset,
-            monthlySpend: 40.0, monthlyResetsAt: reset, monthlyPeriodMs: 2_592_000_000
+            sessionSpend: 6.0,
+            sessionResetsAt: reset,
+            weeklySpend: 12.0,
+            weeklyResetsAt: reset,
+            monthlySpend: 40.0,
+            monthlyResetsAt: reset,
+            monthlyPeriodMs: 2_592_000_000
         )
         let lines = OpenCodeUsageMapper.meterLines(windows)
         XCTAssertEqual(lines.map(\.label), ["Session", "Weekly", "Monthly"])
 
-        guard case let .progress(_, sessionUsed, sessionLimit, sessionFormat, sessionReset, sessionPeriod, _) = lines[0] else {
+        guard case let .progress(_, sessionUsed, sessionLimit, sessionFormat, sessionReset, sessionPeriod, _) = lines[0]
+        else {
             return XCTFail("session is not a progress line")
         }
         XCTAssertEqual(sessionUsed, 6.0)

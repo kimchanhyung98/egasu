@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class CodexResetWatchVotesTests: XCTestCase {
@@ -27,7 +28,11 @@ final class CodexResetWatchVotesTests: XCTestCase {
         XCTAssertEqual(request.headers["Accept"], "application/json")
         XCTAssertEqual(request.headers["User-Agent"], "egasu")
         XCTAssertNil(request.body)
-        XCTAssertTrue(Set(request.headers.keys.map { $0.lowercased() }).isDisjoint(with: ["authorization", "cookie", "chatgpt-account-id"]))
+        XCTAssertTrue(
+            Set(request.headers.keys.map { $0.lowercased() }).isDisjoint(with: [
+                "authorization", "cookie", "chatgpt-account-id",
+            ])
+        )
     }
 
     func testInvalidVotesAndFailuresLeaveForecastAvailable() async {
@@ -38,7 +43,7 @@ final class CodexResetWatchVotesTests: XCTestCase {
             votes(yes: "9223372036854775807", no: "9223372036854775807"),
             HTTPResponse(statusCode: 503, headers: [:], body: Data()),
             HTTPResponse(statusCode: 429, headers: ["retry-after": "60"], body: Data()),
-            HTTPResponse(statusCode: 200, headers: [:], body: Data("{}".utf8))
+            HTTPResponse(statusCode: 200, headers: [:], body: Data("{}".utf8)),
         ] {
             let store = CodexResetWatchStore(http: VotesHTTPClient([status(), response]), now: { Self.now })
             let result = await store.currentResult()
@@ -55,7 +60,8 @@ final class CodexResetWatchVotesTests: XCTestCase {
     func testZeroAndUnanimousYesVotesAreValid() async {
         for (yes, no, expected) in [("0", "10", 0.0), ("10", "0", 100.0)] {
             let store = CodexResetWatchStore(
-                http: VotesHTTPClient([status(), votes(yes: yes, no: no)]), now: { Self.now }
+                http: VotesHTTPClient([status(), votes(yes: yes, no: no)]),
+                now: { Self.now }
             )
             let result = await store.currentResult()
             XCTAssertEqual(result.watch?.communityYesPercent, expected)
@@ -66,7 +72,7 @@ final class CodexResetWatchVotesTests: XCTestCase {
         let notModified = HTTPResponse(statusCode: 304, headers: [:], body: Data())
         let http = VotesHTTPClient([
             status(cacheControl: "max-age=0"), votes(), notModified, votes(yes: "1", no: "1"),
-            notModified, votes(episode: "different")
+            notModified, votes(episode: "different"),
         ])
         let store = CodexResetWatchStore(http: http, now: { Self.now })
         let first = await store.currentResult()
@@ -86,7 +92,7 @@ final class CodexResetWatchVotesTests: XCTestCase {
 
     func testManualRevalidationRefreshesVotesEvenWhenForecastIsUnchangedAndFresh() async {
         let http = VotesHTTPClient([
-            status(), votes(), HTTPResponse(statusCode: 304, headers: [:], body: Data()), votes(yes: "1", no: "1")
+            status(), votes(), HTTPResponse(statusCode: 304, headers: [:], body: Data()), votes(yes: "1", no: "1"),
         ])
         let store = CodexResetWatchStore(http: http, now: { Self.now })
         _ = await store.currentResult()
@@ -100,7 +106,7 @@ final class CodexResetWatchVotesTests: XCTestCase {
     func testNewEpisodeDoesNotReusePreviousVotes() async {
         let http = VotesHTTPClient([
             status(cacheControl: "max-age=0"), votes(),
-            status(episode: "123", cacheControl: "max-age=0"), votes()
+            status(episode: "123", cacheControl: "max-age=0"), votes(),
         ])
         let store = CodexResetWatchStore(http: http, now: { Self.now })
         _ = await store.currentResult()
@@ -114,7 +120,7 @@ final class CodexResetWatchVotesTests: XCTestCase {
         let http = VotesHTTPClient([
             status(observedAt: "2027-01-15T08:00:00Z"), votes(),
             status(chance: 60, deadline: Self.now.addingTimeInterval(7_200), observedAt: "2027-01-15T08:10:00Z"),
-            votes(yes: "1", no: "1")
+            votes(yes: "1", no: "1"),
         ])
         let store = CodexResetWatchStore(http: http, now: { Self.now })
         let initial = await store.currentResult()
@@ -143,7 +149,12 @@ final class CodexResetWatchVotesTests: XCTestCase {
         let observedAt = "2027-01-15T08:00:00Z"
         let http = VotesHTTPClient([
             status(episode: "not-a-post-id", observedAt: observedAt),
-            status(episode: "not-a-post-id", chance: 70, deadline: Self.now.addingTimeInterval(7_200), observedAt: observedAt)
+            status(
+                episode: "not-a-post-id",
+                chance: 70,
+                deadline: Self.now.addingTimeInterval(7_200),
+                observedAt: observedAt
+            ),
         ])
         let store = CodexResetWatchStore(http: http, now: { Self.now })
         let first = await store.currentResult()
@@ -169,7 +180,7 @@ final class CodexResetWatchVotesTests: XCTestCase {
     func testAbsentOrExpiredWatchDoesNotRequestVotes() async {
         for body in [
             #"{"data":{"active_watch":null}}"#,
-            #"{"data":{"active_watch":{"reset_chance_percent":45,"expires_at":"2000-01-01T00:00:00Z","source":{"url":"https://x.com/a/status/123"}}}}"#
+            #"{"data":{"active_watch":{"reset_chance_percent":45,"expires_at":"2000-01-01T00:00:00Z","source":{"url":"https://x.com/a/status/123"}}}}"#,
         ] {
             let http = VotesHTTPClient([HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))])
             let store = CodexResetWatchStore(http: http, now: { Self.now })
@@ -251,12 +262,14 @@ final class CodexResetWatchVotesTests: XCTestCase {
             (429, nil, 300),
             (429, "invalid", 300),
             (503, nil, 60),
-            (503, "120", 120)
+            (503, "120", 120),
         ]
         for (statusCode, retryAfter, delay) in cases {
             let clock = VoteRetryClock(Self.now)
             let failure = HTTPResponse(
-                statusCode: statusCode, headers: retryAfter.map { ["retry-after": $0] } ?? [:], body: Data()
+                statusCode: statusCode,
+                headers: retryAfter.map { ["retry-after": $0] } ?? [:],
+                body: Data()
             )
             let http = VoteRetryHTTPClient(
                 statuses: [status(), status(chance: 60), status(chance: 65), status(chance: 70), status(chance: 75)],
@@ -291,7 +304,10 @@ final class CodexResetWatchVotesTests: XCTestCase {
     func testVoteCooldownSurvivesUnchangedAndNewForecastWithoutBlockingEither() async {
         let clock = VoteRetryClock(Self.now)
         let http = VoteRetryHTTPClient(
-            statuses: [status(), HTTPResponse(statusCode: 304, headers: [:], body: Data()), status(episode: "123", chance: 60), status(episode: "123", chance: 65)],
+            statuses: [
+                status(), HTTPResponse(statusCode: 304, headers: [:], body: Data()), status(episode: "123", chance: 60),
+                status(episode: "123", chance: 65),
+            ],
             votes: [HTTPResponse(statusCode: 429, headers: ["retry-after": "60"], body: Data()), votes(episode: "123")]
         )
         let store = CodexResetWatchStore(http: http, now: clock.read)
@@ -315,7 +331,8 @@ final class CodexResetWatchVotesTests: XCTestCase {
         for failure in failures {
             let clock = VoteRetryClock(Self.now)
             let http = VoteRetryHTTPClient(
-                statuses: [status(), status(chance: 60), status(chance: 65)], votes: [failure, votes()]
+                statuses: [status(), status(chance: 60), status(chance: 65)],
+                votes: [failure, votes()]
             )
             let store = CodexResetWatchStore(http: http, now: clock.read)
             _ = await store.currentResult(force: true)
@@ -331,28 +348,41 @@ final class CodexResetWatchVotesTests: XCTestCase {
     }
 
     private func status(
-        episode: String = episode, cacheControl: String = "max-age=60", chance: Int = 45,
-        deadline: Date? = nil, observedAt: String? = nil
+        episode: String = episode,
+        cacheControl: String = "max-age=60",
+        chance: Int = 45,
+        deadline: Date? = nil,
+        observedAt: String? = nil
     ) -> HTTPResponse {
         let observation = observedAt.map { ",\"observed_at\":\"\($0)\"" } ?? ""
         let body = """
-        {"data":{"active_watch":{"reset_chance_percent":\(chance),
-        "expires_at":"\(EgasuISO8601.string(from: deadline ?? Self.now.addingTimeInterval(3600)))",
-        "source":{"url":"https://x.com/thsottiaux/status/\(episode)"}\(observation)}}}
-        """
-        return HTTPResponse(statusCode: 200, headers: ["cache-control": cacheControl, "etag": "watch-v1"], body: Data(body.utf8))
+            {"data":{"active_watch":{"reset_chance_percent":\(chance),
+            "expires_at":"\(EgasuISO8601.string(from: deadline ?? Self.now.addingTimeInterval(3600)))",
+            "source":{"url":"https://x.com/thsottiaux/status/\(episode)"}\(observation)}}}
+            """
+        return HTTPResponse(
+            statusCode: 200,
+            headers: ["cache-control": cacheControl, "etag": "watch-v1"],
+            body: Data(body.utf8)
+        )
     }
 
     private func votes(episode: String = episode, yes: String = "11316", no: String = "2980") -> HTTPResponse {
-        HTTPResponse(statusCode: 200, headers: [:], body: Data("""
-        {"episode_id":"\(episode)","yes":\(yes),"no":\(no)}
-        """.utf8))
+        HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                """
+                {"episode_id":"\(episode)","yes":\(yes),"no":\(no)}
+                """.utf8
+            )
+        )
     }
 }
 
-private extension CodexResetWatchStore {
+extension CodexResetWatchStore {
     /// 같은 actor 실행 구간에서 읽기 시작을 알려, 응답 해제 전에 in-flight 조회 진입 보장.
-    func readForTest(started: XCTestExpectation) async -> CodexResetWatchResult {
+    fileprivate func readForTest(started: XCTestExpectation) async -> CodexResetWatchResult {
         started.fulfill()
         return await currentResult()
     }

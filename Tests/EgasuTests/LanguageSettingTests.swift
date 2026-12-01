@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class LanguageSettingTests: XCTestCase {
@@ -145,7 +146,10 @@ final class LanguageSettingTests: XCTestCase {
         for language in LanguageSetting.allCases {
             L10n.withLanguage(language) {
                 XCTAssertEqual(AccountNamePrivacy.displayName("Default", email: nil, conceals: false), "Default")
-                XCTAssertEqual(AccountNamePrivacy.displayName("Private Work", email: nil, conceals: false), "Private Work")
+                XCTAssertEqual(
+                    AccountNamePrivacy.displayName("Private Work", email: nil, conceals: false),
+                    "Private Work"
+                )
             }
         }
     }

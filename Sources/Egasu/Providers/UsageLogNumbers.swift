@@ -19,8 +19,8 @@ enum UsageLogNumbers {
         if let integer = Int(text) { return integer >= 0 ? integer : nil }
         let parts = text.lowercased().split(separator: "e", omittingEmptySubsequences: false)
         guard parts.count <= 2,
-              let exponent = parts.count == 2 ? Int(parts[1]) : 0,
-              let mantissa = parts.first
+            let exponent = parts.count == 2 ? Int(parts[1]) : 0,
+            let mantissa = parts.first
         else { return nil }
         let unsigned = mantissa.first == "+" || mantissa.first == "-" ? mantissa.dropFirst() : mantissa
         let decimal = unsigned.split(separator: ".", omittingEmptySubsequences: false)
@@ -34,7 +34,9 @@ enum UsageLogNumbers {
         guard !scale.overflow else { return nil }
         if scale.partialValue >= 0 {
             let maxDigits = String(Int.max).count
-            guard significant.count <= maxDigits, scale.partialValue <= maxDigits - significant.count else { return nil }
+            guard significant.count <= maxDigits, scale.partialValue <= maxDigits - significant.count else {
+                return nil
+            }
             significant += String(repeating: "0", count: scale.partialValue)
         } else {
             let trailingZeros = significant.reversed().prefix(while: { $0 == "0" }).count
@@ -57,7 +59,9 @@ enum UsageLogNumbers {
     static func reportRejectedRows(_ count: Int, source: String) {
         guard count > 0 else { return }
         AppDiagnostics.record(
-            .historyScan, result: .degraded, category: .decoding,
+            .historyScan,
+            result: .degraded,
+            category: .decoding,
             providerID: TelemetryPrivacy.providerFamily(source),
             localContext: "source=\(source); invalid_numeric_rows=\(count)"
         )

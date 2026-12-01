@@ -8,7 +8,7 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
         icon: .providerMark("cursor"),
         links: [
             .init(label: "Status", url: "https://status.cursor.com/"),
-            .init(label: "Dashboard", url: "https://www.cursor.com/dashboard")
+            .init(label: "Dashboard", url: "https://www.cursor.com/dashboard"),
         ]
     )
 
@@ -40,12 +40,25 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
             .percent(id: "cursor.api", provider: provider, title: "API Usage", metricLabel: "API usage")
                 .supportingSoftLimit(.weekly, .monthly, allowsDSTOffset: true)
                 .exportingLimit("apiUsage", unit: "percent"),
-            .boundedDollars(id: "cursor.onDemand", provider: provider, title: "Extra Usage", metricLabel: "On-demand", limit: 100, valueWord: "spent")
-                .exportingLimit("onDemand", unit: "usd", source: .progressOrValue(kind: .dollars)),
-            .boundedCount(id: "cursor.requests", provider: provider, title: "Requests", limit: 500,
-                          suffix: "requests", periodDurationMs: CursorUsageMapper.billingPeriodMs)
+            .boundedDollars(
+                id: "cursor.onDemand",
+                provider: provider,
+                title: "Extra Usage",
+                metricLabel: "On-demand",
+                limit: 100,
+                valueWord: "spent"
+            )
+            .exportingLimit("onDemand", unit: "usd", source: .progressOrValue(kind: .dollars)),
+            .boundedCount(
+                id: "cursor.requests",
+                provider: provider,
+                title: "Requests",
+                limit: 500,
+                suffix: "requests",
+                periodDurationMs: CursorUsageMapper.billingPeriodMs
+            )
             .supportingSoftLimit(.weekly, .monthly, allowsDSTOffset: true)
-                .exportingLimit("requests", unit: "requests"),
+            .exportingLimit("requests", unit: "requests"),
             .dollarBalance(id: "cursor.credits", provider: provider, title: "Credits", valueWord: "left")
                 .exportingLimit("credits", kind: .balance, unit: "usd", source: .value(kind: .dollars)),
             .usageTrend(provider: provider)
@@ -53,11 +66,12 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
                     scope: .accountWide,
                     estimatedCost: false,
                     sourceNote: WidgetData.cursorUsageHistoryNote
-                )
-        ] + WidgetDescriptor.spendTiles(
-            provider: provider,
-            valueTooltipNote: WidgetData.cursorUsageHistoryNote
-        )
+                ),
+        ]
+            + WidgetDescriptor.spendTiles(
+                provider: provider,
+                valueTooltipNote: WidgetData.cursorUsageHistoryNote
+            )
     }
 
     func hasLocalCredentials() async -> Bool {
@@ -99,7 +113,8 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
             }
             if latest != state {
                 guard let identity = result.producedByIdentityKey, let token = latest.accessToken,
-                    CursorUsageClient.session(from: token)?.userID == identity else {
+                    CursorUsageClient.session(from: token)?.userID == identity
+                else {
                     throw CursorAuthError.credentialsChanged
                 }
             }
@@ -116,7 +131,8 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
 
     private func probe(authState: inout CursorAuthState) async throws -> ProviderSnapshot {
         if refreshedKeychainToken?.source != authState { refreshedKeychainToken = nil }
-        var accessToken = refreshedKeychainToken?.accessToken
+        var accessToken =
+            refreshedKeychainToken?.accessToken
             ?? authState.accessToken?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
 
         if authStore.needsRefresh(accessToken) {
@@ -160,11 +176,12 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
             mergedAccountID = isMerged ? identity : nil
         }
         let isKnownMerged = plan.isMerged == true || (identity != nil && identity == mergedAccountID)
-        let stripeBilling: (balanceCents: Double, isMerged: Bool)? = if plan.isMerged == nil, !isKnownMerged {
-            await fetchStripeBilling(accessToken: currentToken)
-        } else {
-            nil
-        }
+        let stripeBilling: (balanceCents: Double, isMerged: Bool)? =
+            if plan.isMerged == nil, !isKnownMerged {
+                await fetchStripeBilling(accessToken: currentToken)
+            } else {
+                nil
+            }
         if isKnownMerged || stripeBilling?.isMerged == true {
             mergedAccountID = identity
             let mapped = try await mergedUsage(usage, planName: plan.name, token: currentToken)
@@ -197,16 +214,21 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
                 CursorUsageMapper.includeUnresolvedPlanQuota(from: usage, in: &mapped)
                 return await snapshot(mapped, observedAt: now(), accessToken: currentToken)
             } catch {
-                noteDegraded(.cursorFallback, error: error, localContext: "optional request-based usage fallback failed")
+                noteDegraded(
+                    .cursorFallback,
+                    error: error,
+                    localContext: "optional request-based usage fallback failed"
+                )
             }
         }
 
         let creditGrants = await fetchCreditGrants(accessToken: currentToken)
-        let stripeBalanceCents = if let stripeBilling {
-            stripeBilling.balanceCents
-        } else {
-            await fetchStripeBilling(accessToken: currentToken).balanceCents
-        }
+        let stripeBalanceCents =
+            if let stripeBilling {
+                stripeBilling.balanceCents
+            } else {
+                await fetchStripeBilling(accessToken: currentToken).balanceCents
+            }
         let mapped = try CursorUsageMapper.mapUsage(
             usage: usage,
             planName: planName,
@@ -225,7 +247,10 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
         }
         if let historyRetryAfter, now() < historyRetryAfter {
             noteDegraded(
-                .historyScan, category: .http(429), localContext: "usage events retry deferred after rate limit")
+                .historyScan,
+                category: .http(429),
+                localContext: "usage events retry deferred after rate limit"
+            )
             return nil
         }
         let end = now()
@@ -240,11 +265,17 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
         } catch CursorHistoryError.http(let status, let retryAfter) {
             if status == 429 { historyRetryAfter = Self.retryDate(retryAfter, receivedAt: now()) }
             noteDegraded(
-                .historyScan, category: .http(status), localContext: "usage events request returned HTTP \(status)")
+                .historyScan,
+                category: .http(status),
+                localContext: "usage events request returned HTTP \(status)"
+            )
         } catch {
             noteDegraded(
-                .historyScan, category: error as? CursorUsageError == .invalidResponse ? .decoding : nil,
-                error: error, localContext: "usage events history could not be loaded completely")
+                .historyScan,
+                category: error as? CursorUsageError == .invalidResponse ? .decoding : nil,
+                error: error,
+                localContext: "usage events history could not be loaded completely"
+            )
         }
         return nil
     }
@@ -264,7 +295,8 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
     }
 
     private func fetchUsageWithRetry(
-        accessToken: String, authState: inout CursorAuthState
+        accessToken: String,
+        authState: inout CursorAuthState
     ) async throws -> (response: HTTPResponse, accessToken: String) {
         var working = authState
         var currentToken = accessToken
@@ -288,9 +320,11 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
         return (response, currentToken)
     }
 
-    private func refreshAccessToken(authState: CursorAuthState) async throws -> (accessToken: String, persisted: Bool)? {
+    private func refreshAccessToken(authState: CursorAuthState) async throws -> (accessToken: String, persisted: Bool)?
+    {
         refreshedKeychainToken = nil
-        guard let refreshToken = authState.refreshToken?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty else {
+        guard let refreshToken = authState.refreshToken?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        else {
             return nil
         }
 
@@ -305,8 +339,13 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
                 throw CursorAuthError.tokenExpired
             }
             guard (200..<300).contains(response.statusCode) else {
-                AppDiagnostics.record(.credentialRefresh, result: .failure, category: .http(response.statusCode), providerID: provider.id,
-                                      localContext: "token refresh request returned HTTP \(response.statusCode)")
+                AppDiagnostics.record(
+                    .credentialRefresh,
+                    result: .failure,
+                    category: .http(response.statusCode),
+                    providerID: provider.id,
+                    localContext: "token refresh request returned HTTP \(response.statusCode)"
+                )
                 return nil
             }
             let body: [String: Any]
@@ -316,21 +355,40 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
                 }
                 body = object
             } catch {
-                AppDiagnostics.record(.credentialRefresh, result: .failure, category: .decoding, providerID: provider.id, error: error,
-                                      localContext: "token refresh response was invalid")
+                AppDiagnostics.record(
+                    .credentialRefresh,
+                    result: .failure,
+                    category: .decoding,
+                    providerID: provider.id,
+                    error: error,
+                    localContext: "token refresh response was invalid"
+                )
                 return nil
             }
             if body["shouldLogout"] as? Bool == true {
                 throw CursorAuthError.sessionExpired
             }
-            guard let token = (body["access_token"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty else {
-                AppDiagnostics.record(.credentialRefresh, result: .failure, category: .decoding, providerID: provider.id,
-                                      localContext: "token refresh response contained no usable access token")
+            guard
+                let token = (body["access_token"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                    .nilIfEmpty
+            else {
+                AppDiagnostics.record(
+                    .credentialRefresh,
+                    result: .failure,
+                    category: .decoding,
+                    providerID: provider.id,
+                    localContext: "token refresh response contained no usable access token"
+                )
                 return nil
             }
             accessToken = token
         } catch {
-            AppDiagnostics.failure(.credentialRefresh, error: error, providerID: provider.id, localContext: "token refresh request failed")
+            AppDiagnostics.failure(
+                .credentialRefresh,
+                error: error,
+                providerID: provider.id,
+                localContext: "token refresh request failed"
+            )
             throw error
         }
         AppDiagnostics.record(.credentialRefresh, result: .success, providerID: provider.id)
@@ -344,31 +402,52 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
                 AppDiagnostics.record(.credentialSave, result: .success, providerID: provider.id)
             } else {
                 refreshedKeychainToken = (authState, accessToken)
-                AppLog.info(LogTag.auth("cursor"), "refreshed Keychain token kept in memory; conditional persistence unavailable")
+                AppLog.info(
+                    LogTag.auth("cursor"),
+                    "refreshed Keychain token kept in memory; conditional persistence unavailable"
+                )
             }
         } catch CursorAuthError.credentialsChanged {
-            AppDiagnostics.failure(.credentialSave, error: CursorAuthError.credentialsChanged, providerID: provider.id,
-                                   localContext: "sign-in changed during token refresh; discarding refreshed credentials")
+            AppDiagnostics.failure(
+                .credentialSave,
+                error: CursorAuthError.credentialsChanged,
+                providerID: provider.id,
+                localContext: "sign-in changed during token refresh; discarding refreshed credentials"
+            )
             throw CursorAuthError.credentialsChanged
         } catch {
-            noteDegraded(.credentialSave, error: error,
-                         localContext: "failed to persist rotated access token to the selected Cursor credential store; using it for this session only")
+            noteDegraded(
+                .credentialSave,
+                error: error,
+                localContext:
+                    "failed to persist rotated access token to the selected Cursor credential store; using it for this session only"
+            )
         }
         return (accessToken, persisted)
     }
 
     private func fetchPlanInfo(accessToken: String) async -> (name: String?, isMerged: Bool?) {
-        guard let body = await fetchOptionalJSONObject(label: "plan", operation: .cursorPlan, request: {
-            try await self.usageClient.fetchPlan(accessToken: accessToken)
-        }) else {
+        guard
+            let body = await fetchOptionalJSONObject(
+                label: "plan",
+                operation: .cursorPlan,
+                request: {
+                    try await self.usageClient.fetchPlan(accessToken: accessToken)
+                }
+            )
+        else {
             return (nil, nil)
         }
         guard let planInfo = body["planInfo"] as? [String: Any],
-              let planName = (planInfo["planName"] as? String)?
+            let planName = (planInfo["planName"] as? String)?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
                 .nilIfEmpty
         else {
-            noteDegraded(.cursorPlan, category: .decoding, localContext: "optional plan response contained invalid plan metadata")
+            noteDegraded(
+                .cursorPlan,
+                category: .decoding,
+                localContext: "optional plan response contained invalid plan metadata"
+            )
             return (nil, body["isMerged"] as? Bool)
         }
         AppDiagnostics.record(.cursorPlan, result: .success, providerID: provider.id)
@@ -389,11 +468,19 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
             return nil
         }
         guard let response else {
-            noteDegraded(operation, category: .authInvalid, localContext: "optional \(label) request could not be prepared from the current session")
+            noteDegraded(
+                operation,
+                category: .authInvalid,
+                localContext: "optional \(label) request could not be prepared from the current session"
+            )
             return nil
         }
         guard (200..<300).contains(response.statusCode) else {
-            noteDegraded(operation, category: .http(response.statusCode), localContext: "optional \(label) request returned HTTP \(response.statusCode)")
+            noteDegraded(
+                operation,
+                category: .http(response.statusCode),
+                localContext: "optional \(label) request returned HTTP \(response.statusCode)"
+            )
             return nil
         }
         do {
@@ -402,12 +489,21 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
             }
             return body
         } catch {
-            noteDegraded(operation, category: .decoding, error: error, localContext: "optional \(label) response was invalid")
+            noteDegraded(
+                operation,
+                category: .decoding,
+                error: error,
+                localContext: "optional \(label) response was invalid"
+            )
             return nil
         }
     }
 
-    private func requestBasedResult(accessToken: String, planName: String?, unavailableMessage: String) async throws -> CursorMappedUsage {
+    private func requestBasedResult(
+        accessToken: String,
+        planName: String?,
+        unavailableMessage: String
+    ) async throws -> CursorMappedUsage {
         guard let response = try await usageClient.fetchRequestBasedUsage(accessToken: accessToken) else {
             throw CursorUsageError.requestBasedUnavailable(unavailableMessage)
         }
@@ -417,7 +513,11 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
         guard let body = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any] else {
             throw CursorUsageError.invalidResponse
         }
-        let mapped = try CursorUsageMapper.mapRequestBasedUsage(body, planName: planName, unavailableMessage: unavailableMessage)
+        let mapped = try CursorUsageMapper.mapRequestBasedUsage(
+            body,
+            planName: planName,
+            unavailableMessage: unavailableMessage
+        )
         AppDiagnostics.record(.cursorFallback, result: .success, providerID: provider.id)
         return mapped
     }
@@ -427,20 +527,36 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
         planName: String?,
         unavailableMessage: String
     ) async throws -> (CursorMappedUsage, Date) {
-        let summary = await fetchOptionalJSONObject(label: "usage-summary", operation: .cursorSummary, request: {
-            try await self.usageClient.fetchUsageSummary(accessToken: accessToken)
-        })
+        let summary = await fetchOptionalJSONObject(
+            label: "usage-summary",
+            operation: .cursorSummary,
+            request: {
+                try await self.usageClient.fetchUsageSummary(accessToken: accessToken)
+            }
+        )
         let summaryObservedAt = summary.flatMap {
             CursorUsageSummaryMapper.hasUsableSummaryPayload($0) ? now() : nil
         }
         if summary != nil, summaryObservedAt == nil {
-            noteDegraded(.cursorSummary, category: .decoding, localContext: "optional usage-summary response contained no usable usage fields")
+            noteDegraded(
+                .cursorSummary,
+                category: .decoding,
+                localContext: "optional usage-summary response contained no usable usage fields"
+            )
         }
-        let requestUsage = await fetchOptionalJSONObject(label: "request-based usage", operation: .cursorFallback, request: {
-            try await self.usageClient.fetchRequestBasedUsage(accessToken: accessToken)
-        })
+        let requestUsage = await fetchOptionalJSONObject(
+            label: "request-based usage",
+            operation: .cursorFallback,
+            request: {
+                try await self.usageClient.fetchRequestBasedUsage(accessToken: accessToken)
+            }
+        )
         if let requestUsage, !CursorUsageSummaryMapper.hasUsableRequestPayload(requestUsage) {
-            noteDegraded(.cursorFallback, category: .decoding, localContext: "optional request-based usage response contained no usable usage fields")
+            noteDegraded(
+                .cursorFallback,
+                category: .decoding,
+                localContext: "optional request-based usage response contained no usable usage fields"
+            )
         }
         if summaryObservedAt != nil {
             AppDiagnostics.record(.cursorSummary, result: .success, providerID: provider.id)
@@ -469,11 +585,20 @@ final class CursorProvider: CredentialBoundSnapshotProvider {
         localContext: String? = nil
     ) {
         refreshIsDegraded = true
-        AppDiagnostics.record(operation, result: .degraded, category: category, providerID: provider.id, error: error, localContext: localContext)
+        AppDiagnostics.record(
+            operation,
+            result: .degraded,
+            category: category,
+            providerID: provider.id,
+            error: error,
+            localContext: localContext
+        )
     }
 
     private func snapshot(
-        _ mapped: CursorMappedUsage, observedAt: Date, accessToken: String
+        _ mapped: CursorMappedUsage,
+        observedAt: Date,
+        accessToken: String
     ) async -> ProviderSnapshot {
         // 이력 추가 전 진행률 행은 서버가 보낸 구독 또는 추가 지출 한도.
         let hasMeasuredQuota = mapped.lines.contains { line in

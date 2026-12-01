@@ -46,12 +46,15 @@ struct DashboardProviderSection<Header: View, Account: View>: View {
 
 extension DashboardProviderSection where Header == DashboardProviderHeader {
     init(
-        family: DashboardFamily, layoutStyle: DashboardLayoutStyle = .minimal,
+        family: DashboardFamily,
+        layoutStyle: DashboardLayoutStyle = .minimal,
         @ViewBuilder account: @escaping (DashboardAccount) -> Account
     ) {
         self.init(
-            family: family, layoutStyle: layoutStyle,
-            header: { _ in DashboardProviderHeader(family: family) }, account: account
+            family: family,
+            layoutStyle: layoutStyle,
+            header: { _ in DashboardProviderHeader(family: family) },
+            account: account
         )
     }
 }
@@ -238,7 +241,9 @@ struct DashboardAccountStatus {
             MotionAwareProgressView(controlSize: .mini)
                 .accessibilityLabel(L10n.dashboard("Refreshing"))
         } else if let notice {
-            Button { onFix?() } label: {
+            Button {
+                onFix?()
+            } label: {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(Theme.notice)
@@ -275,7 +280,9 @@ struct DashboardAccountRows: View {
             } else {
                 DashboardLineStack(account: account, layoutStyle: layoutStyle) { line in
                     DashboardMetricRow(
-                        model: line.dashboardRow(), chartPoints: line.data.chartPoints, layoutStyle: layoutStyle,
+                        model: line.dashboardRow(),
+                        chartPoints: line.data.chartPoints,
+                        layoutStyle: layoutStyle,
                         valueTooltip: line.data.isChart ? line.data.chartNote : nil
                     )
                 }

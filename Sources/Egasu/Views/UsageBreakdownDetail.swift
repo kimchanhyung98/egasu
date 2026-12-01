@@ -17,8 +17,13 @@ struct UsageBreakdownDetail: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             UsageBreakdownContent(
-                usage: usage, providerName: providerName, icon: icon, figure: figure,
-                figureSelection: $figure, animates: !reduceAnimations, now: context.date
+                usage: usage,
+                providerName: providerName,
+                icon: icon,
+                figure: figure,
+                figureSelection: $figure,
+                animates: !reduceAnimations,
+                now: context.date
             )
             .padding(Self.padding)
             .frame(width: Self.width, alignment: .leading)

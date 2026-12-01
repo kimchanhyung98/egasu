@@ -58,7 +58,7 @@ enum ProviderAccountID {
 
     private static let sharedMetricIDs: Set<String> = [
         "claude.trend", "claude.today", "claude.yesterday", "claude.last30",
-        "codex.trend", "codex.today", "codex.yesterday", "codex.last30", "codex.resetWatch"
+        "codex.trend", "codex.today", "codex.yesterday", "codex.last30", "codex.resetWatch",
     ]
 }
 
@@ -137,7 +137,10 @@ final class ProviderAccountsStore {
             do {
                 self.records = try JSONDecoder().decode([ProviderAccountRecord].self, from: data)
             } catch {
-                AppLog.error(.config, "provider-account records were undecodable; starting a fresh registry: \(error.localizedDescription)")
+                AppLog.error(
+                    .config,
+                    "provider-account records were undecodable; starting a fresh registry: \(error.localizedDescription)"
+                )
                 self.records = []
             }
         } else {
@@ -178,13 +181,15 @@ final class ProviderAccountsStore {
                     changed = true
                 }
             } else {
-                updated.append(ProviderAccountRecord(
-                    id: Self.availableID(for: observation, in: updated),
-                    family: observation.family,
-                    identityKey: observation.identityKey,
-                    label: observation.label,
-                    sources: observation.sources
-                ))
+                updated.append(
+                    ProviderAccountRecord(
+                        id: Self.availableID(for: observation, in: updated),
+                        family: observation.family,
+                        identityKey: observation.identityKey,
+                        label: observation.label,
+                        sources: observation.sources
+                    )
+                )
                 changed = true
             }
 
@@ -262,7 +267,8 @@ final class ProviderAccountsStore {
     /// bare family id가 비어 있으면 그것(migration-killing 규칙: default home에서 처음 관찰된 account가 기존
     /// 카드 그 자체), 아니면 identity 파생 `family@<hash8>`. bare id는 default home 관찰 account만 획득 —
     /// 그 id의 runtime은 default home을 읽으므로 custom-config-dir account에 주면 기존 카드가 못 읽는 로그인을 가리킴.
-    private static func availableID(for observation: AccountObservation, in records: [ProviderAccountRecord]) -> String {
+    private static func availableID(for observation: AccountObservation, in records: [ProviderAccountRecord]) -> String
+    {
         let observedAtDefaultHome = observation.sources.contains { $0.kind == .defaultHome }
         if observedAtDefaultHome, !records.contains(where: { $0.id == observation.family }) {
             return observation.family

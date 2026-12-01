@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -79,7 +80,7 @@ final class TokscaleSyncStoreTests: XCTestCase {
             .init(
                 result: TokscaleCommandResult(exitCode: 0, output: "submit output\n"),
                 output: ["submit output\n"]
-            ),
+            )
         ])
         let store = TokscaleSyncStore(
             defaults: defaults,
@@ -106,7 +107,7 @@ final class TokscaleSyncStoreTests: XCTestCase {
     func testOnlyOneSubmitCanRunAtATime() async throws {
         let installer = TokscaleStoreTestBunInstaller(availability: .available(runtime))
         let commandRunner = TokscaleStoreTestCommandRunner(responses: [
-            .init(result: TokscaleCommandResult(exitCode: 0, output: "done"), isSuspended: true),
+            .init(result: TokscaleCommandResult(exitCode: 0, output: "done"), isSuspended: true)
         ])
         let store = TokscaleSyncStore(
             defaults: makeDefaults(),
@@ -230,7 +231,7 @@ final class TokscaleSyncStoreTests: XCTestCase {
                     exitCode: 7,
                     output: "Run 'bunx tokscale@latest login'."
                 )
-            ),
+            )
         ])
         let store = TokscaleSyncStore(
             defaults: makeDefaults(),
@@ -242,7 +243,9 @@ final class TokscaleSyncStoreTests: XCTestCase {
         try await waitUntil { store.phase == .failed }
 
         XCTAssertEqual(store.failure, .submit)
-        XCTAssertTrue(diagnostics.events.contains(DiagnosticEvent(.tokscaleSubmit, result: .failure, category: .subprocess)))
+        XCTAssertTrue(
+            diagnostics.events.contains(DiagnosticEvent(.tokscaleSubmit, result: .failure, category: .subprocess))
+        )
         XCTAssertEqual(
             store.errorMessage,
             "Tokscale finished with status 7. Review the command output and try again."
@@ -255,7 +258,7 @@ final class TokscaleSyncStoreTests: XCTestCase {
             .init(
                 result: TokscaleCommandResult(exitCode: 0, output: "fallback"),
                 output: ["BEGIN\n", String(repeating: "x", count: TokscaleCommandRunner.outputLimit * 2), "\nEND"]
-            ),
+            )
         ])
         let store = TokscaleSyncStore(
             defaults: makeDefaults(),
@@ -318,7 +321,7 @@ final class TokscaleSyncStoreTests: XCTestCase {
                 result: TokscaleCommandResult(exitCode: 0, output: "late result"),
                 output: ["early output"],
                 isSuspended: true
-            ),
+            )
         ])
         let store = TokscaleSyncStore(
             defaults: makeDefaults(),

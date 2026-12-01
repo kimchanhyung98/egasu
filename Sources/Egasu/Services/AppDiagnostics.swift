@@ -62,11 +62,11 @@ enum DiagnosticOperation: String, Codable, CaseIterable, Sendable {
             .iCloudIdentity, .localAPIRequest, .appRestart, .storageMigration:
             false
         case .iCloudRead, .iCloudWrite, .iCloudDelete,
-             .tokscaleCheck, .tokscaleInstall, .tokscaleLogin, .tokscaleSubmit,
-             .resetWatchFetch, .resetVoteFetch, .notificationAuthorization, .notificationDelivery,
-             .pricingLiteLLM, .pricingModelsDev, .pricingSupplement, .pricingCache,
-             .providerStatus, .updateCheck, .shareScreenshot, .shellInstall, .cliInstall, .cliRemove,
-             .localAPIListen:
+            .tokscaleCheck, .tokscaleInstall, .tokscaleLogin, .tokscaleSubmit,
+            .resetWatchFetch, .resetVoteFetch, .notificationAuthorization, .notificationDelivery,
+            .pricingLiteLLM, .pricingModelsDev, .pricingSupplement, .pricingCache,
+            .providerStatus, .updateCheck, .shareScreenshot, .shellInstall, .cliInstall, .cliRemove,
+            .localAPIListen:
             true
         }
     }
@@ -74,7 +74,9 @@ enum DiagnosticOperation: String, Codable, CaseIterable, Sendable {
     var feature: String {
         switch self {
         case .appRestart, .storageMigration: "lifecycle"
-        case .providerRefresh, .historyScan, .resetCreditFetch, .cursorPlan, .cursorCredits, .cursorBalance, .cursorSummary, .cursorFallback: "usage"
+        case .providerRefresh, .historyScan, .resetCreditFetch, .cursorPlan, .cursorCredits, .cursorBalance,
+            .cursorSummary, .cursorFallback:
+            "usage"
         case .credentialRefresh, .credentialRead, .credentialSave, .credentialRemove: "authentication"
         case .accountAdd, .accountSwitch, .accountRollback, .accountSignIn, .accountRemove, .accountReconcile,
             .accountBinding:
@@ -106,7 +108,12 @@ struct DiagnosticEvent: Codable, Sendable, Equatable {
     let category: ErrorCategory?
     let provider: String?
 
-    init(_ operation: DiagnosticOperation, result: DiagnosticResult, category: ErrorCategory? = nil, providerID: String? = nil) {
+    init(
+        _ operation: DiagnosticOperation,
+        result: DiagnosticResult,
+        category: ErrorCategory? = nil,
+        providerID: String? = nil
+    ) {
         self.operation = operation
         self.result = result
         self.category = category
@@ -146,7 +153,8 @@ enum AppDiagnostics {
         error: Error? = nil,
         localContext: String? = nil
     ) {
-        let cancelled = error is CancellationError || (error as? URLError)?.code == .cancelled
+        let cancelled =
+            error is CancellationError || (error as? URLError)?.code == .cancelled
             || (error as? CocoaError)?.code == .userCancelled
         let event = DiagnosticEvent(
             operation,

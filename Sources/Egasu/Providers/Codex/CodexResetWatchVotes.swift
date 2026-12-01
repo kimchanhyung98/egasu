@@ -9,10 +9,12 @@ enum CodexResetWatchVotes {
 
     static func episodeID(from source: String) -> String? {
         guard let url = URL(string: source), url.scheme == "https",
-              ["x.com", "www.x.com", "twitter.com", "www.twitter.com"].contains(url.host) else { return nil }
+            ["x.com", "www.x.com", "twitter.com", "www.twitter.com"].contains(url.host)
+        else { return nil }
         let parts = url.pathComponents
         guard parts.count == 4, parts[2] == "status", !parts[3].isEmpty,
-              parts[3].allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+            parts[3].allSatisfy({ $0.isASCII && $0.isNumber })
+        else { return nil }
         return parts[3]
     }
 
@@ -35,7 +37,8 @@ enum CodexResetWatchVotes {
             guard votes.episodeID == episodeID else { throw VotesError.episodeMismatch }
             let maximumSafeInteger: Int64 = 9_007_199_254_740_991
             guard (0...maximumSafeInteger).contains(votes.yes),
-                  (0...maximumSafeInteger).contains(votes.no) else {
+                (0...maximumSafeInteger).contains(votes.no)
+            else {
                 throw VotesError.invalidCounts
             }
             guard votes.yes + votes.no > 0 else { throw VotesError.noVotes }
@@ -50,7 +53,8 @@ enum CodexResetWatchVotes {
     private static func retryDeadline(_ response: HTTPResponse, now: Date) -> Date {
         let fallback = now.addingTimeInterval(response.statusCode == 429 ? 300 : 60)
         guard let raw = response.header("retry-after")?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty else { return fallback }
+            !raw.isEmpty
+        else { return fallback }
         if let seconds = TimeInterval(raw), seconds.isFinite, seconds >= 0 {
             return now.addingTimeInterval(seconds)
         }
@@ -82,7 +86,10 @@ enum CodexResetWatchVotes {
             }
         }
 
-        case httpStatus(Int), episodeMismatch, invalidCounts, noVotes
+        case httpStatus(Int)
+        case episodeMismatch
+        case invalidCounts
+        case noVotes
 
         var errorDescription: String? {
             switch self {

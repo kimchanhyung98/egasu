@@ -17,7 +17,9 @@ enum ClaudeSharedLoginRoute: Hashable, Sendable {
     }
 
     static func resolve(
-        homeDirectory: URL, files: any TextFileAccessing, environment: any EnvironmentReading,
+        homeDirectory: URL,
+        files: any TextFileAccessing,
+        environment: any EnvironmentReading,
         loginShell: () -> String? = systemLoginShell
     ) throws -> Self {
         guard let shellPath = environment.value(for: "SHELL")?.nilIfEmpty ?? loginShell() else {
@@ -29,7 +31,8 @@ enum ClaudeSharedLoginRoute: Hashable, Sendable {
         do {
             guard
                 let contents = try files.readDataIfPresent(
-                    homeDirectory.appendingPathComponent(shell.relativePath).path)
+                    homeDirectory.appendingPathComponent(shell.relativePath).path
+                )
             else { return .plain }
             bytes = contents
         } catch {
@@ -60,7 +63,9 @@ enum ClaudeSharedLoginRoute: Hashable, Sendable {
     func service(environment: any EnvironmentReading) -> String {
         if let configDirectory {
             return ClaudeAuthStore.scopedKeychainServiceName(
-                forConfigDirLiteral: configDirectory, environment: environment)
+                forConfigDirLiteral: configDirectory,
+                environment: environment
+            )
         }
         return ClaudeAuthStore.baseKeychainServiceName(environment: environment)
     }

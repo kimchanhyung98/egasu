@@ -35,7 +35,8 @@ actor AntigravityUsageScanner {
             let directory = root.appendingPathComponent(name).appendingPathComponent("conversations")
             do {
                 paths += try FileManager.default.contentsOfDirectory(
-                    at: directory, includingPropertiesForKeys: nil
+                    at: directory,
+                    includingPropertiesForKeys: nil
                 ).filter { $0.pathExtension == "db" }.map(\.path)
             } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
                 continue
@@ -55,9 +56,11 @@ actor AntigravityUsageScanner {
     }
 
     private func collect(now: Date, pricing: ModelPricing) throws -> LogUsageScan? {
-        let paths = Set(try databasePaths().map {
-            URL(fileURLWithPath: $0).standardizedFileURL.resolvingSymlinksInPath().path
-        }).sorted()
+        let paths = Set(
+            try databasePaths().map {
+                URL(fileURLWithPath: $0).standardizedFileURL.resolvingSymlinksInPath().path
+            }
+        ).sorted()
         cache = cache.filter { paths.contains($0.key) }
         let since = JSONLScanning.sinceDate(daysBack: 30, now: now)
         var completedDatabases = 0
@@ -122,7 +125,10 @@ actor AntigravityUsageScanner {
         }
         if readFailures > 0 {
             AppDiagnostics.record(
-                .historyScan, result: .degraded, category: .storage, providerID: "antigravity",
+                .historyScan,
+                result: .degraded,
+                category: .storage,
+                providerID: "antigravity",
                 localContext: "database_failures=\(readFailures)"
             )
         }
@@ -142,9 +148,9 @@ actor AntigravityUsageScanner {
             return nil
         }
         guard attributes[.type] as? FileAttributeType == .typeRegular,
-              let size = attributes[.size] as? NSNumber,
-              let modified = attributes[.modificationDate] as? Date,
-              let inode = attributes[.systemFileNumber] as? NSNumber
+            let size = attributes[.size] as? NSNumber,
+            let modified = attributes[.modificationDate] as? Date,
+            let inode = attributes[.systemFileNumber] as? NSNumber
         else { throw AntigravityUsageScanError.unreadable }
         return FileStamp(size: size.uint64Value, modified: modified, inode: inode.uint64Value)
     }

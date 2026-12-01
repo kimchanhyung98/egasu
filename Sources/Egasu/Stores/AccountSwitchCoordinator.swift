@@ -11,7 +11,9 @@ final class AccountSwitchCoordinator {
     @ObservationIgnored private var trackedRefreshes: [UUID: (providerID: String, task: Task<Void, Never>)] = [:]
 
     static func providerIDs(to profile: AccountProfile, from current: AccountProfile?) -> Set<String> {
-        var ids: Set<String> = [profile.family, AccountUsageCardPlanner.cardID(family: profile.family, profileID: profile.id)]
+        var ids: Set<String> = [
+            profile.family, AccountUsageCardPlanner.cardID(family: profile.family, profileID: profile.id),
+        ]
         if let current, current.family == profile.family {
             ids.insert(AccountUsageCardPlanner.cardID(family: current.family, profileID: current.id))
         }

@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import XCTest
 import os
+
 @testable import Egasu
 
 /// 대시보드 탭 전환 — 누르는 순간 선택, 패널 크기가 바뀌는 동안 아래 바가 새 행을 가림.
@@ -33,7 +34,7 @@ final class DashboardTabSwitchTests: XCTestCase {
         let footerHeight: CGFloat = 47
         let routes: [(PopoverScreen, String?, CGFloat)] = [
             (.settings, nil, 0), (.accounts, "codex", 0), (.accounts, nil, footerHeight),
-            (.dashboard, nil, footerHeight)
+            (.dashboard, nil, footerHeight),
         ]
         for (screen, accountID, expectedInset) in routes {
             var bottomInset: CGFloat?
@@ -51,7 +52,8 @@ final class DashboardTabSwitchTests: XCTestCase {
                             Color.clear.frame(height: footerHeight)
                         }
                     },
-                size: CGSize(width: PanelMetrics.width, height: 200))
+                size: CGSize(width: PanelMetrics.width, height: 200)
+            )
             try await waitUntil { bottomInset != nil }
             let inset = try XCTUnwrap(bottomInset)
             XCTAssertEqual(inset, expectedInset, accuracy: 1, "\(screen) \(accountID ?? "")")
@@ -68,8 +70,11 @@ final class DashboardTabSwitchTests: XCTestCase {
         let footerHeight: CGFloat = 47
         func page() -> AccountInsetProbe {
             AccountInsetProbe(
-                accountDetailID: popover.accountDetailID, footerHeight: footerHeight,
-                record: { samples.append($0) }, footerVisibility: { footerVisible.append($0) })
+                accountDetailID: popover.accountDetailID,
+                footerHeight: footerHeight,
+                record: { samples.append($0) },
+                footerVisibility: { footerVisible.append($0) }
+            )
         }
         let (window, host) = show(page(), size: CGSize(width: PanelMetrics.width, height: 200))
         let scroll = try XCTUnwrap(descendants(of: host).compactMap { $0 as? NSScrollView }.first)
@@ -88,7 +93,9 @@ final class DashboardTabSwitchTests: XCTestCase {
                     guard scroll.contentInsets.top > 0 else { return false }
                     nativeInsets.append(scroll.contentInsets.bottom)
                     return nativeInsets.last == expected
-                }, line: line)
+                },
+                line: line
+            )
             XCTAssertTrue(descendants(of: host).contains { $0 === scroll }, line: line)
         }
         try await waitForInset(footerHeight)
@@ -124,7 +131,9 @@ final class DashboardTabSwitchTests: XCTestCase {
                     host.layoutSubtreeIfNeeded()
                     return measurements.count > count && measurements.last?.detail == detail
                         && heights[.accounts, .priority, detail] == height
-                }, line: line)
+                },
+                line: line
+            )
             XCTAssertTrue(descendants(of: host).contains { $0 === scroll }, line: line)
         }
         try await waitForHeight(577, detail: nil, after: 0)
@@ -183,7 +192,11 @@ final class DashboardTabSwitchTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(150))
         let bottomBar = {
             NSRect(
-                x: 0, y: host.isFlipped ? host.bounds.maxY - barHeight : 0, width: host.bounds.width, height: barHeight)
+                x: 0,
+                y: host.isFlipped ? host.bounds.maxY - barHeight : 0,
+                width: host.bounds.width,
+                height: barHeight
+            )
         }
         XCTAssertFalse(try showsBlue(in: bottomBar(), of: host), "패널이 페이지 높이에 맞기 전에는 아래 바가 내용을 가림")
 
@@ -195,7 +208,8 @@ final class DashboardTabSwitchTests: XCTestCase {
             let frost = try XCTUnwrap(
                 descendants(of: host).compactMap { $0 as? NSVisualEffectView }.first {
                     $0.material == .menu && $0.blendingMode == .withinWindow
-                })
+                }
+            )
             XCTAssertFalse(frost.isHiddenOrHasHiddenAncestor)
             var opacity: CGFloat = 1
             var ancestor: NSView? = frost
@@ -223,7 +237,8 @@ final class DashboardTabSwitchTests: XCTestCase {
         let screens = NSScreen.screens.map(\.frame)
         window.alphaValue = 0
         window.setFrameOrigin(
-            NSPoint(x: (screens.map(\.maxX).max() ?? 0) + 1_000, y: (screens.map(\.maxY).max() ?? 0) + 1_000))
+            NSPoint(x: (screens.map(\.maxX).max() ?? 0) + 1_000, y: (screens.map(\.maxY).max() ?? 0) + 1_000)
+        )
         window.orderFrontRegardless()
         XCTAssertFalse(window.isKeyWindow, "테스트 창이 키 창이 되면 안 됨")
         addTeardownBlock { @MainActor in window.close() }
@@ -248,8 +263,11 @@ final class DashboardTabSwitchTests: XCTestCase {
     }
 
     private func waitUntil(
-        timeout: Duration = .seconds(2), diagnostic: () -> String = { "Timed out waiting" }, _ condition: () -> Bool,
-        file: StaticString = #filePath, line: UInt = #line
+        timeout: Duration = .seconds(2),
+        diagnostic: () -> String = { "Timed out waiting" },
+        _ condition: () -> Bool,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) async throws {
         let deadline = ContinuousClock.now + timeout
         while !condition() {
@@ -312,7 +330,9 @@ private struct PanelMotionProbeView: View {
             Color.clear
                 .modifier(
                     PanelHeightModifier(
-                        path: model.path, progress: model.progress, motion: model.motion,
+                        path: model.path,
+                        progress: model.progress,
+                        motion: model.motion,
                         presentation: model.presentation
                     )
                 )
@@ -359,7 +379,12 @@ private struct AccountHeightProbe: View {
                 let input = "\(detail ?? "list") body=\(geometry.contentSize.height) insets=\(geometry.contentInsets)"
                 inputs.withLock { if $0.last != input { $0.append(input) } }
                 return PanelPageMeasurement(
-                    screen: .accounts, tab: .priority, detail: detail, hasFooter: footer != nil, geometry: geometry)
+                    screen: .accounts,
+                    tab: .priority,
+                    detail: detail,
+                    hasFooter: footer != nil,
+                    geometry: geometry
+                )
             } action: { _, measurement in
                 if let measurement { record(measurement) }
             }

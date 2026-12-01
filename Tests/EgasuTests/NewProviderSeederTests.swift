@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -8,7 +9,7 @@ final class NewProviderSeederTests: XCTestCase {
         let providers = [
             probe("claude", hasCredentials: true),
             probe("codex", hasCredentials: true),
-            probe("windsurf", hasCredentials: true)
+            probe("windsurf", hasCredentials: true),
         ]
 
         let task = NewProviderSeeder.reconcileIfNeeded(providers: providers, enablement: enablement)
@@ -23,7 +24,8 @@ final class NewProviderSeederTests: XCTestCase {
         let newcomer = probe("windsurf", hasCredentials: false)
 
         let firstRun = NewProviderSeeder.reconcileIfNeeded(
-            providers: [probe("claude", hasCredentials: true), newcomer], enablement: enablement
+            providers: [probe("claude", hasCredentials: true), newcomer],
+            enablement: enablement
         )
         await firstRun?.value
 
@@ -32,7 +34,8 @@ final class NewProviderSeederTests: XCTestCase {
 
         // 다음 launch: windsurf는 이미 known — task·재probe 없음, 활성화는 사용자 몫
         let secondRun = NewProviderSeeder.reconcileIfNeeded(
-            providers: [probe("claude", hasCredentials: true), newcomer], enablement: enablement
+            providers: [probe("claude", hasCredentials: true), newcomer],
+            enablement: enablement
         )
         XCTAssertNil(secondRun)
         XCTAssertEqual(newcomer.probeCount, 1)
@@ -44,7 +47,8 @@ final class NewProviderSeederTests: XCTestCase {
         let grok = probe("grok", hasCredentials: true)
 
         let task = NewProviderSeeder.reconcileIfNeeded(
-            providers: [probe("claude", hasCredentials: true), grok], enablement: enablement
+            providers: [probe("claude", hasCredentials: true), grok],
+            enablement: enablement
         )
 
         XCTAssertNil(task, "nothing new to detect")
@@ -57,7 +61,8 @@ final class NewProviderSeederTests: XCTestCase {
         let enablement = ProviderEnablementStore(defaults: makeDefaults("legacy"))
 
         let task = NewProviderSeeder.reconcileIfNeeded(
-            providers: [probe("windsurf", hasCredentials: true)], enablement: enablement
+            providers: [probe("windsurf", hasCredentials: true)],
+            enablement: enablement
         )
 
         XCTAssertNil(task)
@@ -71,7 +76,8 @@ final class NewProviderSeederTests: XCTestCase {
         let grok = probe("grok", hasCredentials: true)
 
         let task = NewProviderSeeder.reconcileIfNeeded(
-            providers: [probe("claude", hasCredentials: true), grok], enablement: enablement
+            providers: [probe("claude", hasCredentials: true), grok],
+            enablement: enablement
         )
 
         XCTAssertNil(task)
@@ -126,7 +132,9 @@ final class NewProviderSeederTests: XCTestCase {
         let ticket = try XCTUnwrap(acquired)
         defer { queue.finish(ticket) }
         let task = NewProviderSeeder.reconcileIfNeeded(
-            providers: providers, enablement: enablement, workQueue: queue
+            providers: providers,
+            enablement: enablement,
+            workQueue: queue
         )
         for _ in 0..<1_000 where queue.pendingCount == 0 { await Task.yield() }
         XCTAssertEqual(queue.pendingCount, 1)
@@ -141,7 +149,9 @@ final class NewProviderSeederTests: XCTestCase {
 
         queue.finish(ticket)
         let retry = NewProviderSeeder.reconcileIfNeeded(
-            providers: providers, enablement: enablement, workQueue: queue
+            providers: providers,
+            enablement: enablement,
+            workQueue: queue
         )
         XCTAssertNotNil(retry)
         await retry?.value

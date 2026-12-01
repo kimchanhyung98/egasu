@@ -1,5 +1,5 @@
-import Foundation
 import Egasu
+import Foundation
 
 /// `egasu account …` 명령 문법 — CLI는 registry의 read-only view, 계정 추가·제거·재로그인·전환은 egasu Settings 담당.
 /// credential read·복사 금지, Sign-In Workspace에서 세션 시작하는 명령 없음.

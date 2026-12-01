@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -54,21 +55,29 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
     }
 
     private func account(
-        count: Int?, expiries: [Date]? = nil, observedAt: Date, subject: String = "user-a", card: String = "codex"
+        count: Int?,
+        expiries: [Date]? = nil,
+        observedAt: Date,
+        subject: String = "user-a",
+        card: String = "codex"
     ) throws -> Account {
         var usageBody: [String: Any] = ["rate_limit": ["primary_window": ["used_percent": 25]]]
         if let count { usageBody["rate_limit_reset_credits"] = ["available_count": count] }
         let usage = HTTPResponse(
-            statusCode: 200, headers: [:], body: try JSONSerialization.data(withJSONObject: usageBody)
+            statusCode: 200,
+            headers: [:],
+            body: try JSONSerialization.data(withJSONObject: usageBody)
         )
         let dedicated: HTTPResponse
         if let expiries, let count {
             let body: [String: Any] = [
                 "available_count": count,
-                "credits": expiries.map { ["expires_at": Int($0.timeIntervalSince1970)] }
+                "credits": expiries.map { ["expires_at": Int($0.timeIntervalSince1970)] },
             ]
             dedicated = HTTPResponse(
-                statusCode: 200, headers: [:], body: try JSONSerialization.data(withJSONObject: body)
+                statusCode: 200,
+                headers: [:],
+                body: try JSONSerialization.data(withJSONObject: body)
             )
         } else {
             dedicated = HTTPResponse(statusCode: 503, headers: [:], body: Data())
@@ -80,9 +89,15 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
         let binding = try XCTUnwrap(CodexResetClaimBinding(authState: auth))
         let key = try XCTUnwrap(binding.verifiedAccountKey)
         var snapshot = ProviderSnapshot(
-            providerID: card, displayName: "Codex", lines: mapped.lines, refreshedAt: observedAt,
-            isDegraded: expiries == nil ? true : nil, liveQuotaObservedAt: observedAt, liveQuotaAccountKey: key,
-            quotaObservedAt: observedAt, codexResetClaimBinding: binding
+            providerID: card,
+            displayName: "Codex",
+            lines: mapped.lines,
+            refreshedAt: observedAt,
+            isDegraded: expiries == nil ? true : nil,
+            liveQuotaObservedAt: observedAt,
+            liveQuotaAccountKey: key,
+            quotaObservedAt: observedAt,
+            codexResetClaimBinding: binding
         )
         snapshot.codexSwitchIdentity = try XCTUnwrap(DefaultAccountObserver.codexIdentity(for: auth.auth)?.identityKey)
         return (key, "Codex", snapshot)
@@ -98,8 +113,9 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
         XCTAssertEqual(
             Set(initial.values.map(\.date)),
             [
-                expiry.addingTimeInterval(-24 * 3600), expiry.addingTimeInterval(-12 * 3600)
-            ])
+                expiry.addingTimeInterval(-24 * 3600), expiry.addingTimeInterval(-12 * 3600),
+            ]
+        )
 
         center.now = start.addingTimeInterval(60)
         let fallback = try account(count: 1, observedAt: center.now)
@@ -107,8 +123,10 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
         XCTAssertEqual(
             fallback.snapshot.line(label: "Rate Limit Resets"),
             .values(
-                label: "Rate Limit Resets", values: [MetricValue(number: 1, kind: .count, label: "available")]
-            ))
+                label: "Rate Limit Resets",
+                values: [MetricValue(number: 1, kind: .count, label: "available")]
+            )
+        )
         await reminders.reconcile(accounts: [fallback], now: center.now).value
 
         XCTAssertEqual(center.creditRequests, initial)
@@ -147,14 +165,16 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
 
         center.now = start.addingTimeInterval(60)
         await reminders.reconcile(
-            accounts: [try account(count: 1, observedAt: center.now)], now: center.now
+            accounts: [try account(count: 1, observedAt: center.now)],
+            now: center.now
         ).value
         let reduced = center.creditRequests
         XCTAssertEqual(reduced.count, 2)
 
         center.now = start.addingTimeInterval(120)
         await reminders.reconcile(
-            accounts: [try account(count: 2, observedAt: center.now)], now: center.now
+            accounts: [try account(count: 2, observedAt: center.now)],
+            now: center.now
         ).value
         XCTAssertEqual(center.creditRequests.count, 2)
         XCTAssertEqual(center.creditRequests, reduced)
@@ -162,7 +182,8 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
 
         center.now = start.addingTimeInterval(180)
         await reminders.reconcile(
-            accounts: [try account(count: 1, observedAt: center.now)], now: center.now
+            accounts: [try account(count: 1, observedAt: center.now)],
+            now: center.now
         ).value
         XCTAssertTrue(center.creditRequests.isEmpty)
     }
@@ -182,13 +203,18 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
         for _ in 0..<2 {
             center.now = center.now.addingTimeInterval(60)
             reminders.consumed(
-                account: full.key, expiry: expiry, creditID: "remaining-credit", remaining: nil, at: center.now
+                account: full.key,
+                expiry: expiry,
+                creditID: "remaining-credit",
+                remaining: nil,
+                at: center.now
             )
             await reminders.reconcile(accounts: [reduced], now: center.now).value
             XCTAssertTrue(center.creditRequests.isEmpty)
             center.now = center.now.addingTimeInterval(60)
             await reminders.reconcile(
-                accounts: [try account(count: 1, observedAt: center.now)], now: center.now
+                accounts: [try account(count: 1, observedAt: center.now)],
+                now: center.now
             ).value
             XCTAssertTrue(center.creditRequests.isEmpty)
         }
@@ -210,7 +236,8 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
 
         center.now = start.addingTimeInterval(120)
         await reminders.reconcile(
-            accounts: [try account(count: 1, observedAt: center.now)], now: center.now
+            accounts: [try account(count: 1, observedAt: center.now)],
+            now: center.now
         ).value
         XCTAssertEqual(center.creditRequests, initial)
         XCTAssertEqual(center.submissions, 2)
@@ -220,19 +247,22 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
         let center = Center(now: start)
         let reminders = CodexCreditExpiryReminders(scheduler: center.scheduler(), defaults: makeDefaults())
         await reminders.reconcile(
-            accounts: [try account(count: 1, expiries: [expiry], observedAt: start)], now: center.now
+            accounts: [try account(count: 1, expiries: [expiry], observedAt: start)],
+            now: center.now
         ).value
         XCTAssertEqual(center.creditRequests.count, 2)
 
         center.now = start.addingTimeInterval(60)
         await reminders.reconcile(
-            accounts: [try account(count: 0, expiries: [], observedAt: center.now)], now: center.now
+            accounts: [try account(count: 0, expiries: [], observedAt: center.now)],
+            now: center.now
         ).value
         XCTAssertTrue(center.creditRequests.isEmpty)
 
         center.now = start.addingTimeInterval(120)
         await reminders.reconcile(
-            accounts: [try account(count: 1, observedAt: center.now)], now: center.now
+            accounts: [try account(count: 1, observedAt: center.now)],
+            now: center.now
         ).value
         XCTAssertTrue(center.creditRequests.isEmpty)
         XCTAssertEqual(center.submissions, 2)
@@ -255,7 +285,8 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
 
         center.now = start.addingTimeInterval(120)
         await reminders.reconcile(
-            accounts: [try account(count: 1, observedAt: center.now)], now: center.now
+            accounts: [try account(count: 1, observedAt: center.now)],
+            now: center.now
         ).value
         XCTAssertTrue(center.creditRequests.isEmpty)
         XCTAssertEqual(center.submissions, 2)
@@ -265,7 +296,8 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
         let center = Center(now: start)
         let reminders = CodexCreditExpiryReminders(scheduler: center.scheduler(), defaults: makeDefaults())
         await reminders.reconcile(
-            accounts: [try account(count: 1, expiries: [expiry], observedAt: start)], now: center.now
+            accounts: [try account(count: 1, expiries: [expiry], observedAt: start)],
+            now: center.now
         ).value
         XCTAssertEqual(center.creditRequests.count, 2)
 
@@ -274,7 +306,8 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
 
         center.now = start.addingTimeInterval(60)
         await reminders.reconcile(
-            accounts: [try account(count: 1, observedAt: center.now)], now: center.now
+            accounts: [try account(count: 1, observedAt: center.now)],
+            now: center.now
         ).value
         XCTAssertTrue(center.creditRequests.isEmpty)
         XCTAssertEqual(center.submissions, 2)
@@ -285,14 +318,16 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
         let defaults = makeDefaults()
         let original = CodexCreditExpiryReminders(scheduler: center.scheduler(), defaults: defaults)
         await original.reconcile(
-            accounts: [try account(count: 1, expiries: [expiry], observedAt: start)], now: center.now
+            accounts: [try account(count: 1, expiries: [expiry], observedAt: start)],
+            now: center.now
         ).value
         XCTAssertEqual(center.creditRequests.count, 2)
 
         center.now = start.addingTimeInterval(60)
         let restarted = CodexCreditExpiryReminders(scheduler: center.scheduler(), defaults: defaults)
         await restarted.reconcile(
-            accounts: [try account(count: 1, observedAt: center.now)], now: center.now
+            accounts: [try account(count: 1, observedAt: center.now)],
+            now: center.now
         ).value
         XCTAssertTrue(center.creditRequests.isEmpty)
         XCTAssertEqual(center.submissions, 2)
@@ -302,7 +337,8 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
         let center = Center(now: start)
         let reminders = CodexCreditExpiryReminders(scheduler: center.scheduler(), defaults: makeDefaults())
         await reminders.reconcile(
-            accounts: [try account(count: 1, expiries: [expiry], observedAt: start)], now: center.now
+            accounts: [try account(count: 1, expiries: [expiry], observedAt: start)],
+            now: center.now
         ).value
         XCTAssertEqual(center.creditRequests.count, 2)
 
@@ -310,7 +346,8 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
         let future = center.creditRequests.filter { $0.value.date > center.now }
         XCTAssertEqual(future.values.map(\.date), [expiry.addingTimeInterval(-12 * 3600)])
         await reminders.reconcile(
-            accounts: [try account(count: 1, observedAt: center.now)], now: center.now
+            accounts: [try account(count: 1, observedAt: center.now)],
+            now: center.now
         ).value
 
         XCTAssertEqual(center.creditRequests, future)
@@ -322,32 +359,37 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
         let reminders = CodexCreditExpiryReminders(scheduler: center.scheduler(), defaults: makeDefaults())
         let laterExpiry = expiry.addingTimeInterval(24 * 3600)
         await reminders.reconcile(
-            accounts: [try account(count: 2, expiries: [expiry, laterExpiry], observedAt: start)], now: center.now
+            accounts: [try account(count: 2, expiries: [expiry, laterExpiry], observedAt: start)],
+            now: center.now
         ).value
         XCTAssertEqual(center.creditRequests.count, 4)
 
         center.now = start.addingTimeInterval(60)
         await reminders.reconcile(
-            accounts: [try account(count: 1, observedAt: center.now)], now: center.now
+            accounts: [try account(count: 1, observedAt: center.now)],
+            now: center.now
         ).value
         XCTAssertTrue(center.creditRequests.isEmpty)
 
         center.now = start.addingTimeInterval(120)
         await reminders.reconcile(
-            accounts: [try account(count: 2, observedAt: center.now)], now: center.now
+            accounts: [try account(count: 2, observedAt: center.now)],
+            now: center.now
         ).value
         XCTAssertTrue(center.creditRequests.isEmpty)
         XCTAssertEqual(center.submissions, 4)
 
         center.now = start.addingTimeInterval(180)
         await reminders.reconcile(
-            accounts: [try account(count: 1, expiries: [laterExpiry], observedAt: center.now)], now: center.now
+            accounts: [try account(count: 1, expiries: [laterExpiry], observedAt: center.now)],
+            now: center.now
         ).value
         XCTAssertEqual(
             center.creditRequests.values.map(\.date).sorted(),
             [
-                laterExpiry.addingTimeInterval(-24 * 3600), laterExpiry.addingTimeInterval(-12 * 3600)
-            ])
+                laterExpiry.addingTimeInterval(-24 * 3600), laterExpiry.addingTimeInterval(-12 * 3600),
+            ]
+        )
     }
 
     func testAliasesUseOnlyLatestQuotaObservationRegardlessOfInputOrder() async throws {
@@ -402,7 +444,8 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
         let reminders = CodexCreditExpiryReminders(scheduler: center.scheduler(), defaults: makeDefaults())
         let laterExpiry = expiry.addingTimeInterval(24 * 3600)
         await reminders.reconcile(
-            accounts: [try account(count: 2, expiries: [expiry, laterExpiry], observedAt: start)], now: center.now
+            accounts: [try account(count: 2, expiries: [expiry, laterExpiry], observedAt: start)],
+            now: center.now
         ).value
         XCTAssertEqual(center.creditRequests.count, 4)
         let explicitRequests = center.creditRequests.filter {
@@ -412,7 +455,8 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
 
         center.now = start.addingTimeInterval(60)
         await reminders.reconcile(
-            accounts: [try account(count: 2, expiries: [laterExpiry], observedAt: center.now)], now: center.now
+            accounts: [try account(count: 2, expiries: [laterExpiry], observedAt: center.now)],
+            now: center.now
         ).value
 
         XCTAssertEqual(explicitRequests.count, 2)
@@ -421,7 +465,8 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
 
         center.now = start.addingTimeInterval(120)
         await reminders.reconcile(
-            accounts: [try account(count: 1, observedAt: center.now)], now: center.now
+            accounts: [try account(count: 1, observedAt: center.now)],
+            now: center.now
         ).value
         XCTAssertTrue(center.creditRequests.isEmpty)
         XCTAssertEqual(center.submissions, 4)
@@ -431,7 +476,8 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
         let center = Center(now: start)
         let reminders = CodexCreditExpiryReminders(scheduler: center.scheduler(), defaults: makeDefaults())
         await reminders.reconcile(
-            accounts: [try account(count: 1, expiries: [expiry], observedAt: start)], now: center.now
+            accounts: [try account(count: 1, expiries: [expiry], observedAt: start)],
+            now: center.now
         ).value
         XCTAssertEqual(center.creditRequests.count, 2)
 
@@ -452,14 +498,18 @@ final class CodexCreditExpiryFallbackTests: XCTestCase {
         center.requests[other.id] = other
         let fallbackDate = start.addingTimeInterval(60)
         let runtime = TogglingProviderRuntime(
-            provider: CodexProvider.makeProvider(), descriptors: [],
+            provider: CodexProvider.makeProvider(),
+            descriptors: [],
             first: try account(count: 1, expiries: [expiry], observedAt: start).snapshot,
             second: try account(count: 1, observedAt: fallbackDate).snapshot
         )
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([runtime]), providers: [runtime],
+            registry: WidgetRegistry.from([runtime]),
+            providers: [runtime],
             cache: ProviderSnapshotCache(userDefaults: defaults, persistsWrites: false, now: { center.now }),
-            defaults: defaults, now: { center.now }, notificationSettings: { settings },
+            defaults: defaults,
+            now: { center.now },
+            notificationSettings: { settings },
             providerIdentityKeys: ["codex": "workspace"]
         )
         let startup = expectation(description: "시작 시 기존 예약 확인")

@@ -1,15 +1,22 @@
 import Foundation
 import XCTest
 import libzstd
+
 @testable import Egasu
 
 final class CodexCompressedUsageTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_789_200_000)
     private let pricing = ModelPricing(
         supplement: PricingSupplement(pricing: [
-            "gpt-5.2": .init(inputPerMillion: 1_000, outputPerMillion: 3_000,
-                             cacheWritePerMillion: 1_000, cacheReadPerMillion: 100)
-        ]), primary: PricingCatalog(), secondary: PricingCatalog()
+            "gpt-5.2": .init(
+                inputPerMillion: 1_000,
+                outputPerMillion: 3_000,
+                cacheWritePerMillion: 1_000,
+                cacheReadPerMillion: 100
+            )
+        ]),
+        primary: PricingCatalog(),
+        secondary: PricingCatalog()
     )
 
     func testConfiguredHomeWithCommaDoesNotReadSplitOrDefaultHomes() async throws {
@@ -20,7 +27,8 @@ final class CodexCompressedUsageTests: XCTestCase {
         try write(rows(input: 999, output: 999), "sessions/other.jsonl", under: root.appendingPathComponent("custom"))
         try write(rows(input: 999, output: 999), "sessions/default.jsonl", under: root.appendingPathComponent(".codex"))
         let scanner = CodexLogUsageScanner(
-            environment: FakeEnvironment(["CODEX_HOME": configured.path]), homeDirectory: { root },
+            environment: FakeEnvironment(["CODEX_HOME": configured.path]),
+            homeDirectory: { root },
             incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>()
         )
 
@@ -63,10 +71,16 @@ final class CodexCompressedUsageTests: XCTestCase {
             defer { try? FileManager.default.removeItem(at: home) }
             let active = rows(input: 100, output: 50)
             let archived = rows(input: 999, output: 999)
-            try write(activeCompressed ? compress(active) : active,
-                      "sessions/rollout.jsonl" + (activeCompressed ? ".zst" : ""), under: home)
-            try write(activeCompressed ? archived : compress(archived),
-                      "archived_sessions/rollout.jsonl" + (activeCompressed ? "" : ".zst"), under: home)
+            try write(
+                activeCompressed ? compress(active) : active,
+                "sessions/rollout.jsonl" + (activeCompressed ? ".zst" : ""),
+                under: home
+            )
+            try write(
+                activeCompressed ? archived : compress(archived),
+                "archived_sessions/rollout.jsonl" + (activeCompressed ? "" : ".zst"),
+                under: home
+            )
 
             let scan = await CodexLogFixture.scanner(home: home).scan(now: now, pricing: pricing)
 
@@ -86,8 +100,11 @@ final class CodexCompressedUsageTests: XCTestCase {
         try FileManager.default.removeItem(at: home.appendingPathComponent("sessions/rollout.jsonl"))
 
         let compressed = await scanner.scan(now: now, pricing: pricing)
-        try write(compress(content + Data([0x0A]) + rows(input: 30, output: 20)),
-                  "sessions/rollout.jsonl.zst", under: home)
+        try write(
+            compress(content + Data([0x0A]) + rows(input: 30, output: 20)),
+            "sessions/rollout.jsonl.zst",
+            under: home
+        )
         let updated = await scanner.scan(now: now, pricing: pricing)
 
         XCTAssertEqual(compressed?.series, plain?.series)
@@ -128,9 +145,11 @@ final class CodexCompressedUsageTests: XCTestCase {
             ([:], ".openclaw/agents/main/agent/codex-home"),
             (["OPENCLAW_PROFILE": "work"], ".openclaw-work/agents/main/agent/codex-home"),
             (["OPENCLAW_STATE_DIR": root.appendingPathComponent("state").path], "state/agents/main/agent/codex-home"),
-            (["OPENCLAW_HOME": root.appendingPathComponent("relocated").path],
-             "relocated/.openclaw/agents/main/agent/codex-home"),
-            (["OPENCLAW_PROFILE": "legacy"], ".openclaw-legacy/agents/main/agent/cli-auth/codex/old")
+            (
+                ["OPENCLAW_HOME": root.appendingPathComponent("relocated").path],
+                "relocated/.openclaw/agents/main/agent/codex-home"
+            ),
+            (["OPENCLAW_PROFILE": "legacy"], ".openclaw-legacy/agents/main/agent/cli-auth/codex/old"),
         ]
         for (index, entry) in cases.enumerated() {
             let home = root.appendingPathComponent(entry.relative)
@@ -139,16 +158,19 @@ final class CodexCompressedUsageTests: XCTestCase {
             try write(rows(input: 30, output: 20), "sessions/sibling.jsonl", under: home)
             try write(Data("invalid zstd".utf8), "sessions/sibling.jsonl.zst", under: home)
             let scanner = CodexLogUsageScanner(
-                environment: FakeEnvironment(entry.environment), homeDirectory: { root },
+                environment: FakeEnvironment(entry.environment),
+                homeDirectory: { root },
                 incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>()
             )
 
             let shared = await scanner.scan(now: now, pricing: pricing, includeSharedHomes: true)
             let nativeOnly = await scanner.scan(now: now, pricing: pricing)
             let scoped = CodexLogUsageScanner(
-                environment: FakeEnvironment(entry.environment), homeDirectory: { root },
+                environment: FakeEnvironment(entry.environment),
+                homeDirectory: { root },
                 incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>(),
-                cacheIdentityOverride: "compressed-account-\(index)", rootsOverride: []
+                cacheIdentityOverride: "compressed-account-\(index)",
+                rootsOverride: []
             )
             let account = await scoped.scan(now: now, pricing: pricing, includeSharedHomes: true)
 
@@ -163,8 +185,11 @@ final class CodexCompressedUsageTests: XCTestCase {
         let home = try CodexLogFixture.makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
         try write(compress(rows(input: 100, output: 50)), "sessions/known.jsonl.zst", under: home)
-        try write(compress(rows(input: 30, output: 20, model: "unpublished-model")),
-                  "sessions/unknown.jsonl.zst", under: home)
+        try write(
+            compress(rows(input: 30, output: 20, model: "unpublished-model")),
+            "sessions/unknown.jsonl.zst",
+            under: home
+        )
 
         let scan = await CodexLogFixture.scanner(home: home).scan(now: now, pricing: pricing)
         let value = try XCTUnwrap(scan)
@@ -190,8 +215,10 @@ final class CodexCompressedUsageTests: XCTestCase {
         try compress(rows(input: 100, output: 50)).write(to: target)
         let sessions = home.appendingPathComponent("sessions")
         try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(at: sessions.appendingPathComponent("rollout.jsonl.zst"),
-                                                   withDestinationURL: target)
+        try FileManager.default.createSymbolicLink(
+            at: sessions.appendingPathComponent("rollout.jsonl.zst"),
+            withDestinationURL: target
+        )
         let scanner = CodexLogFixture.scanner(home: home)
         let initial = await scanner.scan(now: now, pricing: pricing)
         XCTAssertEqual(initial?.series.daily.first?.totalTokens, 150)
@@ -209,11 +236,17 @@ final class CodexCompressedUsageTests: XCTestCase {
         try compress(rows(input: 100, output: 50)).write(to: target)
         let sessions = home.appendingPathComponent("sessions")
         try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(at: sessions.appendingPathComponent("one.jsonl"), withDestinationURL: target)
+        try FileManager.default.createSymbolicLink(
+            at: sessions.appendingPathComponent("one.jsonl"),
+            withDestinationURL: target
+        )
         let scanner = CodexLogFixture.scanner(home: home)
         let raw = await scanner.scan(now: now, pricing: pricing)
         XCTAssertTrue(raw?.series.daily.isEmpty == true)
-        try FileManager.default.createSymbolicLink(at: sessions.appendingPathComponent("other.jsonl.zst"), withDestinationURL: target)
+        try FileManager.default.createSymbolicLink(
+            at: sessions.appendingPathComponent("other.jsonl.zst"),
+            withDestinationURL: target
+        )
         let compressed = await scanner.scan(now: now, pricing: pricing)
         XCTAssertEqual(compressed?.series.daily.first?.totalTokens, 150)
         XCTAssertEqual(compressed?.readFailureCount, 0)
@@ -227,7 +260,10 @@ final class CodexCompressedUsageTests: XCTestCase {
         let sessions = home.appendingPathComponent("sessions")
         try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
         for name in ["one.jsonl", "other.jsonl.zst"] {
-            try FileManager.default.createSymbolicLink(at: sessions.appendingPathComponent(name), withDestinationURL: target)
+            try FileManager.default.createSymbolicLink(
+                at: sessions.appendingPathComponent(name),
+                withDestinationURL: target
+            )
         }
         let scan = await CodexLogFixture.scanner(home: home).scan(now: now, pricing: pricing)
         XCTAssertEqual(scan?.series.daily.first?.totalTokens, 150)
@@ -241,18 +277,31 @@ final class CodexCompressedUsageTests: XCTestCase {
         try compress(rows(input: 100, output: 50)).write(to: target)
         let sessions = root.appendingPathComponent(".openclaw/agents/main/agent/codex-home/sessions")
         try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(at: sessions.appendingPathComponent("one.jsonl"), withDestinationURL: target)
-        let scanner = CodexLogUsageScanner(environment: FakeEnvironment(), homeDirectory: { root },
-                                            incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>())
+        try FileManager.default.createSymbolicLink(
+            at: sessions.appendingPathComponent("one.jsonl"),
+            withDestinationURL: target
+        )
+        let scanner = CodexLogUsageScanner(
+            environment: FakeEnvironment(),
+            homeDirectory: { root },
+            incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>()
+        )
         let raw = await scanner.scan(now: now, pricing: pricing, includeSharedHomes: true)
         XCTAssertTrue(raw?.series.daily.isEmpty == true)
-        try FileManager.default.createSymbolicLink(at: sessions.appendingPathComponent("other.jsonl.zst"), withDestinationURL: target)
+        try FileManager.default.createSymbolicLink(
+            at: sessions.appendingPathComponent("other.jsonl.zst"),
+            withDestinationURL: target
+        )
         let compressed = await scanner.scan(now: now, pricing: pricing, includeSharedHomes: true)
         XCTAssertEqual(compressed?.series.daily.first?.totalTokens, 150)
         XCTAssertEqual(compressed?.readFailureCount, 0)
-        let scoped = CodexLogUsageScanner(environment: FakeEnvironment(), homeDirectory: { root },
-                                           incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>(),
-                                           cacheIdentityOverride: "shared-compressed-account", rootsOverride: [])
+        let scoped = CodexLogUsageScanner(
+            environment: FakeEnvironment(),
+            homeDirectory: { root },
+            incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>(),
+            cacheIdentityOverride: "shared-compressed-account",
+            rootsOverride: []
+        )
         let account = await scoped.scan(now: now, pricing: pricing, includeSharedHomes: true)
         XCTAssertNil(account)
     }
@@ -262,18 +311,28 @@ final class CodexCompressedUsageTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let agents = root.appendingPathComponent(".openclaw/agents")
         let agent = agents.appendingPathComponent("main")
-        for path in ["sessions/cold", "workspace/deep", "agent/codex-home/sessions",
-                     "agent/codex-home/archived_sessions", "agent/cli-auth/codex/old/sessions"] {
-            try FileManager.default.createDirectory(at: agent.appendingPathComponent(path), withIntermediateDirectories: true)
+        for path in [
+            "sessions/cold", "workspace/deep", "agent/codex-home/sessions",
+            "agent/codex-home/archived_sessions", "agent/cli-auth/codex/old/sessions",
+        ] {
+            try FileManager.default.createDirectory(
+                at: agent.appendingPathComponent(path),
+                withIntermediateDirectories: true
+            )
         }
         let legacySessions = root.appendingPathComponent(".openclaw/sessions")
         try FileManager.default.createDirectory(at: legacySessions, withIntermediateDirectories: true)
 
         let discovery = CodexLogUsageScanner.sharedSessionRoots(under: [agents, legacySessions])
 
-        XCTAssertEqual(Set(discovery.roots.map { $0.resolvingSymlinksInPath().path }), Set([
-            "agent/codex-home/sessions", "agent/codex-home/archived_sessions", "agent/cli-auth/codex"
-        ].map { agent.appendingPathComponent($0).resolvingSymlinksInPath().path }))
+        XCTAssertEqual(
+            Set(discovery.roots.map { $0.resolvingSymlinksInPath().path }),
+            Set(
+                [
+                    "agent/codex-home/sessions", "agent/codex-home/archived_sessions", "agent/cli-auth/codex",
+                ].map { agent.appendingPathComponent($0).resolvingSymlinksInPath().path }
+            )
+        )
         XCTAssertEqual(discovery.failures, 0)
         let missing = CodexLogUsageScanner.sharedSessionRoots(under: [root.appendingPathComponent("missing/agents")])
         XCTAssertTrue(missing.roots.isEmpty)
@@ -292,7 +351,10 @@ final class CodexCompressedUsageTests: XCTestCase {
             let home = root.appendingPathComponent(".openclaw/agents/main/agent/codex-home")
             let external = root.appendingPathComponent("external")
             try FileManager.default.createDirectory(at: external, withIntermediateDirectories: true)
-            try FileManager.default.createDirectory(at: home.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: home.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
             if linked == "home" {
                 try FileManager.default.createSymbolicLink(at: home, withDestinationURL: external)
             } else {
@@ -300,7 +362,10 @@ final class CodexCompressedUsageTests: XCTestCase {
                 for storage in ["sessions", "archived_sessions"] where linked == storage || linked == "both" {
                     let target = external.appendingPathComponent(storage == "sessions" ? "active" : "old")
                     try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
-                    try FileManager.default.createSymbolicLink(at: home.appendingPathComponent(storage), withDestinationURL: target)
+                    try FileManager.default.createSymbolicLink(
+                        at: home.appendingPathComponent(storage),
+                        withDestinationURL: target
+                    )
                 }
             }
             try write(compress(rows(input: 100, output: 50)), "sessions/rollout.jsonl.zst", under: home)
@@ -310,13 +375,20 @@ final class CodexCompressedUsageTests: XCTestCase {
             try write(Data("invalid zstd".utf8), "sessions/plain.jsonl.zst", under: home)
             try write(compress(rows(input: 20, output: 10)), "archived_sessions/only.jsonl.zst", under: home)
             try write(rows(input: 999, output: 999), "outside-storage.jsonl", under: home)
-            let scanner = CodexLogUsageScanner(environment: FakeEnvironment(), homeDirectory: { root },
-                                              incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>())
+            let scanner = CodexLogUsageScanner(
+                environment: FakeEnvironment(),
+                homeDirectory: { root },
+                incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>()
+            )
             let shared = await scanner.scan(now: now, pricing: pricing, includeSharedHomes: true)
             let native = await scanner.scan(now: now, pricing: pricing)
-            let scoped = CodexLogUsageScanner(environment: FakeEnvironment(), homeDirectory: { root },
-                                             incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>(),
-                                             cacheIdentityOverride: "linked-\(linked)", rootsOverride: [])
+            let scoped = CodexLogUsageScanner(
+                environment: FakeEnvironment(),
+                homeDirectory: { root },
+                incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>(),
+                cacheIdentityOverride: "linked-\(linked)",
+                rootsOverride: []
+            )
             let account = await scoped.scan(now: now, pricing: pricing, includeSharedHomes: true)
 
             XCTAssertEqual(shared?.series.daily.first?.totalTokens, 230, linked)
@@ -332,7 +404,10 @@ final class CodexCompressedUsageTests: XCTestCase {
         let legacy = root.appendingPathComponent(".openclaw/agents/main/agent/cli-auth/codex")
         let external = root.appendingPathComponent("external")
         try FileManager.default.createDirectory(at: external, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: legacy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: legacy.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try FileManager.default.createSymbolicLink(at: legacy, withDestinationURL: external)
         for (name, input, output) in [("first", 100, 50), ("second/nested", 60, 20)] {
             let home = legacy.appendingPathComponent(name)
@@ -342,8 +417,11 @@ final class CodexCompressedUsageTests: XCTestCase {
         try write(rows(input: 30, output: 20), "first/archived_sessions/only.jsonl", under: legacy)
         try write(rows(input: 70, output: 20), "second/nested/archived_sessions/only.jsonl", under: legacy)
         try write(rows(input: 999, output: 999), "outside-storage.jsonl", under: legacy)
-        let scanner = CodexLogUsageScanner(environment: FakeEnvironment(), homeDirectory: { root },
-                                          incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>())
+        let scanner = CodexLogUsageScanner(
+            environment: FakeEnvironment(),
+            homeDirectory: { root },
+            incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>()
+        )
 
         let shared = await scanner.scan(now: now, pricing: pricing, includeSharedHomes: true)
 
@@ -359,15 +437,27 @@ final class CodexCompressedUsageTests: XCTestCase {
         let second = root.appendingPathComponent("external/second")
         let payload = root.appendingPathComponent("payload")
         try FileManager.default.createDirectory(at: first, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: sessions.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: sessions.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try FileManager.default.createSymbolicLink(at: sessions, withDestinationURL: first)
         try compress(rows(input: 100, output: 50)).write(to: payload)
-        try FileManager.default.createSymbolicLink(at: first.appendingPathComponent("one.jsonl"), withDestinationURL: payload)
-        let scanner = CodexLogUsageScanner(environment: FakeEnvironment(), homeDirectory: { root },
-                                          incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>())
+        try FileManager.default.createSymbolicLink(
+            at: first.appendingPathComponent("one.jsonl"),
+            withDestinationURL: payload
+        )
+        let scanner = CodexLogUsageScanner(
+            environment: FakeEnvironment(),
+            homeDirectory: { root },
+            incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>()
+        )
         let raw = await scanner.scan(now: now, pricing: pricing, includeSharedHomes: true)
         XCTAssertTrue(raw?.series.daily.isEmpty == true)
-        try FileManager.default.createSymbolicLink(at: first.appendingPathComponent("other.jsonl.zst"), withDestinationURL: payload)
+        try FileManager.default.createSymbolicLink(
+            at: first.appendingPathComponent("other.jsonl.zst"),
+            withDestinationURL: payload
+        )
         let compressed = await scanner.scan(now: now, pricing: pricing, includeSharedHomes: true)
         XCTAssertEqual(compressed?.series.daily.first?.totalTokens, 150)
         XCTAssertEqual(compressed?.readFailureCount, 0)
@@ -380,10 +470,13 @@ final class CodexCompressedUsageTests: XCTestCase {
     }
 
     private func rows(input: Int, output: Int, model: String = "gpt-5.2") -> Data {
-        Data(CodexLogFixture.tokenCount(
-            timestamp: EgasuISO8601.string(from: now.addingTimeInterval(-60)),
-            last: CodexLogFixture.usage(input: input, output: output), model: model
-        ).utf8)
+        Data(
+            CodexLogFixture.tokenCount(
+                timestamp: EgasuISO8601.string(from: now.addingTimeInterval(-60)),
+                last: CodexLogFixture.usage(input: input, output: output),
+                model: model
+            ).utf8
+        )
     }
 
     private func write(_ data: Data, _ relative: String, under root: URL) throws {

@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class URLSessionHTTPClientTests: XCTestCase {
@@ -19,17 +20,19 @@ final class URLSessionHTTPClientTests: XCTestCase {
             "http://127.0.0.1:6736/v1/usage",
             "http://[::1]:6736/v1/usage",
             "https://192.168.1.1/admin",
-            "https://codex-resets.com/redirected"
+            "https://codex-resets.com/redirected",
         ]
 
         for rawTarget in targets {
             let targetURL = try XCTUnwrap(URL(string: rawTarget))
-            let response = try XCTUnwrap(HTTPURLResponse(
-                url: sourceURL,
-                statusCode: 302,
-                httpVersion: nil,
-                headerFields: ["Location": targetURL.absoluteString]
-            ))
+            let response = try XCTUnwrap(
+                HTTPURLResponse(
+                    url: sourceURL,
+                    statusCode: 302,
+                    httpVersion: nil,
+                    headerFields: ["Location": targetURL.absoluteString]
+                )
+            )
             let task = session.dataTask(with: sourceURL)
 
             let redirectedRequest: URLRequest? = await withCheckedContinuation { continuation in

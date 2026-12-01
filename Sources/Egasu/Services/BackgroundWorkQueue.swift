@@ -23,6 +23,7 @@ final class BackgroundWorkQueue {
 
     nonisolated init() {}
 
+    /// 대기 순서에 따라 점유권 반환. 반환받은 티켓은 취소 여부와 무관하게 실제 작업 종료 뒤 `finish`로 해제.
     func acquire(_ name: String) async -> Ticket? {
         guard !Task.isCancelled else { return nil }
         nextID &+= 1
@@ -78,6 +79,7 @@ final class BackgroundWorkQueue {
     }
 
     private func cancel(_ ticket: Ticket) {
+        // 이미 시작한 작업의 점유는 취소 요청만으로 해제하지 않음.
         guard let index = waiting.firstIndex(where: { $0.ticket == ticket }) else { return }
         waiting.remove(at: index).continuation?.resume(returning: nil)
         AppLog.debug(.refresh, "queue cancelled #\(ticket.id) (pending=\(waiting.count))")

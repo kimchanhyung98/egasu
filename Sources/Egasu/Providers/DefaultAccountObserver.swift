@@ -81,10 +81,14 @@ struct DefaultAccountObserver: Sendable {
             route =
                 try sharedRoute
                 ?? ClaudeSharedLoginRoute.resolve(
-                    homeDirectory: home, files: files, environment: environment)
+                    homeDirectory: home,
+                    files: files,
+                    environment: environment
+                )
         } catch {
             return .unresolved(
-                reason: "Claude shell configuration unreadable: category=\(ErrorCategory.classify(error).rawValue)")
+                reason: "Claude shell configuration unreadable: category=\(ErrorCategory.classify(error).rawValue)"
+            )
         }
         let override = environment.value(for: "CLAUDE_CONFIG_DIR")?
             .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
@@ -110,7 +114,8 @@ struct DefaultAccountObserver: Sendable {
         if case .legacy = route {
             do {
                 let modified = try keychain.genericPasswordModificationDateForCurrentUser(
-                    service: route.service(environment: environment))
+                    service: route.service(environment: environment)
+                )
                 return modified == nil ? .absent : .unresolved(reason: "credentials present but no identity file")
             } catch {
                 return .unresolved(reason: "scoped credentials unreadable and no identity file")
@@ -130,7 +135,8 @@ struct DefaultAccountObserver: Sendable {
         if pinsCodexSharedHome {
             homes = ["~/.codex"]
         } else if let raw = environment.value(for: "CODEX_HOME")?
-            .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty {
+            .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        {
             homes = [raw]
         } else {
             homes = ["~/.config/codex", "~/.codex"]
@@ -139,7 +145,8 @@ struct DefaultAccountObserver: Sendable {
         // `CodexProvider.refresh`는 file auth 실패 시 keychain으로 fallback — 항목이 있거나 probe 실패(nil)면 파일 identity를 증명할 수 없어 unresolved 처리. secret은 절대 읽지 않음(attributes-only 존재 probe, 프롬프트 위험 회피).
         // 관리형 전환 모드는 shared auth file 고정이라 fallback이 없으므로 probe 생략.
         if !pinsCodexSharedHome,
-           keychain.genericPasswordExists(service: CodexAuthStore.keychainService) != false {
+            keychain.genericPasswordExists(service: CodexAuthStore.keychainService) != false
+        {
             return .unresolved(reason: "keychain credential present or unverifiable — identity unresolved this launch")
         }
 
@@ -179,7 +186,8 @@ struct DefaultAccountObserver: Sendable {
         let payload = auth.tokens?.idToken.flatMap { ProviderParse.jwtPayload($0) }
         let email = (payload?["email"] as? String)?.nilIfEmpty
         if let accountID = auth.tokens?.accountID?
-            .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty {
+            .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        {
             return (accountID.lowercased(), email)
         }
         if let claimID = chatGPTAccountID(inIDTokenPayload: payload) {

@@ -65,7 +65,8 @@ struct ClaudeAuthStore: Sendable {
             let desktopStatus: ClaudeDesktopCredentialStatus = forceDesktopFallback ? .notFound : .notChecked
             do {
                 let candidate = try loadAccountSnapshot(
-                    profileID: profileID, allowInteraction: allowAccountInteraction
+                    profileID: profileID,
+                    allowInteraction: allowAccountInteraction
                 )
                 return ClaudeCredentialLoad(candidates: [candidate].compactMap { $0 }, desktopStatus: desktopStatus)
             } catch {
@@ -77,14 +78,20 @@ struct ClaudeAuthStore: Sendable {
             route = scope == .standard ? try sharedLoginRoute() : nil
             if let route, pinsSharedHome || route.configDirectory != nil {
                 let credential = try route.readCredential(
-                    keychain: keychain, files: files, filePath: credentialsPath(),
-                    environment: environment, allowInteraction: allowAccountInteraction
+                    keychain: keychain,
+                    files: files,
+                    filePath: credentialsPath(),
+                    environment: environment,
+                    allowInteraction: allowAccountInteraction
                 ).login
                 let candidates =
                     credential.map {
                         [
                             ClaudeCredentialState(
-                                oauth: $0.oauth, source: $0.source, sourceText: $0.text, inferenceOnly: false,
+                                oauth: $0.oauth,
+                                source: $0.source,
+                                sourceText: $0.text,
+                                inferenceOnly: false,
                                 accountIdentityKey: usageAccountIdentity(sharedRoute: route),
                                 sharedLoginRoute: route
                             )
@@ -122,18 +129,22 @@ struct ClaudeAuthStore: Sendable {
             let result = forcedDesktop ?? desktop.load(allowInteraction: allowDesktopInteraction)
             desktopStatus = result.status
             if let oauth = result.oauth {
-                stored.insert(ClaudeCredentialState(
-                    oauth: oauth,
-                    source: .desktop,
+                stored.insert(
+                    ClaudeCredentialState(
+                        oauth: oauth,
+                        source: .desktop,
                         sourceText: nil,
-                    inferenceOnly: false,
-                    accountIdentityKey: result.accountIdentityKey
-                ), at: 0)
+                        inferenceOnly: false,
+                        accountIdentityKey: result.accountIdentityKey
+                    ),
+                    at: 0
+                )
             }
         }
 
         return ClaudeCredentialLoad(
-            candidates: refreshCandidates(from: stored), desktopStatus: desktopStatus,
+            candidates: refreshCandidates(from: stored),
+            desktopStatus: desktopStatus,
             storedCandidates: stored
         )
     }
@@ -189,10 +200,12 @@ struct ClaudeAuthStore: Sendable {
     }
 
     func credentialGeneration(
-        forceDesktopFallback: Bool = false, allowAccountInteraction: Bool = false
+        forceDesktopFallback: Bool = false,
+        allowAccountInteraction: Bool = false
     ) throws -> ClaudeCredentialGeneration {
         let load = loadCredentialSet(
-            forceDesktopFallback: forceDesktopFallback, allowAccountInteraction: allowAccountInteraction
+            forceDesktopFallback: forceDesktopFallback,
+            allowAccountInteraction: allowAccountInteraction
         )
         if let error = load.credentialError { throw error }
         return load.generation
@@ -209,7 +222,8 @@ struct ClaudeAuthStore: Sendable {
     }
 
     func beginManagedRotation(
-        for state: ClaudeCredentialState, ifUnchanged expected: ClaudeCredentialGeneration,
+        for state: ClaudeCredentialState,
+        ifUnchanged expected: ClaudeCredentialGeneration,
         allowAccountInteraction: Bool
     ) throws -> ManagedRotation? {
         let home = sharedRotationHome(for: state)
@@ -246,7 +260,8 @@ struct ClaudeAuthStore: Sendable {
     /// 유효 후보 집합이 그대로일 때만 OAuth rotation 저장 — generation 전체 비교로 상위 source 추가까지 감지.
     /// 저장소에 원자적 compare-and-swap이 없어 best-effort.
     func save(
-        _ state: ClaudeCredentialState, ifUnchanged expected: ClaudeCredentialGeneration,
+        _ state: ClaudeCredentialState,
+        ifUnchanged expected: ClaudeCredentialGeneration,
         allowAccountInteraction: Bool = false
     ) throws -> Bool {
         AccountCredentialMutationLock.acquire(family: "claude")
@@ -336,7 +351,8 @@ struct ClaudeAuthStore: Sendable {
 
         let isAntUser = envText(environment, "USER_TYPE") == "ant"
         if isAntUser, envFlag(environment, "USE_LOCAL_OAUTH") {
-            let base = (envText(environment, "CLAUDE_LOCAL_OAUTH_API_BASE") ?? "http://localhost:8000").trimmingTrailingSlashes
+            let base = (envText(environment, "CLAUDE_LOCAL_OAUTH_API_BASE") ?? "http://localhost:8000")
+                .trimmingTrailingSlashes
             baseAPI = base
             refreshURL = "\(base)/v1/oauth/token"
             clientID = Self.nonProdClientID
@@ -367,7 +383,10 @@ struct ClaudeAuthStore: Sendable {
         "\(keychainServicePrefix)\(resolveOAuthEndpoints(environment: environment).suffix)-credentials"
     }
 
-    static func scopedKeychainServiceName(forConfigDirLiteral literal: String, environment: EnvironmentReading) -> String {
+    static func scopedKeychainServiceName(
+        forConfigDirLiteral literal: String,
+        environment: EnvironmentReading
+    ) -> String {
         "\(baseKeychainServiceName(environment: environment))-\(hashSuffix(literal))"
     }
 
@@ -398,7 +417,9 @@ struct ClaudeAuthStore: Sendable {
 
     private func sharedLoginRoute() throws -> ClaudeSharedLoginRoute {
         try ClaudeSharedLoginRoute.resolve(
-            homeDirectory: FileManager.default.homeDirectoryForCurrentUser, files: files, environment: environment
+            homeDirectory: FileManager.default.homeDirectoryForCurrentUser,
+            files: files,
+            environment: environment
         )
     }
 
@@ -444,10 +465,10 @@ struct ClaudeAuthStore: Sendable {
     private func loadFileCredentials() -> ClaudeCredentialState? {
         let path = credentialsPath()
         guard files.exists(path),
-              let text = try? files.readText(path),
-              let parsed = Self.parseCredentials(text),
-              let oauth = parsed.claudeAiOauth,
-              oauth.accessToken?.isEmpty == false
+            let text = try? files.readText(path),
+            let parsed = Self.parseCredentials(text),
+            let oauth = parsed.claudeAiOauth,
+            oauth.accessToken?.isEmpty == false
         else {
             return nil
         }
@@ -458,9 +479,11 @@ struct ClaudeAuthStore: Sendable {
         // Keychain service 이름에는 사용자별 경로 해시가 포함되므로 조회 결과와 출처만 기록.
         for service in keychainServiceCandidates(sharedRoute: sharedRoute) {
             if scope == .standard, claudeHomeOverride() != nil,
-               service == Self.baseKeychainServiceName(environment: environment) {
+                service == Self.baseKeychainServiceName(environment: environment)
+            {
                 guard let identity = usageAccountIdentity(),
-                      usageAccountIdentity(useDefaultHome: true) == identity else { continue }
+                    usageAccountIdentity(useDefaultHome: true) == identity
+                else { continue }
             }
             if let state = credentialState(
                 from: try? keychain.readGenericPasswordForCurrentUser(service: service),
@@ -479,15 +502,17 @@ struct ClaudeAuthStore: Sendable {
         return nil
     }
 
-    private func loadAccountSnapshot(profileID: String, allowInteraction: Bool = false) throws -> ClaudeCredentialState? {
-        guard let entry = try AccountCredentialVault(keychain: keychain).load(
-            family: "claude",
-            profileID: profileID,
-            allowInteraction: allowInteraction
-        ),
-        let parsed = Self.parseCredentials(entry.credential),
-        let oauth = parsed.claudeAiOauth,
-        oauth.accessToken?.isEmpty == false
+    private func loadAccountSnapshot(profileID: String, allowInteraction: Bool = false) throws -> ClaudeCredentialState?
+    {
+        guard
+            let entry = try AccountCredentialVault(keychain: keychain).load(
+                family: "claude",
+                profileID: profileID,
+                allowInteraction: allowInteraction
+            ),
+            let parsed = Self.parseCredentials(entry.credential),
+            let oauth = parsed.claudeAiOauth,
+            oauth.accessToken?.isEmpty == false
         else {
             return nil
         }
@@ -500,11 +525,17 @@ struct ClaudeAuthStore: Sendable {
         )
     }
 
-    private func usageAccountIdentity(useDefaultHome: Bool = false, sharedRoute: ClaudeSharedLoginRoute? = nil)
+    private func usageAccountIdentity(
+        useDefaultHome: Bool = false,
+        sharedRoute: ClaudeSharedLoginRoute? = nil
+    )
         -> String?
     {
         var observer = DefaultAccountObserver(
-            environment: environment, files: files, keychain: keychain, pinsClaudeSharedHome: pinsSharedHome
+            environment: environment,
+            files: files,
+            keychain: keychain,
+            pinsClaudeSharedHome: pinsSharedHome
         )
         var route = sharedRoute
         if useDefaultHome {
@@ -527,9 +558,9 @@ struct ClaudeAuthStore: Sendable {
         source: ClaudeCredentialState.Source
     ) -> ClaudeCredentialState? {
         guard let value,
-              let parsed = Self.parseCredentials(value),
-              let oauth = parsed.claudeAiOauth,
-              oauth.accessToken?.isEmpty == false
+            let parsed = Self.parseCredentials(value),
+            let oauth = parsed.claudeAiOauth,
+            oauth.accessToken?.isEmpty == false
         else {
             return nil
         }
@@ -550,7 +581,7 @@ struct ClaudeAuthStore: Sendable {
 
     private static func envText(_ environment: EnvironmentReading, _ name: String) -> String? {
         guard let value = environment.value(for: name)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !value.isEmpty
+            !value.isEmpty
         else {
             return nil
         }

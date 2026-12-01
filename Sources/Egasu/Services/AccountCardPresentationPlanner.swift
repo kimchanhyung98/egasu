@@ -10,11 +10,14 @@ enum AccountCardPresentationPlanner {
         let representedProfiles = Set(enabledProviders.compactMap { profileIDsByCardID[$0.id] })
         let missing = profiles.compactMap { profile -> Provider? in
             guard !profile.isArchived, !representedProfiles.contains(profile.id),
-                  let provider = enabledProviders.first(where: { $0.id == profile.family }) else { return nil }
+                let provider = enabledProviders.first(where: { $0.id == profile.family })
+            else { return nil }
             return Provider(
                 id: AccountUsageCardPlanner.cardID(family: profile.family, profileID: profile.id),
-                displayName: provider.displayName, icon: provider.icon,
-                links: provider.links, usesDedicatedSpendLines: provider.usesDedicatedSpendLines
+                displayName: provider.displayName,
+                icon: provider.icon,
+                links: provider.links,
+                usesDedicatedSpendLines: provider.usesDedicatedSpendLines
             )
         }
         return enabledProviders + missing
@@ -28,7 +31,9 @@ enum AccountCardPresentationPlanner {
     }
 
     static func isInUse(cardID: String, profileID: String?, preferredProfileID: String?) -> Bool {
-        guard ProviderAccountID.families.contains(ProviderAccountID.family(of: cardID)), let profileID else { return false }
+        guard ProviderAccountID.families.contains(ProviderAccountID.family(of: cardID)), let profileID else {
+            return false
+        }
         return profileID == preferredProfileID
     }
 
@@ -75,11 +80,14 @@ enum AccountCardPresentationPlanner {
             let profileOrder = orderedProfileIDsByFamily[family] ?? []
             let liveProfileID = cards.contains(family) ? profileIDsByCardID[family] : nil
             // 등록 계정이 있으면 해당 계정 카드만 표시 — 미등록 공유 홈을 별도 계정으로 추가하지 않음.
-            let availableCards = profileOrder.isEmpty ? cards : cards.filter { cardID in
-                guard let profileID = profileIDsByCardID[cardID] else { return false }
-                return profileOrder.contains(profileID)
-                    && (cardID == family || profileID != liveProfileID)
-            }
+            let availableCards =
+                profileOrder.isEmpty
+                ? cards
+                : cards.filter { cardID in
+                    guard let profileID = profileIDsByCardID[cardID] else { return false }
+                    return profileOrder.contains(profileID)
+                        && (cardID == family || profileID != liveProfileID)
+                }
             return availableCards.enumerated().sorted { lhs, rhs in
                 let left = profileIDsByCardID[lhs.element].flatMap { profileOrder.firstIndex(of: $0) }
                 let right = profileIDsByCardID[rhs.element].flatMap { profileOrder.firstIndex(of: $0) }
@@ -109,7 +117,6 @@ enum AccountCardPresentationPlanner {
             return selected[family].map { $0 == cardID } ?? true
         }
     }
-
 
     private static func groupingID(_ cardID: String) -> String {
         let family = ProviderAccountID.family(of: cardID)

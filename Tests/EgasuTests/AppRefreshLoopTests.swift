@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -6,18 +7,28 @@ final class AppRefreshLoopTests: XCTestCase {
     func testOwnerCancellationStopsHeartbeatWhileReconciliationRemainsSuspended() async throws {
         let heartbeatStarted = expectation(description: "Heartbeat sleeping")
         let heartbeatCancelled = expectation(description: "Heartbeat cancelled")
-        let fixture = try Fixture(telemetryEnabled: true, heartbeatSleep: {
-            heartbeatStarted.fulfill()
-            do { try await Task.sleep(for: .seconds(30)) }
-            catch { heartbeatCancelled.fulfill(); throw error }
-        })
+        let fixture = try Fixture(
+            telemetryEnabled: true,
+            heartbeatSleep: {
+                heartbeatStarted.fulfill()
+                do { try await Task.sleep(for: .seconds(30)) } catch {
+                    heartbeatCancelled.fulfill()
+                    throw error
+                }
+            }
+        )
         defer { fixture.cleanUp() }
         let reconciliationStarted = expectation(description: "Reconciliation started")
         let gate = Gate()
         let loop = AppRefreshLoop.start(
-            dataStore: fixture.dataStore, providerStatus: ProviderStatusStore(http: StatusHTTP()),
-            telemetry: fixture.telemetry, enabledProviderIDs: { [] },
-            reconcileAccounts: { reconciliationStarted.fulfill(); await gate.wait() }
+            dataStore: fixture.dataStore,
+            providerStatus: ProviderStatusStore(http: StatusHTTP()),
+            telemetry: fixture.telemetry,
+            enabledProviderIDs: { [] },
+            reconcileAccounts: {
+                reconciliationStarted.fulfill()
+                await gate.wait()
+            }
         )
         await fulfillment(of: [heartbeatStarted, reconciliationStarted], timeout: 2)
         loop.cancel()
@@ -37,9 +48,14 @@ final class AppRefreshLoopTests: XCTestCase {
         let reconciliationStarted = expectation(description: "Reconciliation started")
         let gate = Gate()
         let loop = AppRefreshLoop.start(
-            dataStore: fixture.dataStore, providerStatus: ProviderStatusStore(http: StatusHTTP()),
-            telemetry: fixture.telemetry, enabledProviderIDs: { [] },
-            reconcileAccounts: { reconciliationStarted.fulfill(); await gate.wait() }
+            dataStore: fixture.dataStore,
+            providerStatus: ProviderStatusStore(http: StatusHTTP()),
+            telemetry: fixture.telemetry,
+            enabledProviderIDs: { [] },
+            reconcileAccounts: {
+                reconciliationStarted.fulfill()
+                await gate.wait()
+            }
         )
         await fulfillment(of: [reconciliationStarted], timeout: 2)
         await fulfillment(of: [unexpectedSleep], timeout: 0.1)
@@ -73,9 +89,14 @@ final class AppRefreshLoopTests: XCTestCase {
         let reconciliationStarted = expectation(description: "Reconciliation started")
         let gate = Gate()
         let loop = AppRefreshLoop.start(
-            dataStore: fixture.dataStore, providerStatus: ProviderStatusStore(http: StatusHTTP()),
-            telemetry: fixture.telemetry, enabledProviderIDs: { [] },
-            reconcileAccounts: { reconciliationStarted.fulfill(); await gate.wait() }
+            dataStore: fixture.dataStore,
+            providerStatus: ProviderStatusStore(http: StatusHTTP()),
+            telemetry: fixture.telemetry,
+            enabledProviderIDs: { [] },
+            reconcileAccounts: {
+                reconciliationStarted.fulfill()
+                await gate.wait()
+            }
         )
         await fulfillment(of: [reconciliationStarted], timeout: 2)
         fixture.telemetry.setEnabled(true)
@@ -106,9 +127,14 @@ final class AppRefreshLoopTests: XCTestCase {
         let http = StatusHTTP()
         let status = ProviderStatusStore(http: http)
         let loop = AppRefreshLoop.start(
-            dataStore: fixture.dataStore, providerStatus: status, telemetry: fixture.telemetry,
+            dataStore: fixture.dataStore,
+            providerStatus: status,
+            telemetry: fixture.telemetry,
             enabledProviderIDs: { ["claude"] },
-            reconcileAccounts: { entered.fulfill(); await gate.wait() }
+            reconcileAccounts: {
+                entered.fulfill()
+                await gate.wait()
+            }
         )
         await fulfillment(of: [entered], timeout: 2)
         loop.cancel()
@@ -128,7 +154,10 @@ final class AppRefreshLoopTests: XCTestCase {
         let statusStarted = expectation(description: "Status started")
         let statusCancelled = expectation(description: "Status cancelled")
         let usageGate = Gate()
-        fixture.runtime.onRefresh = { usageStarted.fulfill(); await usageGate.wait() }
+        fixture.runtime.onRefresh = {
+            usageStarted.fulfill()
+            await usageGate.wait()
+        }
         let http = StatusHTTP(
             blocks: true,
             onRequest: { statusStarted.fulfill() },
@@ -138,8 +167,11 @@ final class AppRefreshLoopTests: XCTestCase {
         let first = Task { await fixture.dataStore.refresh(providerID: "claude", force: true) }
         await fulfillment(of: [usageStarted], timeout: 2)
         let loop = AppRefreshLoop.start(
-            dataStore: fixture.dataStore, providerStatus: status, telemetry: fixture.telemetry,
-            enabledProviderIDs: { ["claude", "claude@work"] }, reconcileAccounts: {}
+            dataStore: fixture.dataStore,
+            providerStatus: status,
+            telemetry: fixture.telemetry,
+            enabledProviderIDs: { ["claude", "claude@work"] },
+            reconcileAccounts: {}
         )
         let deadline = ContinuousClock.now.advanced(by: .seconds(2))
         while fixture.workQueue.pendingCount == 0, ContinuousClock.now < deadline { await Task.yield() }
@@ -173,7 +205,9 @@ final class AppRefreshLoopTests: XCTestCase {
         var passes = 0
         fixture.dataStore.onLocalHistoryChanged = { firstPass.fulfill() }
         let loop = AppRefreshLoop.start(
-            dataStore: fixture.dataStore, providerStatus: status, telemetry: fixture.telemetry,
+            dataStore: fixture.dataStore,
+            providerStatus: status,
+            telemetry: fixture.telemetry,
             enabledProviderIDs: { enabled },
             reconcileAccounts: {
                 passes += 1
@@ -202,15 +236,24 @@ final class AppRefreshLoopTests: XCTestCase {
         let returned = expectation(description: "Loop returned before usage")
         let gate = Gate()
         var reconciliations = 0
-        fixture.runtime.onRefresh = { started.fulfill(); await gate.wait() }
+        fixture.runtime.onRefresh = {
+            started.fulfill()
+            await gate.wait()
+        }
         let loop = AppRefreshLoop.start(
-            dataStore: fixture.dataStore, providerStatus: ProviderStatusStore(http: StatusHTTP()),
-            telemetry: fixture.telemetry, enabledProviderIDs: { [] },
-            reconcileAccounts: { reconciliations += 1 }, interval: 0.001
+            dataStore: fixture.dataStore,
+            providerStatus: ProviderStatusStore(http: StatusHTTP()),
+            telemetry: fixture.telemetry,
+            enabledProviderIDs: { [] },
+            reconcileAccounts: { reconciliations += 1 },
+            interval: 0.001
         )
         await fulfillment(of: [started], timeout: 2)
         loop.cancel()
-        let observer = Task { await loop.value; returned.fulfill() }
+        let observer = Task {
+            await loop.value
+            returned.fulfill()
+        }
         await fulfillment(of: [returned], timeout: 2)
         XCTAssertTrue(fixture.dataStore.refreshingProviderIDs.isEmpty)
         XCTAssertNil(fixture.dataStore.lastRefreshAt)
@@ -229,8 +272,11 @@ final class AppRefreshLoopTests: XCTestCase {
         let http = StatusHTTP(onRequest: { statusStarted.fulfill() })
         let status = ProviderStatusStore(http: http)
         let loop = AppRefreshLoop.start(
-            dataStore: fixture.dataStore, providerStatus: status, telemetry: fixture.telemetry,
-            enabledProviderIDs: { ["claude"] }, reconcileAccounts: {}
+            dataStore: fixture.dataStore,
+            providerStatus: status,
+            telemetry: fixture.telemetry,
+            enabledProviderIDs: { ["claude"] },
+            reconcileAccounts: {}
         )
         await fulfillment(of: [usageFinished, statusStarted], timeout: 2)
         await status.refresh(providerIDs: ["claude"])
@@ -263,14 +309,23 @@ final class AppRefreshLoopTests: XCTestCase {
             defaults.set(telemetryEnabled, forKey: "enabled")
             dataStore = WidgetDataStore(
                 registry: WidgetRegistry(providers: [runtime.provider], descriptors: []),
-                providers: [runtime], cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults,
+                providers: [runtime],
+                cache: ProviderSnapshotCache(userDefaults: defaults),
+                defaults: defaults,
                 workQueue: workQueue
             )
-            telemetry = TelemetryRecorder(sink: Sink(), store: TelemetryStore(defaults: defaults), snapshot: {
-                TelemetryConfigSnapshot(
-                    enabledProviders: [], enabledMetricIDs: [], pinnedMetricIDs: []
-                )
-            }, heartbeatSleep: heartbeatSleep)
+            telemetry = TelemetryRecorder(
+                sink: Sink(),
+                store: TelemetryStore(defaults: defaults),
+                snapshot: {
+                    TelemetryConfigSnapshot(
+                        enabledProviders: [],
+                        enabledMetricIDs: [],
+                        pinnedMetricIDs: []
+                    )
+                },
+                heartbeatSleep: heartbeatSleep
+            )
         }
 
         func cleanUp() { defaults.removePersistentDomain(forName: suite) }
@@ -290,8 +345,10 @@ final class AppRefreshLoopTests: XCTestCase {
             sleepCount += 1
             let count = sleepCount
             onSleep(count)
-            do { try await Task.sleep(for: .seconds(30)) }
-            catch { onCancel(count); throw error }
+            do { try await Task.sleep(for: .seconds(30)) } catch {
+                onCancel(count)
+                throw error
+            }
         }
     }
 
@@ -341,8 +398,10 @@ final class AppRefreshLoopTests: XCTestCase {
             requestCount += 1
             onRequest()
             if blocks {
-                do { try await Task.sleep(for: .seconds(30)) }
-                catch { onCancel(); throw error }
+                do { try await Task.sleep(for: .seconds(30)) } catch {
+                    onCancel()
+                    throw error
+                }
             }
             return HTTPResponse(statusCode: 503, headers: [:], body: Data())
         }

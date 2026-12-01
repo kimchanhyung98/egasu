@@ -33,7 +33,7 @@ enum CopilotOrgBillingMapper {
 
         return [
             .values(label: "Org Credits", values: [MetricValue(number: credits, kind: .count, label: "credits")]),
-            .values(label: "Org Spend", values: [MetricValue(number: spend, kind: .dollars)])
+            .values(label: "Org Spend", values: [MetricValue(number: spend, kind: .dollars)]),
         ]
     }
 

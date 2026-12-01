@@ -34,7 +34,8 @@ struct TerminalHelperSettingsSection: View {
                 SettingsNote(errorMessage)
             } else if commandLineTool.status == .conflict {
                 SettingsNote(
-                    L10n.settings("%@ already exists and wasn't installed by egasu.", commandLineTool.destinationPath))
+                    L10n.settings("%@ already exists and wasn't installed by egasu.", commandLineTool.destinationPath)
+                )
             }
         }
         .alert(L10n.settings("Remove Terminal Helper?"), isPresented: $commandLineTool.isConfirmingRemoval) {

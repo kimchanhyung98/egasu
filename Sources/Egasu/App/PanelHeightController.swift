@@ -73,13 +73,17 @@ final class PanelHeightController {
                 Task { @MainActor in self?.fitAttachedSheet() }
             }
         }
-        sheetObservers.append(center.addObserver(forName: NSWindow.didResizeNotification, object: nil, queue: .main) { [weak self] note in
-            let windowID = (note.object as AnyObject?).map(ObjectIdentifier.init)
-            MainActor.assumeIsolated {
-                guard let self, let sheet = self.panel.attachedSheet, windowID == ObjectIdentifier(sheet) else { return }
-                self.fitAttachedSheet()
+        sheetObservers.append(
+            center.addObserver(forName: NSWindow.didResizeNotification, object: nil, queue: .main) { [weak self] note in
+                let windowID = (note.object as AnyObject?).map(ObjectIdentifier.init)
+                MainActor.assumeIsolated {
+                    guard let self, let sheet = self.panel.attachedSheet, windowID == ObjectIdentifier(sheet) else {
+                        return
+                    }
+                    self.fitAttachedSheet()
+                }
             }
-        })
+        )
     }
 
     /// 이전 세션 정리 후 화면 정보와 저장된 높이로 패널 열기 준비.
@@ -107,11 +111,13 @@ final class PanelHeightController {
         panel.invalidateShadow()
     }
 
+    /// 시트 때문에 임시로 늘어난 높이는 제외하고 본문 높이 저장.
     func saveBeforeClosing() {
         guard panel.isVisible else { return }
         saveHeight(contentHeight ?? panel.frame.height, for: currentScreen(), tab: currentTab())
     }
 
+    /// 닫힌 패널에 이전 표시 세션의 측정값이 반영되지 않도록 작업과 연결 무효화.
     func finishClosing() {
         anchorTopLeft = nil
         anchorScreen = nil
@@ -132,7 +138,9 @@ final class PanelHeightController {
             return
         }
         contentHeight = rawHeight
-        let height = clampedHeight(PanelGeometry.height(content: rawHeight, attachedSheet: panel.attachedSheet?.frame.height))
+        let height = clampedHeight(
+            PanelGeometry.height(content: rawHeight, attachedSheet: panel.attachedSheet?.frame.height)
+        )
         guard abs(panel.frame.height - height) > 1 else { return }
         panel.setFrame(
             PanelGeometry.frame(topLeft: anchorTopLeft, width: PanelMetrics.width, height: height),
@@ -149,7 +157,11 @@ final class PanelHeightController {
             guard !Task.isCancelled, let self, self.panel.isVisible else { return }
             self.isMorphing = false
             self.panel.invalidateShadow()
-            self.saveHeight(self.contentHeight ?? self.panel.frame.height, for: self.currentScreen(), tab: self.currentTab())
+            self.saveHeight(
+                self.contentHeight ?? self.panel.frame.height,
+                for: self.currentScreen(),
+                tab: self.currentTab()
+            )
         }
     }
 
@@ -176,7 +188,8 @@ final class PanelHeightController {
     /// 탭마다 별도 높이 저장 — Priority를 열 때 All Usage 높이에서 축소되는 현상 방지.
     private static func heightKey(for screen: PopoverScreen, tab: DashboardTab) -> String {
         switch screen {
-        case .dashboard: tab == .priority ? "openusage.panel.height.dashboard" : "openusage.panel.height.dashboard.allUsage"
+        case .dashboard:
+            tab == .priority ? "openusage.panel.height.dashboard" : "openusage.panel.height.dashboard.allUsage"
         case .accounts: "openusage.panel.height.accounts"
         case .settings: "openusage.panel.height.settings"
         }

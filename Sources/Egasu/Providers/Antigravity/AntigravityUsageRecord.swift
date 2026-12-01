@@ -54,8 +54,9 @@ struct AntigravityUsageRecord: Sendable {
                 }
             }
         }
-        guard let model = [response, full, display].compactMap({ $0 })
-            .map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }).first(where: { !$0.isEmpty })
+        guard
+            let model = [response, full, display].compactMap({ $0 })
+                .map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }).first(where: { !$0.isEmpty })
         else { throw AntigravityUsageScanError.unreadable }
         return model == "gemini-3.8-flash-n" ? "gemini-3.8-flash" : model
     }

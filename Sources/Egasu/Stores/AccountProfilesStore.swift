@@ -67,7 +67,8 @@ extension AccountProfileError {
         case .removeSelectedProfile:
             return "This account is currently selected. Select another account before removing it."
         case .registryUnreadable:
-            return "egasu couldn't read the saved account list. It was left unchanged. Restart egasu and check the log before trying again."
+            return
+                "egasu couldn't read the saved account list. It was left unchanged. Restart egasu and check the log before trying again."
         }
     }
 }
@@ -88,7 +89,8 @@ struct AccountIdentityReplacement: Codable, Equatable, Sendable {
         var replacementSnapshotFingerprint: String
 
         init(
-            state: AccountSwitchJournal.SharedState, previous: AccountCredentialVault.Entry?,
+            state: AccountSwitchJournal.SharedState,
+            previous: AccountCredentialVault.Entry?,
             replacement: AccountCredentialVault.Entry
         ) throws {
             sharedFingerprint = try state.fingerprint()
@@ -132,7 +134,8 @@ struct AccountIdentityReplacement: Codable, Equatable, Sendable {
             state.sourceID == sourceID
                 && state.matches(
                     credentialFingerprint: replacementCredentialFingerprint,
-                    identity: identity, requiresAllSources: true
+                    identity: identity,
+                    requiresAllSources: true
                 )
         }
     }
@@ -197,7 +200,11 @@ public final class AccountProfilesStore {
     /// 공유 로그인 잠금 안에서 다른 번들의 복구 기록 확인.
     func checkPendingPeerClaudeLoginChanges(home: URL, ownJournal: AccountSwitchJournal) throws {
         try ClaudeLegacyShellMigration.checkPendingSharedLoginChanges(
-            home: home, defaults: defaults, ownJournal: ownJournal, checkingPeersOnly: true)
+            home: home,
+            defaults: defaults,
+            ownJournal: ownJournal,
+            checkingPeersOnly: true
+        )
     }
 
     /// 한 family의 active profile — 등록순(표시 순서).
@@ -214,7 +221,8 @@ public final class AccountProfilesStore {
     /// 새 세션이 인증에 사용할 profile id — 저장된 선택이 여전히 그 family의 active profile을 가리킬 때만.
     public func preferredProfileID(family: String) -> String? {
         guard let id = preferredByFamily[family],
-              profiles.contains(where: { $0.id == id && $0.family == family && !$0.isArchived }) else {
+            profiles.contains(where: { $0.id == id && $0.family == family && !$0.isArchived })
+        else {
             return nil
         }
         return id
@@ -251,10 +259,10 @@ public final class AccountProfilesStore {
         }
         setPreferred(family: family, profileID: profileID)
         guard synchronizeDefaults(),
-              let data = defaults.data(forKey: Self.storageKey),
-              let saved = try? JSONDecoder().decode(Blob.self, from: data),
-              saved.preferredByFamily[family] == profileID,
-              saved.profiles.contains(profile)
+            let data = defaults.data(forKey: Self.storageKey),
+            let saved = try? JSONDecoder().decode(Blob.self, from: data),
+            saved.preferredByFamily[family] == profileID,
+            saved.profiles.contains(profile)
         else {
             AppLog.error(.auth, "account switch selection could not be persisted; keeping recovery journal")
             throw AccountCredentialSwitcher.Error.selectionSaveFailed
@@ -352,7 +360,8 @@ public final class AccountProfilesStore {
         guard try pendingIdentityReplacement() == nil else {
             throw AccountIdentityReplacementError.pendingTransaction
         }
-        let replacementIdentityKey = identityKey
+        let replacementIdentityKey =
+            identityKey
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
         guard !replacementIdentityKey.isEmpty else {
@@ -429,7 +438,8 @@ public final class AccountProfilesStore {
             throw AccountProfileError.profileNotFound(profileID)
         }
         if preferredProfileID(family: profile.family) == profileID,
-           profiles(family: profile.family).count > 1 {
+            profiles(family: profile.family).count > 1
+        {
             throw AccountProfileError.removeSelectedProfile
         }
     }
@@ -476,11 +486,11 @@ public final class AccountProfilesStore {
                 let label = profile.label.trimmingCharacters(in: .whitespacesAndNewlines)
                 let identityKey = profile.identityKey.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                 guard Self.isSupportedFamily(profile.family),
-                      Self.isValidID(profile.id),
-                      Self.isValidLabel(label),
-                      !identityKey.isEmpty,
-                      seenIDs.insert(profile.id).inserted,
-                      profile.isArchived || seenLabels.insert("\(profile.family)\u{1F}\(label.lowercased())").inserted
+                    Self.isValidID(profile.id),
+                    Self.isValidLabel(label),
+                    !identityKey.isEmpty,
+                    seenIDs.insert(profile.id).inserted,
+                    profile.isArchived || seenLabels.insert("\(profile.family)\u{1F}\(label.lowercased())").inserted
                 else {
                     throw RegistryValidationError.invalidProfile
                 }
@@ -508,7 +518,10 @@ public final class AccountProfilesStore {
                 persist()
             }
         } catch {
-            AppLog.error(.config, "account-profile store was undecodable; preserving it and blocking account writes: \(error.localizedDescription)")
+            AppLog.error(
+                .config,
+                "account-profile store was undecodable; preserving it and blocking account writes: \(error.localizedDescription)"
+            )
             profiles = []
             preferredByFamily = [:]
             hasUnreadableRegistry = true
@@ -536,7 +549,7 @@ public final class AccountProfilesStore {
 
     private func selectFirstProfileIfNeeded(family: String) {
         guard preferredProfileID(family: family) == nil,
-              let firstProfile = profiles(family: family).first
+            let firstProfile = profiles(family: family).first
         else {
             return
         }

@@ -41,16 +41,20 @@ extension WidgetDescriptor {
         kind: LimitResourceDescriptor.Kind = .consumption,
         unit: String,
         source: LimitResourceDescriptor.Source = .progress,
-        estimated: Bool = false, progressFormat: ProgressFormat? = nil
+        estimated: Bool = false,
+        progressFormat: ProgressFormat? = nil
     ) -> WidgetDescriptor {
         var copy = self
-        copy.limitResources.append(LimitResourceDescriptor(
-            key: key,
-            kind: kind,
-            unit: unit,
-            source: source,
-            estimated: estimated, progressFormat: progressFormat
-        ))
+        copy.limitResources.append(
+            LimitResourceDescriptor(
+                key: key,
+                kind: kind,
+                unit: unit,
+                source: source,
+                estimated: estimated,
+                progressFormat: progressFormat
+            )
+        )
         return copy
     }
 }

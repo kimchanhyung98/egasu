@@ -22,7 +22,9 @@ enum ClaudeAccountLoginCredentials {
             document.removeValue(forKey: "claudeAiOauth")
         }
         return String(
-            decoding: try JSONSerialization.data(withJSONObject: document, options: [.sortedKeys]), as: UTF8.self)
+            decoding: try JSONSerialization.data(withJSONObject: document, options: [.sortedKeys]),
+            as: UTF8.self
+        )
     }
 }
 
@@ -38,19 +40,27 @@ extension AccountCredentialSwitcher {
     }
 
     func sharedClaudeLogin(
-        route explicitRoute: ClaudeSharedLoginRoute? = nil, allowInteraction: Bool = true,
+        route explicitRoute: ClaudeSharedLoginRoute? = nil,
+        allowInteraction: Bool = true,
         fallbacks: ClaudeSharedLoginRoute.CredentialFallbacks? = nil
     ) throws -> SharedClaudeLogin {
         let files = LocalTextFileAccessor()
         let route =
             try explicitRoute
             ?? ClaudeSharedLoginRoute.resolve(
-                homeDirectory: homeDirectory, files: files, environment: environment)
+                homeDirectory: homeDirectory,
+                files: files,
+                environment: environment
+            )
         let service = route.service(environment: environment)
         let file = homeDirectory.appendingPathComponent(".claude/.credentials.json")
         let reading = try route.readCredential(
-            keychain: keychain, files: files, filePath: file.path, environment: environment,
-            allowInteraction: allowInteraction, requireCompleteOAuth: explicitRoute != nil,
+            keychain: keychain,
+            files: files,
+            filePath: file.path,
+            environment: environment,
+            allowInteraction: allowInteraction,
+            requireCompleteOAuth: explicitRoute != nil,
             fallbacks: fallbacks ?? (explicitRoute == nil ? .legacyKeychainAndFile : .disabled)
         )
         let selected = reading.login
@@ -70,18 +80,27 @@ extension AccountCredentialSwitcher {
             identity(of: .init(credential: $0, claudeOAuthAccount: account), family: "claude")?.identityKey
         }
         return .init(
-            source: source, stateURL: stateURL, stateFileExisted: files.exists(stateURL.path),
-            rawCredential: rawCredential, storedOAuth: storedOAuth, allowInteraction: allowInteraction,
+            source: source,
+            stateURL: stateURL,
+            stateFileExisted: files.exists(stateURL.path),
+            rawCredential: rawCredential,
+            storedOAuth: storedOAuth,
+            allowInteraction: allowInteraction,
             state: .init(
-                credentials: [login], accounts: [account], identities: [identityKey],
-                sourceID: "\(source.label):\(service)")
+                credentials: [login],
+                accounts: [account],
+                identities: [identityKey],
+                sourceID: "\(source.label):\(service)"
+            )
         )
     }
 
     /// 상태 파일을 먼저 갱신하고, CLI가 로그인 세대를 유지한 경우에만 해당 출처의 OAuth를 교체.
     func applySharedClaudeLogin(
-        _ entry: AccountCredentialVault.Entry, expecting expected: AccountSwitchJournal.SharedState?,
-        allowInteraction: Bool, route: ClaudeSharedLoginRoute? = nil
+        _ entry: AccountCredentialVault.Entry,
+        expecting expected: AccountSwitchJournal.SharedState?,
+        allowInteraction: Bool,
+        route: ClaudeSharedLoginRoute? = nil
     ) throws {
         let before = try sharedClaudeLogin(route: route, allowInteraction: allowInteraction)
         guard expected == nil || expected == before.state else { throw ClaudeAuthError.credentialsChanged }
@@ -91,7 +110,9 @@ extension AccountCredentialSwitcher {
         let targetLogin = try ClaudeAccountLoginCredentials.loginOnly(entry.credential)
         let account = try JSONSerialization.jsonObject(with: Data(targetAccount.utf8))
         let canonicalAccount = String(
-            decoding: try JSONSerialization.data(withJSONObject: account, options: [.sortedKeys]), as: UTF8.self)
+            decoding: try JSONSerialization.data(withJSONObject: account, options: [.sortedKeys]),
+            as: UTF8.self
+        )
         if before.state.credentials == [targetLogin], before.state.accounts == [canonicalAccount] { return }
 
         do {
@@ -113,17 +134,26 @@ extension AccountCredentialSwitcher {
         } catch {
             do {
                 try restoreSharedClaudeLogin(
-                    before, replacing: targetLogin, account: canonicalAccount, route: route)
+                    before,
+                    replacing: targetLogin,
+                    account: canonicalAccount,
+                    route: route
+                )
             } catch {
                 AppDiagnostics.failure(
-                    .accountRollback, error: error, providerID: "claude", localContext: "restore shared login")
+                    .accountRollback,
+                    error: error,
+                    providerID: "claude",
+                    localContext: "restore shared login"
+                )
             }
             throw error
         }
     }
 
     func rollbackSharedClaudeLogin(
-        to before: SharedClaudeLogin, replacing applied: AccountSwitchJournal.SharedState
+        to before: SharedClaudeLogin,
+        replacing applied: AccountSwitchJournal.SharedState
     ) throws {
         guard let credential = applied.credentials[0], let account = applied.accounts[0] else {
             throw ClaudeAuthError.credentialsChanged
@@ -136,7 +166,10 @@ extension AccountCredentialSwitcher {
     }
 
     private func restoreSharedClaudeLogin(
-        _ before: SharedClaudeLogin, replacing target: String, account: String, route: ClaudeSharedLoginRoute?
+        _ before: SharedClaudeLogin,
+        replacing target: String,
+        account: String,
+        route: ClaudeSharedLoginRoute?
     ) throws {
         let current = try sharedClaudeLogin(route: route, allowInteraction: before.allowInteraction)
         // CLI가 변경한 출처·계정·세대에는 이전 인증이나 계정 정보를 되쓰지 않음.
@@ -151,11 +184,16 @@ extension AccountCredentialSwitcher {
             restored.state.accounts == [account]
         else { return }
         try mergeClaudeOAuthAccount(
-            before.state.accounts[0], at: before.stateURL, removeCreatedState: !before.stateFileExisted)
+            before.state.accounts[0],
+            at: before.stateURL,
+            removeCreatedState: !before.stateFileExisted
+        )
     }
 
     private func writeClaudeLogin(
-        _ credential: String?, expecting expected: SharedClaudeLogin, route: ClaudeSharedLoginRoute?
+        _ credential: String?,
+        expecting expected: SharedClaudeLogin,
+        route: ClaudeSharedLoginRoute?
     ) throws {
         let destination = try sharedClaudeLogin(route: route, allowInteraction: expected.allowInteraction)
         guard destination.state == expected.state, destination.stateURL == expected.stateURL,
@@ -165,7 +203,9 @@ extension AccountCredentialSwitcher {
         switch destination.source {
         case .file:
             try writePrivateFile(
-                merged, to: homeDirectory.appendingPathComponent(".claude/.credentials.json").resolvingSymlinksInPath())
+                merged,
+                to: homeDirectory.appendingPathComponent(".claude/.credentials.json").resolvingSymlinksInPath()
+            )
         case .keychainCurrentUser(let service):
             try keychain.writeCLISharedPassword(service: service, value: merged, forCurrentUser: true)
         case .keychainLegacy(let service):
@@ -176,7 +216,9 @@ extension AccountCredentialSwitcher {
 
     /// 프로필 API로 현재 토큰의 소유자를 확인한 복구에서 계정 정보만 교체.
     func repairSharedClaudeAccountMetadata(
-        _ account: String, identity: String, expecting expected: AccountSwitchJournal.SharedState
+        _ account: String,
+        identity: String,
+        expecting expected: AccountSwitchJournal.SharedState
     ) throws -> AccountSwitchJournal.SharedState {
         let current = try sharedClaudeLogin()
         guard current.state == expected else { throw ClaudeAuthError.credentialsChanged }

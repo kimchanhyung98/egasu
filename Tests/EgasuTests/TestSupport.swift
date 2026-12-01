@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 /// 번들 pricing 리소스를 offline으로 1회 로드한 ModelPricing — production의 `ModelPricingStore.current()` 대응
@@ -6,7 +7,8 @@ enum TestPricing {
     static let bundled: ModelPricing = {
         func resource(_ name: String) -> Data {
             guard let url = Bundle.egasuResources.url(forResource: name, withExtension: "json"),
-                  let data = try? Data(contentsOf: url) else {
+                let data = try? Data(contentsOf: url)
+            else {
                 fatalError("bundled resource \(name).json missing")
             }
             return data
@@ -40,7 +42,8 @@ enum ClaudeLogFixture {
         if !claudeFiles.isEmpty {
             try write(files: claudeFiles, toProjectsOf: home.appendingPathComponent(".claude"))
         }
-        let sessionsBase = home
+        let sessionsBase =
+            home
             .appendingPathComponent("Library/Application Support/Claude/local-agent-mode-sessions")
         for (sessionDir, files) in coworkSessions {
             try write(
@@ -56,7 +59,10 @@ enum ClaudeLogFixture {
         try FileManager.default.createDirectory(at: projects, withIntermediateDirectories: true)
         for (relativePath, content) in files {
             let url = projects.appendingPathComponent(relativePath)
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
             try content.write(to: url, atomically: true, encoding: .utf8)
         }
     }
@@ -118,11 +124,15 @@ enum CodexLogFixture {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("egasu-codex-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(
-            at: root.appendingPathComponent("sessions"), withIntermediateDirectories: true
+            at: root.appendingPathComponent("sessions"),
+            withIntermediateDirectories: true
         )
         for (relativePath, content) in files {
             let url = root.appendingPathComponent(relativePath)
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
             try content.write(to: url, atomically: true, encoding: .utf8)
         }
         return root
@@ -141,7 +151,7 @@ enum CodexLogFixture {
         jsonLine([
             "timestamp": timestamp,
             "type": "turn_context",
-            "payload": ["model": model]
+            "payload": ["model": model],
         ])
     }
 
@@ -159,7 +169,7 @@ enum CodexLogFixture {
         return jsonLine([
             "timestamp": timestamp,
             "type": "event_msg",
-            "payload": ["type": "token_count", "info": info]
+            "payload": ["type": "token_count", "info": info],
         ])
     }
 
@@ -169,7 +179,7 @@ enum CodexLogFixture {
             "cached_input_tokens": cached,
             "output_tokens": output,
             "reasoning_output_tokens": reasoning,
-            "total_tokens": input + output
+            "total_tokens": input + output,
         ]
     }
 
@@ -180,8 +190,8 @@ enum CodexLogFixture {
             "type": "event_msg",
             "payload": [
                 "type": "thread_settings_applied",
-                "thread_settings": ["model": model, "service_tier": serviceTier]
-            ]
+                "thread_settings": ["model": model, "service_tier": serviceTier],
+            ],
         ])
     }
 
@@ -189,7 +199,9 @@ enum CodexLogFixture {
         jsonLine([
             "timestamp": timestamp,
             "type": "session_meta",
-            "payload": ["id": "subagent-abc", "source": ["subagent": ["thread_spawn": ["parent_thread_id": "parent-xyz"]]]]
+            "payload": [
+                "id": "subagent-abc", "source": ["subagent": ["thread_spawn": ["parent_thread_id": "parent-xyz"]]],
+            ],
         ])
     }
 
@@ -197,7 +209,7 @@ enum CodexLogFixture {
         jsonLine([
             "timestamp": timestamp,
             "type": "session_meta",
-            "payload": ["id": "fork-abc", "forked_from_id": "parent-xyz"]
+            "payload": ["id": "fork-abc", "forked_from_id": "parent-xyz"],
         ])
     }
 
@@ -205,7 +217,7 @@ enum CodexLogFixture {
         jsonLine([
             "timestamp": timestamp,
             "type": "session_meta",
-            "payload": ["id": "root-abc", "source": "vscode"]
+            "payload": ["id": "root-abc", "source": "vscode"],
         ])
     }
 
@@ -214,7 +226,7 @@ enum CodexLogFixture {
         jsonLine([
             "timestamp": timestamp,
             "type": "event_msg",
-            "payload": ["type": "task_started", "turn_id": "turn-1", "started_at": startedAt]
+            "payload": ["type": "task_started", "turn_id": "turn-1", "started_at": startedAt],
         ])
     }
 
@@ -347,7 +359,6 @@ final class FakeHTTPClient: HTTPClient, @unchecked Sendable {
 extension ProviderRuntime {
     func hasLocalCredentials() async -> Bool { false }
 }
-
 
 @MainActor
 final class TestProviderRuntime: ProviderRuntime {

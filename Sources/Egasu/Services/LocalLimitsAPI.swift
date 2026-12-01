@@ -5,6 +5,7 @@ import Foundation
 enum LocalLimitsAPI {
     static let schema = "openusage.limits.v1"
 
+    /// 조회 오류가 있어도 마지막 유효 한도는 오류 목록과 함께 제공.
     static func encode(providerIDs: [String], state: LocalUsageAPI.State) -> Data {
         var providers: [String: WireProvider] = [:]
         for providerID in providerIDs {
@@ -21,18 +22,21 @@ enum LocalLimitsAPI {
         let errors = providerIDs.compactMap { providerID in
             state.errors[providerID].map { WireError(providerID: providerID, message: $0) }
         }
-        return encode(WireEnvelope(
-            schema: schema,
-            generatedAt: EgasuISO8601.string(from: state.generatedAt),
-            providers: providers,
-            errors: errors
-        ))
+        return encode(
+            WireEnvelope(
+                schema: schema,
+                generatedAt: EgasuISO8601.string(from: state.generatedAt),
+                providers: providers,
+                errors: errors
+            )
+        )
     }
 
     private static func encode(_ value: some Encodable) -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        return (try? encoder.encode(value)) ?? Data(#"{"errors":[],"providers":{},"schema":"openusage.limits.v1"}"#.utf8)
+        return (try? encoder.encode(value))
+            ?? Data(#"{"errors":[],"providers":{},"schema":"openusage.limits.v1"}"#.utf8)
     }
 
     private struct WireEnvelope: Encodable {
@@ -101,24 +105,38 @@ enum LocalLimitsAPI {
             switch (resource.source, line) {
             case (.progress, .progress(_, let rawUsed, let rawLimit, _, let reset, let periodMs, _)):
                 applyProgress(
-                    used: rawUsed, limit: rawLimit, reset: reset, periodMs: periodMs,
+                    used: rawUsed,
+                    limit: rawLimit,
+                    reset: reset,
+                    periodMs: periodMs,
                     resource: resource
                 )
 
-            case (.progressOrValue(_, _),
-                  .progress(_, let rawUsed, let rawLimit, _, let reset, let periodMs, _)):
+            case (
+                .progressOrValue(_, _),
+                .progress(_, let rawUsed, let rawLimit, _, let reset, let periodMs, _)
+            ):
                 applyProgress(
-                    used: rawUsed, limit: rawLimit, reset: reset, periodMs: periodMs,
+                    used: rawUsed,
+                    limit: rawLimit,
+                    reset: reset,
+                    periodMs: periodMs,
                     resource: resource
                 )
 
-            case (.value(let expectedKind, let expectedLabel),
-                  .values(_, let values, _, let expiries, _, _)),
-                 (.progressOrValue(let expectedKind, let expectedLabel),
-                  .values(_, let values, _, let expiries, _, _)):
-                guard let metric = values.first(where: { value in
-                    value.kind == expectedKind && (expectedLabel == nil || value.label == expectedLabel)
-                }) else { return nil }
+            case (
+                .value(let expectedKind, let expectedLabel),
+                .values(_, let values, _, let expiries, _, _)
+            ),
+                (
+                    .progressOrValue(let expectedKind, let expectedLabel),
+                    .values(_, let values, _, let expiries, _, _)
+                ):
+                guard
+                    let metric = values.first(where: { value in
+                        value.kind == expectedKind && (expectedLabel == nil || value.label == expectedLabel)
+                    })
+                else { return nil }
                 if resource.kind == .balance {
                     available = metric.number
                 } else {

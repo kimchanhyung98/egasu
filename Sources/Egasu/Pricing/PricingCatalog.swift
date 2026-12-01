@@ -29,7 +29,10 @@ struct PricingCatalog: Sendable, Equatable {
             if excludeFast {
                 let normalizedCandidate = Self.normalizedKey(key).lowercased()
                 if normalizedCandidate.contains("-fast") || normalizedCandidate.contains("-ultrafast"),
-                   normalizedCandidate.range(of: fastSegment, options: .regularExpression) != nil { continue }
+                    normalizedCandidate.range(of: fastSegment, options: .regularExpression) != nil
+                {
+                    continue
+                }
             }
             guard Self.keyMatches(candidate: key, model: model, normalizedModel: normalizedModel) else { continue }
             if let current = best {
@@ -67,12 +70,17 @@ extension PricingCatalog {
         }
         let normalizedCandidate = normalizedKey(candidate)
         if containsKey(normalizedModel, key: normalizedCandidate)
-            || containsKey(normalizedCandidate, key: normalizedModel) { return true }
+            || containsKey(normalizedCandidate, key: normalizedModel)
+        {
+            return true
+        }
         guard normalizedCandidate.contains("-v") else { return false }
         // 등록된 공급자 후보의 날짜 뒤 개정 접미사만 제거 — 미등록 요청 이름은 유지.
         let unversioned = normalizedCandidate.replacingOccurrences(
             of: #"(-[0-9]{8}|-[0-9]{4}-[0-9]{2}-[0-9]{2})-v[0-9]+:[0-9]+$"#,
-            with: "$1", options: .regularExpression)
+            with: "$1",
+            options: .regularExpression
+        )
         return unversioned != normalizedCandidate && containsKey(unversioned, key: normalizedModel)
     }
 
@@ -102,16 +110,17 @@ extension PricingCatalog {
         }
         if suffix.count == 9 { return suffix.dropFirst().allSatisfy(\.isASCIIDigit) }
         guard suffix.count == 11,
-              suffix[5] == UInt8(ascii: "-"), suffix[8] == UInt8(ascii: "-") else { return false }
+            suffix[5] == UInt8(ascii: "-"), suffix[8] == UInt8(ascii: "-")
+        else { return false }
         return suffix[1..<5].allSatisfy(\.isASCIIDigit)
             && suffix[6..<8].allSatisfy(\.isASCIIDigit)
             && suffix[9..<11].allSatisfy(\.isASCIIDigit)
     }
 }
 
-private extension UInt8 {
-    var isASCIIDigit: Bool { self >= UInt8(ascii: "0") && self <= UInt8(ascii: "9") }
-    var isASCIIAlphanumeric: Bool {
+extension UInt8 {
+    fileprivate var isASCIIDigit: Bool { self >= UInt8(ascii: "0") && self <= UInt8(ascii: "9") }
+    fileprivate var isASCIIAlphanumeric: Bool {
         isASCIIDigit
             || (self >= UInt8(ascii: "a") && self <= UInt8(ascii: "z"))
             || (self >= UInt8(ascii: "A") && self <= UInt8(ascii: "Z"))

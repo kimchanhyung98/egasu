@@ -96,7 +96,8 @@ struct SheetChoiceList<Item: Hashable, Label: View>: View {
         .padding(.horizontal, 20)
         .focused($isFocused)
         .contextMenu(
-            forSelectionType: Item.self, menu: { _ in },
+            forSelectionType: Item.self,
+            menu: { _ in },
             primaryAction: { items in
                 if let item = items.first, isEnabled(item) { choose(item) }
             }

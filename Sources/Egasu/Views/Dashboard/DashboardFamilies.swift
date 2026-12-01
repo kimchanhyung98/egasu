@@ -36,8 +36,13 @@ struct DashboardAccount: Identifiable {
 
     /// 모든 표시 경로에서 데이터 없는 한도·값 행을 제외하고 나머지 순서 유지.
     init(
-        provider: Provider, providerName: String, name: String?, email: String? = nil,
-        isInUse: Bool = false, lines: [DashboardLine], waitingMetricIDs: [String] = [],
+        provider: Provider,
+        providerName: String,
+        name: String?,
+        email: String? = nil,
+        isInUse: Bool = false,
+        lines: [DashboardLine],
+        waitingMetricIDs: [String] = [],
         retainingResetClaims: [String: CodexResetClaimBinding] = [:]
     ) {
         self.provider = provider

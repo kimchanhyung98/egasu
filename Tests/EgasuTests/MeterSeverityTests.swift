@@ -1,14 +1,24 @@
 import XCTest
+
 @testable import Egasu
 
 final class MeterSeverityTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_700_000_000)
     private let week: TimeInterval = 7 * 24 * 60 * 60
 
-    private func percentData(used: Double, limit: Double? = 100,
-                             displayMode: WidgetDisplayMode = .used) -> WidgetData {
-        WidgetData(title: "Session", icon: .providerMark("codex"), kind: .percent,
-                   used: used, limit: limit, displayMode: displayMode)
+    private func percentData(
+        used: Double,
+        limit: Double? = 100,
+        displayMode: WidgetDisplayMode = .used
+    ) -> WidgetData {
+        WidgetData(
+            title: "Session",
+            icon: .providerMark("codex"),
+            kind: .percent,
+            used: used,
+            limit: limit,
+            displayMode: displayMode
+        )
     }
 
     /// now 기준 일주일 window 중 `elapsed` 비율이 경과한 fixture
@@ -52,8 +62,13 @@ final class MeterSeverityTests: XCTestCase {
 
     func testRemainderRoundingToZeroIsSpentWithoutAResetWindow() {
         // reset/period 없음 — $0.004 잔량이 "$0.00"으로 반올림돼 spent
-        let dollars = WidgetData(title: "Credits", icon: .providerMark("codex"), kind: .dollars,
-                                 used: 99.996, limit: 100)
+        let dollars = WidgetData(
+            title: "Credits",
+            icon: .providerMark("codex"),
+            kind: .dollars,
+            used: 99.996,
+            limit: 100
+        )
         XCTAssertEqual(dollars.meterState(now: now), .spent)
     }
 
@@ -98,13 +113,24 @@ final class MeterSeverityTests: XCTestCase {
     }
 
     func testNonPercentKindsBandOnTheirShareOfTheLimit() {
-        let dollars = WidgetData(title: "Credits", icon: .providerMark("codex"), kind: .dollars,
-                                 used: 45, limit: 50)
-        XCTAssertEqual(severity(dollars), .critical) // 잔액 $5 / $50 = 10%
+        let dollars = WidgetData(
+            title: "Credits",
+            icon: .providerMark("codex"),
+            kind: .dollars,
+            used: 45,
+            limit: 50
+        )
+        XCTAssertEqual(severity(dollars), .critical)  // 잔액 $5 / $50 = 10%
 
-        let counts = WidgetData(title: "Requests", icon: .providerMark("codex"), kind: .count,
-                                used: 400, limit: 500, countSuffix: "requests")
-        XCTAssertEqual(severity(counts), .warning) // 80% 사용
+        let counts = WidgetData(
+            title: "Requests",
+            icon: .providerMark("codex"),
+            kind: .count,
+            used: 400,
+            limit: 500,
+            countSuffix: "requests"
+        )
+        XCTAssertEqual(severity(counts), .warning)  // 80% 사용
     }
 
     func testUnboundedAndZeroLimitMetricsStayNormal() {

@@ -62,9 +62,9 @@ final class PricingSupplementWorkflowTests: XCTestCase {
         let pricing = section == "pricing" ? "{\"test-model\":{\(entry)}}" : "{}"
         let pricingV2 = section == "pricing_v2" ? "{\"test-model\":{\(entry)}}" : "{}"
         return """
-        {"updated_at":"2026-10-28T00:00:00Z","pricing":\(pricing),
-         "pricing_v2":\(pricingV2),"alias_rules":[]}
-        """
+            {"updated_at":"2026-10-28T00:00:00Z","pricing":\(pricing),
+             "pricing_v2":\(pricingV2),"alias_rules":[]}
+            """
     }
 
     private func validate(_ json: String) throws -> (status: Int32, output: String) {
@@ -80,7 +80,10 @@ final class PricingSupplementWorkflowTests: XCTestCase {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("egasu-pricing-workflow-\(UUID().uuidString)")
         let resource = directory.appendingPathComponent(Self.resourcePath)
-        try FileManager.default.createDirectory(at: resource.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: resource.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         defer { try? FileManager.default.removeItem(at: directory) }
         try json.write(to: resource, atomically: true, encoding: .utf8)
 

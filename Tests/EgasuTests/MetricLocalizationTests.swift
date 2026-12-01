@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class MetricLocalizationTests: XCTestCase {
@@ -11,7 +12,7 @@ final class MetricLocalizationTests: XCTestCase {
         for (language, expected, scheduled, imminent, scheduledImminent) in [
             (LanguageSetting.english, "Within 1h", "Scheduled in 1h", "Reset expected soon", "Scheduled soon"),
             (.korean, "1시간 이내", "1시간 후 예정", "곧 초기화 예상", "곧 초기화 예정"),
-            (.japanese, "1時間以内", "1時間後に予定", "まもなくリセットの見込み", "まもなくリセット予定")
+            (.japanese, "1時間以内", "1時間後に予定", "まもなくリセットの見込み", "まもなくリセット予定"),
         ] {
             L10n.withLanguage(language) {
                 data.forecast?.isScheduled = false
@@ -25,31 +26,64 @@ final class MetricLocalizationTests: XCTestCase {
     }
 
     func testAutoTimePreservesSystemHourCycleAndLocalizesDayPeriod() throws {
-        let date = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 23, hour: 17, minute: 30)))
+        let date = try XCTUnwrap(
+            Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 23, hour: 17, minute: 30))
+        )
         let twelveHourSystem = Locale(identifier: "en_US")
         let twentyFourHourSystem = Locale(identifier: "en_GB")
 
-        let korean = TimeFormatSetting.auto.shortTime(date, base: Locale(identifier: "ko_KR"), systemLocale: twelveHourSystem)
+        let korean = TimeFormatSetting.auto.shortTime(
+            date,
+            base: Locale(identifier: "ko_KR"),
+            systemLocale: twelveHourSystem
+        )
         XCTAssertTrue(korean.contains("오후"))
         XCTAssertTrue(korean.contains("5:30"))
-        let english = TimeFormatSetting.auto.shortTime(date, base: Locale(identifier: "en_US"), systemLocale: twentyFourHourSystem)
+        let english = TimeFormatSetting.auto.shortTime(
+            date,
+            base: Locale(identifier: "en_US"),
+            systemLocale: twentyFourHourSystem
+        )
         XCTAssertEqual(english, "17:30")
 
-        let explicitTwentyFour = TimeFormatSetting.twentyFourHour.shortTime(date, base: Locale(identifier: "en_US"), systemLocale: twelveHourSystem)
+        let explicitTwentyFour = TimeFormatSetting.twentyFourHour.shortTime(
+            date,
+            base: Locale(identifier: "en_US"),
+            systemLocale: twelveHourSystem
+        )
         XCTAssertEqual(explicitTwentyFour, "17:30")
-        let explicitTwelve = TimeFormatSetting.twelveHour.shortTime(date, base: Locale(identifier: "en_US"), systemLocale: twentyFourHourSystem)
+        let explicitTwelve = TimeFormatSetting.twelveHour.shortTime(
+            date,
+            base: Locale(identifier: "en_US"),
+            systemLocale: twentyFourHourSystem
+        )
         XCTAssertTrue(explicitTwelve.contains("PM"))
         XCTAssertTrue(explicitTwelve.contains("5:30"))
     }
 
     @MainActor
     func testGrokCapPresentationSurvivesCacheWithoutChangingTheBadge() throws {
-        let response = HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-06-15T00:00:00Z","end":"2026-06-22T00:00:00Z"},"onDemandCap":{"val":2500}}}"#.utf8))
+        let response = HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-06-15T00:00:00Z","end":"2026-06-22T00:00:00Z"},"onDemandCap":{"val":2500}}}"#
+                    .utf8
+            )
+        )
         let mapped = try GrokUsageMapper.mapCreditsConfig(response)
         let provider = Provider(id: "grok", displayName: "Grok", icon: .providerMark("grok"))
-        let descriptor = WidgetDescriptor.badge(id: "grok.payAsYouGo", provider: provider, title: "Extra Usage", metricLabel: "Pay as you go")
+        let descriptor = WidgetDescriptor.badge(
+            id: "grok.payAsYouGo",
+            provider: provider,
+            title: "Extra Usage",
+            metricLabel: "Pay as you go"
+        )
         let snapshot = ProviderSnapshot.make(
-            provider: provider, plan: nil, lines: mapped.lines, refreshedAt: Date(),
+            provider: provider,
+            plan: nil,
+            lines: mapped.lines,
+            refreshedAt: Date(),
             metricPresentations: mapped.metricPresentations
         )
         let cached = try JSONDecoder().decode(ProviderSnapshot.self, from: JSONEncoder().encode(snapshot))
@@ -64,7 +98,8 @@ final class MetricLocalizationTests: XCTestCase {
         let runtime = TestProviderRuntime(provider: provider, descriptors: [descriptor], snapshot: cached)
         let store = WidgetDataStore(
             registry: WidgetRegistry(providers: [provider], descriptors: [descriptor]),
-            providers: [runtime], defaults: defaults
+            providers: [runtime],
+            defaults: defaults
         )
         store.snapshots[provider.id] = cached
         L10n.withLanguage(.korean) {
@@ -122,7 +157,10 @@ final class MetricLocalizationTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         L10n.withLanguage(.korean) {
             XCTAssertEqual(Formatters.resetRelativeLabel(until: now.addingTimeInterval(3600), now: now), "1시간 후 초기화")
-            XCTAssertEqual(Formatters.deadlineLabel("Limit", at: now.addingTimeInterval(3600), mode: .relative, now: now), "1시간 후 한도 도달")
+            XCTAssertEqual(
+                Formatters.deadlineLabel("Limit", at: now.addingTimeInterval(3600), mode: .relative, now: now),
+                "1시간 후 한도 도달"
+            )
             XCTAssertEqual(Formatters.compactDuration(4 * 24 * 3600), "4일")
         }
         L10n.withLanguage(.japanese) {
@@ -144,7 +182,12 @@ final class MetricLocalizationTests: XCTestCase {
         for language in LanguageSetting.allCases {
             try L10n.withLanguage(language) {
                 var lines: [MetricLine] = []
-                SpendTileMapper.appendUsageTrend(series, to: &lines, now: now, note: "From your Claude logs (estimated)")
+                SpendTileMapper.appendUsageTrend(
+                    series,
+                    to: &lines,
+                    now: now,
+                    note: "From your Claude logs (estimated)"
+                )
                 guard case .chart(let label, let points, _) = lines.first else {
                     return XCTFail("expected a chart line")
                 }
@@ -195,21 +238,31 @@ final class MetricLocalizationTests: XCTestCase {
     func testLocalUsageAPIKeepsEnglishValueAndOriginalChartShapeInEveryLanguage() throws {
         let point = MetricChartPoint(value: 1500, label: "Jun 20", valueLabel: "1.5K tokens", date: Date())
         let snapshot = ProviderSnapshot(
-            providerID: "claude", displayName: "Claude",
+            providerID: "claude",
+            displayName: "Claude",
             lines: [
-                .values(label: "Today", values: [
-                    MetricValue(number: 5.17, kind: .dollars),
-                    MetricValue(number: 1500, kind: .count, label: "tokens")
-                ]),
-                .chart(label: "Usage Trend", points: [point], note: "From your Claude logs (estimated)")
+                .values(
+                    label: "Today",
+                    values: [
+                        MetricValue(number: 5.17, kind: .dollars),
+                        MetricValue(number: 1500, kind: .count, label: "tokens"),
+                    ]
+                ),
+                .chart(label: "Usage Trend", points: [point], note: "From your Claude logs (estimated)"),
             ]
         )
-        let state = LocalUsageAPI.State(enabledOrderedIDs: ["claude"], knownIDs: ["claude"], snapshots: ["claude": snapshot])
+        let state = LocalUsageAPI.State(
+            enabledOrderedIDs: ["claude"],
+            knownIDs: ["claude"],
+            snapshots: ["claude": snapshot]
+        )
 
         for language in LanguageSetting.allCases {
             try L10n.withLanguage(language) {
                 let response = LocalUsageAPI.respond(method: "GET", path: "/v1/usage", state: state)
-                let object = try XCTUnwrap((try JSONSerialization.jsonObject(with: XCTUnwrap(response.body)) as? [[String: Any]])?.first)
+                let object = try XCTUnwrap(
+                    (try JSONSerialization.jsonObject(with: XCTUnwrap(response.body)) as? [[String: Any]])?.first
+                )
                 let lines = try XCTUnwrap(object["lines"] as? [[String: Any]])
                 XCTAssertEqual(lines[0]["label"] as? String, "Today")
                 XCTAssertEqual(lines[0]["value"] as? String, "$5.17 · 1.5K tokens")

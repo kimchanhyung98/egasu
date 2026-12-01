@@ -42,10 +42,20 @@ extension WidgetDescriptor {
         limitNoun: String? = nil,
         valueWord: String? = nil
     ) -> WidgetDescriptor {
-        make(id: id, provider: provider, metricLabel: metricLabel ?? title,
-             sample: WidgetData(title: title, icon: provider.icon,
-                                kind: .dollars, used: 0, limit: limit, limitNoun: limitNoun,
-                                unboundedValueWord: valueWord))
+        make(
+            id: id,
+            provider: provider,
+            metricLabel: metricLabel ?? title,
+            sample: WidgetData(
+                title: title,
+                icon: provider.icon,
+                kind: .dollars,
+                used: 0,
+                limit: limit,
+                limitNoun: limitNoun,
+                unboundedValueWord: valueWord
+            )
+        )
     }
 
     /// 개수 한도 계기 — periodDurationMs가 있으면 보조 문구에 초기화 주기 표시.
@@ -58,10 +68,20 @@ extension WidgetDescriptor {
         suffix: String,
         periodDurationMs: Int? = nil
     ) -> WidgetDescriptor {
-        make(id: id, provider: provider, metricLabel: metricLabel ?? title,
-             sample: WidgetData(title: title, icon: provider.icon,
-                                kind: .count, used: 0, limit: limit, countSuffix: suffix,
-                                periodDurationMs: periodDurationMs))
+        make(
+            id: id,
+            provider: provider,
+            metricLabel: metricLabel ?? title,
+            sample: WidgetData(
+                title: title,
+                icon: provider.icon,
+                kind: .count,
+                used: 0,
+                limit: limit,
+                countSuffix: suffix,
+                periodDurationMs: periodDurationMs
+            )
+        )
     }
 
     /// 프로바이더의 .values에 기반한 상한 없는 숫자 행.
@@ -78,9 +98,18 @@ extension WidgetDescriptor {
         showsResetExpiries: Bool = false
     ) -> WidgetDescriptor {
         // 선택된 값은 각각의 `kind`로 표시. 선택된 값 없이 숫자를 표시할 때는 이 기본 유형으로 형식과 단위 결정.
-        let kind: MetricKind = { if case .kind(let only) = selection { return only }; return .dollars }()
-        var sample = WidgetData(title: title, icon: provider.icon, kind: kind, used: 0, limit: nil,
-                                unboundedValueWord: valueWord)
+        let kind: MetricKind = {
+            if case .kind(let only) = selection { return only }
+            return .dollars
+        }()
+        var sample = WidgetData(
+            title: title,
+            icon: provider.icon,
+            kind: kind,
+            used: 0,
+            limit: nil,
+            unboundedValueWord: valueWord
+        )
         sample.selection = selection
         sample.isUsagePeriod = isUsagePeriod
         sample.traySuffix = traySuffix
@@ -96,8 +125,14 @@ extension WidgetDescriptor {
         metricLabel: String? = nil,
         isUsagePeriod: Bool = false
     ) -> WidgetDescriptor {
-        values(id: id, provider: provider, title: title, metricLabel: metricLabel, selection: .all,
-               isUsagePeriod: isUsagePeriod)
+        values(
+            id: id,
+            provider: provider,
+            title: title,
+            metricLabel: metricLabel,
+            selection: .all,
+            isUsagePeriod: isUsagePeriod
+        )
     }
 
     /// SpendTileMapper 기반 공통 기간별 지출 지표 — Today·Yesterday·Last 30 Days.
@@ -106,7 +141,7 @@ extension WidgetDescriptor {
         let descriptors: [WidgetDescriptor] = [
             .combined(id: "\(provider.id).today", provider: provider, title: "Today", isUsagePeriod: true),
             .combined(id: "\(provider.id).yesterday", provider: provider, title: "Yesterday", isUsagePeriod: true),
-            .combined(id: "\(provider.id).last30", provider: provider, title: "Last 30 Days", isUsagePeriod: true)
+            .combined(id: "\(provider.id).last30", provider: provider, title: "Last 30 Days", isUsagePeriod: true),
         ]
         // 공통 기간 지출 지표로 분류. Total Spend는 스냅샷에서 비용·토큰 중 하나의 합계가 양수인 기간 행을 집계.
         // 전용 합계를 쓰는 프로바이더는 `totalSpendLines`의 기간 행 사용.
@@ -134,9 +169,19 @@ extension WidgetDescriptor {
         metricLabel: String? = nil,
         valueWord: String
     ) -> WidgetDescriptor {
-        make(id: id, provider: provider, metricLabel: metricLabel ?? title,
-             sample: WidgetData(title: title, icon: provider.icon,
-                                kind: .dollars, used: 0, limit: nil, unboundedValueWord: valueWord))
+        make(
+            id: id,
+            provider: provider,
+            metricLabel: metricLabel ?? title,
+            sample: WidgetData(
+                title: title,
+                icon: provider.icon,
+                kind: .dollars,
+                used: 0,
+                limit: nil,
+                unboundedValueWord: valueWord
+            )
+        )
     }
 
     /// 프로바이더의 .badge를 valueTextOverride로 표시하는 상한 없는 행 — 예: Grok pay-as-you-go.
@@ -146,17 +191,31 @@ extension WidgetDescriptor {
         title: String,
         metricLabel: String? = nil
     ) -> WidgetDescriptor {
-        make(id: id, provider: provider, metricLabel: metricLabel ?? title,
-             sample: WidgetData(title: title, icon: provider.icon,
-                                kind: .count, used: 0, limit: nil))
+        make(
+            id: id,
+            provider: provider,
+            metricLabel: metricLabel ?? title,
+            sample: WidgetData(
+                title: title,
+                icon: provider.icon,
+                kind: .count,
+                used: 0,
+                limit: nil
+            )
+        )
     }
 
     /// `.chart` 행의 일별 토큰 추이를 표시하는 지표 — Priority 고정 대상에서 제외.
     static func usageTrend(provider: Provider) -> WidgetDescriptor {
         var sample = WidgetData(title: "Usage Trend", icon: provider.icon, kind: .count, used: 0, limit: nil)
         sample.isChart = true
-        return make(id: "\(provider.id).trend", provider: provider, metricLabel: "Usage Trend",
-                    sample: sample, pinnable: false)
+        return make(
+            id: "\(provider.id).trend",
+            provider: provider,
+            metricLabel: "Usage Trend",
+            sample: sample,
+            pinnable: false
+        )
     }
 
     private static func make(

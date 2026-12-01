@@ -1,16 +1,22 @@
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 extension DashboardSnapshotTests {
     func testCodexBusinessPersonalLimitSummaryFollowsUsedAndLeft() {
         var data = WidgetData(
-            title: "Individual Credits", icon: .providerMark("codex"), kind: .count, used: 898.386, limit: 2500)
+            title: "Individual Credits",
+            icon: .providerMark("codex"),
+            kind: .count,
+            used: 898.386,
+            limit: 2500
+        )
         let id = "codex@fixture.individualCredits"
         for (language, used, left) in [
             (LanguageSetting.english, "36% used · Limit 2,500 credits", "64% left · Limit 2,500 credits"),
             (.korean, "36% 사용 · 한도 2,500 크레딧", "64% 남음 · 한도 2,500 크레딧"),
-            (.japanese, "36% 使用済み · 上限 2,500 クレジット", "残り 64% · 上限 2,500 クレジット")
+            (.japanese, "36% 使用済み · 上限 2,500 クレジット", "残り 64% · 上限 2,500 クレジット"),
         ] {
             L10n.withLanguage(language) {
                 data.displayMode = .used
@@ -50,7 +56,12 @@ extension DashboardSnapshotTests {
 
     func testMinimalCreditLabelWrapsAndCentersBesideAmountAndLimit() throws {
         let data = WidgetData(
-            title: "Individual Credits", icon: .providerMark("codex"), kind: .count, used: 325, limit: 1000)
+            title: "Individual Credits",
+            icon: .providerMark("codex"),
+            kind: .count,
+            used: 325,
+            limit: 1000
+        )
         for language in LanguageSetting.allCases {
             try L10n.withLanguage(language) {
                 let model = line("codex@fixture.individualCredits", data).dashboardRow()
@@ -58,7 +69,8 @@ extension DashboardSnapshotTests {
                     DashboardMetricRow(model: model)
                         .padding(.horizontal, DashboardGrid.cardPadding)
                         .environment(\.locale, language.locale),
-                    appearance: .dark)
+                    appearance: .dark
+                )
                 let png = try XCTUnwrap(ShareCardRenderer.pngData(from: image))
                 let bitmap = try XCTUnwrap(NSBitmapImageRep(data: png))
                 let scale = CGFloat(bitmap.pixelsWide) / image.size.width
@@ -75,7 +87,9 @@ extension DashboardSnapshotTests {
                 XCTAssertEqual(
                     CGFloat(label.lowerBound + label.upperBound) / (2 * scale),
                     CGFloat(figures.lowerBound + figures.upperBound) / (2 * scale),
-                    accuracy: 2, language.rawValue)
+                    accuracy: 2,
+                    language.rawValue
+                )
             }
         }
     }
@@ -97,17 +111,26 @@ extension DashboardSnapshotTests {
         let now = Date()
         let accountID = "codex@fixture"
         let runtime = CodexProvider(provider: CodexProvider.makeProvider(id: accountID))
-        let body = Data("""
+        let body = Data(
+            """
             {"plan_type":"business","rate_limit":{
                 "primary_window":{"limit_window_seconds":604800,"used_percent":26},
                 "secondary_window":{"limit_window_seconds":2592000,"used_percent":42}},
              "spend_control":{"individual_limit":{"unit":"credit","used":325,"limit":1000}}}
-            """.utf8)
+            """.utf8
+        )
         let mapped = try CodexUsageMapper.mapUsageResponse(.init(statusCode: 200, headers: [:], body: body))
-        let snapshot = ProviderSnapshot.make(provider: runtime.provider, plan: mapped.plan, lines: mapped.lines, refreshedAt: now)
+        let snapshot = ProviderSnapshot.make(
+            provider: runtime.provider,
+            plan: mapped.plan,
+            lines: mapped.lines,
+            refreshedAt: now
+        )
         let rows = runtime.widgetDescriptors.map { descriptor in
-            DashboardLine(descriptor: descriptor,
-                          data: WidgetDataResolver.resolve(descriptor, snapshot: snapshot, codexResetWatch: .init()))
+            DashboardLine(
+                descriptor: descriptor,
+                data: WidgetDataResolver.resolve(descriptor, snapshot: snapshot, codexResetWatch: .init())
+            )
         }.filter { $0.data.hasData && $0.isVisible }
         XCTAssertEqual(rows.map(\.id), ["weekly", "monthly", "individualCredits"].map { "\(accountID).\($0)" })
         let descriptor = try XCTUnwrap(rows.last?.descriptor)
@@ -118,24 +141,36 @@ extension DashboardSnapshotTests {
         for language in LanguageSetting.allCases {
             try L10n.withLanguage(language) {
                 let account = DashboardAccount(
-                    provider: runtime.provider, providerName: "Codex", name: "Business", lines: rows)
+                    provider: runtime.provider,
+                    providerName: "Codex",
+                    name: "Business",
+                    lines: rows
+                )
                 let family = DashboardFamily(
-                    id: "codex", provider: runtime.provider, displayName: "Codex", accounts: [account])
+                    id: "codex",
+                    provider: runtime.provider,
+                    displayName: "Codex",
+                    accounts: [account]
+                )
                 let model = try XCTUnwrap(rows.last).dashboardRow(now: now)
                 var noSummary = model
                 noSummary.limitSummary = nil
                 for layout in [DashboardLayoutStyle.minimal, .cards] {
                     let reading = try render(DashboardMetricRow(model: model, layoutStyle: layout), appearance: .dark)
                     let baseline = try render(
-                        DashboardMetricRow(model: noSummary, layoutStyle: layout), appearance: .dark)
+                        DashboardMetricRow(model: noSummary, layoutStyle: layout),
+                        appearance: .dark
+                    )
                     XCTAssertGreaterThan(reading.size.height, baseline.size.height)
 
                     let view = DashboardProviderSection(family: family, layoutStyle: layout) { account in
                         DashboardAccountRows(account: account, plan: mapped.plan, layoutStyle: layout)
                     }
                     let image = try render(
-                        view.environment(\.locale, language.locale), appearance: .dark,
-                        name: "codex-business-individual-credits-\(language.rawValue)-\(layout.rawValue)")
+                        view.environment(\.locale, language.locale),
+                        appearance: .dark,
+                        name: "codex-business-individual-credits-\(language.rawValue)-\(layout.rawValue)"
+                    )
                     XCTAssertGreaterThan(image.size.height, DashboardGrid.rowHeight * 3)
                 }
             }

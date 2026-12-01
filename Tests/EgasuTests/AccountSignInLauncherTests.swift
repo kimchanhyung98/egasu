@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class AccountSignInLauncherTests: XCTestCase {
@@ -20,10 +21,11 @@ final class AccountSignInLauncherTests: XCTestCase {
                 try Data(legacyClaudeZshBlock(home: home).utf8).write(to: home.appendingPathComponent(".zshrc"))
             }
             let code = try await launcher.runLogin(
-                family: "claude", home: nil,
+                family: "claude",
+                home: nil,
                 baseEnvironment: [
                     "PATH": home.path, "SHELL": "/bin/zsh", "CLAUDE_CONFIG_DIR": "/other",
-                    "EXPECTED_CONFIG": usesWrapper ? home.appendingPathComponent(".claude").path : ""
+                    "EXPECTED_CONFIG": usesWrapper ? home.appendingPathComponent(".claude").path : "",
                 ],
                 usesLoginShellPATH: false
             )
@@ -73,14 +75,17 @@ final class AccountSignInLauncherTests: XCTestCase {
             state.startReSignIn(for: "saved") {
                 do {
                     exitCode = try await AccountSignInLauncher().runLogin(
-                        family: "codex", home: attempt.directory.path,
+                        family: "codex",
+                        home: attempt.directory.path,
                         baseEnvironment: ["PATH": root.path, "MARKER": descendantMarker.path],
-                        usesLoginShellPATH: false)
+                        usesLoginShellPATH: false
+                    )
                     try workspace.remove(family: "codex", profileID: "saved", attemptID: attemptID)
                 } catch {
                     XCTFail("Login or cleanup failed: \(error)")
                 }
-            })
+            }
+        )
         defer { login.cancel() }
         let ready = attempt.directory.appendingPathComponent("ready")
         let deadline = ContinuousClock.now + .seconds(4)
@@ -122,7 +127,9 @@ final class AccountSignInLauncherTests: XCTestCase {
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
             return try await AccountSignInLauncher().runLogin(
-                family: "codex", home: root.path, baseEnvironment: ["PATH": root.path],
+                family: "codex",
+                home: root.path,
+                baseEnvironment: ["PATH": root.path],
                 usesLoginShellPATH: false
             )
         }
@@ -183,7 +190,7 @@ final class AccountSignInLauncherTests: XCTestCase {
     func testFirstLoginUsesDefaultAuthenticationWithoutChangingTheParentEnvironment() {
         for (family, homeKey, authKeys) in [
             ("claude", "CLAUDE_CONFIG_DIR", AccountSignInLauncher.claudeAuthEnvironmentRemovals),
-            ("codex", "CODEX_HOME", AccountSignInLauncher.codexAuthEnvironmentRemovals)
+            ("codex", "CODEX_HOME", AccountSignInLauncher.codexAuthEnvironmentRemovals),
         ] {
             var base = ["PATH": "/usr/bin", "HOME": "/tmp/test-home", homeKey: "/tmp/custom-home"]
             for key in authKeys { base[key] = "custom-auth" }

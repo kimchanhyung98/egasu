@@ -79,23 +79,28 @@ struct AccountCredentialSwitcher: @unchecked Sendable {
     }
 
     /// 이전 전환 기록은 세 곳의 원문 지문, 새 기록은 실제 CLI 로그인 출처의 OAuth 지문으로 비교.
-    func readClaudeSwitchState(legacyRecord: Bool = false, allowInteraction: Bool = true) throws
+    func readClaudeSwitchState(
+        legacyRecord: Bool = false,
+        allowInteraction: Bool = true
+    ) throws
         -> AccountSwitchJournal.SharedState
     {
         if !legacyRecord { return try sharedClaudeLogin(allowInteraction: allowInteraction).state }
         let home = sharedHomePath(family: "claude")
         let services = [
             ClaudeAuthStore.scopedKeychainServiceName(forConfigDirLiteral: home, environment: environment),
-            ClaudeAuthStore.baseKeychainServiceName(environment: environment)
+            ClaudeAuthStore.baseKeychainServiceName(environment: environment),
         ]
         var credentials = try services.map { service in
             try keychain.readCLISharedPassword(service: service, forCurrentUser: true)
                 ?? keychain.readCLISharedPassword(service: service, forCurrentUser: false)
         }
-        credentials.append(try readTextIfPresent(URL(fileURLWithPath: home).appendingPathComponent(".credentials.json")))
+        credentials.append(
+            try readTextIfPresent(URL(fileURLWithPath: home).appendingPathComponent(".credentials.json"))
+        )
         let stateURLs = [
             homeDirectory.appendingPathComponent(".claude.json"),
-            URL(fileURLWithPath: home).appendingPathComponent(".claude.json")
+            URL(fileURLWithPath: home).appendingPathComponent(".claude.json"),
         ]
         let accounts = try stateURLs.map { try claudeOAuthAccount(at: $0) }
         let credential = credentials.compactMap { $0 }.first(where: isUsableClaudeCredential) ?? ""
@@ -107,7 +112,9 @@ struct AccountCredentialSwitcher: @unchecked Sendable {
 
     /// 선택된 Claude의 터미널 준비 상태용 기본 인증과 루트 계정 정보.
     /// 프로필 API 호출 없이 현재 CLI가 사용할 로그인만 확인 — 영구 저장본 교체와 구분.
-    func readSharedClaudeAuthenticationForReadiness(allowInteraction: Bool = false) throws -> AccountCredentialVault.Entry? {
+    func readSharedClaudeAuthenticationForReadiness(
+        allowInteraction: Bool = false
+    ) throws -> AccountCredentialVault.Entry? {
         try sharedClaudeAuthentication(allowInteraction: allowInteraction)
     }
 
@@ -120,20 +127,27 @@ struct AccountCredentialSwitcher: @unchecked Sendable {
     }
 
     func claudeProfile(
-        for accessToken: String, timeout: TimeInterval = ClaudeUsageClient.profileTimeout
+        for accessToken: String,
+        timeout: TimeInterval = ClaudeUsageClient.profileTimeout
     ) async throws -> ClaudeProfileResponse {
         let config = try ClaudeAuthStore(environment: environment).oauthConfig()
         let response = try await claudeUsageClient.fetchProfile(
-            accessToken: accessToken, config: config, timeout: timeout)
+            accessToken: accessToken,
+            config: config,
+            timeout: timeout
+        )
         try ProviderAuthRetry.requireSuccess(
-            response, authExpired: ClaudeAuthError.tokenExpired, requestFailed: ClaudeUsageError.requestFailed
+            response,
+            authExpired: ClaudeAuthError.tokenExpired,
+            requestFailed: ClaudeUsageError.requestFailed
         )
         return try JSONDecoder().decode(ClaudeProfileResponse.self, from: response.body)
     }
 
     /// CLI 인증은 그대로 두고 변경된 토큰의 계정·조직을 확인한 뒤 egasu 저장본에 반영.
     func readSharedClaudeExternalAuthentication(
-        comparedTo previousSnapshot: AccountCredentialVault.Entry?, allowInteraction: Bool
+        comparedTo previousSnapshot: AccountCredentialVault.Entry?,
+        allowInteraction: Bool
     ) async throws -> VerifiedClaudeExternalAuthentication? {
         let state = try readClaudeSwitchState(allowInteraction: allowInteraction)
         guard let login = state.credentials[0], isUsableClaudeCredential(login),
@@ -142,7 +156,10 @@ struct AccountCredentialSwitcher: @unchecked Sendable {
         let observed = AccountCredentialVault.Entry(credential: login, claudeOAuthAccount: state.accounts[0])
         if observed == previousSnapshot, expectedIdentity.contains("|") {
             return .init(
-                observed: observed, baseline: previousSnapshot, snapshot: observed, identityKey: expectedIdentity,
+                observed: observed,
+                baseline: previousSnapshot,
+                snapshot: observed,
+                identityKey: expectedIdentity,
                 sourceID: sourceID
             )
         }
@@ -164,15 +181,20 @@ struct AccountCredentialSwitcher: @unchecked Sendable {
             else { throw AccountCredentialImporter.ImportError.verificationFailed(family: "claude") }
             fields["organizationUuid"] = profile.organization.uuid.trimmingCharacters(in: .whitespacesAndNewlines)
             snapshot.claudeOAuthAccount = String(
-                decoding: try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]), as: UTF8.self
+                decoding: try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]),
+                as: UTF8.self
             )
         }
         guard try readClaudeSwitchState(allowInteraction: allowInteraction) == state else {
             throw ClaudeAuthError.credentialsChanged
         }
         return .init(
-            observed: observed, baseline: previousSnapshot, snapshot: snapshot, identityKey: verifiedIdentity,
-            sourceID: sourceID)
+            observed: observed,
+            baseline: previousSnapshot,
+            snapshot: snapshot,
+            identityKey: verifiedIdentity,
+            sourceID: sourceID
+        )
     }
 
     private func sharedClaudeAuthentication(allowInteraction: Bool = true) throws -> AccountCredentialVault.Entry? {
@@ -194,13 +216,17 @@ struct AccountCredentialSwitcher: @unchecked Sendable {
             }
             guard let credential = readClaudeCredential(home: home) else { return nil }
             let oauthAccount = try claudeOAuthAccount(
-                at: URL(fileURLWithPath: home).appendingPathComponent(".claude.json"))
+                at: URL(fileURLWithPath: home).appendingPathComponent(".claude.json")
+            )
             return .init(
-                credential: try ClaudeAccountLoginCredentials.loginOnly(credential), claudeOAuthAccount: oauthAccount)
+                credential: try ClaudeAccountLoginCredentials.loginOnly(credential),
+                claudeOAuthAccount: oauthAccount
+            )
         case "codex":
             let url = URL(fileURLWithPath: home).appendingPathComponent("auth.json")
             guard let text = try readTextIfPresent(url),
-                  CodexAuthStore.parseAuth(text)?.tokens?.accessToken?.nilIfEmpty != nil else {
+                CodexAuthStore.parseAuth(text)?.tokens?.accessToken?.nilIfEmpty != nil
+            else {
                 return nil
             }
             return AccountCredentialVault.Entry(credential: text, claudeOAuthAccount: nil)
@@ -211,8 +237,10 @@ struct AccountCredentialSwitcher: @unchecked Sendable {
 
     /// entry의 인증만 Shared Runtime Home에 적용 — 그 외 일체 불변.
     func applySharedAuthentication(
-        _ entry: AccountCredentialVault.Entry, family: String,
-        expectedClaudeState: AccountSwitchJournal.SharedState? = nil, allowInteraction: Bool = true
+        _ entry: AccountCredentialVault.Entry,
+        family: String,
+        expectedClaudeState: AccountSwitchJournal.SharedState? = nil,
+        allowInteraction: Bool = true
     ) throws {
         AccountCredentialMutationLock.acquire(family: family)
         defer { AccountCredentialMutationLock.release(family: family) }
@@ -233,10 +261,15 @@ struct AccountCredentialSwitcher: @unchecked Sendable {
 
     // MARK: - Snapshot and workspace
 
-    func loadSnapshot(for profile: AccountProfile, allowInteraction: Bool = false) throws -> AccountCredentialVault.Entry? {
+    func loadSnapshot(
+        for profile: AccountProfile,
+        allowInteraction: Bool = false
+    ) throws -> AccountCredentialVault.Entry? {
         guard
             var entry = try AccountCredentialVault(keychain: keychain).load(
-                profile: profile, allowInteraction: allowInteraction)
+                profile: profile,
+                allowInteraction: allowInteraction
+            )
         else {
             return nil
         }
@@ -256,7 +289,9 @@ struct AccountCredentialSwitcher: @unchecked Sendable {
 
     /// entry를 profile의 Sign-In Workspace에 미러링 — 이후 공식 re-login이 최신 credential에서 시작. 일반 세션 home 사용 금지.
     func writeWorkspaceAuthentication(
-        _ entry: AccountCredentialVault.Entry, for profile: AccountProfile, allowInteraction: Bool = true
+        _ entry: AccountCredentialVault.Entry,
+        for profile: AccountProfile,
+        allowInteraction: Bool = true
     ) throws {
         AccountCredentialMutationLock.acquire(family: profile.family)
         defer { AccountCredentialMutationLock.release(family: profile.family) }
@@ -277,12 +312,18 @@ struct AccountCredentialSwitcher: @unchecked Sendable {
                 throw AccountSignInWorkspace.WorkspaceError.symlinkedComponent(url.path)
             }
             let fileCredential = try ClaudeAccountLoginCredentials.replacingLogin(
-                in: existingFile, with: entry.credential)
+                in: existingFile,
+                with: entry.credential
+            )
             let service = ClaudeAuthStore.scopedKeychainServiceName(
-                forConfigDirLiteral: directory.path, environment: environment)
+                forConfigDirLiteral: directory.path,
+                environment: environment
+            )
             let existing = try keychain.readCLISharedPassword(service: service, forCurrentUser: true)
             let keychainCredential = try ClaudeAccountLoginCredentials.replacingLogin(
-                in: existing, with: entry.credential)
+                in: existing,
+                with: entry.credential
+            )
             try keychain.writeCLISharedPassword(
                 service: service,
                 value: keychainCredential,
@@ -353,7 +394,9 @@ struct AccountCredentialSwitcher: @unchecked Sendable {
         guard let value = state["oauthAccount"], !(value is NSNull) else { return nil }
         guard let account = value as? [String: Any] else { throw Error.invalidClaudeState(url) }
         return String(
-            decoding: try JSONSerialization.data(withJSONObject: account, options: [.sortedKeys]), as: UTF8.self)
+            decoding: try JSONSerialization.data(withJSONObject: account, options: [.sortedKeys]),
+            as: UTF8.self
+        )
     }
 
     /// workspace sign-in이 만든 provider-scoped 로그인 credential 삭제.
@@ -371,7 +414,10 @@ struct AccountCredentialSwitcher: @unchecked Sendable {
 
     /// Claude state 파일에 `oauthAccount` 키만 merge, 다른 키 전부 보존 — 파일 부재 시 onboarding-complete 최소 state 생성으로 first-run 재생 방지.
     func mergeClaudeOAuthAccount(
-        _ account: String?, at url: URL, removeCreatedState: Bool = false, expecting previousAccount: String? = nil
+        _ account: String?,
+        at url: URL,
+        removeCreatedState: Bool = false,
+        expecting previousAccount: String? = nil
     ) throws {
         let oauthAccount = try account.map { try JSONSerialization.jsonObject(with: Data($0.utf8)) }
         let before =
@@ -411,7 +457,11 @@ struct AccountCredentialSwitcher: @unchecked Sendable {
             exchanged = true
             guard
                 try LocalTextFileAccessor.verifyExchangedFile(
-                    at: replacement, target: url, expected: before, updated: data)
+                    at: replacement,
+                    target: url,
+                    expected: before,
+                    updated: data
+                )
             else { throw ClaudeAuthError.credentialsChanged }
         } else {
             try writePrivateData(data, to: url)
@@ -441,12 +491,12 @@ struct AccountCredentialSwitcher: @unchecked Sendable {
 
     private func isUsableClaudeCredential(_ value: String) -> Bool {
         guard let oauth = ClaudeAuthStore.parseCredentials(value)?.claudeAiOauth,
-              oauth.accessToken?.nilIfEmpty != nil
+            oauth.accessToken?.nilIfEmpty != nil
         else {
             return false
         }
         guard let expiresAt = oauth.expiresAt,
-              expiresAt <= Date().timeIntervalSince1970 * 1_000
+            expiresAt <= Date().timeIntervalSince1970 * 1_000
         else {
             return true
         }

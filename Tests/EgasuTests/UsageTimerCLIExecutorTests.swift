@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -12,7 +13,8 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
         _ = await fixture.provider.refresh()
         let observation = try XCTUnwrap(fixture.provider.usageTimerObservations.first)
         let prepared = try await fixture.provider.prepareUsageTimer(
-            observation, executors: .init(codex: UsageTimerRouterTests.Executor(), cli: executor)
+            observation,
+            executors: .init(codex: UsageTimerRouterTests.Executor(), cli: executor)
         )
         let session = try XCTUnwrap(prepared)
 
@@ -58,7 +60,8 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
             _ = await fixture.provider.refresh()
             let observation = try XCTUnwrap(fixture.provider.usageTimerObservations.first)
             let prepared = try await fixture.provider.prepareUsageTimer(
-                observation, executors: .init(codex: UsageTimerRouterTests.Executor(), cli: executor)
+                observation,
+                executors: .init(codex: UsageTimerRouterTests.Executor(), cli: executor)
             )
             let session = try XCTUnwrap(prepared)
             let vault = AccountCredentialVault(keychain: fixture.keychain)
@@ -77,24 +80,33 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
             let requests = await runner.requests
             XCTAssertEqual(requests.map(\.arguments), [["--help"]])
             XCTAssertFalse(
-                FileManager.default.fileExists(atPath: try XCTUnwrap(requests.first?.currentDirectoryURL).path))
+                FileManager.default.fileExists(atPath: try XCTUnwrap(requests.first?.currentDirectoryURL).path)
+            )
         }
     }
 
     private func claudeFixture(
-        weeklyUsed: Double = 66, fableUsed: Double = 80, sonnetUsed: Double = 0
+        weeklyUsed: Double = 66,
+        fableUsed: Double = 80,
+        sonnetUsed: Double = 0
     ) throws -> (provider: ClaudeProvider, keychain: ServiceKeychain, profile: AccountProfile) {
         let keychain = ServiceKeychain()
         let profile = AccountProfile(
-            id: "timer-saved", family: "claude", label: "Saved",
-            identityKey: "saved|org", createdAt: .distantPast)
+            id: "timer-saved",
+            family: "claude",
+            label: "Saved",
+            identityKey: "saved|org",
+            createdAt: .distantPast
+        )
         let credential =
             #"{"claudeAiOauth":{"accessToken":"saved-token","expiresAt":4102444800000,"scopes":["user:profile","user:inference"]}}"#
         try AccountCredentialVault(keychain: keychain).save(
             .init(
                 credential: credential,
                 claudeOAuthAccount: #"{"accountUuid":"saved","organizationUuid":"org"}"#
-            ), profile: profile)
+            ),
+            profile: profile
+        )
         let environment = FakeEnvironment([:])
         keychain.currentUserValues[ClaudeAuthStore.baseKeychainServiceName(environment: environment)] =
             #"{"claudeAiOauth":{"accessToken":"other-account-token"}}"#
@@ -105,19 +117,27 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
             "limits": [
                 [
                     "kind": "weekly_scoped", "scope": ["model": ["display_name": "Fable"]],
-                    "percent": fableUsed, "resets_at": "2099-01-01T00:00:00Z"
+                    "percent": fableUsed, "resets_at": "2099-01-01T00:00:00Z",
                 ]
-            ]
+            ],
         ]
         let response = HTTPResponse(
-            statusCode: 200, headers: [:], body: try JSONSerialization.data(withJSONObject: body))
+            statusCode: 200,
+            headers: [:],
+            body: try JSONSerialization.data(withJSONObject: body)
+        )
         let provider = ClaudeProvider(
             authStore: ClaudeAuthStore(
-                environment: environment, files: FakeFiles(), keychain: keychain,
-                scope: .accountSnapshot(profileID: profile.id)),
+                environment: environment,
+                files: FakeFiles(),
+                keychain: keychain,
+                scope: .accountSnapshot(profileID: profile.id)
+            ),
             usageClient: ClaudeUsageClient(httpClient: FakeHTTPClient(response: response)),
-            usageStateStore: isolatedClaudeUsageStore(), logUsageScanner: ClaudeLogFixture.scanner(home: nil),
-            includeSharedUsage: false, pricing: { TestPricing.bundled }
+            usageStateStore: isolatedClaudeUsageStore(),
+            logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+            includeSharedUsage: false,
+            pricing: { TestPricing.bundled }
         )
         return (provider, keychain, profile)
     }
@@ -126,7 +146,8 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let request = try UsageTimerCLIExecutor().makeRequest(
-            .claude(accessToken: "test-token"), executable: URL(fileURLWithPath: "/test/claude-cli"),
+            .claude(accessToken: "test-token"),
+            executable: URL(fileURLWithPath: "/test/claude-cli"),
             directory: directory
         )
         XCTAssertEqual(request.environment["CLAUDE_CONFIG_DIR"], directory.path)
@@ -142,7 +163,8 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let request = try UsageTimerCLIExecutor().makeRequest(
-            .kimi(accessToken: "test-private-token"), executable: URL(fileURLWithPath: "/test/kimi"),
+            .kimi(accessToken: "test-private-token"),
+            executable: URL(fileURLWithPath: "/test/kimi"),
             directory: directory
         )
         XCTAssertFalse(request.arguments.joined().contains("test-private-token"))
@@ -164,7 +186,9 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let request = try UsageTimerCLIExecutor().makeRequest(
-            .zai(apiKey: "test-key"), executable: URL(fileURLWithPath: "/test/claude"), directory: directory
+            .zai(apiKey: "test-key"),
+            executable: URL(fileURLWithPath: "/test/claude"),
+            directory: directory
         )
         XCTAssertEqual(request.environment["ANTHROPIC_BASE_URL"], "https://api.z.ai/api/anthropic")
         XCTAssertEqual(request.environment["HOME"], directory.path)
@@ -178,7 +202,9 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let request = try UsageTimerCLIExecutor().makeRequest(
-            .antigravity(model: "gemini-"), executable: URL(fileURLWithPath: "/test/agy"), directory: directory
+            .antigravity(model: "gemini-"),
+            executable: URL(fileURLWithPath: "/test/agy"),
+            directory: directory
         )
         XCTAssertEqual(request.environment["HOME"], directory.path)
         let settings = try Data(contentsOf: directory.appendingPathComponent(".gemini/antigravity-cli/settings.json"))
@@ -186,7 +212,8 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
         XCTAssertEqual(ProviderParse.jsonObject(settings)?["historySize"] as? Int, 0)
         XCTAssertEqual(
             try FileManager.default.destinationOfSymbolicLink(
-                atPath: directory.appendingPathComponent("Library/Keychains").path),
+                atPath: directory.appendingPathComponent("Library/Keychains").path
+            ),
             FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Keychains").path
         )
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent(".gemini/config").path))
@@ -199,7 +226,10 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let runner = Runner(outputs: [Self.help])
         let executor = UsageTimerCLIExecutor(
-            runner: runner, resolve: { _ in URL(fileURLWithPath: "/test/cli") }, baseDirectory: directory)
+            runner: runner,
+            resolve: { _ in URL(fileURLWithPath: "/test/cli") },
+            baseDirectory: directory
+        )
         let result = await executor.execute(.claude(accessToken: "test-token"), canLaunch: { false })
         XCTAssertFalse(result.launched)
         let requests = await runner.requests
@@ -211,13 +241,16 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
     func testOnlySuccessfulCLIResultCountsAsCompletion() async throws {
         for (body, expected) in [
             (#"{"type":"result","is_error":false}"#, true),
-            (#"{"type":"result","is_error":true}"#, false), ("OK", false)
+            (#"{"type":"result","is_error":true}"#, false), ("OK", false),
         ] {
             let directory = try temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: directory) }
             let runner = Runner(outputs: [Self.help, body])
             let executor = UsageTimerCLIExecutor(
-                runner: runner, resolve: { _ in URL(fileURLWithPath: "/test/cli") }, baseDirectory: directory)
+                runner: runner,
+                resolve: { _ in URL(fileURLWithPath: "/test/cli") },
+                baseDirectory: directory
+            )
             let result = await executor.execute(.claude(accessToken: "test-token"), canLaunch: { true })
             XCTAssertTrue(result.launched)
             XCTAssertEqual(result.completed, expected)
@@ -229,10 +262,13 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let runner = Runner(outputs: [
-            Self.help, "gemini-3.8-flash-medium Gemini\nclaude-sonnet-5-5-medium Claude", #"{"status":"SUCCESS"}"#
+            Self.help, "gemini-3.8-flash-medium Gemini\nclaude-sonnet-5-5-medium Claude", #"{"status":"SUCCESS"}"#,
         ])
         let executor = UsageTimerCLIExecutor(
-            runner: runner, resolve: { _ in URL(fileURLWithPath: "/test/agy") }, baseDirectory: directory)
+            runner: runner,
+            resolve: { _ in URL(fileURLWithPath: "/test/agy") },
+            baseDirectory: directory
+        )
         let result = await executor.execute(.antigravity(model: "claude-"), canLaunch: { true })
         XCTAssertTrue(result.completed)
         let requests = await runner.requests
@@ -244,7 +280,7 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
         let runner = Runner(results: [
             .init(exitCode: 0, output: "", standardError: Self.help),
             .init(exitCode: 0, output: "gemini-3.8-flash-medium Gemini"),
-            .init(exitCode: 0, output: #"{"status":"SUCCESS"}"#)
+            .init(exitCode: 0, output: #"{"status":"SUCCESS"}"#),
         ])
         let executor = UsageTimerCLIExecutor(runner: runner, resolve: { _ in URL(fileURLWithPath: "/test/agy") })
         let result = await executor.execute(.antigravity(model: "gemini-"), canLaunch: { true })
@@ -261,19 +297,21 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
         XCTAssertFalse(result.launched)
         XCTAssertEqual(
             result.failureDescription,
-            "Usage timer requires the provider's current CLI. Install or update it and refresh.")
+            "Usage timer requires the provider's current CLI. Install or update it and refresh."
+        )
     }
 
     func testModelListingFailureDoesNotLaunchMessageOrReportIncompatibleCLI() async {
         let runner = Runner(results: [
             .init(exitCode: 0, output: "", standardError: Self.help),
-            .init(exitCode: 1, output: "", standardError: "Please sign in")
+            .init(exitCode: 1, output: "", standardError: "Please sign in"),
         ])
         let executor = UsageTimerCLIExecutor(runner: runner, resolve: { _ in URL(fileURLWithPath: "/test/agy") })
         let result = await executor.execute(.antigravity(model: "gemini-"), canLaunch: { true })
         XCTAssertFalse(result.launched)
         XCTAssertEqual(
-            result.failureDescription, "Usage timer could not load the CLI model list. Check the CLI login and refresh."
+            result.failureDescription,
+            "Usage timer could not load the CLI model list. Check the CLI login and refresh."
         )
         let requests = await runner.requests
         XCTAssertEqual(requests.count, 2)
@@ -285,7 +323,9 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
             defer { try? FileManager.default.removeItem(at: directory) }
             let runner = LaunchBoundaryRunner(mode: mode, help: Self.help)
             let executor = UsageTimerCLIExecutor(
-                runner: runner, resolve: { _ in URL(fileURLWithPath: "/test/cli") }, baseDirectory: directory
+                runner: runner,
+                resolve: { _ in URL(fileURLWithPath: "/test/cli") },
+                baseDirectory: directory
             )
 
             let result = await executor.execute(.claude(accessToken: "test-token"), canLaunch: { true })
@@ -303,13 +343,15 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
         for listing in [
             "gemini-4-argon-high Argon\ngemini-4-carbon-low Carbon",
             "gemini-pro-orchestrator-argon Argon\ngemini-4-carbon-low Carbon",
-            "gemini-4-argon-high Argon"
+            "gemini-4-argon-high Argon",
         ] {
             let directory = try temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: directory) }
             let runner = Runner(outputs: [Self.help, listing, #"{"status":"SUCCESS"}"#])
             let executor = UsageTimerCLIExecutor(
-                runner: runner, resolve: { _ in URL(fileURLWithPath: "/test/agy") }, baseDirectory: directory
+                runner: runner,
+                resolve: { _ in URL(fileURLWithPath: "/test/agy") },
+                baseDirectory: directory
             )
 
             let result = await executor.execute(.antigravity(model: "gemini-"), canLaunch: { true })
@@ -358,7 +400,8 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
         }
         let executor = UsageTimerCLIExecutor(
-            resolve: { _ in executable }, baseDirectory: directory,
+            resolve: { _ in executable },
+            baseDirectory: directory,
             shellEnvironment: LoginShellEnvironment(runner: UnavailableShellRunner()),
             environment: FakeEnvironment(["PATH": directory.path])
         )
@@ -374,13 +417,16 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
         for (version, body, expected) in [
             ("2.0.1", #"{"role":"assistant","content":"OK"}"#, true),
             ("2.6.0", #"{"role":"assistant","content":"OK"}"#, true),
-            ("2.6.0", #"{"role":"tool","content":"OK"}"#, false), ("2.6.0", "OK", false)
+            ("2.6.0", #"{"role":"tool","content":"OK"}"#, false), ("2.6.0", "OK", false),
         ] {
             let directory = try temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: directory) }
             let runner = Runner(outputs: [Self.help, version, body])
             let executor = UsageTimerCLIExecutor(
-                runner: runner, resolve: { _ in URL(fileURLWithPath: "/test/kimi") }, baseDirectory: directory)
+                runner: runner,
+                resolve: { _ in URL(fileURLWithPath: "/test/kimi") },
+                baseDirectory: directory
+            )
 
             let result = await executor.execute(.kimi(accessToken: "fixture-token"), canLaunch: { true })
 
@@ -395,7 +441,7 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
             for (flag, value) in [
                 ("--prompt", UsageTimerCLIExecutor.prompt),
                 ("--agent-file", workspace.appendingPathComponent("timer.md").path),
-                ("--output-format", "stream-json"), ("--skills-dir", workspace.path)
+                ("--output-format", "stream-json"), ("--skills-dir", workspace.path),
             ] {
                 let index = try XCTUnwrap(launch.arguments.firstIndex(of: flag))
                 XCTAssertEqual(launch.arguments.dropFirst(index + 1).first, value)
@@ -411,7 +457,10 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
             defer { try? FileManager.default.removeItem(at: directory) }
             let runner = Runner(outputs: [Self.help, version])
             let executor = UsageTimerCLIExecutor(
-                runner: runner, resolve: { _ in URL(fileURLWithPath: "/test/kimi") }, baseDirectory: directory)
+                runner: runner,
+                resolve: { _ in URL(fileURLWithPath: "/test/kimi") },
+                baseDirectory: directory
+            )
 
             let result = await executor.execute(.kimi(accessToken: "fixture-token"), canLaunch: { true })
 
@@ -419,7 +468,8 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
             XCTAssertFalse(result.completed)
             XCTAssertEqual(
                 result.failureDescription,
-                "Usage timer requires the provider's current CLI. Install or update it and refresh.")
+                "Usage timer requires the provider's current CLI. Install or update it and refresh."
+            )
             let requests = await runner.requests
             XCTAssertEqual(requests.map(\.arguments), [["--help"], ["--version"]])
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
@@ -427,7 +477,12 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
     }
 
     private struct UnavailableShellRunner: ProcessRunning {
-        func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) throws
+        func run(
+            executable: String,
+            arguments: [String],
+            environment: [String: String],
+            timeout: TimeInterval
+        ) throws
             -> ProcessResult
         {
             .init(exitCode: 1, stdout: "", stderr: "")
@@ -440,16 +495,21 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
         let help: String
         var requests: [StreamingProcessRequest] = []
 
-        init(mode: Mode, help: String) { self.mode = mode; self.help = help }
+        init(mode: Mode, help: String) {
+            self.mode = mode
+            self.help = help
+        }
 
         func run(
-            _ request: StreamingProcessRequest, onOutput: @escaping @Sendable (String) -> Void
+            _ request: StreamingProcessRequest,
+            onOutput: @escaping @Sendable (String) -> Void
         ) async throws -> StreamingProcessResult {
             try await run(request, onLaunch: {}, onOutput: onOutput)
         }
 
         func run(
-            _ request: StreamingProcessRequest, onLaunch: @escaping @Sendable () -> Void,
+            _ request: StreamingProcessRequest,
+            onLaunch: @escaping @Sendable () -> Void,
             onOutput: @escaping @Sendable (String) -> Void
         ) async throws -> StreamingProcessResult {
             requests.append(request)
@@ -473,7 +533,10 @@ final class UsageTimerCLIExecutorTests: XCTestCase {
         var requests: [StreamingProcessRequest] = []
         init(outputs: [String]) { self.results = outputs.map { .init(exitCode: 0, output: $0) } }
         init(results: [StreamingProcessResult]) { self.results = results }
-        func run(_ request: StreamingProcessRequest, onOutput: @escaping @Sendable (String) -> Void) async throws
+        func run(
+            _ request: StreamingProcessRequest,
+            onOutput: @escaping @Sendable (String) -> Void
+        ) async throws
             -> StreamingProcessResult
         {
             requests.append(request)

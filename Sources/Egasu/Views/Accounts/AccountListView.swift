@@ -104,7 +104,11 @@ struct AccountListView: View {
                 let preview = AccountListRow(account: account, isInUse: account.isInUse, grip: { ReorderGrip() })
                     .liftedRowSurface()
                 return ReorderLift.make(
-                    id: account.id, payload: .view(AnyView(preview)), value: value, frames: rowFrames)
+                    id: account.id,
+                    payload: .view(AnyView(preview)),
+                    value: value,
+                    frames: rowFrames
+                )
             },
             orderedIDs: { accounts.map(\.id) },
             reorder: { reorder(account.id, onto: $0, in: accounts) }
@@ -133,7 +137,9 @@ struct AccountListView: View {
             let targetProfile = container.accountProfileID(for: target)
         else { return false }
         return container.accountCardPresentation.reorder(
-            dragged: draggedProfile, target: targetProfile, family: family,
+            dragged: draggedProfile,
+            target: targetProfile,
+            family: family,
             profiles: container.accountProfiles.profiles(family: family)
         )
     }

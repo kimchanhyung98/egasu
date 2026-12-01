@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -10,7 +11,7 @@ final class KimiUsageScannerTests: XCTestCase {
         let data = try wire([
             request(), usage(scope: "turn"), usage(scope: "session"),
             ["type": "agent.status.updated", "usage": ["total": ["inputOther": 999_999]]],
-            ["type": "context.append_loop_event", "event": ["type": "step.end", "usage": ["inputOther": 999_999]]]
+            ["type": "context.append_loop_event", "event": ["type": "step.end", "usage": ["inputOther": 999_999]]],
         ])
         let parsed = try KimiUsageScanner.parse(data)
         let result = KimiUsageScanner.aggregate([parsed], now: now)
@@ -91,27 +92,31 @@ final class KimiUsageScannerTests: XCTestCase {
     func testOnlyConfiguredKimiRequestsWithMatchingAgentAndAliasContribute() throws {
         var wrongAgent = usage()
         wrongAgent["agentId"] = "other-agent"
-        let parsed = try KimiUsageScanner.parse(wire([
-            request(alias: "other/k3"), usage(alias: "other/k3"),
-            request(model: "gpt-4", alias: "kimi-code/custom"), usage(alias: "kimi-code/custom"),
-            request(model: "claude-sonnet", alias: "kimi-code/claude"), usage(alias: "kimi-code/claude"),
-            request(), wrongAgent,
-            usage(alias: "kimi-code/mismatched"),
-            request(model: "kimi-for-coding-highspeed"), usage()
-        ]))
+        let parsed = try KimiUsageScanner.parse(
+            wire([
+                request(alias: "other/k3"), usage(alias: "other/k3"),
+                request(model: "gpt-4", alias: "kimi-code/custom"), usage(alias: "kimi-code/custom"),
+                request(model: "claude-sonnet", alias: "kimi-code/claude"), usage(alias: "kimi-code/claude"),
+                request(), wrongAgent,
+                usage(alias: "kimi-code/mismatched"),
+                request(model: "kimi-for-coding-highspeed"), usage(),
+            ])
+        )
 
         XCTAssertEqual(parsed.records.count, 1)
         XCTAssertEqual(parsed.invalidRows, 2)
     }
 
     func testLatestForkMarkerExcludesEveryCopiedRecord() throws {
-        let parsed = try KimiUsageScanner.parse(wire([
-            request(), usage(),
-            ["type": "forked", "agentId": "main", "time": epochMilliseconds],
-            request(), usage(),
-            ["type": "forked", "agentId": "main", "time": epochMilliseconds],
-            request(), usage()
-        ]))
+        let parsed = try KimiUsageScanner.parse(
+            wire([
+                request(), usage(),
+                ["type": "forked", "agentId": "main", "time": epochMilliseconds],
+                request(), usage(),
+                ["type": "forked", "agentId": "main", "time": epochMilliseconds],
+                request(), usage(),
+            ])
+        )
 
         XCTAssertEqual(parsed.records.count, 1)
         XCTAssertEqual(parsed.records.first?.tokens, 190)
@@ -121,15 +126,15 @@ final class KimiUsageScannerTests: XCTestCase {
         let prefixes = [
             try wire([request()]),
             try wire([request(model: "gpt-4")]),
-            Data("not-json\n".utf8)
+            Data("not-json\n".utf8),
         ]
         for prefix in prefixes {
             let data =
                 try prefix
                 + wire([
-                ["type": "forked", "agentId": "main", "time": epochMilliseconds],
-                    usage(), request(), usage()
-            ])
+                    ["type": "forked", "agentId": "main", "time": epochMilliseconds],
+                    usage(), request(), usage(),
+                ])
             let parsed = try KimiUsageScanner.parse(data)
 
             XCTAssertEqual(parsed.records.map(\.tokens), [190])
@@ -141,13 +146,15 @@ final class KimiUsageScannerTests: XCTestCase {
     func testRequestlessForkCountsOnlyUsageAfterTheLatestMarker() throws {
         var latest = usage()
         latest["id"] = "after-latest-fork"
-        let parsed = try KimiUsageScanner.parse(wire([
+        let parsed = try KimiUsageScanner.parse(
+            wire([
                 usage(),
-            ["type": "forked", "agentId": "main", "time": epochMilliseconds],
+                ["type": "forked", "agentId": "main", "time": epochMilliseconds],
                 usage(),
-            ["type": "forked", "agentId": "main", "time": epochMilliseconds],
-                latest
-        ]))
+                ["type": "forked", "agentId": "main", "time": epochMilliseconds],
+                latest,
+            ])
+        )
 
         XCTAssertEqual(parsed.records.map(\.tokens), [190])
         XCTAssertEqual(parsed.records.map(\.wireEntryID), ["after-latest-fork"])
@@ -165,12 +172,15 @@ final class KimiUsageScannerTests: XCTestCase {
             .init(timestamp: midnight.addingTimeInterval(-1), tokens: 20),
             .init(timestamp: earliest, tokens: 30),
             .init(timestamp: earliest.addingTimeInterval(-1), tokens: 40),
-            .init(timestamp: now.addingTimeInterval(1), tokens: 50)
+            .init(timestamp: now.addingTimeInterval(1), tokens: 50),
         ]
         let result = KimiUsageScanner.aggregate([.init(records: records)], now: now, calendar: calendar)
 
         XCTAssertEqual(result.series.daily.map(\.totalTokens), [10, 20, 30])
-        XCTAssertEqual(result.series.daily.first?.date, DailyUsageAccumulator.dayKey(from: midnight, calendar: calendar))
+        XCTAssertEqual(
+            result.series.daily.first?.date,
+            DailyUsageAccumulator.dayKey(from: midnight, calendar: calendar)
+        )
     }
 
     func testMalformedCompleteRowsWarnAndPartialTrailingWriteWaits() throws {
@@ -236,7 +246,7 @@ final class KimiUsageScannerTests: XCTestCase {
     func testOverflowingAggregateKeepsValidRowsAndWarns() {
         let parsed = KimiUsageScanner.ParsedFile(records: [
             .init(timestamp: now, tokens: Int.max),
-            .init(timestamp: now, tokens: 1)
+            .init(timestamp: now, tokens: 1),
         ])
         let result = KimiUsageScanner.aggregate([parsed], now: now)
 
@@ -251,7 +261,10 @@ final class KimiUsageScannerTests: XCTestCase {
         let child = root.appendingPathComponent("sessions/workspace/session/agents/agent-0/wire.jsonl")
         let backup = root.appendingPathComponent("sessions/workspace/session/agents/main/backup.jsonl")
         for path in [main, child, backup] {
-            try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: path.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
             try wire([request(), usage()]).write(to: path)
         }
         let scanner = KimiUsageScanner(environment: FakeEnvironment(["KIMI_CODE_HOME": root.path]), homeDirectory: root)
@@ -272,7 +285,10 @@ final class KimiUsageScannerTests: XCTestCase {
         let absent = try await scanner.scan(now: now)
         XCTAssertNil(absent)
 
-        try FileManager.default.createDirectory(at: root.appendingPathComponent(".kimi-code"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent(".kimi-code"),
+            withIntermediateDirectories: true
+        )
         try Data("not a directory".utf8).write(to: root.appendingPathComponent(".kimi-code/sessions"))
         do {
             _ = try await scanner.scan(now: now)
@@ -288,7 +304,10 @@ final class KimiUsageScannerTests: XCTestCase {
         let path = root.appendingPathComponent("custom/sessions/workspace/session/agents/main/wire.jsonl")
         try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
         try wire([request(), usage()]).write(to: path)
-        let scanner = KimiUsageScanner(environment: FakeEnvironment(["KIMI_CODE_HOME": "~/custom"]), homeDirectory: root)
+        let scanner = KimiUsageScanner(
+            environment: FakeEnvironment(["KIMI_CODE_HOME": "~/custom"]),
+            homeDirectory: root
+        )
 
         let result = try await scanner.scan(now: now)
 
@@ -357,12 +376,15 @@ final class KimiUsageScannerTests: XCTestCase {
         let path = workHome.appendingPathComponent("sessions/workspace/conv-1/agents/main/wire.jsonl")
         let workOnly: [String: Any] = [
             "type": "usage.record", "time": epochMilliseconds, "usageScope": "session",
-            "usage": ["inputOther": 100, "output": 10, "inputCacheRead": 20, "inputCacheCreation": 0]
+            "usage": ["inputOther": 100, "output": 10, "inputCacheRead": 20, "inputCacheCreation": 0],
         ]
         try UsageRecordFixture.write(wire([request(), usage(), workOnly]), to: path)
         let alias = root.appendingPathComponent("native-home")
         try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: workHome)
-        let scanner = KimiUsageScanner(environment: FakeEnvironment(["KIMI_CODE_HOME": alias.path]), homeDirectory: root)
+        let scanner = KimiUsageScanner(
+            environment: FakeEnvironment(["KIMI_CODE_HOME": alias.path]),
+            homeDirectory: root
+        )
 
         let first = try await scanner.scan(now: now)
         let cached = try await scanner.scan(now: now)
@@ -376,16 +398,19 @@ final class KimiUsageScannerTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let path = root.appendingPathComponent(".kimi/sessions/work/session/wire.jsonl")
         let row = """
-        {"timestamp":\(now.timeIntervalSince1970),"message":{"type":"StatusUpdate","payload":{"message_id":"external-response","token_usage":{"input_other":100,"output":10,"input_cache_read":20,"input_cache_creation":0}}}}
+            {"timestamp":\(now.timeIntervalSince1970),"message":{"type":"StatusUpdate","payload":{"message_id":"external-response","token_usage":{"input_other":100,"output":10,"input_cache_read":20,"input_cache_creation":0}}}}
 
-        """
+            """
         try UsageRecordFixture.write(row, to: path)
         let raw = try KimiSupplementParser.parse(Data(row.utf8), path: path.path, work: false)
         XCTAssertEqual(raw.first?.totalTokens, 130)
         XCTAssertNil(raw.first?.providerID)
         let collector = UsageFileCollector(
-            sourceID: "kimi-cli", providerID: "kimi-cli", roots: [root.appendingPathComponent(".kimi/sessions")],
-            scanner: IncrementalJSONLScanner(), includeFile: { $0.lastPathComponent == "wire.jsonl" },
+            sourceID: "kimi-cli",
+            providerID: "kimi-cli",
+            roots: [root.appendingPathComponent(".kimi/sessions")],
+            scanner: IncrementalJSONLScanner(),
+            includeFile: { $0.lastPathComponent == "wire.jsonl" },
             parse: { try KimiSupplementParser.parse($0, path: $1, work: false) }
         )
         let collected = await UsageCollectionCoordinator(collectors: [collector]).collect(since: .distantPast)
@@ -401,14 +426,19 @@ final class KimiUsageScannerTests: XCTestCase {
     func testWorkNonKimiRouteDoesNotReenterNativeExcludedUsage() async throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
-        let workHome = root.appendingPathComponent("Library/Application Support/kimi-desktop/daimon-share/daimon/runtime/kimi-code/home")
+        let workHome = root.appendingPathComponent(
+            "Library/Application Support/kimi-desktop/daimon-share/daimon/runtime/kimi-code/home"
+        )
         let wirePath = workHome.appendingPathComponent("sessions/work/session/agents/main/wire.jsonl")
         let data = try wire([request(model: "gpt-5", alias: "kimi-code/custom"), usage(alias: "kimi-code/custom")])
         try UsageRecordFixture.write(data, to: wirePath)
         let raw = try KimiSupplementParser.parse(data, path: wirePath.path, work: true)
         XCTAssertEqual(raw.first?.totalTokens, 190)
         XCTAssertNil(raw.first?.providerID)
-        let scanner = KimiUsageScanner(environment: FakeEnvironment(["KIMI_CODE_HOME": workHome.path]), homeDirectory: root)
+        let scanner = KimiUsageScanner(
+            environment: FakeEnvironment(["KIMI_CODE_HOME": workHome.path]),
+            homeDirectory: root
+        )
         let result = try await scanner.scan(now: now)
         XCTAssertTrue(result?.series.daily.isEmpty == true)
     }
@@ -416,15 +446,22 @@ final class KimiUsageScannerTests: XCTestCase {
     func testIncompleteWorkRequestDoesNotReenterNativeExcludedUsage() async throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
-        let workHome = root.appendingPathComponent("Library/Application Support/kimi-desktop/daimon-share/daimon/runtime/kimi-code/home")
+        let workHome = root.appendingPathComponent(
+            "Library/Application Support/kimi-desktop/daimon-share/daimon/runtime/kimi-code/home"
+        )
         let wirePath = workHome.appendingPathComponent("sessions/work/session/agents/main/wire.jsonl")
-        let incomplete: [String: Any] = ["type": "llm.request", "agentId": "main", "kind": "loop", "modelAlias": "kimi-code/k3"]
+        let incomplete: [String: Any] = [
+            "type": "llm.request", "agentId": "main", "kind": "loop", "modelAlias": "kimi-code/k3",
+        ]
         let data = try wire([incomplete, usage()])
         try UsageRecordFixture.write(data, to: wirePath)
         let raw = try KimiSupplementParser.parse(data, path: wirePath.path, work: true)
         XCTAssertEqual(raw.first?.totalTokens, 190)
         XCTAssertNil(raw.first?.providerID)
-        let scanner = KimiUsageScanner(environment: FakeEnvironment(["KIMI_CODE_HOME": workHome.path]), homeDirectory: root)
+        let scanner = KimiUsageScanner(
+            environment: FakeEnvironment(["KIMI_CODE_HOME": workHome.path]),
+            homeDirectory: root
+        )
         let result = try await scanner.scan(now: now)
         XCTAssertTrue(result?.series.daily.isEmpty == true)
     }
@@ -432,9 +469,12 @@ final class KimiUsageScannerTests: XCTestCase {
     func testLostWorkRoutingDoesNotRestoreTheLegacyKimiFallback() async throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
-        let workHome = root.appendingPathComponent("Library/Application Support/kimi-desktop/daimon-share/daimon/runtime/kimi-code/home")
+        let workHome = root.appendingPathComponent(
+            "Library/Application Support/kimi-desktop/daimon-share/daimon/runtime/kimi-code/home"
+        )
         let wirePath = workHome.appendingPathComponent("sessions/work/session/agents/main/wire.jsonl")
-        let data = try wire([request(model: "gpt-5", alias: "kimi-code/custom")])
+        let data =
+            try wire([request(model: "gpt-5", alias: "kimi-code/custom")])
             + Data("not-json\n".utf8) + wire([usage(alias: "kimi-code/custom")])
         try UsageRecordFixture.write(data, to: wirePath)
         XCTAssertTrue(try KimiUsageScanner.parse(data).records.isEmpty)
@@ -442,7 +482,10 @@ final class KimiUsageScannerTests: XCTestCase {
         let measured = try XCTUnwrap(raw.first { $0.kind == "usage" })
         XCTAssertEqual(measured.totalTokens, 190)
         XCTAssertNil(measured.providerID)
-        let scanner = KimiUsageScanner(environment: FakeEnvironment(["KIMI_CODE_HOME": workHome.path]), homeDirectory: root)
+        let scanner = KimiUsageScanner(
+            environment: FakeEnvironment(["KIMI_CODE_HOME": workHome.path]),
+            homeDirectory: root
+        )
         let result = try await scanner.scan(now: now)
         XCTAssertTrue(result?.series.daily.isEmpty == true)
     }
@@ -451,7 +494,9 @@ final class KimiUsageScannerTests: XCTestCase {
         for malformed in ["{}", #"{"type":false}"#] {
             let root = try temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: root) }
-            let workHome = root.appendingPathComponent("Library/Application Support/kimi-desktop/daimon-share/daimon/runtime/kimi-code/home")
+            let workHome = root.appendingPathComponent(
+                "Library/Application Support/kimi-desktop/daimon-share/daimon/runtime/kimi-code/home"
+            )
             let wirePath = workHome.appendingPathComponent("sessions/work/session/agents/main/wire.jsonl")
             let data = try wire([request()]) + Data((malformed + "\n").utf8) + wire([usage()])
             try UsageRecordFixture.write(data, to: wirePath)
@@ -463,7 +508,10 @@ final class KimiUsageScannerTests: XCTestCase {
             XCTAssertEqual(measured.totalTokens, 190)
             XCTAssertNil(measured.providerID)
             XCTAssertEqual(raw.filter { $0.issues.contains(.invalidMetadata) }.count, 1)
-            let scanner = KimiUsageScanner(environment: FakeEnvironment(["KIMI_CODE_HOME": workHome.path]), homeDirectory: root)
+            let scanner = KimiUsageScanner(
+                environment: FakeEnvironment(["KIMI_CODE_HOME": workHome.path]),
+                homeDirectory: root
+            )
             let result = try await scanner.scan(now: now)
             XCTAssertTrue(result?.series.daily.isEmpty == true)
         }
@@ -473,7 +521,9 @@ final class KimiUsageScannerTests: XCTestCase {
         for corrupt in ["not-json", "{}", #"{"type":false}"#] {
             let root = try temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: root) }
-            let workHome = root.appendingPathComponent("Library/Application Support/kimi-desktop/daimon-share/daimon/runtime/kimi-code/home")
+            let workHome = root.appendingPathComponent(
+                "Library/Application Support/kimi-desktop/daimon-share/daimon/runtime/kimi-code/home"
+            )
             let wirePath = workHome.appendingPathComponent("sessions/work/session/agents/main/wire.jsonl")
             let data = try wire([]) + Data((corrupt + "\n").utf8) + wire([usage(), request(), usage()])
             try UsageRecordFixture.write(data, to: wirePath)
@@ -482,7 +532,10 @@ final class KimiUsageScannerTests: XCTestCase {
             XCTAssertEqual(measured.map(\.totalTokens), [190, 190])
             XCTAssertNil(measured.first?.providerID)
             XCTAssertEqual(measured.last?.providerID, "kimi")
-            let scanner = KimiUsageScanner(environment: FakeEnvironment(["KIMI_CODE_HOME": workHome.path]), homeDirectory: root)
+            let scanner = KimiUsageScanner(
+                environment: FakeEnvironment(["KIMI_CODE_HOME": workHome.path]),
+                homeDirectory: root
+            )
             let result = try await scanner.scan(now: now)
             XCTAssertEqual(result?.series.daily.first?.totalTokens, 190)
         }
@@ -491,13 +544,18 @@ final class KimiUsageScannerTests: XCTestCase {
     private var epochMilliseconds: Int { Int(now.timeIntervalSince1970 * 1_000) }
 
     private func request(model: String = "k3", alias: String = "kimi-code/k3") -> [String: Any] {
-        ["type": "llm.request", "agentId": "main", "kind": "loop", "provider": "openai", "model": model, "modelAlias": alias]
+        [
+            "type": "llm.request", "agentId": "main", "kind": "loop", "provider": "openai", "model": model,
+            "modelAlias": alias,
+        ]
     }
 
     private func usage(alias: String = "kimi-code/k3", scope: String = "turn") -> [String: Any] {
-        ["type": "usage.record", "agentId": "main", "model": alias, "usageScope": scope,
-         "time": epochMilliseconds,
-         "usage": ["inputOther": 100, "output": 20, "inputCacheRead": 30, "inputCacheCreation": 40]]
+        [
+            "type": "usage.record", "agentId": "main", "model": alias, "usageScope": scope,
+            "time": epochMilliseconds,
+            "usage": ["inputOther": 100, "output": 20, "inputCacheRead": 30, "inputCacheCreation": 40],
+        ]
     }
 
     private func wire(_ rows: [[String: Any]], version: String = "1.5") throws -> Data {

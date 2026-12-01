@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 /// credential writer의 실제 filesystem 검증 — test별 temp dir 내에서 data 정합성과 POSIX 권한 경계 확인
@@ -13,14 +14,15 @@ final class LocalTextFileAccessorTests: XCTestCase {
 
     override func tearDownWithError() throws {
         if let temporaryDirectory,
-           FileManager.default.fileExists(atPath: temporaryDirectory.path)
+            FileManager.default.fileExists(atPath: temporaryDirectory.path)
         {
             try FileManager.default.removeItem(at: temporaryDirectory)
         }
     }
 
     func testFreshCredentialFileIsOwnerReadWriteOnly() throws {
-        let file = temporaryDirectory
+        let file =
+            temporaryDirectory
             .appendingPathComponent("nested", isDirectory: true)
             .appendingPathComponent("credentials.json")
 

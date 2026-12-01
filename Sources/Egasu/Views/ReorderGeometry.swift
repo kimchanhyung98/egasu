@@ -58,8 +58,6 @@ struct ReorderLiftPreview: View {
         }
     }
 
-
-
 }
 
 /// 팝오버 내부 재정렬용 경량 in-view geometry.
@@ -110,12 +108,14 @@ func reorderDragGesture(
             }
             lift.wrappedValue?.location = value.location
             onChanged(value)
-            guard let target = reorderTarget(
-                at: value.location,
-                in: rowFrames,
-                excluding: id,
-                orderedIDs: orderedIDs()
-            ) else { return }
+            guard
+                let target = reorderTarget(
+                    at: value.location,
+                    in: rowFrames,
+                    excluding: id,
+                    orderedIDs: orderedIDs()
+                )
+            else { return }
             var moved = false
             withAnimation(Motion.spring) {
                 moved = reorder(target)
@@ -140,7 +140,7 @@ func reorderTarget(
 
     for id in orderedIDs where id != draggedID {
         guard let to = orderedIDs.firstIndex(of: id),
-              let frame = frames[id]
+            let frame = frames[id]
         else { continue }
 
         guard frame.insetBy(dx: 0, dy: -2).contains(location) else { continue }

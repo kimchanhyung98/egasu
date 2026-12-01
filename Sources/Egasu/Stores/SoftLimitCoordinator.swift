@@ -138,12 +138,19 @@ final class SoftLimitCoordinator {
         guard settings.isActive, isProviderEnabled(providerID) else { return }
         if let observedAt = snapshot.liveQuotaObservedAt, observedAt < boundary(for: providerID).notBefore { return }
         let receivedAt = now()
-        guard let observation = SoftLimitObservation.project(
-                snapshot: snapshot, descriptors: descriptors, window: settings.window, now: receivedAt
+        guard
+            let observation = SoftLimitObservation.project(
+                snapshot: snapshot,
+                descriptors: descriptors,
+                window: settings.window,
+                now: receivedAt
             )
         else {
             observations[providerID] = nil
-            statuses[providerID] = .init(phase: .waiting, message: L10n.errors("Waiting for fresh, supported quota data."))
+            statuses[providerID] = .init(
+                phase: .waiting,
+                message: L10n.errors("Waiting for fresh, supported quota data.")
+            )
             return
         }
         observations[providerID] = observation
@@ -152,16 +159,23 @@ final class SoftLimitCoordinator {
             finished = finished.filter { $0.providerID != providerID }
             retries = retries.filter { $0.key.providerID != providerID }
             retryAfter[providerID] = nil
-            statuses[providerID] = .init(phase: .belowLimit, message: L10n.errors("Below the soft limit. No tasks cancelled."))
+            statuses[providerID] = .init(
+                phase: .belowLimit,
+                message: L10n.errors("Below the soft limit. No tasks cancelled.")
+            )
         case .unknown:
             statuses[providerID] = .init(
-                phase: .waiting, message: L10n.errors("Waiting for fresh, supported quota data."))
+                phase: .waiting,
+                message: L10n.errors("Waiting for fresh, supported quota data.")
+            )
         case .reached:
             if adapters[providerID] == nil {
                 statuses[providerID] = .init(
                     phase: .unsupported,
                     message: L10n.errors(
-                        "Limit reached. Automatic cancellation is not supported for this provider yet."))
+                        "Limit reached. Automatic cancellation is not supported for this provider yet."
+                    )
+                )
             }
         }
     }
@@ -170,7 +184,10 @@ final class SoftLimitCoordinator {
         guard settings.isActive else { return }
         accountBoundaries[providerID] = ObservationBoundary(notBefore: now())
         observations[providerID] = nil
-        statuses[providerID] = .init(phase: .waiting, message: L10n.errors("Refresh failed. Waiting for fresh quota data before cancelling more tasks."))
+        statuses[providerID] = .init(
+            phase: .waiting,
+            message: L10n.errors("Refresh failed. Waiting for fresh quota data before cancelling more tasks.")
+        )
         updatePolling()
     }
 
@@ -199,7 +216,10 @@ final class SoftLimitCoordinator {
             return .init(phase: .unsupported, message: L10n.errors("Automatic cancellation is not supported yet."))
         }
         guard canControl(providerID) else {
-            return .init(phase: .unsupported, message: L10n.errors("Account scope is not verified. Automatic cancellation is unavailable."))
+            return .init(
+                phase: .unsupported,
+                message: L10n.errors("Account scope is not verified. Automatic cancellation is unavailable.")
+            )
         }
         if observations[providerID] != nil {
             switch quotaState(for: providerID) {
@@ -210,7 +230,8 @@ final class SoftLimitCoordinator {
             case .reached: break
             }
         }
-        return statuses[providerID] ?? .init(phase: .waiting, message: L10n.errors("Waiting for the next successful quota refresh."))
+        return statuses[providerID]
+            ?? .init(phase: .waiting, message: L10n.errors("Waiting for the next successful quota refresh."))
     }
 
     /// 주기마다 저장된 한도 관측을 평가. 새 정상 관측은 해당 프로바이더만 즉시 검사.
@@ -223,12 +244,14 @@ final class SoftLimitCoordinator {
     func check(providerID: String) async {
         guard canControl(providerID), quotaState(for: providerID) == .reached else { return }
         guard let adapter = adapters[providerID], !inFlight.contains(providerID),
-              retryAfter[providerID].map({ now() >= $0 }) ?? true
+            retryAfter[providerID].map({ now() >= $0 }) ?? true
         else { return }
         inFlight.insert(providerID)
         defer { inFlight.remove(providerID) }
         let boundRevision = boundary(for: providerID).revision
-        guard let ticket = await workQueue.acquire("soft-limit:\(ProviderAccountID.family(of: providerID))") else { return }
+        guard let ticket = await workQueue.acquire("soft-limit:\(ProviderAccountID.family(of: providerID))") else {
+            return
+        }
         defer { workQueue.finish(ticket) }
         guard canCancel(providerID, revision: boundRevision) else { return }
         do {
@@ -238,7 +261,13 @@ final class SoftLimitCoordinator {
             let pending = Set(tasks).subtracting(finished)
             if pending.isEmpty {
                 if statuses[providerID]?.phase != .cancelled {
-                    statuses[providerID] = .init(phase: .noRunningTasks, message: L10n.errors("No running tasks on the connected client. %@", L10n.errors(adapter.coverageNotice)))
+                    statuses[providerID] = .init(
+                        phase: .noRunningTasks,
+                        message: L10n.errors(
+                            "No running tasks on the connected client. %@",
+                            L10n.errors(adapter.coverageNotice)
+                        )
+                    )
                 }
                 return
             }
@@ -249,14 +278,23 @@ final class SoftLimitCoordinator {
                     statuses[providerID] = .init(
                         phase: .waiting,
                         cancelledCount: cancelledCount,
-                        message: L10n.errors("Cancellation stopped before all tasks were confirmed. Waiting for another check.")
+                        message: L10n.errors(
+                            "Cancellation stopped before all tasks were confirmed. Waiting for another check."
+                        )
                     )
                 }
             }
-            statuses[providerID] = .init(phase: .cancelling, cancelledCount: cancelledCount, message: L10n.errors("Cancelling connected tasks…"))
+            statuses[providerID] = .init(
+                phase: .cancelling,
+                cancelledCount: cancelledCount,
+                message: L10n.errors("Cancelling connected tasks…")
+            )
             for task in pending.sorted(by: { ($0.sessionID, $0.operationID) < ($1.sessionID, $1.operationID) }) {
                 guard canCancel(providerID, revision: boundRevision) else { return }
-                guard retries[task, default: 0] < 3 else { failures += 1; continue }
+                guard retries[task, default: 0] < 3 else {
+                    failures += 1
+                    continue
+                }
                 do {
                     let outcome = try await adapter.cancel(task) { [weak self] in
                         self?.canCancel(providerID, revision: boundRevision) == true
@@ -277,9 +315,12 @@ final class SoftLimitCoordinator {
                 phase: failures == 0 ? .cancelled : .failed,
                 cancelledCount: cancelledCount,
                 failedCount: failures,
-                message: L10n.errors("%@ connected task(s) cancelled. %@%@", String(cancelledCount),
+                message: L10n.errors(
+                    "%@ connected task(s) cancelled. %@%@",
+                    String(cancelledCount),
                     failures > 0 ? L10n.errors("%@ cancellation(s) not confirmed. ", String(failures)) : "",
-                    L10n.errors(adapter.coverageNotice))
+                    L10n.errors(adapter.coverageNotice)
+                )
             )
             if failures > 0 { retryAfter[providerID] = now().addingTimeInterval(10) }
             AppLog.info(LogTag.plugin(providerID), "Soft Limit result: cancelled=\(cancelledCount), failed=\(failures)")
@@ -288,7 +329,8 @@ final class SoftLimitCoordinator {
         } catch {
             guard canCancel(providerID, revision: boundRevision) else { return }
             adapter.disconnect()
-            let message = (error as? SoftLimitControlError).map { UserFacingErrors.message($0) }
+            let message =
+                (error as? SoftLimitControlError).map { UserFacingErrors.message($0) }
                 ?? L10n.errors("The local cancellation connection failed. Tasks may still be running.")
             statuses[providerID] = .init(phase: .failed, message: message)
             retryAfter[providerID] = now().addingTimeInterval(10)

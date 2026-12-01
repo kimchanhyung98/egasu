@@ -32,7 +32,9 @@ final class CodexScheduledResetTests: XCTestCase {
     }
 
     func testUnknownTimeAndScheduledTimesWithinGracePeriodRemainPending() async throws {
-        for scheduledFor in [nil, Self.now, Self.now.addingTimeInterval(-3_600), Self.now.addingTimeInterval(-7_199)] as [Date?] {
+        for scheduledFor in [nil, Self.now, Self.now.addingTimeInterval(-3_600), Self.now.addingTimeInterval(-7_199)]
+            as [Date?]
+        {
             let http = FakeHTTPClient(response: response(scheduledFor: scheduledFor))
             let source = CodexResetWatchStore(http: http, now: { Self.now })
 
@@ -63,9 +65,12 @@ final class CodexScheduledResetTests: XCTestCase {
 
     func testExpiredScheduleFallsBackToActiveWatch() async throws {
         let active = #"{"reset_chance_percent":75,"expires_at":"2027-01-15T09:00:00Z"}"#
-        let http = FakeHTTPClient(response: response(
-            scheduledFor: Self.now.addingTimeInterval(-3 * 86_400), activeWatch: active
-        ))
+        let http = FakeHTTPClient(
+            response: response(
+                scheduledFor: Self.now.addingTimeInterval(-3 * 86_400),
+                activeWatch: active
+            )
+        )
         let source = CodexResetWatchStore(http: http, now: { Self.now })
 
         let result = await source.currentResult()
@@ -81,9 +86,12 @@ final class CodexScheduledResetTests: XCTestCase {
 
     func testExpiredScheduleDoesNotExtendActiveWatchExpiry() async {
         let active = #"{"reset_chance_percent":75,"expires_at":"2027-01-15T08:00:00Z"}"#
-        let http = FakeHTTPClient(response: response(
-            scheduledFor: Self.now.addingTimeInterval(-3 * 86_400), activeWatch: active
-        ))
+        let http = FakeHTTPClient(
+            response: response(
+                scheduledFor: Self.now.addingTimeInterval(-3 * 86_400),
+                activeWatch: active
+            )
+        )
         let source = CodexResetWatchStore(http: http, now: { Self.now })
 
         let result = await source.currentResult()
@@ -95,10 +103,12 @@ final class CodexScheduledResetTests: XCTestCase {
 
     func testRepeatedSuccessfulResponseCannotRestoreExpiredSchedule() async {
         let clock = ScheduledResetClock(Self.now)
-        let http = FakeHTTPClient(response: response(
-            scheduledFor: Self.now.addingTimeInterval(-7_190),
-            headers: ["etag": "schedule", "cache-control": "max-age=300"]
-        ))
+        let http = FakeHTTPClient(
+            response: response(
+                scheduledFor: Self.now.addingTimeInterval(-7_190),
+                headers: ["etag": "schedule", "cache-control": "max-age=300"]
+            )
+        )
         let source = CodexResetWatchStore(http: http, now: clock.read)
         let initial = await source.currentResult()
         XCTAssertEqual(initial.watch?.chancePercent, 99)
@@ -116,10 +126,12 @@ final class CodexScheduledResetTests: XCTestCase {
     func testRevalidatedScheduleExpiresDuringFailureBackoff() async {
         for statusCode in [429, 503] {
             let clock = ScheduledResetClock(Self.now)
-            let http = FakeHTTPClient(response: response(
-                scheduledFor: Self.now.addingTimeInterval(-7_190),
-                headers: ["etag": "schedule", "cache-control": "max-age=0"]
-            ))
+            let http = FakeHTTPClient(
+                response: response(
+                    scheduledFor: Self.now.addingTimeInterval(-7_190),
+                    headers: ["etag": "schedule", "cache-control": "max-age=0"]
+                )
+            )
             let source = CodexResetWatchStore(http: http, now: clock.read)
             let initial = await source.currentResult()
             http.response = HTTPResponse(statusCode: 304, headers: [:], body: Data())
@@ -158,9 +170,9 @@ final class CodexScheduledResetTests: XCTestCase {
     func testUnknownScheduleIdentityPreservesDisplayWithoutNotificationIdentity() async {
         for idField in ["", #""id":null,"#, #""id":"", "#, #""id":"   ","#, #""id":123,"#] {
             let body = """
-            {"data":{"scheduled_reset":{\(idField)"status":"scheduled","scheduled_for":null},
-            "active_watch":null}}
-            """
+                {"data":{"scheduled_reset":{\(idField)"status":"scheduled","scheduled_for":null},
+                "active_watch":null}}
+                """
             let source = CodexResetWatchStore(
                 http: FakeHTTPClient(response: HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))),
                 now: { Self.now }
@@ -196,10 +208,12 @@ final class CodexScheduledResetTests: XCTestCase {
             let source = CodexResetWatchStore(http: http, now: { Self.now })
             _ = await source.currentResult()
             http.response = HTTPResponse(
-                statusCode: 200, headers: [:],
+                statusCode: 200,
+                headers: [:],
                 body: Data(
                     "{\"data\":{\"scheduled_reset\":null,\"active_watch\":\(active)}}".utf8
-                ))
+                )
+            )
 
             let result = await source.currentResult(force: true)
             XCTAssertFalse(result.refreshFailed)
@@ -215,7 +229,8 @@ final class CodexScheduledResetTests: XCTestCase {
             response: response(
                 scheduledFor: Self.now.addingTimeInterval(10),
                 headers: ["etag": "schedule", "cache-control": "max-age=30"]
-            ))
+            )
+        )
         let source = CodexResetWatchStore(http: http, now: clock.read)
         let initial = await source.currentResult()
         _ = try XCTUnwrap(initial.watch)
@@ -243,10 +258,12 @@ final class CodexScheduledResetTests: XCTestCase {
 
         clock.advance(by: 31)
         http.response = HTTPResponse(
-            statusCode: 200, headers: [:],
+            statusCode: 200,
+            headers: [:],
             body: Data(
                 #"{"data":{"scheduled_reset":null,"active_watch":null}}"#.utf8
-            ))
+            )
+        )
         let removed = await source.currentResult()
         XCTAssertNil(removed.watch)
         XCTAssertTrue(removed.isAbsent)
@@ -257,8 +274,10 @@ final class CodexScheduledResetTests: XCTestCase {
         for policy in ["no-cache", "no-store"] {
             let http = FakeHTTPClient(
                 response: response(
-                    scheduledFor: Self.now, headers: ["cache-control": policy, "etag": "schedule"]
-                ))
+                    scheduledFor: Self.now,
+                    headers: ["cache-control": policy, "etag": "schedule"]
+                )
+            )
             let source = CodexResetWatchStore(http: http, now: { Self.now })
             let initial = await source.currentResult()
             XCTAssertEqual(initial.watch?.chancePercent, 99)
@@ -279,11 +298,14 @@ final class CodexScheduledResetTests: XCTestCase {
         let descriptor = WidgetDescriptor.forecast(id: "codex.resetWatch", provider: provider, title: "Reset Watch")
         let store = WidgetDataStore(
             registry: WidgetRegistry(providers: [provider], descriptors: [descriptor]),
-            providers: [], defaults: defaults, now: { Self.now }
+            providers: [],
+            defaults: defaults,
+            now: { Self.now }
         )
         for scheduledFor in [Self.now.addingTimeInterval(60), Self.now.addingTimeInterval(-60), nil] as [Date?] {
             let source = CodexResetWatchStore(
-                http: FakeHTTPClient(response: response(scheduledFor: scheduledFor)), now: { Self.now }
+                http: FakeHTTPClient(response: response(scheduledFor: scheduledFor)),
+                now: { Self.now }
             )
             let result = await source.currentResult()
             store.setCodexResetWatch(result.watch, refreshFailed: result.refreshFailed, isAbsent: result.isAbsent)
@@ -305,11 +327,18 @@ final class CodexScheduledResetTests: XCTestCase {
                 data.displayMode = mode
                 let now = Self.now.addingTimeInterval(120)
                 let account = DashboardAccount(
-                    provider: provider, providerName: provider.displayName, name: nil,
+                    provider: provider,
+                    providerName: provider.displayName,
+                    name: nil,
                     lines: [DashboardLine(descriptor: descriptor, data: data)]
                 )
                 let board = PriorityBoard.make(accounts: [account], pinned: [descriptor.id], now: now)
-                let content = MenuBarContentBuilder.build(board: board, limit: .upToThree, selection: .priority, now: now)
+                let content = MenuBarContentBuilder.build(
+                    board: board,
+                    limit: .upToThree,
+                    selection: .priority,
+                    now: now
+                )
                 let item = try XCTUnwrap(content.items.first)
                 XCTAssertEqual(item.value, "99%")
                 XCTAssertEqual(try XCTUnwrap(item.fraction), 0.99, accuracy: 0.000_001)
@@ -322,7 +351,6 @@ final class CodexScheduledResetTests: XCTestCase {
             XCTAssertEqual(stale.boundedTrailingText(), "Cached forecast · Refresh failed")
         }
     }
-
 
     func testForecastTimeButtonTogglesSharedSettingWhenHostExposesAccessibility() throws {
         try withHosting(Button("Control") {}) { hosting in
@@ -338,22 +366,29 @@ final class CodexScheduledResetTests: XCTestCase {
         let weekly = WidgetDescriptor.percent(id: "codex.weekly", provider: provider, title: "Weekly")
         let store = WidgetDataStore(
             registry: WidgetRegistry(providers: [provider], descriptors: [descriptor, weekly]),
-            providers: [], defaults: defaults
+            providers: [],
+            defaults: defaults
         )
         for scheduled in [false, true] {
-            store.setCodexResetWatch(CodexResetWatch(
-                chancePercent: scheduled ? 99 : 75, deadline: Date().addingTimeInterval(5 * 24 * 3600),
-                isScheduled: scheduled
-            ))
+            store.setCodexResetWatch(
+                CodexResetWatch(
+                    chancePercent: scheduled ? 99 : 75,
+                    deadline: Date().addingTimeInterval(5 * 24 * 3600),
+                    isScheduled: scheduled
+                )
+            )
             for mode in [ResetDisplayMode.absolute, .relative] {
                 store.resetDisplayMode = mode
                 let data = store.data(for: descriptor)
                 let label = try XCTUnwrap(data.compactResetText())
                 try withHosting(
-                    DashboardMetricRow(model: data.dashboardRow(), onToggleResetDisplay: { store.resetDisplayMode.toggle() })
-                        .frame(width: PanelMetrics.width - 28)
-                        .environment(\.hoverTooltipsDisabled, true)
-                        .defaultAppStorage(defaults)
+                    DashboardMetricRow(
+                        model: data.dashboardRow(),
+                        onToggleResetDisplay: { store.resetDisplayMode.toggle() }
+                    )
+                    .frame(width: PanelMetrics.width - 28)
+                    .environment(\.hoverTooltipsDisabled, true)
+                    .defaultAppStorage(defaults)
                 ) { hosting in
                     let button = try XCTUnwrap(accessibilityButton(named: label, in: hosting))
                     XCTAssertTrue(button.accessibilityPerformPress())
@@ -385,14 +420,19 @@ final class CodexScheduledResetTests: XCTestCase {
                 for mode in [ResetDisplayMode.absolute, .relative] {
                     data.resetDisplayMode = mode
                     @MainActor func render(interactive: Bool) throws -> NSImage {
-                        try XCTUnwrap(ShareCardRenderer.image(
-                            for: DashboardMetricRow(model: data.dashboardRow(), onToggleResetDisplay: interactive ? {} : nil)
+                        try XCTUnwrap(
+                            ShareCardRenderer.image(
+                                for: DashboardMetricRow(
+                                    model: data.dashboardRow(),
+                                    onToggleResetDisplay: interactive ? {} : nil
+                                )
                                 .frame(width: PanelMetrics.width - 28)
                                 .background(Color.black)
                                 .environment(\.colorScheme, .dark)
                                 .environment(\.hoverTooltipsDisabled, true)
                                 .defaultAppStorage(defaults)
-                        ))
+                            )
+                        )
                     }
                     let interactive = try render(interactive: true)
                     XCTAssertEqual(interactive.size, try render(interactive: false).size)
@@ -407,12 +447,15 @@ final class CodexScheduledResetTests: XCTestCase {
     }
 
     private func withHosting<Content: View>(
-        _ view: Content, inspect: (NSHostingView<Content>) throws -> Void
+        _ view: Content,
+        inspect: (NSHostingView<Content>) throws -> Void
     ) rethrows {
         let hosting = NSHostingView(rootView: view)
         let window = NSWindow(
             contentRect: .init(x: 0, y: 0, width: 320, height: 100),
-            styleMask: .borderless, backing: .buffered, defer: false
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
         )
         window.isReleasedWhenClosed = false
         defer { window.close() }
@@ -422,9 +465,15 @@ final class CodexScheduledResetTests: XCTestCase {
         try inspect(hosting)
     }
 
-    private func accessibilityButton(named name: String, in element: any NSAccessibilityProtocol) -> (any NSAccessibilityProtocol)? {
+    private func accessibilityButton(
+        named name: String,
+        in element: any NSAccessibilityProtocol
+    ) -> (any NSAccessibilityProtocol)? {
         if element.accessibilityRole() == .button,
-           element.accessibilityLabel() == name || element.accessibilityTitle() == name { return element }
+            element.accessibilityLabel() == name || element.accessibilityTitle() == name
+        {
+            return element
+        }
         return (element.accessibilityChildren() ?? []).compactMap { $0 as? any NSAccessibilityProtocol }
             .compactMap { accessibilityButton(named: name, in: $0) }.first
     }
@@ -437,13 +486,16 @@ final class CodexScheduledResetTests: XCTestCase {
     ) -> HTTPResponse {
         let dateJSON = scheduledFor.map { "\"\(EgasuISO8601.string(from: $0))\"" } ?? "null"
         return HTTPResponse(
-            statusCode: 200, headers: headers,
+            statusCode: 200,
+            headers: headers,
             body: Data(
                 """
                 {"data":{"scheduled_reset":{"id":\(idJSON),"status":"scheduled","reset_type":"regular",
                 "scheduled_for":\(dateJSON),"source":{"url":"https://x.com/thsottiaux/status/123"}},
                 "active_watch":\(activeWatch)}}
-                """.utf8))
+                """.utf8
+            )
+        )
     }
 }
 

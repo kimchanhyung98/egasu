@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class KimiExtraUsageTests: XCTestCase {
@@ -7,15 +8,17 @@ final class KimiExtraUsageTests: XCTestCase {
         let lines = try mapWallet([
             "balance": ["type": "BOOSTER", "unit": "UNIT_CURRENCY"],
             "monthlyUsed": ["currency": "USD", "priceInCents": "0"],
-            "monthlyChargeLimit": ["currency": "USD", "priceInCents": "10000"]
+            "monthlyChargeLimit": ["currency": "USD", "priceInCents": "10000"],
         ])
 
         XCTAssertEqual(
             lines.first { $0.label == "Extra Usage" },
-            .values(label: "Extra Usage", values: [MetricValue(number: 0, kind: .dollars)]))
+            .values(label: "Extra Usage", values: [MetricValue(number: 0, kind: .dollars)])
+        )
         XCTAssertEqual(
             lines.first { $0.label == "Extra Balance" },
-            .values(label: "Extra Balance", values: [MetricValue(number: 0, kind: .dollars)]))
+            .values(label: "Extra Balance", values: [MetricValue(number: 0, kind: .dollars)])
+        )
     }
 
     func testCamelCaseWalletUsesDistinctUnitsForBalanceAndMonthlyCharges() throws {
@@ -25,10 +28,12 @@ final class KimiExtraUsageTests: XCTestCase {
 
         XCTAssertEqual(
             lines.first { $0.label == "Extra Usage" },
-            .progress(label: "Extra Usage", used: 12.34, limit: 100, format: .dollars))
+            .progress(label: "Extra Usage", used: 12.34, limit: 100, format: .dollars)
+        )
         XCTAssertEqual(
             lines.first { $0.label == "Extra Balance" },
-            .values(label: "Extra Balance", values: [MetricValue(number: 5.67, kind: .dollars)]))
+            .values(label: "Extra Balance", values: [MetricValue(number: 5.67, kind: .dollars)])
+        )
     }
 
     func testDisabledSpendingCapLeavesActualUsageUnbounded() throws {
@@ -38,7 +43,8 @@ final class KimiExtraUsageTests: XCTestCase {
 
         XCTAssertEqual(
             lines.first { $0.label == "Extra Usage" },
-            .values(label: "Extra Usage", values: [MetricValue(number: 12.34, kind: .dollars)]))
+            .values(label: "Extra Usage", values: [MetricValue(number: 12.34, kind: .dollars)])
+        )
     }
 
     func testSnakeCaseWalletTakesPrecedenceIncludingExplicitNull() throws {
@@ -48,7 +54,8 @@ final class KimiExtraUsageTests: XCTestCase {
         let lines = try KimiUsageMapper.map(root).lines
         XCTAssertEqual(
             lines.first { $0.label == "Extra Balance" },
-            .values(label: "Extra Balance", values: [MetricValue(number: 0, kind: .dollars)]))
+            .values(label: "Extra Balance", values: [MetricValue(number: 0, kind: .dollars)])
+        )
 
         root["booster_wallet"] = NSNull()
         XCTAssertEqual(try KimiUsageMapper.map(root).lines.map(\.label), ["Session"])
@@ -69,7 +76,7 @@ final class KimiExtraUsageTests: XCTestCase {
                 "balance": ["type": "BOOSTER", "amountLeft": NSNull()],
                 "monthlyUsed": money,
                 "monthlyChargeLimit": money,
-                "monthlyChargeLimitEnabled": NSNull()
+                "monthlyChargeLimitEnabled": NSNull(),
             ]
             XCTAssertEqual(try mapWallet(wallet), expected)
         }
@@ -88,12 +95,13 @@ final class KimiExtraUsageTests: XCTestCase {
             "balance": ["type": "BOOSTER", "amountLeft": "0"],
             "monthlyUsed": ["currency": "USD", "priceInCents": 0],
             "monthlyChargeLimit": ["currency": "USD", "priceInCents": 0],
-            "monthlyChargeLimitEnabled": true
+            "monthlyChargeLimitEnabled": true,
         ])
 
         XCTAssertEqual(
             lines.first { $0.label == "Extra Usage" },
-            .progress(label: "Extra Usage", used: 0, limit: 0, format: .dollars))
+            .progress(label: "Extra Usage", used: 0, limit: 0, format: .dollars)
+        )
     }
 
     func testNonDollarWalletPreservesCurrencyAndItsSpendingCap() throws {
@@ -103,10 +111,12 @@ final class KimiExtraUsageTests: XCTestCase {
 
         XCTAssertEqual(
             lines.first { $0.label == "Extra Usage" },
-            .badge(label: "Extra Usage", text: "CNY 12.34 / CNY 100.00"))
+            .badge(label: "Extra Usage", text: "CNY 12.34 / CNY 100.00")
+        )
         XCTAssertEqual(
             lines.first { $0.label == "Extra Balance" },
-            .badge(label: "Extra Balance", text: "CNY 5.67"))
+            .badge(label: "Extra Balance", text: "CNY 5.67")
+        )
     }
 
     func testNonDollarUnboundedUsageHasNoInventedDollarValue() throws {
@@ -114,10 +124,12 @@ final class KimiExtraUsageTests: XCTestCase {
 
         XCTAssertEqual(
             lines.first { $0.label == "Extra Usage" },
-            .badge(label: "Extra Usage", text: "CNY 12.34"))
+            .badge(label: "Extra Usage", text: "CNY 12.34")
+        )
         XCTAssertEqual(
             lines.first { $0.label == "Extra Balance" },
-            .badge(label: "Extra Balance", text: "CNY 5.67"))
+            .badge(label: "Extra Balance", text: "CNY 5.67")
+        )
     }
 
     @MainActor
@@ -226,7 +238,8 @@ final class KimiExtraUsageTests: XCTestCase {
         wallet["monthlyChargeLimit"] = ["priceInCents": 10000]
         XCTAssertEqual(
             try mapWallet(wallet).first { $0.label == "Extra Usage" },
-            .values(label: "Extra Usage", values: [MetricValue(number: 12.34, kind: .dollars)]))
+            .values(label: "Extra Usage", values: [MetricValue(number: 12.34, kind: .dollars)])
+        )
 
         wallet["monthlyUsed"] = ["currency": "CNY", "priceInCents": 1234]
         wallet["monthlyChargeLimit"] = ["currency": "USD", "priceInCents": 10000]
@@ -239,7 +252,8 @@ final class KimiExtraUsageTests: XCTestCase {
 
         XCTAssertEqual(
             try mapWallet(wallet).first { $0.label == "Extra Balance" },
-            .values(label: "Extra Balance", values: [MetricValue(number: -0.5, kind: .dollars)]))
+            .values(label: "Extra Balance", values: [MetricValue(number: -0.5, kind: .dollars)])
+        )
     }
 
     func testPresentMalformedMoneyDoesNotBecomeZero() {
@@ -279,10 +293,10 @@ final class KimiExtraUsageTests: XCTestCase {
         [
             "balance": [
                 "type": "BOOSTER", "amount": "1000000000", "amountLeft": "567000000",
-                "periodEnd": "2099-12-31T00:00:00Z"
+                "periodEnd": "2099-12-31T00:00:00Z",
             ],
             "monthlyUsed": ["currency": currency, "priceInCents": "1234"],
-            "monthlyChargeLimit": ["currency": currency, "priceInCents": "10000"]
+            "monthlyChargeLimit": ["currency": currency, "priceInCents": "10000"],
         ]
     }
 
@@ -300,11 +314,14 @@ final class KimiExtraUsageTests: XCTestCase {
         let provider = KimiProvider()
         let registry = WidgetRegistry.from([provider])
         let store = WidgetDataStore(
-            registry: registry, providers: [],
-            cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults
+            registry: registry,
+            providers: [],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults
         )
         store.snapshots[provider.provider.id] = ProviderSnapshot(
-            providerID: provider.provider.id, displayName: provider.provider.displayName,
+            providerID: provider.provider.id,
+            displayName: provider.provider.displayName,
             lines: try mapWallet(wallet)
         )
         return store.data(for: try XCTUnwrap(registry.descriptor(id: "kimi.extra")))
@@ -315,13 +332,17 @@ final class KimiExtraUsageTests: XCTestCase {
         let provider = KimiProvider()
         let now = Date(timeIntervalSince1970: 2_000)
         let snapshot = ProviderSnapshot(
-            providerID: provider.provider.id, displayName: provider.provider.displayName,
-            lines: try mapWallet(wallet), refreshedAt: now
+            providerID: provider.provider.id,
+            displayName: provider.provider.displayName,
+            lines: try mapWallet(wallet),
+            refreshedAt: now
         )
         let state = LocalUsageAPI.State(
-            enabledOrderedIDs: [provider.provider.id], knownIDs: [provider.provider.id],
+            enabledOrderedIDs: [provider.provider.id],
+            knownIDs: [provider.provider.id],
             snapshots: [provider.provider.id: snapshot],
-            limitDescriptors: [provider.provider.id: provider.widgetDescriptors], generatedAt: now
+            limitDescriptors: [provider.provider.id: provider.widgetDescriptors],
+            generatedAt: now
         )
         let response = LocalUsageAPI.respond(method: "GET", path: "/v1/limits", state: state)
         XCTAssertEqual(response.status, 200)

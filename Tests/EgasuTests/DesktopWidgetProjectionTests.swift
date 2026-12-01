@@ -1,5 +1,6 @@
 import DesktopWidgetSupport
 import XCTest
+
 @testable import Egasu
 
 final class DesktopWidgetProjectionTests: XCTestCase {
@@ -7,8 +8,12 @@ final class DesktopWidgetProjectionTests: XCTestCase {
 
     private func profile(_ id: String, label: String = "Work", created: TimeInterval = 0) -> AccountProfile {
         AccountProfile(
-            id: id, family: "codex", label: label, identityKey: "private-identity-\(id)",
-            createdAt: Date(timeIntervalSince1970: created))
+            id: id,
+            family: "codex",
+            label: label,
+            identityKey: "private-identity-\(id)",
+            createdAt: Date(timeIntervalSince1970: created)
+        )
     }
 
     private func line(_ cardID: String, _ key: String, used: Double) -> DashboardLine {
@@ -26,39 +31,58 @@ final class DesktopWidgetProjectionTests: XCTestCase {
 
     func testSharedHistoryKeepsOneProviderKeyAndProfilesFollowLoginRotation() {
         let managed = profile("work")
-        let weekly = line("codex", "weekly", used: 48), today = line("codex", "today", used: 33)
+        let weekly = line("codex", "weekly", used: 48)
+        let today = line("codex", "today", used: 33)
         let active = DesktopWidgetSource.make(
-            card: card("codex"), profile: managed, descriptors: [today.descriptor, weekly.descriptor],
-            hasSharedMetrics: true)
+            card: card("codex"),
+            profile: managed,
+            descriptors: [today.descriptor, weekly.descriptor],
+            hasSharedMetrics: true
+        )
         XCTAssertEqual(active.map(\.id), ["codex/profile/work", "codex/shared"])
         XCTAssertEqual(active.map { $0.descriptors.map(\.id) }, [["codex.weekly"], ["codex.today"]])
 
         let otherCard = "codex@profile-work"
         let inactive = DesktopWidgetSource.make(
-            card: card(otherCard), profile: managed, descriptors: [line(otherCard, "weekly", used: 48).descriptor],
-            hasSharedMetrics: false)
+            card: card(otherCard),
+            profile: managed,
+            descriptors: [line(otherCard, "weekly", used: 48).descriptor],
+            hasSharedMetrics: false
+        )
         XCTAssertEqual(inactive.map(\.id), ["codex/profile/work"])
         XCTAssertEqual(inactive[0].descriptors.map { ProviderAccountID.canonicalMetricID($0.id) }, ["codex.weekly"])
         var archived = managed
         archived.isArchived = true
         XCTAssertTrue(
             DesktopWidgetSource.make(card: card(otherCard), profile: archived, descriptors: [], hasSharedMetrics: false)
-                .isEmpty)
+                .isEmpty
+        )
         XCTAssertTrue(
             DesktopWidgetSource.make(card: card(otherCard), profile: nil, descriptors: [], hasSharedMetrics: false)
-                .isEmpty)
+                .isEmpty
+        )
     }
 
     func testEmptyVisibleListKeepsIdentityAndDuplicateNamesStayDistinctInAnyDisplayOrder() {
         L10n.withLanguage(.english) {
             let work = DesktopWidgetSource.make(
-                card: card("codex"), profile: profile("a"), descriptors: [], hasSharedMetrics: false)[0]
+                card: card("codex"),
+                profile: profile("a"),
+                descriptors: [],
+                hasSharedMetrics: false
+            )[0]
             let other = DesktopWidgetSource.make(
-                card: card("codex@profile-b"), profile: profile("b", created: 2), descriptors: [],
-                hasSharedMetrics: false)[0]
+                card: card("codex@profile-b"),
+                profile: profile("b", created: 2),
+                descriptors: [],
+                hasSharedMetrics: false
+            )[0]
             let email = DesktopWidgetSource.make(
-                card: card("codex@profile-c"), profile: profile("c", label: "fixture@example.invalid", created: 4),
-                descriptors: [], hasSharedMetrics: false)[0]
+                card: card("codex@profile-c"),
+                profile: profile("c", label: "fixture@example.invalid", created: 4),
+                descriptors: [],
+                hasSharedMetrics: false
+            )[0]
             let sources = [other, work, email]
             XCTAssertEqual(other.displayName(in: sources, hidingNames: false), "Work · Account 2")
             XCTAssertEqual(other.displayName(in: sources.reversed(), hidingNames: true), "Account 2")
@@ -72,14 +96,22 @@ final class DesktopWidgetProjectionTests: XCTestCase {
     func testLoneCurrentLoginUsesProviderNameAndSavedSiblingKeepsDistinctLabel() {
         L10n.withLanguage(.english) {
             let lone = DesktopWidgetSource.make(
-                card: card("codex"), profile: nil, descriptors: [], hasSharedMetrics: true)
+                card: card("codex"),
+                profile: nil,
+                descriptors: [],
+                hasSharedMetrics: true
+            )
             XCTAssertEqual(lone.map(\.id), ["codex/current", "codex/shared"])
             XCTAssertEqual(lone[0].displayName(in: lone, hidingNames: false), "Codex")
             XCTAssertEqual(lone[0].displayName(in: lone, hidingNames: true), "Codex")
             XCTAssertEqual(lone[1].displayName(in: lone, hidingNames: false), "Shared Usage")
 
             let saved = DesktopWidgetSource.make(
-                card: card("codex@profile-b"), profile: profile("b"), descriptors: [], hasSharedMetrics: false)[0]
+                card: card("codex@profile-b"),
+                profile: profile("b"),
+                descriptors: [],
+                hasSharedMetrics: false
+            )[0]
             let sources = lone + [saved]
             XCTAssertEqual(lone[0].displayName(in: sources, hidingNames: false), "Current Login")
             XCTAssertEqual(saved.displayName(in: sources, hidingNames: false), "Work")
@@ -101,7 +133,8 @@ final class DesktopWidgetProjectionTests: XCTestCase {
             var cost = weekly.data
             cost.limit = nil
             cost.values = [
-                MetricValue(number: 4.08, kind: .dollars), MetricValue(number: 1_200_000, kind: .count, label: "tokens")
+                MetricValue(number: 4.08, kind: .dollars),
+                MetricValue(number: 1_200_000, kind: .count, label: "tokens"),
             ]
             weekly = DashboardLine(descriptor: weekly.descriptor, data: cost)
             let metric = DesktopWidgetProjection.metric(weekly.descriptor, line: weekly, now: now)
@@ -143,12 +176,16 @@ final class DesktopWidgetProjectionTests: XCTestCase {
     func testPriorityUsesBoardOrderingAndDiscardsUnderlyingErrors() throws {
         try L10n.withLanguage(.english) {
             let owned = [
-                line("codex", "weekly", used: 92), line("codex", "session", used: 99), line("codex", "spark", used: 100)
+                line("codex", "weekly", used: 92), line("codex", "session", used: 99),
+                line("codex", "spark", used: 100),
             ]
             let account = card("codex", owned)
             let sources = DesktopWidgetSource.make(
-                card: account, profile: profile("work"), descriptors: owned.map(\.descriptor),
-                hasSharedMetrics: false)
+                card: account,
+                profile: profile("work"),
+                descriptors: owned.map(\.descriptor),
+                hasSharedMetrics: false
+            )
             let board = PriorityBoard.make(accounts: [account], pinned: ["codex.weekly"], now: now) { _ in
                 .unavailable("fixture@example.invalid /tmp/private-path")
             }
@@ -176,22 +213,42 @@ final class DesktopWidgetProjectionTests: XCTestCase {
         let weekly = line("codex", "weekly", used: 48)
         let account = card("codex", [weekly])
         let success = ProviderSnapshot(
-            providerID: account.id, displayName: account.providerName,
+            providerID: account.id,
+            displayName: account.providerName,
             lines: [.progress(label: "Weekly", used: 48, limit: 100, format: .percent, resetsAt: nil)],
-            refreshedAt: date)
+            refreshedAt: date
+        )
         let runtime = SequenceProviderRuntime(
-            provider: account.provider, descriptors: [weekly.descriptor],
-            snapshots: [success, .error(provider: account.provider, error: URLError(.notConnectedToInternet))])
+            provider: account.provider,
+            descriptors: [weekly.descriptor],
+            snapshots: [success, .error(provider: account.provider, error: URLError(.notConnectedToInternet))]
+        )
         let store = WidgetDataStore(
-            registry: .from([runtime]), providers: [runtime], cache: ProviderSnapshotCache(userDefaults: defaults),
-            defaults: defaults, now: { date })
+            registry: .from([runtime]),
+            providers: [runtime],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
+            now: { date }
+        )
         func published() -> DesktopWidgetContent {
             let dashboard = card(
-                "codex", [DashboardLine(descriptor: weekly.descriptor, data: store.data(for: weekly.descriptor))])
+                "codex",
+                [DashboardLine(descriptor: weekly.descriptor, data: store.data(for: weekly.descriptor))]
+            )
             let sources = DesktopWidgetSource.make(
-                card: dashboard, profile: nil, descriptors: [weekly.descriptor], hasSharedMetrics: false)
+                card: dashboard,
+                profile: nil,
+                descriptors: [weekly.descriptor],
+                hasSharedMetrics: false
+            )
             return AppContainer.desktopWidgetContent(
-                sources: sources, dashboard: [dashboard], dataStore: store, pinned: [], hidingNames: false, now: date)
+                sources: sources,
+                dashboard: [dashboard],
+                dataStore: store,
+                pinned: [],
+                hidingNames: false,
+                now: date
+            )
         }
 
         _ = await store.refresh(providerID: account.id, force: true)
@@ -225,17 +282,31 @@ final class DesktopWidgetProjectionTests: XCTestCase {
         let fast = DashboardLine(descriptor: weekly.descriptor, data: data)
         let account = card("codex", [fast])
         let sources = DesktopWidgetSource.make(
-            card: account, profile: nil, descriptors: [fast.descriptor], hasSharedMetrics: false)
+            card: account,
+            profile: nil,
+            descriptors: [fast.descriptor],
+            hasSharedMetrics: false
+        )
         let board = PriorityBoard.make(
-            accounts: [account], visibleLevels: [.warning], burningFast: BurningFast(), now: now)
+            accounts: [account],
+            visibleLevels: [.warning],
+            burningFast: BurningFast(),
+            now: now
+        )
         let priority = DesktopWidgetProjection.priority(board, enabled: true, sources: sources, now: now)
         let deadline = now.addingTimeInterval(try XCTUnwrap(data.runway(now: now)))
         let row = try XCTUnwrap(priority.rows.first)
         let reset = try XCTUnwrap(data.resetsAt)
         let stale = now.addingTimeInterval(600)
         let shared = DesktopWidgetAccount(
-            id: row.accountID, providerID: "codex", name: "Work", state: .current, observedAt: now, staleAt: stale,
-            metrics: [DesktopWidgetProjection.metric(fast.descriptor, line: fast, now: now)])
+            id: row.accountID,
+            providerID: "codex",
+            name: "Work",
+            state: .current,
+            observedAt: now,
+            staleAt: stale,
+            metrics: [DesktopWidgetProjection.metric(fast.descriptor, line: fast, now: now)]
+        )
         let content = DesktopWidgetContent(accounts: [shared], priority: priority, language: "en")
         XCTAssertEqual(row.section, .runningOut)
         XCTAssertNil(row.detail)
@@ -253,11 +324,12 @@ final class DesktopWidgetProjectionTests: XCTestCase {
             (false, false, nil, DesktopWidgetState.unavailable),
             (true, true, nil, .failed), (true, false, nil, .waiting),
             (true, false, now, .stale), (true, false, now.addingTimeInterval(1), .current),
-            (true, true, now.addingTimeInterval(-1), .failed)
+            (true, true, now.addingTimeInterval(-1), .failed),
         ] {
             XCTAssertEqual(
                 DesktopWidgetProjection.state(available: available, refreshFailed: notice, staleAt: deadline, now: now),
-                expected)
+                expected
+            )
         }
     }
 }

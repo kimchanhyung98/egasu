@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -87,8 +88,10 @@ final class UsageTimerCoordinatorTests: XCTestCase {
     func testVerificationRunsAtZeroSixtyFiveAndOneHundredThirtySecondsAndStoresServerReset() async throws {
         let probe = try WeeklyTimerProbe()
         defer { probe.cleanup() }
-        probe.verification = [nil, probe.observation(reset: probe.start.addingTimeInterval(900)),
-                              probe.observation(reset: probe.start.addingTimeInterval(900))]
+        probe.verification = [
+            nil, probe.observation(reset: probe.start.addingTimeInterval(900)),
+            probe.observation(reset: probe.start.addingTimeInterval(900)),
+        ]
         let coordinator = probe.coordinator()
         probe.receive(coordinator)
         await settle { probe.finished.count == 1 }
@@ -106,8 +109,10 @@ final class UsageTimerCoordinatorTests: XCTestCase {
         let probe = try WeeklyTimerProbe()
         defer { probe.cleanup() }
         probe.result = .init(launched: true, completed: false, failureDescription: "Message failed.")
-        probe.verification = [probe.observation(reset: probe.start.addingTimeInterval(900)),
-                              probe.observation(reset: probe.start.addingTimeInterval(900))]
+        probe.verification = [
+            probe.observation(reset: probe.start.addingTimeInterval(900)),
+            probe.observation(reset: probe.start.addingTimeInterval(900)),
+        ]
         let coordinator = probe.coordinator()
         probe.receive(coordinator)
         await settle { probe.finished.count == 1 }
@@ -130,7 +135,12 @@ final class UsageTimerCoordinatorTests: XCTestCase {
         await settle { probe.finished.count == 1 }
         XCTAssertEqual(probe.verificationTimes.count, 3)
         XCTAssertEqual(try probe.store.attempt(for: "a")?.notBefore, probe.start.addingTimeInterval(365))
-        XCTAssertEqual(probe.reports, ["Usage timer message completion could not be confirmed. Retries wait at least five minutes and are limited to 2 attempts per usage window."])
+        XCTAssertEqual(
+            probe.reports,
+            [
+                "Usage timer message completion could not be confirmed. Retries wait at least five minutes and are limited to 2 attempts per usage window."
+            ]
+        )
     }
 
     func testPrelaunchFailureKeepsCooldownAndDoesNotBlockNextAccount() async throws {
@@ -436,7 +446,10 @@ final class UsageTimerCoordinatorTests: XCTestCase {
         let coordinator = probe.coordinator()
         probe.receive(coordinator)
         await settle { probe.finished.count == 1 }
-        XCTAssertEqual(probe.reports, ["Usage timer message completed, but the server reset time could not be confirmed."])
+        XCTAssertEqual(
+            probe.reports,
+            ["Usage timer message completed, but the server reset time could not be confirmed."]
+        )
         let reset = probe.now.addingTimeInterval(800)
         probe.receive(coordinator, reset: reset)
         XCTAssertEqual(probe.reports.count, 1)

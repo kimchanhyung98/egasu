@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -7,11 +8,27 @@ final class KimiUsagePricingTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
     private let pricing = ModelPricing(
         supplement: PricingSupplement(pricing: [
-            "kimi-k3": ModelRates(inputPerMillion: 1, outputPerMillion: 2, cacheWritePerMillion: 1, cacheReadPerMillion: 0.1),
-            "kimi-k3.1-pro": ModelRates(inputPerMillion: 3, outputPerMillion: 4, cacheWritePerMillion: 3, cacheReadPerMillion: 0.3),
-            "kimi-k3.1-pro-highspeed": ModelRates(inputPerMillion: 5, outputPerMillion: 6, cacheWritePerMillion: 5, cacheReadPerMillion: 0.5)
+            "kimi-k3": ModelRates(
+                inputPerMillion: 1,
+                outputPerMillion: 2,
+                cacheWritePerMillion: 1,
+                cacheReadPerMillion: 0.1
+            ),
+            "kimi-k3.1-pro": ModelRates(
+                inputPerMillion: 3,
+                outputPerMillion: 4,
+                cacheWritePerMillion: 3,
+                cacheReadPerMillion: 0.3
+            ),
+            "kimi-k3.1-pro-highspeed": ModelRates(
+                inputPerMillion: 5,
+                outputPerMillion: 6,
+                cacheWritePerMillion: 5,
+                cacheReadPerMillion: 0.5
+            ),
         ]),
-        primary: PricingCatalog(), secondary: PricingCatalog()
+        primary: PricingCatalog(),
+        secondary: PricingCatalog()
     )
 
     func testAllFourExplicitCodeModelsReachTheSharedPriceAndDashboard() throws {
@@ -47,7 +64,11 @@ final class KimiUsagePricingTests: XCTestCase {
                 XCTAssertEqual(total.totalUSD, expected, accuracy: 0.000_001, model)
                 XCTAssertEqual(total.projection(for: .cost).centerValue, expected, accuracy: 0.000_001, model)
                 XCTAssertEqual(
-                    total.projection(for: .costPerMtok).centerValue, expected / 3.1, accuracy: 0.000_001, model)
+                    total.projection(for: .costPerMtok).centerValue,
+                    expected / 3.1,
+                    accuracy: 0.000_001,
+                    model
+                )
                 XCTAssertTrue(total.isEstimated, model)
             }
         }
@@ -63,7 +84,10 @@ final class KimiUsagePricingTests: XCTestCase {
         XCTAssertEqual(total(result, period: .today).totalTokens, 3_600_000)
         XCTAssertEqual(total(result, period: .today).totalUSD, 5.5, accuracy: 0.000_001)
         XCTAssertEqual(
-            total(result, period: .last30).projection(for: .costPerMtok).centerValue, 5.5 / 3.6, accuracy: 0.000_001)
+            total(result, period: .last30).projection(for: .costPerMtok).centerValue,
+            5.5 / 3.6,
+            accuracy: 0.000_001
+        )
         XCTAssertTrue(result.warnings.isEmpty)
     }
 
@@ -121,11 +145,11 @@ final class KimiUsagePricingTests: XCTestCase {
             ("openai_responses", 0, 0, 0.4),
             ("openai", 0, 1_000_000, 1.4),
             ("openai_responses", 1_000_000, 1_000_000, 2.4),
-            ("unknown", 1_000_000, 1_000_000, nil)
+            ("unknown", 1_000_000, 1_000_000, nil),
         ]
         for (protocolName, input, writes, expected) in cases {
             let parsed = try parse([
-                request(protocolName: protocolName), usage(input: input, writes: writes)
+                request(protocolName: protocolName), usage(input: input, writes: writes),
             ])
             let result = KimiUsageScanner.aggregate([parsed], now: now, pricing: pricing)
             let total = total(result, period: .today)
@@ -210,7 +234,7 @@ final class KimiUsagePricingTests: XCTestCase {
         let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now)!
         let parsed = try parse([
             request(), usage(),
-            request(model: "kimi-for-coding"), usage(model: "kimi-for-coding", date: yesterday)
+            request(model: "kimi-for-coding"), usage(model: "kimi-for-coding", date: yesterday),
         ])
         let result = KimiUsageScanner.aggregate([parsed], now: now, pricing: pricing)
 
@@ -266,7 +290,8 @@ final class KimiUsagePricingTests: XCTestCase {
         missingType.removeValue(forKey: "type")
         let requestRow = try JSONSerialization.data(withJSONObject: request())
         let usageRow = try JSONSerialization.data(withJSONObject: usage())
-        let malformedRows = try [missingAgent, missingType].map { try JSONSerialization.data(withJSONObject: $0) }
+        let malformedRows =
+            try [missingAgent, missingType].map { try JSONSerialization.data(withJSONObject: $0) }
             + [Data(#"{"type":"llm.request""#.utf8)]
         for malformed in malformedRows {
             var data = Data(#"{"type":"metadata","protocol_version":"1.5"}"#.utf8)
@@ -336,10 +361,15 @@ final class KimiUsagePricingTests: XCTestCase {
         let synthetic = ModelPricing(
             supplement: PricingSupplement(pricing: [
                 "kimi-k3": ModelRates(
-                    inputPerMillion: 1, outputPerMillion: 2, cacheWritePerMillion: 1,
-                    cacheReadPerMillion: 0.1, cacheReadIsExplicit: false
+                    inputPerMillion: 1,
+                    outputPerMillion: 2,
+                    cacheWritePerMillion: 1,
+                    cacheReadPerMillion: 0.1,
+                    cacheReadIsExplicit: false
                 )
-            ]), primary: PricingCatalog(), secondary: PricingCatalog()
+            ]),
+            primary: PricingCatalog(),
+            secondary: PricingCatalog()
         )
         let cached = KimiUsageScanner.aggregate([try parse([request(), usage()])], now: now, pricing: synthetic)
         XCTAssertEqual(total(cached, period: .today).totalTokens, 3_100_000)
@@ -347,7 +377,9 @@ final class KimiUsagePricingTests: XCTestCase {
         XCTAssertFalse(cached.warnings.isEmpty)
 
         let uncached = KimiUsageScanner.aggregate(
-            [try parse([request(), usage(reads: 0)])], now: now, pricing: synthetic
+            [try parse([request(), usage(reads: 0)])],
+            now: now,
+            pricing: synthetic
         )
         XCTAssertEqual(total(uncached, period: .today).totalUSD, 1.2, accuracy: 0.000_001)
     }
@@ -355,17 +387,23 @@ final class KimiUsagePricingTests: XCTestCase {
     private func total(_ result: KimiUsageScanner.Result, period: TotalSpendPeriod) -> TotalSpend {
         let provider = KimiProvider().provider
         let snapshot = ProviderSnapshot.make(
-            provider: provider, plan: nil, lines: [], totalSpendLines: result.totalSpendLines(now: now), refreshedAt: now
+            provider: provider,
+            plan: nil,
+            lines: [],
+            totalSpendLines: result.totalSpendLines(now: now),
+            refreshedAt: now
         )
         return TotalSpendAggregator.total(for: period, providers: [provider], snapshots: ["kimi": snapshot])
     }
 
     private func request(
-        model: String = "k3", protocolName: String? = "anthropic", effort: String? = "high"
+        model: String = "k3",
+        protocolName: String? = "anthropic",
+        effort: String? = "high"
     ) -> [String: Any] {
         var row: [String: Any] = [
             "type": "llm.request", "agentId": "main", "kind": "loop",
-            "model": model, "modelAlias": "kimi-code/\(model)"
+            "model": model, "modelAlias": "kimi-code/\(model)",
         ]
         row["provider"] = protocolName
         row["thinkingEffort"] = effort
@@ -373,12 +411,18 @@ final class KimiUsagePricingTests: XCTestCase {
     }
 
     private func usage(
-        model: String = "k3", date: Date? = nil,
-        input: Int = 1_000_000, output: Int = 100_000, reads: Int = 2_000_000, writes: Int = 0
+        model: String = "k3",
+        date: Date? = nil,
+        input: Int = 1_000_000,
+        output: Int = 100_000,
+        reads: Int = 2_000_000,
+        writes: Int = 0
     ) -> [String: Any] {
-        ["type": "usage.record", "agentId": "main", "usageScope": "turn", "model": "kimi-code/\(model)",
-         "time": Int((date ?? now).timeIntervalSince1970 * 1_000),
-         "usage": ["inputOther": input, "output": output, "inputCacheRead": reads, "inputCacheCreation": writes]]
+        [
+            "type": "usage.record", "agentId": "main", "usageScope": "turn", "model": "kimi-code/\(model)",
+            "time": Int((date ?? now).timeIntervalSince1970 * 1_000),
+            "usage": ["inputOther": input, "output": output, "inputCacheRead": reads, "inputCacheCreation": writes],
+        ]
     }
 
     private func parse(_ rows: [[String: Any]]) throws -> KimiUsageScanner.ParsedFile {

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class KiroUsageClientTests: XCTestCase {
@@ -24,9 +25,12 @@ final class KiroUsageClientTests: XCTestCase {
         XCTAssertEqual(request.timeout, 15)
         let body = try XCTUnwrap(request.body)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: String])
-        XCTAssertEqual(object, [
-            "profileArn": "arn:aws:codewhisperer:us-east-1:123456789012:profile/ABC"
-        ])
+        XCTAssertEqual(
+            object,
+            [
+                "profileArn": "arn:aws:codewhisperer:us-east-1:123456789012:profile/ABC"
+            ]
+        )
     }
 
     func testPassesThroughSuccessAndNonSuccessResponses() async throws {

@@ -52,7 +52,8 @@ struct AccountSwitchQuota: Hashable, Sendable {
     }
 
     func nextCandidateReset(
-        at now: Date, usageLimitPercent: Int = AccountSwitchRecommendation.defaultCandidateLimitPercent
+        at now: Date,
+        usageLimitPercent: Int = AccountSwitchRecommendation.defaultCandidateLimitPercent
     ) -> Date? {
         guard !incomplete,
             windows.values.allSatisfy({ $0.percent < Double(usageLimitPercent) && ($0.reset ?? .distantFuture) > now })
@@ -112,8 +113,11 @@ struct AccountSwitchRecommendation: Equatable {
     }
 
     static func choose(
-        current: AccountProfile, profiles: [AccountProfile], at now: Date,
-        triggerPercent: Int = defaultTriggerPercent, candidateLimitPercent: Int = defaultCandidateLimitPercent,
+        current: AccountProfile,
+        profiles: [AccountProfile],
+        at now: Date,
+        triggerPercent: Int = defaultTriggerPercent,
+        candidateLimitPercent: Int = defaultCandidateLimitPercent,
         quota: (AccountProfile) -> AccountSwitchQuota?
     ) -> Self? {
         guard let currentQuota = quota(current), currentQuota.needsSwitch(at: now, thresholdPercent: triggerPercent)
@@ -132,11 +136,13 @@ struct AccountSwitchRecommendation: Equatable {
             else { continue }
             if profile.family == "codex", reading.codexAccountKey == nil { continue }
             let recommendation = Self(
-                current: current, target: profile,
+                current: current,
+                target: profile,
                 legacyCurrentIdentityKey: currentQuota.legacyClaudeIdentity?.identityKey,
                 legacyTargetIdentity: reading.legacyClaudeIdentity,
                 codexCurrentAccountKey: currentQuota.codexAccountKey,
-                codexTargetAccountKey: reading.codexAccountKey)
+                codexTargetAccountKey: reading.codexAccountKey
+            )
             best = (recommendation, reset)
         }
         return best?.recommendation

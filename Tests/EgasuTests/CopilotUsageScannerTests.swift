@@ -1,6 +1,7 @@
 import Foundation
 import SQLite3
 import XCTest
+
 @testable import Egasu
 
 final class CopilotUsageScannerTests: XCTestCase {
@@ -11,8 +12,11 @@ final class CopilotUsageScannerTests: XCTestCase {
         defer { database.remove() }
         try database.insert(date: "2026-10-30T15:00:00Z", model: "fixture-model", nanoAIU: "100000000000")
         try database.insert(
-            date: "2026-10-30T15:01:00Z", model: "tiny-model",
-            input: "10", output: "2", nanoAIU: "25000000"
+            date: "2026-10-30T15:01:00Z",
+            model: "tiny-model",
+            input: "10",
+            output: "2",
+            nanoAIU: "25000000"
         )
         let before = try database.contentFiles()
         XCTAssertGreaterThan(try XCTUnwrap(before["-wal"]).count, 0)
@@ -24,7 +28,11 @@ final class CopilotUsageScannerTests: XCTestCase {
         XCTAssertEqual(scan.series.daily.compactMap(\.costUSD).reduce(0, +), 1.00025, accuracy: 1e-12)
         let models = scan.modelUsage?.daily.flatMap(\.models) ?? []
         XCTAssertEqual(models.first(where: { $0.model == "fixture-model" })?.totalTokens, 120)
-        XCTAssertEqual(try XCTUnwrap(models.first(where: { $0.model == "tiny-model" })?.costUSD), 0.00025, accuracy: 1e-12)
+        XCTAssertEqual(
+            try XCTUnwrap(models.first(where: { $0.model == "tiny-model" })?.costUSD),
+            0.00025,
+            accuracy: 1e-12
+        )
         XCTAssertNil(scan.numericWarning)
         XCTAssertEqual(try database.contentFiles(), before)
         XCTAssertEqual(try database.scalar("SELECT value FROM unrelated_settings;"), "fixture-preserved")
@@ -80,7 +88,8 @@ final class CopilotUsageScannerTests: XCTestCase {
     func testMalformedQueryPayloadCannotReplaceLastGoodHistory() async {
         for json in ["not-json", "{}", "[null]", "[[1,2]]"] {
             let scanner = CopilotUsageScanner(
-                sqlite: CopilotScannerPayload(json: json), databasePath: { "/fixture/session-store.db" }
+                sqlite: CopilotScannerPayload(json: json),
+                databasePath: { "/fixture/session-store.db" }
             )
             await assertScanError(scanner, category: .decoding)
         }
@@ -89,15 +98,22 @@ final class CopilotUsageScannerTests: XCTestCase {
     func testSQLiteUTCTimestampsUseTheRequestedLocalDay() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Seoul"))
-        let scan = try CopilotUsageScanner.aggregate(json: """
-            [["2026-10-30 14:59:59","fixture-before-midnight",100,20,100000000000],
-             ["2026-10-30 15:00:00","fixture-after-midnight",200,30,200000000000]]
-            """, now: now, calendar: calendar)
+        let scan = try CopilotUsageScanner.aggregate(
+            json: """
+                [["2026-10-30 14:59:59","fixture-before-midnight",100,20,100000000000],
+                 ["2026-10-30 15:00:00","fixture-after-midnight",200,30,200000000000]]
+                """,
+            now: now,
+            calendar: calendar
+        )
 
-        XCTAssertEqual(scan.series.daily, [
-            DailyUsageEntry(date: "2026-10-31", totalTokens: 230, costUSD: 2),
-            DailyUsageEntry(date: "2026-10-30", totalTokens: 120, costUSD: 1)
-        ])
+        XCTAssertEqual(
+            scan.series.daily,
+            [
+                DailyUsageEntry(date: "2026-10-31", totalTokens: 230, costUSD: 2),
+                DailyUsageEntry(date: "2026-10-30", totalTokens: 120, costUSD: 1),
+            ]
+        )
     }
 
     func testSQLWindowRetainsBoundaryAndReportsMalformedDatesWhileExcludingOldAndFutureUsage() async throws {
@@ -124,10 +140,13 @@ final class CopilotUsageScannerTests: XCTestCase {
     }
 
     func testInvalidMetadataIsSeparateFromNumericFailuresAndCannotClearHistory() throws {
-        let scan = try CopilotUsageScanner.aggregate(json: """
-            [["invalid-date","fixture-model",100,20,100000000000],
-             ["2026-10-30T15:00:00Z",null,100,20,100000000000]]
-            """, now: now)
+        let scan = try CopilotUsageScanner.aggregate(
+            json: """
+                [["invalid-date","fixture-model",100,20,100000000000],
+                 ["2026-10-30T15:00:00Z",null,100,20,100000000000]]
+                """,
+            now: now
+        )
 
         XCTAssertTrue(scan.series.daily.isEmpty)
         XCTAssertEqual(scan.rejectedMetadataRows, 2)
@@ -136,11 +155,14 @@ final class CopilotUsageScannerTests: XCTestCase {
         XCTAssertNil(scan.numericWarning)
         XCTAssertNil(scan.usageHistory)
 
-        let mixed = try CopilotUsageScanner.aggregate(json: """
-            [["invalid-date","fixture-model",100,20,100000000000],
-             ["2026-10-30T15:00:00Z","fixture-model",-1,20,100000000000],
-             ["2026-10-30T15:00:00Z","fixture-model",100,20,100000000000]]
-            """, now: now)
+        let mixed = try CopilotUsageScanner.aggregate(
+            json: """
+                [["invalid-date","fixture-model",100,20,100000000000],
+                 ["2026-10-30T15:00:00Z","fixture-model",-1,20,100000000000],
+                 ["2026-10-30T15:00:00Z","fixture-model",100,20,100000000000]]
+                """,
+            now: now
+        )
         XCTAssertEqual(mixed.rejectedMetadataRows, 1)
         XCTAssertEqual(mixed.rejectedNumericRows, 1)
         XCTAssertNotNil(mixed.metadataWarning)
@@ -175,10 +197,13 @@ final class CopilotUsageScannerTests: XCTestCase {
         XCTAssertEqual(missingCost.rejectedNumericRows, 0)
         XCTAssertNotNil(missingCost.usageHistory)
 
-        let mixed = try CopilotUsageScanner.aggregate(json: """
-            [["2026-10-30T15:00:00Z","fixture-model",100,20,null],
-             ["2026-10-30T15:01:00Z","fixture-model",200,40,100000000000]]
-            """, now: now)
+        let mixed = try CopilotUsageScanner.aggregate(
+            json: """
+                [["2026-10-30T15:00:00Z","fixture-model",100,20,null],
+                 ["2026-10-30T15:01:00Z","fixture-model",200,40,100000000000]]
+                """,
+            now: now
+        )
         XCTAssertEqual(mixed.series.daily.first?.totalTokens, 360)
         XCTAssertNil(mixed.series.daily.first?.costUSD)
         XCTAssertEqual(mixed.modelUsage?.daily.first?.models.first?.totalTokens, 360)
@@ -195,7 +220,7 @@ final class CopilotUsageScannerTests: XCTestCase {
             ["1.5", "20", "100"], ["9223372036854775808", "20", "100"],
             ["\"9223372036854775807\"", "1", "100"],
             ["100", "20", "-1"], ["100", "20", "false"],
-            ["100", "20", "0.5"]
+            ["100", "20", "0.5"],
         ]
         for counts in cases {
             let scan = try aggregateRow(counts.joined(separator: ","))
@@ -216,10 +241,13 @@ final class CopilotUsageScannerTests: XCTestCase {
     }
 
     func testCrossRequestOverflowKeepsValidRowsAndReportsTheRejectedRequest() throws {
-        let scan = try CopilotUsageScanner.aggregate(json: """
-            [["2026-10-30T15:00:00Z","fixture-large","9223372036854775806",0,100000000000],
-             ["2026-10-30T15:01:00Z","fixture-overflow",2,0,200000000000]]
-            """, now: now)
+        let scan = try CopilotUsageScanner.aggregate(
+            json: """
+                [["2026-10-30T15:00:00Z","fixture-large","9223372036854775806",0,100000000000],
+                 ["2026-10-30T15:01:00Z","fixture-overflow",2,0,200000000000]]
+                """,
+            now: now
+        )
 
         XCTAssertEqual(scan.series.daily.first?.totalTokens, Int.max - 1)
         XCTAssertEqual(scan.series.daily.first?.costUSD, 1)
@@ -235,14 +263,18 @@ final class CopilotUsageScannerTests: XCTestCase {
             "/fixture/home/.copilot/session-store.db"
         )
         XCTAssertEqual(
-            CopilotUsageScanner.resolvedDatabasePath(environment: ["COPILOT_HOME": "/fixture/custom"], homeDirectory: home),
+            CopilotUsageScanner.resolvedDatabasePath(
+                environment: ["COPILOT_HOME": "/fixture/custom"],
+                homeDirectory: home
+            ),
             "/fixture/custom/session-store.db"
         )
     }
 
     private func aggregateRow(_ counts: String) throws -> LogUsageScan {
         try CopilotUsageScanner.aggregate(
-            json: "[[\"2026-10-30T15:00:00Z\",\"fixture-model\",\(counts)]]", now: now
+            json: "[[\"2026-10-30T15:00:00Z\",\"fixture-model\",\(counts)]]",
+            now: now
         )
     }
 
@@ -273,7 +305,8 @@ private final class CopilotScannerDatabase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         guard sqlite3_open(path, &handle) == SQLITE_OK else { throw CopilotHistoryError.databaseUnreadable }
         if wal { try execute("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;") }
-        try execute("""
+        try execute(
+            """
             CREATE TABLE assistant_usage_events (
                 id INTEGER PRIMARY KEY, session_id TEXT NOT NULL DEFAULT 'fixture-session',
                 model TEXT NOT NULL, input_tokens INTEGER, output_tokens INTEGER,
@@ -283,7 +316,8 @@ private final class CopilotScannerDatabase {
             );
             CREATE TABLE unrelated_settings (value TEXT);
             INSERT INTO unrelated_settings VALUES ('fixture-preserved');
-            """)
+            """
+        )
     }
 
     deinit { remove() }
@@ -300,14 +334,19 @@ private final class CopilotScannerDatabase {
     }
 
     func insert(
-        date: String?, model: String = "fixture-model", input: String = "100",
-        output: String = "20", nanoAIU: String = "1000000000"
+        date: String?,
+        model: String = "fixture-model",
+        input: String = "100",
+        output: String = "20",
+        nanoAIU: String = "1000000000"
     ) throws {
         let dateSQL = date.map { "'\($0.replacingOccurrences(of: "'", with: "''"))'" } ?? "NULL"
-        try execute("""
+        try execute(
+            """
             INSERT INTO assistant_usage_events(created_at, model, input_tokens, output_tokens, total_nano_aiu)
             VALUES (\(dateSQL), '\(model)', \(input), \(output), \(nanoAIU));
-            """)
+            """
+        )
     }
 
     func execute(_ sql: String) throws {

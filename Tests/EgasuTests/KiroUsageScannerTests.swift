@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -20,7 +21,10 @@ final class KiroUsageScannerTests: XCTestCase {
 
     func testInputIncludesSavedContextAgainAfterToolResult() throws {
         var data = try prefix()
-        data += try row("reason", ["type": "assistant", "operationType": "Reasoning", "content": "12345678", "executionId": "turn"])
+        data += try row(
+            "reason",
+            ["type": "assistant", "operationType": "Reasoning", "content": "12345678", "executionId": "turn"]
+        )
         data += try row("say-1", ["type": "assistant", "content": "abcd", "executionId": "turn"])
         data += try row("tool", ["type": "tool_call", "args": [:], "executionId": "turn"])
         data += try row("result", ["type": "tool_result", "content": "abcd", "executionId": "turn"])
@@ -44,11 +48,23 @@ final class KiroUsageScannerTests: XCTestCase {
 
     func testModelFallbackRemovesAbandonedContextButKeepsConsumedUsage() throws {
         var data = try prefix()
-        data += try row("abandoned", ["type": "assistant", "content": String(repeating: "a", count: 400),
-                                     "executionId": "turn"])
-        data += try row("fallback", ["type": "session_metadata", "key": "modelFallback", "executionId": "turn",
-                                    "value": ["from": "model-a", "to": "model-b", "trigger": "refusal",
-                                              "abandonedMessageIds": ["abandoned", "abandoned", "missing"]]])
+        data += try row(
+            "abandoned",
+            [
+                "type": "assistant", "content": String(repeating: "a", count: 400),
+                "executionId": "turn",
+            ]
+        )
+        data += try row(
+            "fallback",
+            [
+                "type": "session_metadata", "key": "modelFallback", "executionId": "turn",
+                "value": [
+                    "from": "model-a", "to": "model-b", "trigger": "refusal",
+                    "abandonedMessageIds": ["abandoned", "abandoned", "missing"],
+                ],
+            ]
+        )
         data += try summary("turn", credits: 1)
         data += try row("user-2", ["type": "user", "content": "abcdefgh"])
         data += try row("start-2", ["type": "turn_start", "executionId": "next"])
@@ -65,8 +81,13 @@ final class KiroUsageScannerTests: XCTestCase {
     func testAppliedFallbackWithoutAbandonedMessagesStartsAnotherRequestInSameTurn() throws {
         var data = try prefix()
         data += try row("reply-1", ["type": "assistant", "content": "abcd", "executionId": "turn"])
-        data += try row("fallback", ["type": "session_metadata", "key": "modelFallback", "executionId": "turn",
-                                    "value": ["from": "model-a", "to": "model-b", "trigger": "capacity"]])
+        data += try row(
+            "fallback",
+            [
+                "type": "session_metadata", "key": "modelFallback", "executionId": "turn",
+                "value": ["from": "model-a", "to": "model-b", "trigger": "capacity"],
+            ]
+        )
         data += try row("reply-2", ["type": "assistant", "content": "abcd", "executionId": "turn"])
         data += try summary("turn", credits: 2)
 
@@ -80,8 +101,13 @@ final class KiroUsageScannerTests: XCTestCase {
     func testDeclinedFallbackDoesNotStartAnotherRequest() throws {
         var data = try prefix()
         data += try row("reply-1", ["type": "assistant", "content": "abcd", "executionId": "turn"])
-        data += try row("declined", ["type": "session_metadata", "key": "modelFallback", "executionId": "turn",
-                                    "value": ["from": "model-a", "trigger": "refusal", "reason": "unsafeToReissue"]])
+        data += try row(
+            "declined",
+            [
+                "type": "session_metadata", "key": "modelFallback", "executionId": "turn",
+                "value": ["from": "model-a", "trigger": "refusal", "reason": "unsafeToReissue"],
+            ]
+        )
         data += try row("reply-2", ["type": "assistant", "content": "abcd", "executionId": "turn"])
         data += try summary("turn", credits: 1)
 
@@ -132,8 +158,13 @@ final class KiroUsageScannerTests: XCTestCase {
 
     func testModelRouteNoteReplacesContextWithoutCountingItAsOutput() throws {
         var data = try history(credits: 1)
-        data += try row("route", ["type": "model_route", "fromModel": "model-a", "toModel": "model-b",
-                                 "reason": "classifier", "handoffMode": "compacted"])
+        data += try row(
+            "route",
+            [
+                "type": "model_route", "fromModel": "model-a", "toModel": "model-b",
+                "reason": "classifier", "handoffMode": "compacted",
+            ]
+        )
         data += try row("compact", ["type": "tombstone", "kind": "summarization", "effectiveFromMessageId": "user"])
         data += try row("note", ["type": "agent_note", "content": "saved notes!", "noteUserRequests": ["abcd"]])
         data += try row("start-2", ["type": "turn_start", "executionId": "next"])
@@ -150,11 +181,21 @@ final class KiroUsageScannerTests: XCTestCase {
     func testInvalidCreditsAndFinishedBadJSONWarnWhileActiveTailWaits() throws {
         var data = try history()
         for (index, bad) in [true, -1, "1", "NaN"].enumerated() {
-            data += try row("bad-\(index)", ["type": "usage_summary", "executionId": "bad-\(index)",
-                                           "promptTurnSummaries": [["unit": "credit", "usage": bad]]])
+            data += try row(
+                "bad-\(index)",
+                [
+                    "type": "usage_summary", "executionId": "bad-\(index)",
+                    "promptTurnSummaries": [["unit": "credit", "usage": bad]],
+                ]
+            )
         }
-        data += try row("wrong-unit", ["type": "usage_summary", "executionId": "wrong-unit",
-                                     "promptTurnSummaries": [["unit": "tokens", "usage": 999]]])
+        data += try row(
+            "wrong-unit",
+            [
+                "type": "usage_summary", "executionId": "wrong-unit",
+                "promptTurnSummaries": [["unit": "tokens", "usage": 999]],
+            ]
+        )
         data += Data("bad-json\n{\"id\":\"unfinished\"".utf8)
 
         let usage = try result(data)
@@ -168,11 +209,15 @@ final class KiroUsageScannerTests: XCTestCase {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 9 * 3600)!
         let midnight = calendar.startOfDay(for: now)
-        let dates = [midnight.addingTimeInterval(-1), midnight, now.addingTimeInterval(1),
-                     calendar.date(byAdding: .day, value: -31, to: midnight)!]
-        let parsed = KiroUsageScanner.Parsed(records: dates.enumerated().map { index, date in
-            .init(id: String(index), timestamp: date, costUSD: 0.1, tokens: 10)
-        })
+        let dates = [
+            midnight.addingTimeInterval(-1), midnight, now.addingTimeInterval(1),
+            calendar.date(byAdding: .day, value: -31, to: midnight)!,
+        ]
+        let parsed = KiroUsageScanner.Parsed(
+            records: dates.enumerated().map { index, date in
+                .init(id: String(index), timestamp: date, costUSD: 0.1, tokens: 10)
+            }
+        )
 
         let usage = KiroUsageScanner.aggregate(parsed, now: now, calendar: calendar)
 
@@ -184,7 +229,7 @@ final class KiroUsageScannerTests: XCTestCase {
         let records = [
             KiroUsageScanner.Record(id: "a", timestamp: now, costUSD: 0.1, tokens: Int.max),
             KiroUsageScanner.Record(id: "b", timestamp: now, costUSD: 0.1, tokens: 1),
-            KiroUsageScanner.Record(id: "c", timestamp: now, costUSD: .infinity, tokens: 0)
+            KiroUsageScanner.Record(id: "c", timestamp: now, costUSD: .infinity, tokens: 0),
         ]
         let usage = KiroUsageScanner.aggregate(.init(records: records), now: now)
 
@@ -195,7 +240,7 @@ final class KiroUsageScannerTests: XCTestCase {
     func testFutureDuplicateDoesNotReplaceAValidTurn() {
         let parsed = KiroUsageScanner.Parsed(records: [
             .init(id: "turn", timestamp: now, costUSD: 0.1, tokens: 5),
-            .init(id: "turn", timestamp: now.addingTimeInterval(1), costUSD: 100, tokens: 5_000)
+            .init(id: "turn", timestamp: now.addingTimeInterval(1), costUSD: 100, tokens: 5_000),
         ])
 
         let usage = KiroUsageScanner.aggregate(parsed, now: now)
@@ -216,7 +261,10 @@ final class KiroUsageScannerTests: XCTestCase {
         let first = try fixture.write(original, session: "original")
         let second = try fixture.write(fork, session: "fork")
         let child = second.deletingLastPathComponent().appendingPathComponent("sub-executions/child.jsonl")
-        try FileManager.default.createDirectory(at: child.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: child.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try summary("child", credits: 100).write(to: child)
 
         let usage = try await fixture.scanner.scan(now: now)
@@ -243,7 +291,10 @@ final class KiroUsageScannerTests: XCTestCase {
         _ = try fixture.write(history(credits: 100))
         let profile = fixture.home.appendingPathComponent("separate-profile")
         _ = try fixture.write(history(credits: 2), kiroHome: profile)
-        let scanner = KiroUsageScanner(environment: FakeEnvironment(["KIRO_HOME": profile.path]), homeDirectory: fixture.home)
+        let scanner = KiroUsageScanner(
+            environment: FakeEnvironment(["KIRO_HOME": profile.path]),
+            homeDirectory: fixture.home
+        )
 
         let usage = try await scanner.scan(now: now)
 
@@ -255,9 +306,12 @@ final class KiroUsageScannerTests: XCTestCase {
         let fixture = try KiroHistoryFixture()
         defer { fixture.remove() }
         _ = try fixture.write(history())
-        let scanner = KiroUsageScanner(environment: FakeEnvironment([
-            "KIRO_HOME": fixture.home.appendingPathComponent("missing-profile").path
-        ]), homeDirectory: fixture.home)
+        let scanner = KiroUsageScanner(
+            environment: FakeEnvironment([
+                "KIRO_HOME": fixture.home.appendingPathComponent("missing-profile").path
+            ]),
+            homeDirectory: fixture.home
+        )
 
         let usage = try await scanner.scan(now: now)
 
@@ -270,10 +324,13 @@ final class KiroUsageScannerTests: XCTestCase {
         _ = try fixture.write(history())
         let invalidPaths = [
             "", "relative-profile", "~/profile", "/", fixture.home.path, fixture.home.path + "/",
-            fixture.home.deletingLastPathComponent().path, fixture.home.path + "/.."
+            fixture.home.deletingLastPathComponent().path, fixture.home.path + "/..",
         ]
         for path in invalidPaths {
-            let scanner = KiroUsageScanner(environment: FakeEnvironment(["KIRO_HOME": path]), homeDirectory: fixture.home)
+            let scanner = KiroUsageScanner(
+                environment: FakeEnvironment(["KIRO_HOME": path]),
+                homeDirectory: fixture.home
+            )
 
             let usage = try await scanner.scan(now: now)
 
@@ -290,7 +347,10 @@ final class KiroUsageScannerTests: XCTestCase {
         let alias = fixture.home.deletingLastPathComponent().appendingPathComponent("kiro-alias-\(UUID().uuidString)")
         try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: fixture.home)
         defer { try? FileManager.default.removeItem(at: alias) }
-        let scanner = KiroUsageScanner(environment: FakeEnvironment(["KIRO_HOME": alias.path]), homeDirectory: fixture.home)
+        let scanner = KiroUsageScanner(
+            environment: FakeEnvironment(["KIRO_HOME": alias.path]),
+            homeDirectory: fixture.home
+        )
 
         let usage = try await scanner.scan(now: now)
 
@@ -304,7 +364,10 @@ final class KiroUsageScannerTests: XCTestCase {
         let userHome = fixture.home.appendingPathComponent("user")
         let profile = fixture.home.appendingPathComponent("user-profile")
         _ = try fixture.write(history(), kiroHome: profile)
-        let scanner = KiroUsageScanner(environment: FakeEnvironment(["KIRO_HOME": profile.path]), homeDirectory: userHome)
+        let scanner = KiroUsageScanner(
+            environment: FakeEnvironment(["KIRO_HOME": profile.path]),
+            homeDirectory: userHome
+        )
 
         let usage = try await scanner.scan(now: now)
 
@@ -334,7 +397,11 @@ final class KiroUsageScannerTests: XCTestCase {
         let provider = provider(fixture)
 
         let snapshot = await provider.refresh()
-        let total = TotalSpendAggregator.total(for: .today, providers: [provider.provider], snapshots: ["kiro": snapshot])
+        let total = TotalSpendAggregator.total(
+            for: .today,
+            providers: [provider.provider],
+            snapshots: ["kiro": snapshot]
+        )
 
         XCTAssertEqual(snapshot.lines.map(\.label), ["Credits"])
         XCTAssertEqual(total.slices.first?.tokenCount, 5)
@@ -389,14 +456,19 @@ final class KiroUsageScannerTests: XCTestCase {
     }
 
     private func summary(_ execution: String, credits: Double, date: Date? = nil) throws -> Data {
-        try row("\(execution)-usage", ["type": "usage_summary", "executionId": execution,
-                                    "promptTurnSummaries": [["unit": "credit", "unitPlural": "credits", "usage": credits]]],
-                date: date)
+        try row(
+            "\(execution)-usage",
+            [
+                "type": "usage_summary", "executionId": execution,
+                "promptTurnSummaries": [["unit": "credit", "unitPlural": "credits", "usage": credits]],
+            ],
+            date: date
+        )
     }
 
     private func row(_ id: String, _ payload: [String: Any], date: Date? = nil) throws -> Data {
         try JSONSerialization.data(withJSONObject: [
-            "id": id, "timestamp": EgasuISO8601.string(from: date ?? now.addingTimeInterval(-1)), "payload": payload
+            "id": id, "timestamp": EgasuISO8601.string(from: date ?? now.addingTimeInterval(-1)), "payload": payload,
         ]) + Data([0x0A])
     }
 
@@ -408,9 +480,20 @@ final class KiroUsageScannerTests: XCTestCase {
     private func provider(_ fixture: KiroHistoryFixture, authenticated: Bool = true) -> KiroProvider {
         KiroProvider(
             authStore: KiroAuthStore(sqlite: KiroHistoryAuthSQLite(authenticated: authenticated)),
-            usageClient: KiroUsageClient(http: FakeHTTPClient(response: HTTPResponse(
-                statusCode: 200, headers: [:], body: Data(#"{"subscriptionInfo":{"subscriptionTitle":"Kiro Pro"},"usageBreakdownList":[{"resourceType":"CREDIT","currentUsageWithPrecision":10.25,"usageLimitWithPrecision":50.0}]}"#.utf8)
-            ))), usageScanner: fixture.scanner, now: { [now] in now }
+            usageClient: KiroUsageClient(
+                http: FakeHTTPClient(
+                    response: HTTPResponse(
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data(
+                            #"{"subscriptionInfo":{"subscriptionTitle":"Kiro Pro"},"usageBreakdownList":[{"resourceType":"CREDIT","currentUsageWithPrecision":10.25,"usageLimitWithPrecision":50.0}]}"#
+                                .utf8
+                        )
+                    )
+                )
+            ),
+            usageScanner: fixture.scanner,
+            now: { [now] in now }
         )
     }
 }
@@ -437,7 +520,8 @@ private struct KiroHistoryFixture {
 private struct KiroHistoryAuthSQLite: SQLiteAccessing {
     let authenticated: Bool
     func queryValue(path: String, sql: String) throws -> String? {
-        authenticated ? #"{"access_token":"fixture","expires_at":"2099-01-01T00:00:00Z","profile_arn":"fixture-profile"}"# : nil
+        authenticated
+            ? #"{"access_token":"fixture","expires_at":"2099-01-01T00:00:00Z","profile_arn":"fixture-profile"}"# : nil
     }
     func execute(path: String, sql: String) throws {}
 }

@@ -10,7 +10,7 @@ final class ClaudeProvider: ProviderRuntime {
             icon: .providerMark("claude"),
             links: [
                 .init(label: "Status", url: "https://status.claude.com/"),
-                .init(label: "Dashboard", url: "https://claude.ai/settings/usage")
+                .init(label: "Dashboard", url: "https://claude.ai/settings/usage"),
             ]
         )
     }
@@ -48,8 +48,13 @@ final class ClaudeProvider: ProviderRuntime {
 
     var widgetDescriptors: [WidgetDescriptor] {
         [
-            .percent(id: "\(provider.id).session", provider: provider, title: "Session", sessionStartSignal: .missingResetDate)
-                .exportingLimit("session", unit: "percent"),
+            .percent(
+                id: "\(provider.id).session",
+                provider: provider,
+                title: "Session",
+                sessionStartSignal: .missingResetDate
+            )
+            .exportingLimit("session", unit: "percent"),
             .percent(id: "\(provider.id).weekly", provider: provider, title: "Weekly")
                 .supportingSoftLimit(.weekly)
                 .exportingLimit("weekly", unit: "percent"),
@@ -64,22 +69,27 @@ final class ClaudeProvider: ProviderRuntime {
                         ? "From your Claude usage history and local tools (estimated)"
                         : "From your Claude usage history (estimated)"
                 ),
-            .boundedDollars(id: "\(provider.id).extra", provider: provider, title: "Extra Usage", metricLabel: "Extra usage spent", limit: 100, valueWord: "spent")
-                .exportingLimit("extraUsage", unit: "usd", source: .progressOrValue(kind: .dollars)),
+            .boundedDollars(
+                id: "\(provider.id).extra",
+                provider: provider,
+                title: "Extra Usage",
+                metricLabel: "Extra usage spent",
+                limit: 100,
+                valueWord: "spent"
+            )
+            .exportingLimit("extraUsage", unit: "usd", source: .progressOrValue(kind: .dollars)),
             .percent(id: "\(provider.id).sonnet", provider: provider, title: "Sonnet")
                 .supportingSoftLimit(.weekly)
-                .exportingLimit("sonnet", unit: "percent")
+                .exportingLimit("sonnet", unit: "percent"),
         ] + WidgetDescriptor.spendTiles(provider: provider)
     }
 
     func hasLocalCredentials() async -> Bool {
-        // scoped 카드는 footprint만 확인(파일 존재/keychain attributes) — 매 실행 seeding probe에서
-        // keychain dialog 발생 금지; secret 읽기는 첫 refresh에서 수행.
+        // 개별 계정 카드는 파일·Keychain 항목의 존재만 확인해 자동 감지 중 권한 창 방지.
         if authStore.scope != .standard {
             return await loadOffMainActor { [authStore] in authStore.hasCredentialFootprint() }
         }
-        // first-run 감지 중 타 앱 Keychain prompt 금지 — 암호화된 Desktop 자료도 로컬 로그인으로 집계,
-        // 접근 요청은 첫 수동 refresh에서 수행.
+        // Desktop 인증의 접근 승인 대기도 로그인 흔적으로 인정. 권한 요청은 수동 조회에서 수행.
         let load = await loadOffMainActor { [authStore] in authStore.loadCredentialSet() }
         if load.candidates.contains(where: \.hasUsableAccessToken) { return true }
         return load.desktopStatus == .permissionRequired || load.desktopStatus == .stale
@@ -101,7 +111,7 @@ final class ClaudeProvider: ProviderRuntime {
         )
     }
 
-    /// 요청 진행 중 로그인 교체 대응 — 1회 재로드로 구계정의 dashboard/cache 접근 차단, 재시도 횟수 제한.
+    /// 조회 중 로그인 교체 시 인증을 한 번 다시 읽어 이전 계정의 결과가 표시·저장되지 않도록 보호.
     private func refresh(
         credentialReloadsRemaining: Int,
         forceDesktopFallback: Bool,
@@ -130,8 +140,11 @@ final class ClaudeProvider: ProviderRuntime {
                 }
                 refreshIsDegraded = false
                 return await refresh(
-                    credentialReloadsRemaining: credentialReloadsRemaining - 1, forceDesktopFallback: false,
-                    previousFallbackError: nil, requestedAt: requestedAt)
+                    credentialReloadsRemaining: credentialReloadsRemaining - 1,
+                    forceDesktopFallback: false,
+                    previousFallbackError: nil,
+                    requestedAt: requestedAt
+                )
             }
             // 같은 홈 계정을 확인할 수 있는 Desktop만 사용하고, 실패 시 권한 안내와 로컬 기록 유지.
             let homeIdentity = credentialLoad.generation.candidates.first { $0.source != .desktop }?.accountIdentityKey
@@ -159,20 +172,21 @@ final class ClaudeProvider: ProviderRuntime {
         let hasLiveUsageCandidate = candidates.contains {
             authStore.liveUsageAvailability($0) == .available
         }
-        let desktopFallbackWarning: ClaudeAuthError? = if !hasLiveUsageCandidate {
-            switch credentialLoad.desktopStatus {
-            case .permissionRequired:
-                .desktopPermissionRequired
-            case .stale:
-                .desktopTokenExpired
-            case .invalid:
-                .desktopCredentialsUnavailable
-            case .notChecked, .notFound, .available:
+        let desktopFallbackWarning: ClaudeAuthError? =
+            if !hasLiveUsageCandidate {
+                switch credentialLoad.desktopStatus {
+                case .permissionRequired:
+                    .desktopPermissionRequired
+                case .stale:
+                    .desktopTokenExpired
+                case .invalid:
+                    .desktopCredentialsUnavailable
+                case .notChecked, .notFound, .available:
+                    nil
+                }
+            } else {
                 nil
             }
-        } else {
-            nil
-        }
         guard !candidates.isEmpty else {
             switch credentialLoad.desktopStatus {
             case .permissionRequired:
@@ -190,18 +204,20 @@ final class ClaudeProvider: ProviderRuntime {
 
         // source별 진단을 info 레벨로(토큰 없는 라벨) — 기본 로그만으로 "token expired" 진단 가능(#738).
         let sources = candidates.map { $0.diagnosticsLabel(now: now()) }.joined(separator: ", ")
-        AppLog.info(LogTag.plugin("claude"), "refresh start (\(candidates.count) source\(candidates.count == 1 ? "" : "s"): \(sources))")
+        AppLog.info(
+            LogTag.plugin("claude"),
+            "refresh start (\(candidates.count) source\(candidates.count == 1 ? "" : "s"): \(sources))"
+        )
         let start = Date()
-        // keychain-우선 순서로 credential source probe. auth-expiry 실패는 다음 source로 폴백;
-        // 비-auth 에러(rate limit, transport)는 즉시 표면화 — 실제 장애를 재시도로 가리지 않음.
+        // 인증 만료에만 다음 로그인 후보 시도. 요청 제한·통신 실패는 현재 출처의 오류로 전달.
         var lastFallbackError: ClaudeAuthError?
         var rejectedGrant: ClaudeUsageStateStore.AuthenticationFailure?
         var credentialGeneration = credentialLoad.generation
         for state in candidates {
             // 한도 조회가 불가능한 후보를 반환하기 전에 허용된 Desktop 로그인 확인.
             if !forceDesktopFallback,
-               lastFallbackError != nil,
-               credentialLoad.desktopStatus == .notChecked,
+                lastFallbackError != nil,
+                credentialLoad.desktopStatus == .notChecked,
                 authStore.liveUsageAvailability(state) != .available
             {
                 return await refresh(
@@ -239,7 +255,10 @@ final class ClaudeProvider: ProviderRuntime {
             {
                 continue
             } catch let error as ClaudeAuthError where error.allowsAuthFallback {
-                AppLog.info(LogTag.auth("claude"), "\(state.source.label) authentication failed; falling back to next source if any")
+                AppLog.info(
+                    LogTag.auth("claude"),
+                    "\(state.source.label) authentication failed; falling back to next source if any"
+                )
                 lastFallbackError = error
                 continue
             } catch {
@@ -247,8 +266,8 @@ final class ClaudeProvider: ProviderRuntime {
             }
         }
         if !forceDesktopFallback,
-           lastFallbackError != nil,
-           credentialLoad.desktopStatus == .notChecked
+            lastFallbackError != nil,
+            credentialLoad.desktopStatus == .notChecked
         {
             AppLog.info(LogTag.auth("claude"), "stored Claude login failed; trying Claude Desktop")
             return await refresh(
@@ -312,22 +331,27 @@ final class ClaudeProvider: ProviderRuntime {
         // Claude 원장과 공유 도구 사용량 병합. 두 스캔 모두 전용 액터에서 실행.
         let pricing = await pricing()
         let nativeScan = await logUsageScanner.scan(now: now(), pricing: pricing, sharedRoute: state.sharedLoginRoute)
-        let sharedScan = includeSharedUsage
+        let sharedScan =
+            includeSharedUsage
             ? await UsageCollectionCoordinator.shared.scan(providerID: provider.id, now: now(), pricing: pricing)
             : nil
         var usageHistory: ProviderUsageHistory?
         // 두 스캔 사이에 취소되면 부분 결과로 마지막 정상 이력을 교체하지 않음.
         if !Task.isCancelled, let scan = DailyUsageAccumulator.merged([nativeScan, sharedScan]) {
-            let note = sharedScan == nil
+            let note =
+                sharedScan == nil
                 ? "From your Claude usage history (estimated)"
                 : "From your Claude usage history and local tools (estimated)"
-            warning = [warning, scan.readWarning]
+            warning =
+                [warning, scan.readWarning]
                 .compactMap { $0 }.joined(separator: " ").nilIfEmpty
             if let readWarning = scan.readWarning { warningPresentation.append(.init(readWarning)) }
             usageHistory = scan.usageHistory
             if usageHistory != nil {
                 SpendTileMapper.appendTokenUsage(
-                    scan.series, to: &mapped.lines, now: now(),
+                    scan.series,
+                    to: &mapped.lines,
+                    now: now(),
                     unknownModelsByDay: scan.unknownModelsByDay,
                     modelUsage: scan.modelUsage,
                     modelSourceNote: note

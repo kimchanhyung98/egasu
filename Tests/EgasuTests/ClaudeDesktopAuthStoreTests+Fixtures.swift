@@ -1,6 +1,7 @@
 import CommonCrypto
 import CryptoKit
 import Foundation
+
 @testable import Egasu
 
 extension ClaudeDesktopAuthStoreTests {
@@ -58,7 +59,7 @@ extension ClaudeDesktopAuthStoreTests {
             "token": token,
             "expiresAt": (now.timeIntervalSince1970 + seconds) * 1000,
             "subscriptionType": "max",
-            "rateLimitTier": rateLimitTier
+            "rateLimitTier": rateLimitTier,
         ]
     }
 

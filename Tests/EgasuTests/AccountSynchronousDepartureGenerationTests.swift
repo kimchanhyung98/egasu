@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -8,7 +9,9 @@ final class AccountSynchronousDepartureGenerationTests: XCTestCase {
             let fixture = try AccountSwitchRecoveryFixture(test: self)
             _ = try fixture.rotateDefaultCredentials()
             let verified = try await fixture.switcher.readSharedClaudeExternalAuthentication(
-                comparedTo: fixture.entryA, allowInteraction: true)
+                comparedTo: fixture.entryA,
+                allowInteraction: true
+            )
             XCTAssertNotNil(verified)
             XCTAssertEqual(fixture.http.requests.count, 1)
 
@@ -25,7 +28,9 @@ final class AccountSynchronousDepartureGenerationTests: XCTestCase {
                 fixture.keychain.currentUserValues.removeValue(forKey: fixture.baseService)
                 XCTAssertFalse(
                     FileManager.default.fileExists(
-                        atPath: fixture.root.appendingPathComponent(".claude/.credentials.json").path))
+                        atPath: fixture.root.appendingPathComponent(".claude/.credentials.json").path
+                    )
+                )
             }
             let state = try fixture.switcher.readClaudeSwitchState()
             let writes = fixture.keychain.writeCount
@@ -33,8 +38,11 @@ final class AccountSynchronousDepartureGenerationTests: XCTestCase {
 
             XCTAssertThrowsError(
                 try fixture.switcher.switchAuthentication(
-                    to: fixture.b, from: fixture.a, verifiedClaudeDeparture: verified
-                ), change
+                    to: fixture.b,
+                    from: fixture.a,
+                    verifiedClaudeDeparture: verified
+                ),
+                change
             ) {
                 XCTAssertEqual($0 as? ClaudeAuthError, .credentialsChanged, change)
             }

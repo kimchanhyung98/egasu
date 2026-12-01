@@ -75,8 +75,8 @@ enum OpenCodeGoWindowMath {
 
     private static func startOfUtcWeek(_ nowMs: Double) -> Double {
         let startOfToday = utc.startOfDay(for: date(ms: nowMs))
-        let weekday = utc.component(.weekday, from: startOfToday) // 1=일요일 … 7=토요일.
-        let daysSinceMonday = (weekday + 5) % 7                   // 월요일→0, 일요일→6.
+        let weekday = utc.component(.weekday, from: startOfToday)  // 1=일요일 … 7=토요일.
+        let daysSinceMonday = (weekday + 5) % 7  // 월요일→0, 일요일→6.
         let monday = utc.date(byAdding: .day, value: -daysSinceMonday, to: startOfToday) ?? startOfToday
         return ms(monday)
     }
@@ -94,7 +94,7 @@ enum OpenCodeGoWindowMath {
         let anchor = date(ms: anchorMs)
         let nowComponents = utc.dateComponents([.year, .month], from: date(ms: nowMs))
         var year = nowComponents.year!
-        var month = nowComponents.month! // 1부터 시작.
+        var month = nowComponents.month!  // 1부터 시작.
         var start = anchoredMonthStart(year: year, month: month, anchor: anchor)
 
         // 이번 달의 기준 시작 시각이 미래이면 지난달의 시작 시각 사용.
@@ -112,9 +112,13 @@ enum OpenCodeGoWindowMath {
         let anchorParts = utc.dateComponents([.day, .hour, .minute, .second, .nanosecond], from: anchor)
         let day = min(anchorParts.day ?? 1, daysInMonth(year: year, month: month))
         return utcDate(
-            year: year, month: month, day: day,
-            hour: anchorParts.hour ?? 0, minute: anchorParts.minute ?? 0,
-            second: anchorParts.second ?? 0, nanosecond: anchorParts.nanosecond ?? 0
+            year: year,
+            month: month,
+            day: day,
+            hour: anchorParts.hour ?? 0,
+            minute: anchorParts.minute ?? 0,
+            second: anchorParts.second ?? 0,
+            nanosecond: anchorParts.nanosecond ?? 0
         )
     }
 
@@ -131,12 +135,17 @@ enum OpenCodeGoWindowMath {
     }
 
     private static func utcDate(
-        year: Int, month: Int, day: Int,
-        hour: Int = 0, minute: Int = 0, second: Int = 0, nanosecond: Int = 0
+        year: Int,
+        month: Int,
+        day: Int,
+        hour: Int = 0,
+        minute: Int = 0,
+        second: Int = 0,
+        nanosecond: Int = 0
     ) -> Date {
         var components = DateComponents()
         components.year = year
-        components.month = month // 범위 밖 month/day는 Calendar가 정규화 (JS Date.UTC와 동일 동작)
+        components.month = month  // 범위 밖 month/day는 Calendar가 정규화 (JS Date.UTC와 동일 동작)
         components.day = day
         components.hour = hour
         components.minute = minute

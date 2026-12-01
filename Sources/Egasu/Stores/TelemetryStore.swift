@@ -126,8 +126,7 @@ final class TelemetryStore {
     }
     func featureCounters() -> [String: FeatureDailyCounter] {
         guard let data = defaults.data(forKey: "featureDays.v2") else { return [:] }
-        do { return try JSONDecoder().decode([String: FeatureDailyCounter].self, from: data) }
-        catch {
+        do { return try JSONDecoder().decode([String: FeatureDailyCounter].self, from: data) } catch {
             AppLog.error(.config, "telemetry feature counters could not be decoded; resetting invalid counters")
             defaults.removeObject(forKey: "featureDays.v2")
             return [:]
@@ -135,8 +134,9 @@ final class TelemetryStore {
     }
 
     func setFeatureCounters(_ counters: [String: FeatureDailyCounter]) {
-        do { defaults.set(try JSONEncoder().encode(counters), forKey: "featureDays.v2") }
-        catch { AppLog.error(.config, "failed to persist telemetry feature counters") }
+        do { defaults.set(try JSONEncoder().encode(counters), forKey: "featureDays.v2") } catch {
+            AppLog.error(.config, "failed to persist telemetry feature counters")
+        }
     }
 
     var featureFailures: Set<String> {

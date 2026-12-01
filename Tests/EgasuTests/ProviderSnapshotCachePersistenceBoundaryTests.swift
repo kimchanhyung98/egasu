@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class ProviderSnapshotCachePersistenceBoundaryTests: XCTestCase {
@@ -7,9 +8,12 @@ final class ProviderSnapshotCachePersistenceBoundaryTests: XCTestCase {
 
     private func reading(_ id: String, used: Double) -> ProviderSnapshot {
         ProviderSnapshot(
-            providerID: id, displayName: id,
+            providerID: id,
+            displayName: id,
             lines: [.progress(label: "Session", used: used, limit: 100, format: .percent)],
-            refreshedAt: now, quotaObservedAt: now.addingTimeInterval(-2))
+            refreshedAt: now,
+            quotaObservedAt: now.addingTimeInterval(-2)
+        )
     }
 
     private func fixture() throws -> (UserDefaults, String) {
@@ -50,7 +54,7 @@ final class ProviderSnapshotCachePersistenceBoundaryTests: XCTestCase {
         var original = reading("codex", used: 10)
         original.lines = [
             .progress(label: "Session", used: 10, limit: 100, format: .percent, resetsAt: now.addingTimeInterval(150)),
-            .text(label: "Today", value: "first")
+            .text(label: "Today", value: "first"),
         ]
         app.store(original, producedByIdentityKey: "account")
         var retained = original

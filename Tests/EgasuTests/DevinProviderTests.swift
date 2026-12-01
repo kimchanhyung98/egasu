@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class DevinAuthStoreTests: XCTestCase {
@@ -10,7 +11,8 @@ final class DevinAuthStoreTests: XCTestCase {
                 api_server_url = "https://server.codeium.test/"
                 """
             ]),
-            sqlite: FakeSQLite(), environment: FakeEnvironment()
+            sqlite: FakeSQLite(),
+            environment: FakeEnvironment()
         )
 
         let auth = store.loadCredentialsFile()
@@ -27,7 +29,8 @@ final class DevinAuthStoreTests: XCTestCase {
                 api_server_url = "http://server.codeium.test"
                 """
             ]),
-            sqlite: FakeSQLite(), environment: FakeEnvironment()
+            sqlite: FakeSQLite(),
+            environment: FakeEnvironment()
         )
 
         let auth = store.loadCredentialsFile()
@@ -51,7 +54,7 @@ final class DevinAuthStoreTests: XCTestCase {
         let store = DevinAuthStore(
             files: FakeFiles([
                 DevinAuthStore.credentialsPath: "windsurf_api_key = 'previous-account'",
-                "/fixture-data/devin/credentials.toml": "windsurf_api_key = 'xdg-account'"
+                "/fixture-data/devin/credentials.toml": "windsurf_api_key = 'xdg-account'",
             ]),
             sqlite: FakeSQLite(),
             environment: FakeEnvironment(["XDG_DATA_HOME": " /fixture-data/ \n", "DEVIN_SESSIONS_DIR": "/session-only"])
@@ -63,7 +66,8 @@ final class DevinAuthStoreTests: XCTestCase {
     func testConfiguredXDGDoesNotFallBackToPreviousDefaultCredentials() {
         let store = DevinAuthStore(
             files: FakeFiles([DevinAuthStore.credentialsPath: "windsurf_api_key = 'previous-account'"]),
-            sqlite: FakeSQLite(), environment: FakeEnvironment(["XDG_DATA_HOME": "/fixture-data"])
+            sqlite: FakeSQLite(),
+            environment: FakeEnvironment(["XDG_DATA_HOME": "/fixture-data"])
         )
 
         XCTAssertNil(store.loadCredentialsFile())
@@ -73,7 +77,8 @@ final class DevinAuthStoreTests: XCTestCase {
         for xdg in ["", " \n"] {
             let store = DevinAuthStore(
                 files: FakeFiles([DevinAuthStore.credentialsPath: "windsurf_api_key = 'default-account'"]),
-                sqlite: FakeSQLite(), environment: FakeEnvironment(["XDG_DATA_HOME": xdg])
+                sqlite: FakeSQLite(),
+                environment: FakeEnvironment(["XDG_DATA_HOME": xdg])
             )
 
             XCTAssertEqual(store.loadCredentialsFile()?.apiKey, "default-account")
@@ -84,9 +89,10 @@ final class DevinAuthStoreTests: XCTestCase {
         var store = DevinAuthStore(
             files: FakeFiles([
                 DevinAuthStore.credentialsPath: "windsurf_api_key = 'default-account'",
-                "/fixture-data/devin/credentials.toml": "windsurf_api_key = 'xdg-account'"
+                "/fixture-data/devin/credentials.toml": "windsurf_api_key = 'xdg-account'",
             ]),
-            sqlite: FakeSQLite(), environment: FakeEnvironment()
+            sqlite: FakeSQLite(),
+            environment: FakeEnvironment()
         )
 
         XCTAssertEqual(store.loadCredentialsFile()?.apiKey, "default-account")
@@ -214,8 +220,15 @@ final class DevinUsageMapperTests: XCTestCase {
         }
     }
 
-    private func progress(_ lines: [MetricLine], _ label: String) -> (used: Double, limit: Double, resetsAt: Date?, periodDurationMs: Int?)? {
-        guard case .progress(_, let used, let limit, _, let resetsAt, let periodDurationMs, _) = lines.first(where: { $0.label == label }) else {
+    private func progress(
+        _ lines: [MetricLine],
+        _ label: String
+    ) -> (used: Double, limit: Double, resetsAt: Date?, periodDurationMs: Int?)? {
+        guard
+            case .progress(_, let used, let limit, _, let resetsAt, let periodDurationMs, _) = lines.first(where: {
+                $0.label == label
+            })
+        else {
             return nil
         }
         return (used, limit, resetsAt, periodDurationMs)
@@ -259,7 +272,10 @@ final class DevinProviderTests: XCTestCase {
         XCTAssertEqual(snapshot.liveQuotaObservedAt, Date(timeIntervalSince1970: 1_800_000_000))
         XCTAssertEqual(snapshot.lines.count, 3)
         XCTAssertEqual(httpClient.requests.count, 1)
-        XCTAssertEqual(httpClient.requests.first?.url.absoluteString, "https://server.codeium.test/exa.seat_management_pb.SeatManagementService/GetUserStatus")
+        XCTAssertEqual(
+            httpClient.requests.first?.url.absoluteString,
+            "https://server.codeium.test/exa.seat_management_pb.SeatManagementService/GetUserStatus"
+        )
         let body = try requestBody(httpClient.requests.first)
         let metadata = body["metadata"] as? [String: Any]
         XCTAssertEqual(metadata?["apiKey"] as? String, "devin-session-token$cli")
@@ -270,7 +286,7 @@ final class DevinProviderTests: XCTestCase {
     func testRefreshFallsBackToAppStateAfterExpiredCredentials() async throws {
         let httpClient = QueueHTTPClient(responses: [
             HTTPResponse(statusCode: 401, headers: [:], body: Data("{}".utf8)),
-            HTTPResponse(statusCode: 200, headers: [:], body: try makeUserStatusBody(planName: "Teams"))
+            HTTPResponse(statusCode: 200, headers: [:], body: try makeUserStatusBody(planName: "Teams")),
         ])
         let provider = DevinProvider(
             authStore: DevinAuthStore(
@@ -291,10 +307,13 @@ final class DevinProviderTests: XCTestCase {
         let snapshot = await provider.refresh()
 
         XCTAssertEqual(snapshot.plan, "Teams")
-        XCTAssertEqual(httpClient.requests.map(\.url.absoluteString), [
-            "https://server.codeium.test/exa.seat_management_pb.SeatManagementService/GetUserStatus",
-            "https://server.codeium.com/exa.seat_management_pb.SeatManagementService/GetUserStatus"
-        ])
+        XCTAssertEqual(
+            httpClient.requests.map(\.url.absoluteString),
+            [
+                "https://server.codeium.test/exa.seat_management_pb.SeatManagementService/GetUserStatus",
+                "https://server.codeium.com/exa.seat_management_pb.SeatManagementService/GetUserStatus",
+            ]
+        )
     }
 
     func testRefreshReturnsLoginHintWithoutAuth() async {
@@ -318,12 +337,14 @@ final class DevinProviderTests: XCTestCase {
         let body = Data(
             """
             {"userStatus":{"planStatus":{"planInfo":{"hideDailyQuota":true},"dailyQuotaRemainingPercent":20}}}
-            """.utf8)
+            """.utf8
+        )
         let http = FakeHTTPClient(response: .init(statusCode: 200, headers: [:], body: body))
         let provider = DevinProvider(
             authStore: DevinAuthStore(
                 files: FakeFiles([DevinAuthStore.credentialsPath: "windsurf_api_key = 'devin-session-token$cli'"]),
-                sqlite: FakeSQLite(), environment: FakeEnvironment()
+                sqlite: FakeSQLite(),
+                environment: FakeEnvironment()
             ),
             usageClient: DevinUsageClient(http: http),
             usageScanner: isolatedUsageScanner(),
@@ -338,8 +359,10 @@ final class DevinProviderTests: XCTestCase {
     }
 
     private func isolatedUsageScanner() -> DevinUsageScanner {
-        DevinUsageScanner(environment: FakeEnvironment([:]),
-                          homeDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        DevinUsageScanner(
+            environment: FakeEnvironment([:]),
+            homeDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        )
     }
 
     private func errorText(_ lines: [MetricLine]) -> String? {
@@ -355,13 +378,13 @@ private func makeUserStatus(planName: String = "Max") -> [String: Any] {
         "planStatus": [
             "planInfo": [
                 "planName": planName,
-                "billingStrategy": "BILLING_STRATEGY_QUOTA"
+                "billingStrategy": "BILLING_STRATEGY_QUOTA",
             ],
             "dailyQuotaRemainingPercent": 100,
             "weeklyQuotaRemainingPercent": 40,
             "overageBalanceMicros": "964220000",
             "dailyQuotaResetAtUnix": "1774080000",
-            "weeklyQuotaResetAtUnix": "1774166400"
+            "weeklyQuotaResetAtUnix": "1774166400",
         ]
     ]
 }

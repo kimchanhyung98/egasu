@@ -35,7 +35,7 @@ struct ClaudeDesktopSafeStorageKeyReader: ClaudeDesktopSafeStorageKeyReading {
             kSecAttrService as String: Self.service,
             kSecAttrAccount as String: Self.account,
             kSecMatchLimit as String: kSecMatchLimitOne,
-            kSecReturnData as String: true
+            kSecReturnData as String: true,
         ]
         if !allowInteraction {
             let context = LAContext()
@@ -48,8 +48,8 @@ struct ClaudeDesktopSafeStorageKeyReader: ClaudeDesktopSafeStorageKeyReading {
         switch status {
         case errSecSuccess:
             guard let data = result as? Data,
-                  let password = String(data: data, encoding: .utf8),
-                  !password.isEmpty
+                let password = String(data: data, encoding: .utf8),
+                !password.isEmpty
             else {
                 throw ClaudeDesktopCredentialError.invalidSafeStorageKey
             }
@@ -79,7 +79,7 @@ struct ClaudeDesktopAuthStore: Sendable {
     private static let configRelativePath = "Library/Application Support/Claude/config.json"
     private static let cookieRelativePaths = [
         "Library/Application Support/Claude/Cookies",
-        "Library/Application Support/Claude/Network/Cookies"
+        "Library/Application Support/Claude/Network/Cookies",
     ]
     private static let cacheV1Key = "oauth:tokenCache"
     private static let cacheV2Key = "oauth:tokenCacheV2"
@@ -112,9 +112,9 @@ struct ClaudeDesktopAuthStore: Sendable {
     func hasCredentialMaterial() -> Bool {
         let configPath = path(Self.configRelativePath)
         guard let text = try? files.readTextIfPresent(configPath),
-              let data = text.data(using: .utf8),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              root[Self.cacheV2Key] is String || root[Self.cacheV1Key] is String
+            let data = text.data(using: .utf8),
+            let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            root[Self.cacheV2Key] is String || root[Self.cacheV1Key] is String
         else {
             return false
         }
@@ -131,7 +131,7 @@ struct ClaudeDesktopAuthStore: Sendable {
                 return ClaudeDesktopCredentialResult(oauth: nil, status: .notFound)
             }
             guard let activeOrg = try loadActiveOrganization(key: key),
-                  let caches = try loadCaches(key: key)
+                let caches = try loadCaches(key: key)
             else {
                 return ClaudeDesktopCredentialResult(oauth: nil, status: .invalid)
             }
@@ -146,7 +146,8 @@ struct ClaudeDesktopAuthStore: Sendable {
             switch selection {
             case .available(let oauth):
                 return ClaudeDesktopCredentialResult(
-                    oauth: oauth, status: .available,
+                    oauth: oauth,
+                    status: .available,
                     accountIdentityKey: caches.activeAccountUUID.map { "\($0.lowercased())|\(activeOrg.lowercased())" }
                 )
             case .stale:
@@ -184,17 +185,17 @@ struct ClaudeDesktopAuthStore: Sendable {
             for host in Self.cookieHosts {
                 let hostSQL = host.replacingOccurrences(of: "'", with: "''")
                 let sql = """
-                SELECT CASE
-                    WHEN length(value) > 0 THEN 'plain:' || hex(CAST(value AS BLOB))
-                    ELSE 'encrypted:' || hex(encrypted_value)
-                END
-                FROM cookies
-                WHERE name = 'lastActiveOrg' AND host_key = '\(hostSQL)'
-                ORDER BY last_update_utc DESC
-                LIMIT 1;
-                """
+                    SELECT CASE
+                        WHEN length(value) > 0 THEN 'plain:' || hex(CAST(value AS BLOB))
+                        ELSE 'encrypted:' || hex(encrypted_value)
+                    END
+                    FROM cookies
+                    WHERE name = 'lastActiveOrg' AND host_key = '\(hostSQL)'
+                    ORDER BY last_update_utc DESC
+                    LIMIT 1;
+                    """
                 guard let encoded = try sqlite.queryValue(path: databasePath, sql: sql),
-                      let separator = encoded.firstIndex(of: ":")
+                    let separator = encoded.firstIndex(of: ":")
                 else {
                     continue
                 }
@@ -214,7 +215,7 @@ struct ClaudeDesktopAuthStore: Sendable {
                     continue
                 }
                 guard let organization = String(data: value, encoding: .utf8),
-                      UUID(uuidString: organization) != nil
+                    UUID(uuidString: organization) != nil
                 else {
                     continue
                 }
@@ -226,8 +227,8 @@ struct ClaudeDesktopAuthStore: Sendable {
 
     private func loadCaches(key: Data) throws -> (activeAccountUUID: String?, v2: [String: Any]?, v1: [String: Any]?)? {
         guard let text = try files.readTextIfPresent(path(Self.configRelativePath)),
-              let data = text.data(using: .utf8),
-              let root = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let data = text.data(using: .utf8),
+            let root = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         else {
             return nil
         }
@@ -289,8 +290,8 @@ struct ClaudeDesktopAuthStore: Sendable {
 
     static func decrypt(_ encrypted: Data, key: Data) throws -> Data {
         guard encrypted.count > 3,
-              encrypted.prefix(3) == Data("v10".utf8),
-              key.count == kCCKeySizeAES128
+            encrypted.prefix(3) == Data("v10".utf8),
+            key.count == kCCKeySizeAES128
         else {
             throw ClaudeDesktopCredentialError.invalidCiphertext
         }
@@ -351,8 +352,8 @@ final class SafeStorageKeyCache: @unchecked Sendable {
     }
 }
 
-private extension Data {
-    init?(hexString: String) {
+extension Data {
+    fileprivate init?(hexString: String) {
         guard hexString.count.isMultiple(of: 2) else { return nil }
         var bytes: [UInt8] = []
         bytes.reserveCapacity(hexString.count / 2)

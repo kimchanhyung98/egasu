@@ -86,8 +86,8 @@ struct AntigravityAuthStore: Sendable {
             return nil
         }
         guard cached.credentialFingerprint == expectedFingerprint,
-              cached.expiresAtMs > (now().timeIntervalSince1970 + Self.refreshBuffer) * 1000,
-              let token = cached.accessToken.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+            cached.expiresAtMs > (now().timeIntervalSince1970 + Self.refreshBuffer) * 1000,
+            let token = cached.accessToken.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         else {
             discardCachedToken()
             return nil
@@ -97,7 +97,8 @@ struct AntigravityAuthStore: Sendable {
 
     func cacheToken(_ accessToken: String, expiresIn: Double, sourceRefreshToken: String) {
         guard let credentialFingerprint = Self.credentialFingerprint(for: sourceRefreshToken),
-              accessToken.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty != nil else {
+            accessToken.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty != nil
+        else {
             return
         }
         let expiresAtMs = (now().timeIntervalSince1970 + expiresIn) * 1000
@@ -125,9 +126,11 @@ struct AntigravityAuthStore: Sendable {
     }
 
     private static func credentialFingerprint(for refreshToken: String?) -> Data? {
-        guard let refreshToken = refreshToken?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .nilIfEmpty else {
+        guard
+            let refreshToken = refreshToken?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .nilIfEmpty
+        else {
             return nil
         }
         return Data(SHA256.hash(data: Data(refreshToken.utf8)))
@@ -141,7 +144,7 @@ struct AntigravityAuthStore: Sendable {
             .union(CharacterSet(charactersIn: "\u{FEFF}"))
         let normalizedRaw = raw.trimmingCharacters(in: boundaryCharacters)
         guard let unwrapped = ProviderParse.unwrapGoKeyring(normalizedRaw),
-              let text = unwrapped.trimmingCharacters(in: boundaryCharacters).nilIfEmpty
+            let text = unwrapped.trimmingCharacters(in: boundaryCharacters).nilIfEmpty
         else {
             return nil
         }
@@ -162,7 +165,8 @@ struct AntigravityAuthStore: Sendable {
         }
 
         if text.hasPrefix("Bearer ") {
-            let token = String(text.dropFirst("Bearer ".count)).trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+            let token = String(text.dropFirst("Bearer ".count)).trimmingCharacters(in: .whitespacesAndNewlines)
+                .nilIfEmpty
             return token.map { AntigravityKeychainToken(accessToken: $0, refreshToken: nil, expiry: nil) }
         }
         return AntigravityKeychainToken(accessToken: text, refreshToken: nil, expiry: nil)
@@ -171,7 +175,10 @@ struct AntigravityAuthStore: Sendable {
     static func tokenFromObject(_ object: [String: Any]) -> AntigravityKeychainToken? {
         // 중첩 `token` 객체(agy 형태) 우선, 없으면 root에서 필드 읽기.
         let source = (object["token"] as? [String: Any]) ?? object
-        let access = firstString(source, ["access_token", "accessToken", "token", "id_token", "idToken", "bearerToken", "auth_token", "authToken"])
+        let access = firstString(
+            source,
+            ["access_token", "accessToken", "token", "id_token", "idToken", "bearerToken", "auth_token", "authToken"]
+        )
         let refresh = firstString(source, ["refresh_token", "refreshToken"])
         let expiry = firstString(source, ["expiry", "expires_at", "expiresAt"]).flatMap { EgasuISO8601.date(from: $0) }
 

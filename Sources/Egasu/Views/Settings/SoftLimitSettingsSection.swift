@@ -59,12 +59,15 @@ struct SoftLimitSettingsSection: View {
                 Text(
                     L10n.settings(
                         "Shows a guide on weekly and monthly quota bars. Use a copied command to check the limit before starting a new CLI session."
-                    ))
+                    )
+                )
             }
 
             if settings.enabled {
                 SettingsPicker(
-                    L10n.settings("Window"), selection: $settings.window, options: SoftLimitWindowSelection.allCases
+                    L10n.settings("Window"),
+                    selection: $settings.window,
+                    options: SoftLimitWindowSelection.allCases
                 ) {
                     $0.label
                 }
@@ -72,7 +75,8 @@ struct SoftLimitSettingsSection: View {
                 terminalCommands(
                     for: accounts.filter {
                         $0.supportsPreflight && !ProviderAccountID.isAccountCard($0.id)
-                    })
+                    }
+                )
                 DisclosureGroup(L10n.settings("Quota Status"), isExpanded: $showsStatus) {
                     VStack(alignment: .leading, spacing: 8) {
                         if accounts.isEmpty {

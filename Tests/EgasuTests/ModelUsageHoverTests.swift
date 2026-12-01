@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -38,7 +39,7 @@ final class ModelUsageHoverTests: XCTestCase {
                     label: "Today",
                     values: [
                         MetricValue(number: 3, kind: .dollars, estimated: true),
-                        MetricValue(number: 300, kind: .count, label: "tokens")
+                        MetricValue(number: 300, kind: .count, label: "tokens"),
                     ],
                     modelBreakdown: sampleBreakdown()
                 )
@@ -73,7 +74,7 @@ final class ModelUsageHoverTests: XCTestCase {
                     label: "Today",
                     values: [
                         MetricValue(number: 3, kind: .dollars, estimated: true),
-                        MetricValue(number: 300, kind: .count, label: "tokens")
+                        MetricValue(number: 300, kind: .count, label: "tokens"),
                     ],
                     modelBreakdown: ModelUsageBreakdown(
                         totalTokens: 300,
@@ -181,7 +182,7 @@ final class ModelUsageHoverTests: XCTestCase {
             totalCostUSD: 3,
             models: [
                 ModelUsageEntry(model: "alpha", totalTokens: 100, costUSD: 1),
-                ModelUsageEntry(model: "beta", totalTokens: 200, costUSD: 2)
+                ModelUsageEntry(model: "beta", totalTokens: 200, costUSD: 2),
             ],
             sourceNote: "From test logs"
         )

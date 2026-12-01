@@ -9,7 +9,7 @@ struct QwenCloudCLI: Sendable {
         let keys = [
             "HOME", "USER", "TMPDIR", "LANG", "LC_ALL", "QWENCLOUD_CONFIG_DIR", "QWENCLOUD_KEYRING",
             "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy",
-            "all_proxy", "no_proxy", "NODE_EXTRA_CA_CERTS"
+            "all_proxy", "no_proxy", "NODE_EXTRA_CA_CERTS",
         ]
         var result = process.merging(shell) { current, _ in current }.filter { keys.contains($0.key) }
         result["PATH"] = [process["PATH"], shell["PATH"], "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"]
@@ -62,10 +62,14 @@ struct QwenCloudCLI: Sendable {
             request: StreamingProcessRequest(
                 executableURL: executable,
                 arguments: ["subscription", "tokenplan", "status", "--edition", "individual", "--format", "json"],
-                environment: env, currentDirectoryURL: home, timeout: 45, outputLimit: 256 * 1024,
+                environment: env,
+                currentDirectoryURL: home,
+                timeout: 45,
+                outputLimit: 256 * 1024,
                 captureStandardErrorSeparately: true
             ),
-            credentialPresent: present, identityKey: identity
+            credentialPresent: present,
+            identityKey: identity
         )
     }
 

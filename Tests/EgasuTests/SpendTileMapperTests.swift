@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class SpendTileMapperTests: XCTestCase {
@@ -13,8 +14,12 @@ final class SpendTileMapperTests: XCTestCase {
             ]
             var lines: [MetricLine] = []
             SpendTileMapper.appendTokenUsage(
-                scan.series, to: &lines, now: day(2026, 6, 26), estimated: false,
-                modelUsage: modelUsage, modelSourceNote: "From test logs"
+                scan.series,
+                to: &lines,
+                now: day(2026, 6, 26),
+                estimated: false,
+                modelUsage: modelUsage,
+                modelSourceNote: "From test logs"
             )
             for label in ["Today", "Last 30 Days"] {
                 let model = try XCTUnwrap(modelBreakdown(lines, label)?.models.first)
@@ -30,7 +35,9 @@ final class SpendTileMapperTests: XCTestCase {
         var lines: [MetricLine] = []
         SpendTileMapper.appendTokenUsage(
             series([("2026-06-22", 5_000), ("2026-06-23", 7_000)]),
-            to: &lines, now: day(2026, 6, 26), estimated: false
+            to: &lines,
+            now: day(2026, 6, 26),
+            estimated: false
         )
 
         XCTAssertNil(line(lines, "Today"), "an idle today is left unbacked → tile reads No data")
@@ -42,7 +49,9 @@ final class SpendTileMapperTests: XCTestCase {
         var lines: [MetricLine] = []
         SpendTileMapper.appendTokenUsage(
             series([("2026-06-24", 9_000), ("2026-06-26", 3_000)]),
-            to: &lines, now: day(2026, 6, 26), estimated: false
+            to: &lines,
+            now: day(2026, 6, 26),
+            estimated: false
         )
 
         XCTAssertEqual(values(lines, "Today"), [MetricValue(number: 3_000, kind: .count, label: "tokens")])
@@ -56,15 +65,20 @@ final class SpendTileMapperTests: XCTestCase {
                 DailyUsageEntry(date: "2026-06-26", totalTokens: 100, costUSD: 1),
                 DailyUsageEntry(date: "2026-06-25", totalTokens: 0, costUSD: nil),
                 DailyUsageEntry(date: "2026-06-24", totalTokens: 0, costUSD: 0.25),
-                DailyUsageEntry(date: "2026-06-23", totalTokens: 0, costUSD: 0)
+                DailyUsageEntry(date: "2026-06-23", totalTokens: 0, costUSD: 0),
             ]),
-            to: &lines, now: day(2026, 6, 26), estimated: false
+            to: &lines,
+            now: day(2026, 6, 26),
+            estimated: false
         )
 
-        XCTAssertEqual(values(lines, "Last 30 Days"), [
-            MetricValue(number: 1.25, kind: .dollars, estimated: false),
-            MetricValue(number: 100, kind: .count, label: "tokens")
-        ])
+        XCTAssertEqual(
+            values(lines, "Last 30 Days"),
+            [
+                MetricValue(number: 1.25, kind: .dollars, estimated: false),
+                MetricValue(number: 100, kind: .count, label: "tokens"),
+            ]
+        )
         XCTAssertNil(line(lines, "Yesterday"))
     }
 
@@ -74,26 +88,52 @@ final class SpendTileMapperTests: XCTestCase {
             DailyUsageSeries(daily: [
                 DailyUsageEntry(date: "2026-06-26", totalTokens: 100, costUSD: 1),
                 DailyUsageEntry(date: "2026-06-25", totalTokens: 200, costUSD: 2),
-                DailyUsageEntry(date: "2026-06-24", totalTokens: 0, costUSD: 0.25)
+                DailyUsageEntry(date: "2026-06-24", totalTokens: 0, costUSD: 0.25),
             ]),
-            to: &lines, now: day(2026, 6, 26), estimated: false,
+            to: &lines,
+            now: day(2026, 6, 26),
+            estimated: false,
             modelUsage: ModelUsageSeries(daily: [
-                DailyModelUsageEntry(date: "2026-06-26", models: [
-                    ModelUsageEntry(model: "opus", totalTokens: 100, costUSD: 1, variants: [
-                        ModelUsageVariant(model: "thinking", totalTokens: 100, costUSD: 1)
-                    ])
-                ]),
-                DailyModelUsageEntry(date: "2026-06-25", models: [
-                    ModelUsageEntry(model: "opus", totalTokens: 200, costUSD: 2, variants: [
-                        ModelUsageVariant(model: "thinking", totalTokens: 0, costUSD: nil),
-                        ModelUsageVariant(model: "plain", totalTokens: 200, costUSD: 2)
-                    ])
-                ]),
-                DailyModelUsageEntry(date: "2026-06-24", models: [
-                    ModelUsageEntry(model: "opus", totalTokens: 0, costUSD: 0.25, variants: [
-                        ModelUsageVariant(model: "thinking", totalTokens: 0, costUSD: 0.25)
-                    ])
-                ])
+                DailyModelUsageEntry(
+                    date: "2026-06-26",
+                    models: [
+                        ModelUsageEntry(
+                            model: "opus",
+                            totalTokens: 100,
+                            costUSD: 1,
+                            variants: [
+                                ModelUsageVariant(model: "thinking", totalTokens: 100, costUSD: 1)
+                            ]
+                        )
+                    ]
+                ),
+                DailyModelUsageEntry(
+                    date: "2026-06-25",
+                    models: [
+                        ModelUsageEntry(
+                            model: "opus",
+                            totalTokens: 200,
+                            costUSD: 2,
+                            variants: [
+                                ModelUsageVariant(model: "thinking", totalTokens: 0, costUSD: nil),
+                                ModelUsageVariant(model: "plain", totalTokens: 200, costUSD: 2),
+                            ]
+                        )
+                    ]
+                ),
+                DailyModelUsageEntry(
+                    date: "2026-06-24",
+                    models: [
+                        ModelUsageEntry(
+                            model: "opus",
+                            totalTokens: 0,
+                            costUSD: 0.25,
+                            variants: [
+                                ModelUsageVariant(model: "thinking", totalTokens: 0, costUSD: 0.25)
+                            ]
+                        )
+                    ]
+                ),
             ]),
             modelSourceNote: "From test logs"
         )
@@ -108,7 +148,10 @@ final class SpendTileMapperTests: XCTestCase {
     func testEmptySeriesLeavesAllTilesUnbacked() {
         var lines: [MetricLine] = []
         SpendTileMapper.appendTokenUsage(
-            DailyUsageSeries(daily: []), to: &lines, now: day(2026, 6, 26), estimated: false
+            DailyUsageSeries(daily: []),
+            to: &lines,
+            now: day(2026, 6, 26),
+            estimated: false
         )
 
         XCTAssertTrue(lines.isEmpty, "an all-zero window appends no spend tiles")
@@ -118,12 +161,18 @@ final class SpendTileMapperTests: XCTestCase {
         var lines: [MetricLine] = []
         SpendTileMapper.appendTokenUsage(
             DailyUsageSeries(daily: [DailyUsageEntry(date: "2026-06-26", totalTokens: 12_000, costUSD: 1.50)]),
-            to: &lines, now: day(2026, 6, 26), estimated: true
+            to: &lines,
+            now: day(2026, 6, 26),
+            estimated: true
         )
 
-        XCTAssertEqual(values(lines, "Today"),
-                       [MetricValue(number: 1.50, kind: .dollars, estimated: true),
-                        MetricValue(number: 12_000, kind: .count, label: "tokens")])
+        XCTAssertEqual(
+            values(lines, "Today"),
+            [
+                MetricValue(number: 1.50, kind: .dollars, estimated: true),
+                MetricValue(number: 12_000, kind: .count, label: "tokens"),
+            ]
+        )
     }
 
     func testSingleModelPeriodStillGetsModelBreakdown() throws {
@@ -136,9 +185,12 @@ final class SpendTileMapperTests: XCTestCase {
             now: day(2026, 6, 26),
             estimated: true,
             modelUsage: ModelUsageSeries(daily: [
-                DailyModelUsageEntry(date: "2026-06-26", models: [
-                    ModelUsageEntry(model: "gpt-5.5", totalTokens: 300, costUSD: 3)
-                ])
+                DailyModelUsageEntry(
+                    date: "2026-06-26",
+                    models: [
+                        ModelUsageEntry(model: "gpt-5.5", totalTokens: 300, costUSD: 3)
+                    ]
+                )
             ]),
             modelSourceNote: "From test logs"
         )
@@ -146,9 +198,12 @@ final class SpendTileMapperTests: XCTestCase {
         let breakdown = try XCTUnwrap(modelBreakdown(lines, "Today"))
         XCTAssertEqual(breakdown.totalTokens, 300)
         XCTAssertEqual(breakdown.totalCostUSD, 3)
-        XCTAssertEqual(breakdown.models, [
-            ModelUsageEntry(model: "gpt-5.5", totalTokens: 300, costUSD: 3)
-        ])
+        XCTAssertEqual(
+            breakdown.models,
+            [
+                ModelUsageEntry(model: "gpt-5.5", totalTokens: 300, costUSD: 3)
+            ]
+        )
     }
 
     func testModelBreakdownISODateMatchesLocalPeriodDay() throws {
@@ -164,9 +219,12 @@ final class SpendTileMapperTests: XCTestCase {
             now: now,
             estimated: true,
             modelUsage: ModelUsageSeries(daily: [
-                DailyModelUsageEntry(date: isoString(localStart), models: [
-                    ModelUsageEntry(model: "gpt-5.5", totalTokens: 300, costUSD: 3)
-                ])
+                DailyModelUsageEntry(
+                    date: isoString(localStart),
+                    models: [
+                        ModelUsageEntry(model: "gpt-5.5", totalTokens: 300, costUSD: 3)
+                    ]
+                )
             ]),
             modelSourceNote: "From test logs"
         )
@@ -180,20 +238,26 @@ final class SpendTileMapperTests: XCTestCase {
         SpendTileMapper.appendTokenUsage(
             DailyUsageSeries(daily: [
                 DailyUsageEntry(date: "2026-06-26", totalTokens: 300, costUSD: 3),
-                DailyUsageEntry(date: "2026-06-25", totalTokens: 700, costUSD: 7)
+                DailyUsageEntry(date: "2026-06-25", totalTokens: 700, costUSD: 7),
             ]),
             to: &lines,
             now: day(2026, 6, 26),
             estimated: true,
             modelUsage: ModelUsageSeries(daily: [
-                DailyModelUsageEntry(date: "2026-06-26", models: [
-                    ModelUsageEntry(model: "alpha", totalTokens: 100, costUSD: 1),
-                    ModelUsageEntry(model: "beta", totalTokens: 200, costUSD: 2)
-                ]),
-                DailyModelUsageEntry(date: "2026-06-25", models: [
-                    ModelUsageEntry(model: "alpha", totalTokens: 300, costUSD: 3),
-                    ModelUsageEntry(model: "gamma", totalTokens: 400, costUSD: 4)
-                ])
+                DailyModelUsageEntry(
+                    date: "2026-06-26",
+                    models: [
+                        ModelUsageEntry(model: "alpha", totalTokens: 100, costUSD: 1),
+                        ModelUsageEntry(model: "beta", totalTokens: 200, costUSD: 2),
+                    ]
+                ),
+                DailyModelUsageEntry(
+                    date: "2026-06-25",
+                    models: [
+                        ModelUsageEntry(model: "alpha", totalTokens: 300, costUSD: 3),
+                        ModelUsageEntry(model: "gamma", totalTokens: 400, costUSD: 4),
+                    ]
+                ),
             ]),
             modelSourceNote: "From test logs"
         )
@@ -223,16 +287,19 @@ final class SpendTileMapperTests: XCTestCase {
             now: day(2026, 6, 26),
             estimated: true,
             modelUsage: ModelUsageSeries(daily: [
-                DailyModelUsageEntry(date: "2026-06-26", models: [
-                    ModelUsageEntry(model: "alpha", totalTokens: 100, costUSD: 10),
-                    ModelUsageEntry(model: "beta", totalTokens: 200, costUSD: 9),
-                    ModelUsageEntry(model: "aardvark", totalTokens: 300, costUSD: 9),
-                    ModelUsageEntry(model: "delta", totalTokens: 400, costUSD: 7),
-                    ModelUsageEntry(model: "epsilon", totalTokens: 500, costUSD: 6),
-                    ModelUsageEntry(model: "zeta", totalTokens: 600, costUSD: 5),
-                    ModelUsageEntry(model: "eta", totalTokens: 700, costUSD: 3),
-                    ModelUsageEntry(model: "mystery", totalTokens: 900, costUSD: nil)
-                ])
+                DailyModelUsageEntry(
+                    date: "2026-06-26",
+                    models: [
+                        ModelUsageEntry(model: "alpha", totalTokens: 100, costUSD: 10),
+                        ModelUsageEntry(model: "beta", totalTokens: 200, costUSD: 9),
+                        ModelUsageEntry(model: "aardvark", totalTokens: 300, costUSD: 9),
+                        ModelUsageEntry(model: "delta", totalTokens: 400, costUSD: 7),
+                        ModelUsageEntry(model: "epsilon", totalTokens: 500, costUSD: 6),
+                        ModelUsageEntry(model: "zeta", totalTokens: 600, costUSD: 5),
+                        ModelUsageEntry(model: "eta", totalTokens: 700, costUSD: 3),
+                        ModelUsageEntry(model: "mystery", totalTokens: 900, costUSD: nil),
+                    ]
+                )
             ]),
             modelSourceNote: "From test logs"
         )
@@ -261,11 +328,14 @@ final class SpendTileMapperTests: XCTestCase {
             now: day(2026, 6, 26),
             estimated: true,
             modelUsage: ModelUsageSeries(daily: [
-                DailyModelUsageEntry(date: "2026-06-26", models: [
-                    ModelUsageEntry(model: "big", totalTokens: 700, costUSD: 90),
-                    ModelUsageEntry(model: "mid", totalTokens: 200, costUSD: 6),
-                    ModelUsageEntry(model: "tiny", totalTokens: 100, costUSD: 4)
-                ])
+                DailyModelUsageEntry(
+                    date: "2026-06-26",
+                    models: [
+                        ModelUsageEntry(model: "big", totalTokens: 700, costUSD: 90),
+                        ModelUsageEntry(model: "mid", totalTokens: 200, costUSD: 6),
+                        ModelUsageEntry(model: "tiny", totalTokens: 100, costUSD: 4),
+                    ]
+                )
             ]),
             modelSourceNote: "From test logs"
         )
@@ -291,11 +361,14 @@ final class SpendTileMapperTests: XCTestCase {
             now: day(2026, 6, 26),
             estimated: true,
             modelUsage: ModelUsageSeries(daily: [
-                DailyModelUsageEntry(date: "2026-06-26", models: [
-                    ModelUsageEntry(model: "grok-build", totalTokens: 600, costUSD: 6),
-                    // token 40% — 5% floor를 크게 넘지만 여전히 Other로 편입
-                    ModelUsageEntry(model: ModelUsageEntry.unattributedModelName, totalTokens: 400, costUSD: nil)
-                ])
+                DailyModelUsageEntry(
+                    date: "2026-06-26",
+                    models: [
+                        ModelUsageEntry(model: "grok-build", totalTokens: 600, costUSD: 6),
+                        // token 40% — 5% floor를 크게 넘지만 여전히 Other로 편입
+                        ModelUsageEntry(model: ModelUsageEntry.unattributedModelName, totalTokens: 400, costUSD: nil),
+                    ]
+                )
             ]),
             modelSourceNote: "From test logs"
         )
@@ -321,17 +394,23 @@ final class SpendTileMapperTests: XCTestCase {
             now: day(2026, 6, 26),
             estimated: true,
             modelUsage: ModelUsageSeries(daily: [
-                DailyModelUsageEntry(date: "2026-06-26", models: [
-                    ModelUsageEntry(model: "GLM-5.2", totalTokens: 100, costUSD: 1),
-                    ModelUsageEntry(model: "glm-5.2", totalTokens: 300, costUSD: 3)
-                ])
+                DailyModelUsageEntry(
+                    date: "2026-06-26",
+                    models: [
+                        ModelUsageEntry(model: "GLM-5.2", totalTokens: 100, costUSD: 1),
+                        ModelUsageEntry(model: "glm-5.2", totalTokens: 300, costUSD: 3),
+                    ]
+                )
             ]),
             modelSourceNote: "From test logs"
         )
 
         let breakdown = try XCTUnwrap(modelBreakdown(lines, "Today"))
-        XCTAssertEqual(breakdown.models.map(\.model), ["glm-5.2"],
-                       "case variants collapse into one row titled with the dominant spelling")
+        XCTAssertEqual(
+            breakdown.models.map(\.model),
+            ["glm-5.2"],
+            "case variants collapse into one row titled with the dominant spelling"
+        )
         let merged = breakdown.models[0]
         XCTAssertEqual(merged.totalTokens, 400)
         XCTAssertEqual(merged.costUSD, 4)
@@ -343,23 +422,39 @@ final class SpendTileMapperTests: XCTestCase {
         SpendTileMapper.appendTokenUsage(
             DailyUsageSeries(daily: [
                 DailyUsageEntry(date: "2026-06-26", totalTokens: 300, costUSD: 3),
-                DailyUsageEntry(date: "2026-06-25", totalTokens: 400, costUSD: 4)
+                DailyUsageEntry(date: "2026-06-25", totalTokens: 400, costUSD: 4),
             ]),
             to: &lines,
             now: day(2026, 6, 26),
             estimated: true,
             modelUsage: ModelUsageSeries(daily: [
-                DailyModelUsageEntry(date: "2026-06-26", models: [
-                    ModelUsageEntry(model: "opus", totalTokens: 300, costUSD: 3, variants: [
-                        ModelUsageVariant(model: "opus-thinking-max", totalTokens: 300, costUSD: 3)
-                    ])
-                ]),
-                DailyModelUsageEntry(date: "2026-06-25", models: [
-                    ModelUsageEntry(model: "opus", totalTokens: 400, costUSD: 4, variants: [
-                        ModelUsageVariant(model: "opus-thinking-max", totalTokens: 100, costUSD: 1),
-                        ModelUsageVariant(model: "opus-thinking-high", totalTokens: 300, costUSD: 3)
-                    ])
-                ])
+                DailyModelUsageEntry(
+                    date: "2026-06-26",
+                    models: [
+                        ModelUsageEntry(
+                            model: "opus",
+                            totalTokens: 300,
+                            costUSD: 3,
+                            variants: [
+                                ModelUsageVariant(model: "opus-thinking-max", totalTokens: 300, costUSD: 3)
+                            ]
+                        )
+                    ]
+                ),
+                DailyModelUsageEntry(
+                    date: "2026-06-25",
+                    models: [
+                        ModelUsageEntry(
+                            model: "opus",
+                            totalTokens: 400,
+                            costUSD: 4,
+                            variants: [
+                                ModelUsageVariant(model: "opus-thinking-max", totalTokens: 100, costUSD: 1),
+                                ModelUsageVariant(model: "opus-thinking-high", totalTokens: 300, costUSD: 3),
+                            ]
+                        )
+                    ]
+                ),
             ]),
             modelSourceNote: "From test logs"
         )
@@ -368,8 +463,11 @@ final class SpendTileMapperTests: XCTestCase {
         let opus = try XCTUnwrap(last30.models.first { $0.model == "opus" })
         XCTAssertEqual(opus.totalTokens, 700)
         XCTAssertEqual(opus.costUSD, 7)
-        XCTAssertEqual(opus.variants?.map(\.model), ["opus-thinking-max", "opus-thinking-high"],
-                       "the same slug merges into one line across the period's days")
+        XCTAssertEqual(
+            opus.variants?.map(\.model),
+            ["opus-thinking-max", "opus-thinking-high"],
+            "the same slug merges into one line across the period's days"
+        )
         XCTAssertEqual(opus.variants?.map(\.costUSD), [4, 3])
         XCTAssertEqual(opus.variants?.map(\.totalTokens), [400, 300])
     }

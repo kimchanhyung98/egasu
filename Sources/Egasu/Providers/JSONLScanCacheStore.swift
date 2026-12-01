@@ -156,8 +156,8 @@ actor JSONLScanCacheWriter {
             let current = Self.readManifest(at: manifestURL)
             var mergedFiles: [String: JSONLScanCacheFileMetadata]
             if current?.formatVersion == JSONLScanCachePaths.formatVersion,
-               current?.schemaVersion == persistence.schemaVersion,
-               current?.identity == identity
+                current?.schemaVersion == persistence.schemaVersion,
+                current?.identity == identity
             {
                 mergedFiles = current?.files ?? [:]
             } else {
@@ -165,8 +165,7 @@ actor JSONLScanCacheWriter {
             }
 
             for (path, expectedMetadata) in batch.removals
-                where mergedFiles[path] == expectedMetadata
-            {
+            where mergedFiles[path] == expectedMetadata {
                 mergedFiles[path] = nil
             }
 
@@ -184,8 +183,7 @@ actor JSONLScanCacheWriter {
                 try Self.createPrivateDirectory(identityDirectory)
                 try Self.createPrivateDirectory(recordsDirectory)
                 for (path, upsert) in batch.upserts
-                    where Self.sourceMatches(path: path, metadata: upsert.metadata)
-                {
+                where Self.sourceMatches(path: path, metadata: upsert.metadata) {
                     try Self.writePrivate(
                         upsert.recordData,
                         to: recordsDirectory.appendingPathComponent(upsert.metadata.recordFileName)
@@ -263,8 +261,8 @@ actor JSONLScanCacheWriter {
             var files: [String: JSONLScanCachedFile<Item>] = [:]
             var invalidRecords: [String: JSONLScanCacheFileMetadata] = [:]
             if manifest.formatVersion == JSONLScanCachePaths.formatVersion,
-               manifest.schemaVersion == persistence.schemaVersion,
-               manifest.identity == identity
+                manifest.schemaVersion == persistence.schemaVersion,
+                manifest.identity == identity
             {
                 files.reserveCapacity(manifest.files.count)
                 let recordDecoder = PropertyListDecoder()
@@ -275,13 +273,13 @@ actor JSONLScanCacheWriter {
                         fileName: metadata.recordFileName
                     )
                     guard let data = try? Data(contentsOf: url, options: .mappedIfSafe),
-                          let record = try? recordDecoder.decode(
-                              JSONLScanCacheRecord<Item>.self,
-                              from: data
-                          ),
-                          record.path == path,
-                          record.size == metadata.size,
-                          record.mtime == metadata.mtime
+                        let record = try? recordDecoder.decode(
+                            JSONLScanCacheRecord<Item>.self,
+                            from: data
+                        ),
+                        record.path == path,
+                        record.size == metadata.size,
+                        record.mtime == metadata.mtime
                     else {
                         invalidRecords[path] = metadata
                         continue
@@ -321,19 +319,22 @@ actor JSONLScanCacheWriter {
         beforeLockedCheckForTesting: @Sendable (URL) -> Void = { _ in }
     ) {
         let prefix = "\(persistence.namespace)-"
-        guard let contents = try? FileManager.default.contentsOfDirectory(
-            at: persistence.directory,
-            includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey],
-            options: [.skipsHiddenFiles]
-        ) else { return }
+        guard
+            let contents = try? FileManager.default.contentsOfDirectory(
+                at: persistence.directory,
+                includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey],
+                options: [.skipsHiddenFiles]
+            )
+        else { return }
 
         for directory in contents where directory.lastPathComponent.hasPrefix(prefix) {
-            guard let values = try? directory.resourceValues(
-                forKeys: [.isDirectoryKey, .contentModificationDateKey]
-            ),
-            values.isDirectory == true,
-            let modified = values.contentModificationDate,
-            modified < cutoff
+            guard
+                let values = try? directory.resourceValues(
+                    forKeys: [.isDirectoryKey, .contentModificationDateKey]
+                ),
+                values.isDirectory == true,
+                let modified = values.contentModificationDate,
+                modified < cutoff
             else { continue }
 
             let lockURL = persistence.directory.appendingPathComponent(".\(directory.lastPathComponent).lock")

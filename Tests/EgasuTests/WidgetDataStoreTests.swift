@@ -1,6 +1,7 @@
 import Observation
-import os
 import XCTest
+import os
+
 @testable import Egasu
 
 @MainActor
@@ -29,7 +30,14 @@ final class WidgetDataStoreTests: XCTestCase {
             id: "test.session",
             providerID: provider.id,
             metricLabel: "Session",
-            sample: WidgetData(title: "Session", icon: provider.icon, kind: .percent, used: 0, limit: 100, displayMode: .remaining)
+            sample: WidgetData(
+                title: "Session",
+                icon: provider.icon,
+                kind: .percent,
+                used: 0,
+                limit: 100,
+                displayMode: .remaining
+            )
         )
         let runtime = TestProviderRuntime(
             provider: provider,
@@ -37,19 +45,25 @@ final class WidgetDataStoreTests: XCTestCase {
             snapshot: ProviderSnapshot(
                 providerID: provider.id,
                 displayName: provider.displayName,
-                lines: [.progress(
-                    label: "Session",
-                    used: 42,
-                    limit: 100,
-                    format: .percent,
-                    resetsAt: Date(timeIntervalSinceNow: 60 * 60),
-                    periodDurationMs: 5 * 60 * 60 * 1000
-                )]
+                lines: [
+                    .progress(
+                        label: "Session",
+                        used: 42,
+                        limit: 100,
+                        format: .percent,
+                        resetsAt: Date(timeIntervalSinceNow: 60 * 60),
+                        periodDurationMs: 5 * 60 * 60 * 1000
+                    )
+                ]
             )
         )
         let registry = WidgetRegistry(providers: [provider], descriptors: [descriptor])
         // isolated suite로 meterStyle 고정 — persisted `.used` 간섭 차단
-        let store = WidgetDataStore(registry: registry, providers: [runtime], defaults: makeUserDefaults("resolve-progress"))
+        let store = WidgetDataStore(
+            registry: registry,
+            providers: [runtime],
+            defaults: makeUserDefaults("resolve-progress")
+        )
         store.meterStyle = .remaining
 
         await store.refreshAll()
@@ -88,7 +102,10 @@ final class WidgetDataStoreTests: XCTestCase {
 
         await store.refreshAll()
 
-        XCTAssertEqual(store.warningMessage(for: provider.id), "Re-login for live usage. Run `claude` and sign in again.")
+        XCTAssertEqual(
+            store.warningMessage(for: provider.id),
+            "Re-login for live usage. Run `claude` and sign in again."
+        )
         XCTAssertNil(store.errorMessage(for: provider.id))
         XCTAssertTrue(store.data(for: meter).hasData)
     }
@@ -156,8 +173,12 @@ final class WidgetDataStoreTests: XCTestCase {
 
     func testDollarLimitSubtitleIsNotAReset() {
         let onDemand = WidgetData(
-            title: "On-demand", icon: .providerMark("cursor"),
-            kind: .dollars, used: 0, limit: 100, limitNoun: "limit"
+            title: "On-demand",
+            icon: .providerMark("cursor"),
+            kind: .dollars,
+            used: 0,
+            limit: 100,
+            limitNoun: "limit"
         )
         XCTAssertEqual(onDemand.boundedSubtitle, "$100 limit")
     }
@@ -234,7 +255,10 @@ final class WidgetDataStoreTests: XCTestCase {
     func testCreditsRenderDollarAndCountCombinedInvariantToMeterStyle() async {
         let provider = Provider(id: "codex", displayName: "Codex", icon: .providerMark("codex"))
         let descriptor = WidgetDescriptor.combined(
-            id: "codex.credits", provider: provider, title: "Extra Usage", metricLabel: "Credits"
+            id: "codex.credits",
+            provider: provider,
+            title: "Extra Usage",
+            metricLabel: "Credits"
         )
         let runtime = TestProviderRuntime(
             provider: provider,
@@ -282,8 +306,12 @@ final class WidgetDataStoreTests: XCTestCase {
             snapshot: ProviderSnapshot(
                 providerID: provider.id,
                 displayName: provider.displayName,
-                lines: [.values(label: "Rate Limit Resets",
-                                values: [MetricValue(number: 1, kind: .count, label: "available")])]
+                lines: [
+                    .values(
+                        label: "Rate Limit Resets",
+                        values: [MetricValue(number: 1, kind: .count, label: "available")]
+                    )
+                ]
             )
         )
         let defaults = makeUserDefaults("codex-resets")
@@ -318,8 +346,12 @@ final class WidgetDataStoreTests: XCTestCase {
             snapshot: ProviderSnapshot(
                 providerID: provider.id,
                 displayName: provider.displayName,
-                lines: [.values(label: "Rate Limit Resets",
-                                values: [MetricValue(number: 0, kind: .count, label: "available")])]
+                lines: [
+                    .values(
+                        label: "Rate Limit Resets",
+                        values: [MetricValue(number: 0, kind: .count, label: "available")]
+                    )
+                ]
             )
         )
         let defaults = makeUserDefaults("codex-resets-empty")
@@ -341,7 +373,12 @@ final class WidgetDataStoreTests: XCTestCase {
 
     func testBoundedDollarAndCountTrayValuesHonorMeterStyleWithoutPercentConversion() async {
         let provider = Provider(id: "example", displayName: "Example", icon: .providerMark("cursor"))
-        let budget = WidgetDescriptor.boundedDollars(id: "example.budget", provider: provider, title: "Budget", limit: 100)
+        let budget = WidgetDescriptor.boundedDollars(
+            id: "example.budget",
+            provider: provider,
+            title: "Budget",
+            limit: 100
+        )
         let requests = WidgetDescriptor.boundedCount(
             id: "example.requests",
             provider: provider,
@@ -358,7 +395,7 @@ final class WidgetDataStoreTests: XCTestCase {
                 displayName: provider.displayName,
                 lines: [
                     .progress(label: "Budget", used: 12.48, limit: 20, format: .dollars),
-                    .progress(label: "Requests", used: 412, limit: 500, format: .count(suffix: "requests"))
+                    .progress(label: "Requests", used: 412, limit: 500, format: .count(suffix: "requests")),
                 ]
             )
         )
@@ -421,8 +458,12 @@ final class WidgetDataStoreTests: XCTestCase {
     func testUncappedExtraUsageRendersCompactAndUnbounded() async {
         let provider = Provider(id: "claude", displayName: "Claude", icon: .providerMark("claude"))
         let descriptor = WidgetDescriptor.boundedDollars(
-            id: "claude.extra", provider: provider, title: "Extra Usage",
-            metricLabel: "Extra usage spent", limit: 100, valueWord: "spent"
+            id: "claude.extra",
+            provider: provider,
+            title: "Extra Usage",
+            metricLabel: "Extra usage spent",
+            limit: 100,
+            valueWord: "spent"
         )
         let runtime = TestProviderRuntime(
             provider: provider,
@@ -430,8 +471,12 @@ final class WidgetDataStoreTests: XCTestCase {
             snapshot: ProviderSnapshot(
                 providerID: provider.id,
                 displayName: provider.displayName,
-                lines: [.values(label: "Extra usage spent",
-                                values: [MetricValue(number: 1234.56, kind: .dollars)])]
+                lines: [
+                    .values(
+                        label: "Extra usage spent",
+                        values: [MetricValue(number: 1234.56, kind: .dollars)]
+                    )
+                ]
             )
         )
         let defaults = makeUserDefaults("claude-extra")
@@ -476,14 +521,33 @@ final class WidgetDataStoreTests: XCTestCase {
 
     func testCcusageSpendSplitsIntoCostTokensAndCombined() async {
         let provider = Provider(id: "test", displayName: "Test", icon: .providerMark("codex"))
-        let cost = WidgetDescriptor.values(id: "test.last30", provider: provider, title: "Last 30 Days",
-                                           selection: .kind(.dollars), valueWord: "spent")
-        let tokens = WidgetDescriptor.values(id: "test.last30.tokens", provider: provider,
-                                             title: "Tokens", metricLabel: "Last 30 Days", selection: .kind(.count))
-        let combined = WidgetDescriptor.combined(id: "test.last30.combined", provider: provider,
-                                                 title: "Combined", metricLabel: "Last 30 Days")
-        let todayCost = WidgetDescriptor.values(id: "test.today", provider: provider, title: "Today",
-                                                selection: .kind(.dollars), valueWord: "spent")
+        let cost = WidgetDescriptor.values(
+            id: "test.last30",
+            provider: provider,
+            title: "Last 30 Days",
+            selection: .kind(.dollars),
+            valueWord: "spent"
+        )
+        let tokens = WidgetDescriptor.values(
+            id: "test.last30.tokens",
+            provider: provider,
+            title: "Tokens",
+            metricLabel: "Last 30 Days",
+            selection: .kind(.count)
+        )
+        let combined = WidgetDescriptor.combined(
+            id: "test.last30.combined",
+            provider: provider,
+            title: "Combined",
+            metricLabel: "Last 30 Days"
+        )
+        let todayCost = WidgetDescriptor.values(
+            id: "test.today",
+            provider: provider,
+            title: "Today",
+            selection: .kind(.dollars),
+            valueWord: "spent"
+        )
         let descriptors = [cost, tokens, combined, todayCost]
         let runtime = TestProviderRuntime(
             provider: provider,
@@ -492,12 +556,15 @@ final class WidgetDataStoreTests: XCTestCase {
                 providerID: provider.id,
                 displayName: provider.displayName,
                 lines: [
-                    .values(label: "Last 30 Days", values: [
-                        MetricValue(number: 478.0, kind: .dollars, estimated: true),
-                        MetricValue(number: 891_000, kind: .count, label: "tokens")
-                    ]),
+                    .values(
+                        label: "Last 30 Days",
+                        values: [
+                            MetricValue(number: 478.0, kind: .dollars, estimated: true),
+                            MetricValue(number: 891_000, kind: .count, label: "tokens"),
+                        ]
+                    ),
                     // 미가격 산정일: tokens만 존재, dollar 없음 (cost는 unknown이지 0 아님)
-                    .values(label: "Today", values: [MetricValue(number: 123_000, kind: .count, label: "tokens")])
+                    .values(label: "Today", values: [MetricValue(number: 123_000, kind: .count, label: "tokens")]),
                 ]
             )
         )
@@ -549,20 +616,29 @@ final class WidgetDataStoreTests: XCTestCase {
                 providerID: provider.id,
                 displayName: provider.displayName,
                 lines: [
-                    .values(label: "Last 30 Days", values: [
-                        MetricValue(number: 15.80, kind: .dollars),
-                        MetricValue(number: 8_100_000_000, kind: .count, label: "tokens")
-                    ])
+                    .values(
+                        label: "Last 30 Days",
+                        values: [
+                            MetricValue(number: 15.80, kind: .dollars),
+                            MetricValue(number: 8_100_000_000, kind: .count, label: "tokens"),
+                        ]
+                    )
                 ]
             )
         )
-        let store = WidgetDataStore(registry: WidgetRegistry(providers: [provider], descriptors: [combined]), providers: [runtime])
+        let store = WidgetDataStore(
+            registry: WidgetRegistry(providers: [provider], descriptors: [combined]),
+            providers: [runtime]
+        )
         await store.refreshAll()
 
         let data = store.data(for: combined)
         XCTAssertEqual(data.unboundedDetail, "$15.80 · 8.1B tokens")
         XCTAssertNil(data.infoNote)
-        XCTAssertEqual(data.unboundedValueTooltip, "$15.80 · 8,100,000,000 tokens\n\(WidgetData.cursorUsageHistoryNote)")
+        XCTAssertEqual(
+            data.unboundedValueTooltip,
+            "$15.80 · 8,100,000,000 tokens\n\(WidgetData.cursorUsageHistoryNote)"
+        )
     }
 
     func testUsesFreshCachedSnapshotInsteadOfRefreshingProvider() async {
@@ -571,7 +647,14 @@ final class WidgetDataStoreTests: XCTestCase {
             id: "test.session",
             providerID: provider.id,
             metricLabel: "Session",
-            sample: WidgetData(title: "Session", icon: provider.icon, kind: .percent, used: 0, limit: 100, displayMode: .remaining)
+            sample: WidgetData(
+                title: "Session",
+                icon: provider.icon,
+                kind: .percent,
+                used: 0,
+                limit: 100,
+                displayMode: .remaining
+            )
         )
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let cache = ProviderSnapshotCache(
@@ -580,12 +663,14 @@ final class WidgetDataStoreTests: XCTestCase {
             ttl: 600,
             now: { now }
         )
-        cache.store(ProviderSnapshot(
-            providerID: provider.id,
-            displayName: provider.displayName,
-            lines: [.progress(label: "Session", used: 20, limit: 100, format: .percent)],
-            refreshedAt: now.addingTimeInterval(-60)
-        ))
+        cache.store(
+            ProviderSnapshot(
+                providerID: provider.id,
+                displayName: provider.displayName,
+                lines: [.progress(label: "Session", used: 20, limit: 100, format: .percent)],
+                refreshedAt: now.addingTimeInterval(-60)
+            )
+        )
         let runtime = CountingProviderRuntime(
             provider: provider,
             descriptors: [descriptor],
@@ -616,7 +701,14 @@ final class WidgetDataStoreTests: XCTestCase {
             id: "test.session",
             providerID: provider.id,
             metricLabel: "Session",
-            sample: WidgetData(title: "Session", icon: provider.icon, kind: .percent, used: 0, limit: 100, displayMode: .remaining)
+            sample: WidgetData(
+                title: "Session",
+                icon: provider.icon,
+                kind: .percent,
+                used: 0,
+                limit: 100,
+                displayMode: .remaining
+            )
         )
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let defaults = makeUserDefaults("expired-cache")
@@ -626,12 +718,14 @@ final class WidgetDataStoreTests: XCTestCase {
             ttl: 600,
             now: { now }
         )
-        cache.store(ProviderSnapshot(
-            providerID: provider.id,
-            displayName: provider.displayName,
-            lines: [.progress(label: "Session", used: 20, limit: 100, format: .percent)],
-            refreshedAt: now.addingTimeInterval(-601)
-        ))
+        cache.store(
+            ProviderSnapshot(
+                providerID: provider.id,
+                displayName: provider.displayName,
+                lines: [.progress(label: "Session", used: 20, limit: 100, format: .percent)],
+                refreshedAt: now.addingTimeInterval(-601)
+            )
+        )
         let runtime = CountingProviderRuntime(
             provider: provider,
             descriptors: [descriptor],
@@ -674,7 +768,11 @@ final class WidgetDataStoreTests: XCTestCase {
             )
         )
         let registry = WidgetRegistry(providers: [provider], descriptors: [descriptor])
-        let store = WidgetDataStore(registry: registry, providers: [runtime], defaults: makeUserDefaults("provider-id-stamp"))
+        let store = WidgetDataStore(
+            registry: registry,
+            providers: [runtime],
+            defaults: makeUserDefaults("provider-id-stamp")
+        )
 
         XCTAssertEqual(store.data(for: descriptor).providerID, provider.id)
 
@@ -724,10 +822,12 @@ final class WidgetDataStoreTests: XCTestCase {
             invalidated.withLock { $0 = true }
         }
 
-        store.setCodexResetWatch(CodexResetWatch(
-            chancePercent: 75,
-            deadline: Date().addingTimeInterval(3_600)
-        ))
+        store.setCodexResetWatch(
+            CodexResetWatch(
+                chancePercent: 75,
+                deadline: Date().addingTimeInterval(3_600)
+            )
+        )
 
         XCTAssertTrue(invalidated.withLock { $0 })
     }

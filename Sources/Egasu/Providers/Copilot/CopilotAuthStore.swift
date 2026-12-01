@@ -49,8 +49,8 @@ struct CopilotAuthStore: Sendable {
     func loadFromEditorConfig() -> CopilotToken? {
         for path in [Self.editorAppsPath, Self.editorHostsPath] {
             guard files.exists(path),
-                  let text = try? files.readText(path),
-                  let token = Self.oauthToken(fromEditorJSON: text)
+                let text = try? files.readText(path),
+                let token = Self.oauthToken(fromEditorJSON: text)
             else {
                 continue
             }
@@ -61,8 +61,8 @@ struct CopilotAuthStore: Sendable {
 
     func loadFromGhConfig() -> CopilotToken? {
         guard files.exists(Self.ghHostsPath),
-              let text = try? files.readText(Self.ghHostsPath),
-              let token = Self.yamlValue(text, key: "oauth_token")
+            let text = try? files.readText(Self.ghHostsPath),
+            let token = Self.yamlValue(text, key: "oauth_token")
         else {
             return nil
         }
@@ -71,7 +71,7 @@ struct CopilotAuthStore: Sendable {
 
     func loadFromGhKeychain() -> CopilotToken? {
         guard let raw = readGhKeychainRaw(),
-              let token = ProviderParse.unwrapGoKeyring(raw)
+            let token = ProviderParse.unwrapGoKeyring(raw)
         else {
             return nil
         }
@@ -81,7 +81,8 @@ struct CopilotAuthStore: Sendable {
     private func readGhKeychainRaw() -> String? {
         // 활성 username 우선, 이후 `gh`의 빈 account 활성 항목 조회 — 계정 조건 없는 조회는 다른 사용자 선택 가능.
         if let account = ghUsername(),
-           let raw = try? keychain.readGenericPassword(service: Self.ghKeychainService, account: account) {
+            let raw = try? keychain.readGenericPassword(service: Self.ghKeychainService, account: account)
+        {
             return raw
         }
         return try? keychain.readGenericPassword(service: Self.ghKeychainService, account: "")
@@ -89,7 +90,7 @@ struct CopilotAuthStore: Sendable {
 
     private func ghUsername() -> String? {
         guard files.exists(Self.ghHostsPath),
-              let text = try? files.readText(Self.ghHostsPath)
+            let text = try? files.readText(Self.ghHostsPath)
         else {
             return nil
         }
@@ -102,15 +103,15 @@ struct CopilotAuthStore: Sendable {
     /// github.com 항목만 사용: 다른 host(GitHub Enterprise 등)의 token을 api.github.com에 보내면 안 되고, nil 반환으로 chain이 gh config/keychain으로 진행.
     static func oauthToken(fromEditorJSON text: String) -> String? {
         guard let data = text.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else {
             return nil
         }
 
         func token(in value: Any?) -> String? {
             guard let dict = value as? [String: Any],
-                  let token = (dict["oauth_token"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !token.isEmpty
+                let token = (dict["oauth_token"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                !token.isEmpty
             else {
                 return nil
             }

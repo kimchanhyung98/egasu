@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -17,7 +18,8 @@ final class CodexResetDetailTests: XCTestCase {
                 {"id":"second", "expires_at":1800086400}
               ]
             }
-            """)
+            """
+        )
 
         XCTAssertEqual(data.expiriesAt.count, 2)
         let entries = RateLimitResetsDetail.entries(from: data.expiriesAt, now: now)
@@ -36,7 +38,8 @@ final class CodexResetDetailTests: XCTestCase {
                 {"id":"null", "expires_at":null}
               ]
             }
-            """)
+            """
+        )
 
         XCTAssertEqual(data.resetCreditCount, 3)
         XCTAssertEqual(data.expiriesAt.count, 1)
@@ -51,14 +54,19 @@ final class CodexResetDetailTests: XCTestCase {
     func testDisplaysReportedCountWhenReplacementHasTheSameExpiry() throws {
         let expiry = now.addingTimeInterval(86_400)
         let previous = try codexResetData(
-            #"{"available_count":1,"credits":[{"id":"first","expires_at":1800086400}]}"#)
+            #"{"available_count":1,"credits":[{"id":"first","expires_at":1800086400}]}"#
+        )
         let refreshed = try codexResetData(
-            #"{"available_count":1,"credits":[{"id":"replacement","expires_at":1800086400}]}"#)
+            #"{"available_count":1,"credits":[{"id":"replacement","expires_at":1800086400}]}"#
+        )
 
         XCTAssertEqual(refreshed.resetCreditCount, previous.resetCreditCount)
         XCTAssertEqual(refreshed.expiriesAt, previous.expiriesAt)
         let content = RateLimitResetsDetail.content(
-            count: refreshed.resetCreditCount, expiries: refreshed.expiriesAt, now: now)
+            count: refreshed.resetCreditCount,
+            expiries: refreshed.expiriesAt,
+            now: now
+        )
         guard case .timeline(let entries, let unknownCount) = content else {
             return XCTFail("expected the timeline for the replacement credit")
         }

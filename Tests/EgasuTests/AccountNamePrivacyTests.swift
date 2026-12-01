@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class AccountNamePrivacyTests: XCTestCase {
@@ -23,12 +24,15 @@ final class AccountNamePrivacyTests: XCTestCase {
         XCTAssertFalse(privacy.screenIsCaptured)
         XCTAssertFalse(privacy.concealUsage)
         XCTAssertTrue(
-            AccountNamePrivacy.concealsAccountNames(on: .dashboard, isEnabled: privacy.hideUsageWhileScreenSharing))
+            AccountNamePrivacy.concealsAccountNames(on: .dashboard, isEnabled: privacy.hideUsageWhileScreenSharing)
+        )
         XCTAssertFalse(
-            AccountNamePrivacy.concealsAccountNames(on: .accounts, isEnabled: privacy.hideUsageWhileScreenSharing))
+            AccountNamePrivacy.concealsAccountNames(on: .accounts, isEnabled: privacy.hideUsageWhileScreenSharing)
+        )
         privacy.hideUsageWhileScreenSharing = false
         XCTAssertFalse(
-            AccountNamePrivacy.concealsAccountNames(on: .dashboard, isEnabled: privacy.hideUsageWhileScreenSharing))
+            AccountNamePrivacy.concealsAccountNames(on: .dashboard, isEnabled: privacy.hideUsageWhileScreenSharing)
+        )
     }
 
     func testVisibleNamesKeepTheAlias() {
@@ -38,9 +42,13 @@ final class AccountNamePrivacyTests: XCTestCase {
 
     func testConcealedNamesUseTheMaskedEmailInsteadOfTheAlias() {
         XCTAssertEqual(
-            AccountNamePrivacy.displayName("Work", email: "test@gmail.com", conceals: true), "t**t@g***l.com")
+            AccountNamePrivacy.displayName("Work", email: "test@gmail.com", conceals: true),
+            "t**t@g***l.com"
+        )
         XCTAssertEqual(
-            AccountNamePrivacy.displayName("test@gmail.com", email: "test@gmail.com", conceals: true), "t**t@g***l.com")
+            AccountNamePrivacy.displayName("test@gmail.com", email: "test@gmail.com", conceals: true),
+            "t**t@g***l.com"
+        )
     }
 
     func testMissingOrInvalidEmailUsesTheLocalizedGenericName() {
@@ -63,7 +71,7 @@ final class AccountNamePrivacyTests: XCTestCase {
             ("user@example.co.uk", "u**r@e*****e.c*.uk"),
             ("first.last@example-domain.com", "f********t@e************n.com"),
             ("홍길동@메일.한국", "홍*동@메*.한국"),
-            ("  TEST@GMAIL.COM\n", "T**T@G***L.COM")
+            ("  TEST@GMAIL.COM\n", "T**T@G***L.COM"),
         ]
         for (email, expected) in cases {
             XCTAssertEqual(AccountNamePrivacy.maskedEmail(email), expected, email)
@@ -74,7 +82,7 @@ final class AccountNamePrivacyTests: XCTestCase {
         let cases = [
             ("a@b.com", "*@*.com"),
             ("ab@cd.com", "a*@c*.com"),
-            ("a@b.cd.com", "*@*.c*.com")
+            ("a@b.cd.com", "*@*.c*.com"),
         ]
         for (email, expected) in cases {
             XCTAssertEqual(AccountNamePrivacy.maskedEmail(email), expected, email)
@@ -85,7 +93,7 @@ final class AccountNamePrivacyTests: XCTestCase {
         let invalid: [String?] = [
             nil, "", " \n", "Work", "test.gmail.com", "test@", "@gmail.com", "test@@gmail.com",
             "test@gmail", "test@.com", "test@gmail..com", "test @gmail.com", "test@gmail .com",
-            "test@gmail.com\nother", "test\u{0}@gmail.com"
+            "test@gmail.com\nother", "test\u{0}@gmail.com",
         ]
         for email in invalid {
             XCTAssertNil(AccountNamePrivacy.maskedEmail(email), email ?? "nil")
@@ -103,7 +111,7 @@ final class AccountNamePrivacyTests: XCTestCase {
                 (
                     .switchVerificationFailed("a"),
                     "Switching to t**t@g***l.com could not be verified. Check the selected account and try again."
-                )
+                ),
             ]
             for (error, expected) in cases {
                 XCTAssertEqual(
@@ -117,12 +125,16 @@ final class AccountNamePrivacyTests: XCTestCase {
     func testVisibleSwitchErrorsKeepTheirOriginalAccountArguments() {
         let errors: [AccountCredentialSwitcher.Error] = [
             .missingSnapshot("Private Alias"), .snapshotIdentityMismatch("Private Alias"),
-            .switchVerificationFailed("Private Alias")
+            .switchVerificationFailed("Private Alias"),
         ]
         for error in errors {
             XCTAssertEqual(
                 AccountNamePrivacy.switchErrorMessage(
-                    error, name: "Private Alias", email: "test@gmail.com", conceals: false),
+                    error,
+                    name: "Private Alias",
+                    email: "test@gmail.com",
+                    conceals: false
+                ),
                 L10n.accounts("Couldn't switch to %@: %@", "Private Alias", UserFacingErrors.message(error))
             )
         }
@@ -133,7 +145,9 @@ final class AccountNamePrivacyTests: XCTestCase {
             XCTAssertEqual(
                 AccountNamePrivacy.switchErrorMessage(
                     AccountCredentialSwitcher.Error.missingSnapshot("Private Alias"),
-                    name: "Private Alias", email: nil, conceals: true
+                    name: "Private Alias",
+                    email: nil,
+                    conceals: true
                 ),
                 "Couldn't switch to Account: No saved sign-in was found for Account. Sign in again and retry."
             )

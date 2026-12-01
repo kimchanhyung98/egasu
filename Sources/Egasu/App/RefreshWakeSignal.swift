@@ -29,14 +29,20 @@ final class RefreshWakeSignal {
             continuation.yield()
         }
         self.scheduleObserver = center.addObserver(
-            forName: WidgetDataStore.refreshScheduleDidChange, object: nil, queue: nil
+            forName: WidgetDataStore.refreshScheduleDidChange,
+            object: nil,
+            queue: nil
         ) { _ in continuation.yield() }
         self.wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification, object: nil, queue: nil
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: nil
         ) { _ in continuation.yield() }
         let clockChanged = self.clockChanged
         self.clockObserver = center.addObserver(
-            forName: .NSSystemClockDidChange, object: nil, queue: nil
+            forName: .NSSystemClockDidChange,
+            object: nil,
+            queue: nil
         ) { _ in
             clockChanged.withLock { $0 = ProcessInfo.processInfo.systemUptime }
             continuation.yield()

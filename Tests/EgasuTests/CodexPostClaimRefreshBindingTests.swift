@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -34,22 +35,27 @@ final class CodexPostClaimRefreshBindingTests: XCTestCase {
             switch request.url {
             case CodexUsageClient.usageURL:
                 if scenario == .earlierCandidate,
-                   request.headers["Authorization"] == "Bearer \(earlierToken)", !afterClaim {
+                    request.headers["Authorization"] == "Bearer \(earlierToken)", !afterClaim
+                {
                     return Self.response("{}", status: 401)
                 }
                 if scenario != .earlierCandidate, afterClaim, !didRefreshToken {
                     return Self.response("{}", status: 401)
                 }
-                return Self.response("""
-                {"rate_limit":{"primary_window":{"used_percent":\(afterClaim ? 0 : 90),"limit_window_seconds":18000,"reset_at":1800018000}}}
-                """)
+                return Self.response(
+                    """
+                    {"rate_limit":{"primary_window":{"used_percent":\(afterClaim ? 0 : 90),"limit_window_seconds":18000,"reset_at":1800018000}}}
+                    """
+                )
             case CodexUsageClient.resetCreditsURL:
                 creditReads += 1
                 if noCredit, creditReads == 2 { afterClaim = true }
                 if afterClaim { return Self.response(#"{"credits":[],"available_count":0}"#) }
-                return Self.response("""
-                {"credits":[{"id":"credit-confirmed","status":"available","expires_at":\(CodexPostClaimRefreshBindingTests.expiry.timeIntervalSince1970)}],"available_count":1}
-                """)
+                return Self.response(
+                    """
+                    {"credits":[{"id":"credit-confirmed","status":"available","expires_at":\(CodexPostClaimRefreshBindingTests.expiry.timeIntervalSince1970)}],"available_count":1}
+                    """
+                )
             case CodexUsageClient.consumeResetCreditURL:
                 afterClaim = true
                 return Self.response(#"{"code":"reset"}"#)
@@ -91,7 +97,9 @@ final class CodexPostClaimRefreshBindingTests: XCTestCase {
 
                 let service = try XCTUnwrap(fixture.router.service(for: "codex"))
                 let outcome = await service.claim(
-                    creditExpiringAt: Self.expiry, redeemRequestID: UUID().uuidString, binding: binding
+                    creditExpiringAt: Self.expiry,
+                    redeemRequestID: UUID().uuidString,
+                    binding: binding
                 )
 
                 XCTAssertEqual(outcome, noCredit ? .noCredit : .success)
@@ -104,8 +112,11 @@ final class CodexPostClaimRefreshBindingTests: XCTestCase {
                 let consumes = requests.filter { $0.url == CodexUsageClient.consumeResetCreditURL }
                 XCTAssertEqual(consumes.count, noCredit ? 0 : 1)
                 XCTAssertTrue(consumes.allSatisfy { $0.headers["Authorization"] == "Bearer \(fixture.confirmedToken)" })
-                XCTAssertEqual(requests.filter { $0.url == CodexUsageClient.usageURL }.count, 5,
-                               "two initial candidates and three bounded refresh failures")
+                XCTAssertEqual(
+                    requests.filter { $0.url == CodexUsageClient.usageURL }.count,
+                    5,
+                    "two initial candidates and three bounded refresh failures"
+                )
             }
         }
     }
@@ -142,7 +153,11 @@ final class CodexPostClaimRefreshBindingTests: XCTestCase {
             fixture.store.onFreshSnapshot = { snapshot, _, _ in published.append(snapshot) }
 
             let service = try XCTUnwrap(fixture.router.service(for: "codex"))
-            let outcome = await service.claim(creditExpiringAt: Self.expiry, redeemRequestID: "rotation", binding: binding)
+            let outcome = await service.claim(
+                creditExpiringAt: Self.expiry,
+                redeemRequestID: "rotation",
+                binding: binding
+            )
 
             XCTAssertEqual(outcome, .success)
             let refreshed = try XCTUnwrap(fixture.store.localSnapshots["codex"])
@@ -161,23 +176,36 @@ final class CodexPostClaimRefreshBindingTests: XCTestCase {
     }
 
     private func makeFixture(
-        scenario: Scenario, useKeychain: Bool = false, noCredit: Bool = false
+        scenario: Scenario,
+        useKeychain: Bool = false,
+        noCredit: Bool = false
     ) throws -> Fixture {
         let earlierToken = try token(subject: "earlier-user", account: "earlier-account")
         let confirmedToken = try token(subject: "confirmed-user", account: "confirmed-account")
         let rotatedToken = try token(
             subject: scenario == .changedIdentity ? "replacement-user" : "confirmed-user",
-            account: "confirmed-account", version: 2
+            account: "confirmed-account",
+            version: 2
         )
-        let http = HTTPFixture(scenario: scenario, noCredit: noCredit, earlierToken: earlierToken, rotatedToken: rotatedToken)
+        let http = HTTPFixture(
+            scenario: scenario,
+            noCredit: noCredit,
+            earlierToken: earlierToken,
+            rotatedToken: rotatedToken
+        )
         let files = FakeFiles()
         let keychain = FakeKeychain()
         let authStore = CodexAuthStore(
-            environment: FakeEnvironment(), files: files, keychain: keychain, now: { Self.instant }
+            environment: FakeEnvironment(),
+            files: files,
+            keychain: keychain,
+            now: { Self.instant }
         )
         let paths = authStore.authPaths()
         let confirmedAuth = try authText(
-            token: confirmedToken, account: "confirmed-account", refreshToken: scenario == .earlierCandidate ? nil : "refresh"
+            token: confirmedToken,
+            account: "confirmed-account",
+            refreshToken: scenario == .earlierCandidate ? nil : "refresh"
         )
         if scenario == .earlierCandidate {
             files.files[paths[0]] = try authText(token: earlierToken, account: "earlier-account")
@@ -191,26 +219,46 @@ final class CodexPostClaimRefreshBindingTests: XCTestCase {
             confirmedSource = .file(path: paths[1])
         }
         let provider = CodexProvider(
-            authStore: authStore, usageClient: CodexUsageClient(http: http),
+            authStore: authStore,
+            usageClient: CodexUsageClient(http: http),
             logUsageScanner: CodexLogUsageScanner(cacheIdentityOverride: UUID().uuidString, rootsOverride: []),
-            includeSharedUsage: false, now: { Self.instant }, pricing: { .empty }
+            includeSharedUsage: false,
+            now: { Self.instant },
+            pricing: { .empty }
         )
         let suite = "CodexPostClaimRefreshBindingTests." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", now: { Self.instant })
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([provider]), providers: [provider], cache: cache, defaults: defaults,
-            now: { Self.instant }, providerIdentityKeys: ["codex": "confirmed-account"]
+            registry: WidgetRegistry.from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults,
+            now: { Self.instant },
+            providerIdentityKeys: ["codex": "confirmed-account"]
         )
         let router = CodexResetClaimRouter(
-            providers: [provider], identityKeys: ["codex": "confirmed-account"],
+            providers: [provider],
+            identityKeys: ["codex": "confirmed-account"],
             refreshAfterClaim: { cardID, binding in
-                await store.refreshAfterClaim(providerID: cardID, codexBinding: binding, maxAttempts: 3, retryDelay: .zero)
+                await store.refreshAfterClaim(
+                    providerID: cardID,
+                    codexBinding: binding,
+                    maxAttempts: 3,
+                    retryDelay: .zero
+                )
             }
         )
-        return Fixture(store: store, cache: cache, router: router, http: http, keychain: keychain,
-                       confirmedToken: confirmedToken, confirmedSource: confirmedSource)
+        return Fixture(
+            store: store,
+            cache: cache,
+            router: router,
+            http: http,
+            keychain: keychain,
+            confirmedToken: confirmedToken,
+            confirmedSource: confirmedSource
+        )
     }
 
     private func token(subject: String, account: String, version: Int = 1) throws -> String {
@@ -223,8 +271,17 @@ final class CodexPostClaimRefreshBindingTests: XCTestCase {
     }
 
     private func authText(token: String, account: String, refreshToken: String? = nil) throws -> String {
-        String(decoding: try JSONEncoder().encode(CodexAuth(tokens: CodexTokens(
-            accessToken: token, refreshToken: refreshToken, accountID: account
-        ))), as: UTF8.self)
+        String(
+            decoding: try JSONEncoder().encode(
+                CodexAuth(
+                    tokens: CodexTokens(
+                        accessToken: token,
+                        refreshToken: refreshToken,
+                        accountID: account
+                    )
+                )
+            ),
+            as: UTF8.self
+        )
     }
 }

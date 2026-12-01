@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 // MARK: - Range aggregation
@@ -10,7 +11,9 @@ final class CursorSpendRangeTests: XCTestCase {
         var lines: [MetricLine] = []
         let history = CursorUsageMapper.appendSpendLines(
             rows: [makeRow(date: now, cost: 0.004, tokens: 1), makeRow(date: yesterday, cost: 0.004, tokens: 1)],
-            now: now, pricing: .empty, to: &lines
+            now: now,
+            pricing: .empty,
+            to: &lines
         )
         XCTAssertEqual(history.series.daily.map(\.costUSD), [0.004, 0.004])
         let total = try XCTUnwrap(values(lines, "Last 30 Days")?.first?.number)
@@ -26,26 +29,49 @@ final class CursorSpendRangeTests: XCTestCase {
         let startOfLast30 = cal.date(byAdding: .day, value: -29, to: startOfToday)!
 
         let rows = [
-            makeRow(date: now, cost: 1.00, tokens: 100),                                              // 오늘
-            makeRow(date: cal.date(byAdding: .day, value: -1, to: now)!, cost: 2.00, tokens: 200),    // 어제
-            makeRow(date: startOfLast30, cost: 0.50, tokens: 50),                                     // -29d 경계: last30만 포함
-            makeRow(date: cal.date(byAdding: .day, value: -40, to: now)!, cost: 5.00, tokens: 999)    // 오래된 행 (provider가 fetch 범위 제한)
+            makeRow(date: now, cost: 1.00, tokens: 100),  // 오늘
+            makeRow(date: cal.date(byAdding: .day, value: -1, to: now)!, cost: 2.00, tokens: 200),  // 어제
+            makeRow(date: startOfLast30, cost: 0.50, tokens: 50),  // -29d 경계: last30만 포함
+            // 조회 기간 밖의 오래된 행.
+            makeRow(date: cal.date(byAdding: .day, value: -40, to: now)!, cost: 5.00, tokens: 999),
         ]
 
         var lines: [MetricLine] = []
         _ = CursorUsageMapper.appendSpendLines(rows: rows, now: now, pricing: TestPricing.bundled, to: &lines)
 
         // 토큰과 비용은 서버 보고값이며 추정 표시 없음.
-        XCTAssertEqual(values(lines, "Today"), [MetricValue(number: 1.00, kind: .dollars, estimated: false), MetricValue(number: 100, kind: .count, label: "tokens")])
-        XCTAssertEqual(values(lines, "Yesterday"), [MetricValue(number: 2.00, kind: .dollars, estimated: false), MetricValue(number: 200, kind: .count, label: "tokens")])
+        XCTAssertEqual(
+            values(lines, "Today"),
+            [
+                MetricValue(number: 1.00, kind: .dollars, estimated: false),
+                MetricValue(number: 100, kind: .count, label: "tokens"),
+            ]
+        )
+        XCTAssertEqual(
+            values(lines, "Yesterday"),
+            [
+                MetricValue(number: 2.00, kind: .dollars, estimated: false),
+                MetricValue(number: 200, kind: .count, label: "tokens"),
+            ]
+        )
         // Last 30 Days는 fetch된 전체 일자 합산 (provider가 API를 30일 window로 제한)
-        XCTAssertEqual(values(lines, "Last 30 Days"), [MetricValue(number: 8.50, kind: .dollars, estimated: false), MetricValue(number: 1349, kind: .count, label: "tokens")])
+        XCTAssertEqual(
+            values(lines, "Last 30 Days"),
+            [
+                MetricValue(number: 8.50, kind: .dollars, estimated: false),
+                MetricValue(number: 1349, kind: .count, label: "tokens"),
+            ]
+        )
     }
 
     func testZeroActivityLeavesTilesUnbacked() {
         var lines: [MetricLine] = []
         let history = CursorUsageMapper.appendSpendLines(
-            rows: [makeRow(date: Date(), cost: 0, tokens: 0)], now: Date(), pricing: TestPricing.bundled, to: &lines)
+            rows: [makeRow(date: Date(), cost: 0, tokens: 0)],
+            now: Date(),
+            pricing: TestPricing.bundled,
+            to: &lines
+        )
         XCTAssertTrue(history.series.daily.isEmpty)
         XCTAssertTrue(history.modelUsage?.daily.isEmpty == true)
 
@@ -59,8 +85,8 @@ final class CursorSpendRangeTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let cal = Calendar.current
         let rows = [
-            makeRow(date: now, cost: 1.00, tokens: 100),                                           // 오늘
-            makeRow(date: cal.date(byAdding: .day, value: -1, to: now)!, cost: 2.00, tokens: 200)  // 어제
+            makeRow(date: now, cost: 1.00, tokens: 100),  // 오늘
+            makeRow(date: cal.date(byAdding: .day, value: -1, to: now)!, cost: 2.00, tokens: 200),  // 어제
         ]
 
         var lines: [MetricLine] = []
@@ -89,7 +115,7 @@ final class CursorSpendRangeTests: XCTestCase {
         let rows = [
             makeRow(date: now, cost: 1.004, tokens: 100, model: "composer-1"),
             makeRow(date: now, cost: 2.006, tokens: 200, model: "new-model"),
-            makeRow(date: now, cost: 3, tokens: 0, model: "")
+            makeRow(date: now, cost: 3, tokens: 0, model: ""),
         ]
         var lines: [MetricLine] = []
         let history = CursorUsageMapper.appendSpendLines(rows: rows, now: now, pricing: .empty, to: &lines)
@@ -97,8 +123,9 @@ final class CursorSpendRangeTests: XCTestCase {
         XCTAssertEqual(
             values(lines, "Today"),
             [
-                MetricValue(number: 6.01, kind: .dollars), MetricValue(number: 300, kind: .count, label: "tokens")
-            ])
+                MetricValue(number: 6.01, kind: .dollars), MetricValue(number: 300, kind: .count, label: "tokens"),
+            ]
+        )
         XCTAssertEqual(unknown(lines, "Today"), [])
         XCTAssertTrue(history.unknownModelsByDay.isEmpty)
         XCTAssertEqual(history.estimatedCost, false)
@@ -117,7 +144,7 @@ final class CursorSpendRangeTests: XCTestCase {
             makeRow(date: now, cost: 3.00, tokens: 300, model: "claude-opus-4-8-thinking-max"),
             makeRow(date: now, cost: 1.00, tokens: 100, model: "claude-opus-4-8-thinking-high"),
             makeRow(date: now, cost: 2.00, tokens: 200, model: "gpt-5.5-extra-high-fast"),
-            makeRow(date: now, cost: 0.50, tokens: 50, model: "gpt-5.5")
+            makeRow(date: now, cost: 0.50, tokens: 50, model: "gpt-5.5"),
         ]
 
         var lines: [MetricLine] = []
@@ -129,13 +156,19 @@ final class CursorSpendRangeTests: XCTestCase {
         let opus = try XCTUnwrap(breakdown.models.first { $0.model == "claude-opus-4-8" })
         XCTAssertEqual(opus.totalTokens, 400)
         XCTAssertEqual(opus.costUSD, 4.00)
-        XCTAssertEqual(opus.variants?.map(\.model), ["claude-opus-4-8-thinking-max", "claude-opus-4-8-thinking-high"],
-                       "variants keep the raw slugs, largest spend first")
+        XCTAssertEqual(
+            opus.variants?.map(\.model),
+            ["claude-opus-4-8-thinking-max", "claude-opus-4-8-thinking-high"],
+            "variants keep the raw slugs, largest spend first"
+        )
         XCTAssertEqual(opus.variants?.map(\.costUSD), [3.00, 1.00])
 
         let gpt = try XCTUnwrap(breakdown.models.first { $0.model == "gpt-5.5" })
-        XCTAssertEqual(gpt.variants?.map(\.model), ["gpt-5.5-extra-high-fast", "gpt-5.5"],
-                       "a -fast canonical folds into its base family")
+        XCTAssertEqual(
+            gpt.variants?.map(\.model),
+            ["gpt-5.5-extra-high-fast", "gpt-5.5"],
+            "a -fast canonical folds into its base family"
+        )
     }
 
     func testIncludedOnlyDayKeepsTokensAndZeroReportedSpend() throws {
@@ -143,13 +176,16 @@ final class CursorSpendRangeTests: XCTestCase {
         var lines: [MetricLine] = []
         let history = CursorUsageMapper.appendSpendLines(
             rows: [makeRow(date: now, cost: 0, tokens: 100, model: "unlisted")],
-            now: now, pricing: .empty, to: &lines
+            now: now,
+            pricing: .empty,
+            to: &lines
         )
         XCTAssertEqual(
             values(lines, "Today"),
             [
-                MetricValue(number: 0, kind: .dollars), MetricValue(number: 100, kind: .count, label: "tokens")
-            ])
+                MetricValue(number: 0, kind: .dollars), MetricValue(number: 100, kind: .count, label: "tokens"),
+            ]
+        )
         XCTAssertEqual(history.series.daily.first?.costUSD, 0)
         XCTAssertEqual(unknown(lines, "Today"), [])
         guard case .chart(_, let points, _) = lines.first(where: { $0.label == "Usage Trend" }) else {
@@ -164,7 +200,9 @@ final class CursorSpendRangeTests: XCTestCase {
     }
 
     private func unknown(_ lines: [MetricLine], _ label: String) -> [String]? {
-        guard case .values(_, _, _, _, let unknownModels, _) = lines.first(where: { $0.label == label }) else { return nil }
+        guard case .values(_, _, _, _, let unknownModels, _) = lines.first(where: { $0.label == label }) else {
+            return nil
+        }
         return unknownModels
     }
 
@@ -193,8 +231,13 @@ final class CursorSpendProviderTests: XCTestCase {
         let body = try CursorEventFixture.page([
             CursorEventFixture.event(date: now, model: "composer-1", tokens: 1_000_000, cents: 13),
             CursorEventFixture.event(
-                date: now, model: "new-model", tokens: 500_000, cents: 20, kind: "USAGE_EVENT_KIND_INCLUDED"),
-            CursorEventFixture.event(date: yesterday, model: "new-model", tokens: 200_000, cents: 7)
+                date: now,
+                model: "new-model",
+                tokens: 500_000,
+                cents: 20,
+                kind: "USAGE_EVENT_KIND_INCLUDED"
+            ),
+            CursorEventFixture.event(date: yesterday, model: "new-model", tokens: 200_000, cents: 7),
         ])
 
         let accessToken = makeCursorJWT(sub: "google-oauth2|user_abc123")
@@ -204,16 +247,26 @@ final class CursorSpendProviderTests: XCTestCase {
                 return HTTPResponse(statusCode: 200, headers: [:], body: body)
             }
             if url.contains("GetCurrentPeriodUsage") {
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data("""
-                {
-                  "enabled": true,
-                  "billingCycleEnd": 1772592000000,
-                  "planUsage": { "limit": 40000, "remaining": 32000, "totalPercentUsed": 20 }
-                }
-                """.utf8))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        """
+                        {
+                          "enabled": true,
+                          "billingCycleEnd": 1772592000000,
+                          "planUsage": { "limit": 40000, "remaining": 32000, "totalPercentUsed": 20 }
+                        }
+                        """.utf8
+                    )
+                )
             }
             if url.contains("GetPlanInfo") {
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"planInfo":{"planName":"pro plan"}}"#.utf8))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(#"{"planInfo":{"planName":"pro plan"}}"#.utf8)
+                )
             }
             if url.contains("GetCreditGrantsBalance") {
                 return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"hasCreditGrants":false}"#.utf8))
@@ -232,8 +285,10 @@ final class CursorSpendProviderTests: XCTestCase {
 
         let snapshot = await provider.refresh()
 
-        XCTAssertTrue(http.requests.contains { $0.url.absoluteString.contains("get-filtered-usage-events") },
-                      "Cursor refresh must load usage events for spend metrics")
+        XCTAssertTrue(
+            http.requests.contains { $0.url.absoluteString.contains("get-filtered-usage-events") },
+            "Cursor refresh must load usage events for spend metrics"
+        )
         // live quota 미터 유지, spend 타일 + trend 존재
         XCTAssertTrue(snapshot.lines.contains { $0.label == "Total usage" })
         for label in ["Today", "Yesterday", "Last 30 Days", "Usage Trend"] {
@@ -252,11 +307,15 @@ final class CursorSpendProviderTests: XCTestCase {
         XCTAssertEqual(snapshot.usageHistory?.series.daily.first?.totalTokens, 1_500_000)
         XCTAssertEqual(snapshot.usageHistory?.estimatedCost, false)
         XCTAssertEqual(
-            provider.widgetDescriptors.first { $0.id == "cursor.trend" }?.historyResource?.estimatedCost, false)
+            provider.widgetDescriptors.first { $0.id == "cursor.trend" }?.historyResource?.estimatedCost,
+            false
+        )
     }
 
     private func unknownModels(_ lines: [MetricLine], _ label: String) -> [String]? {
-        guard case .values(_, _, _, _, let unknownModels, _) = lines.first(where: { $0.label == label }) else { return nil }
+        guard case .values(_, _, _, _, let unknownModels, _) = lines.first(where: { $0.label == label }) else {
+            return nil
+        }
         return unknownModels
     }
 
@@ -267,7 +326,7 @@ final class CursorSpendProviderTests: XCTestCase {
         // 결합 타일은 달러 + 라벨된 token count — 실제 $0.00 보고(예: OpenRouter)는 숨기지 않고 "$0.00 · 0 tokens"로 렌더
         let cases: [(Double, Int, String, String)] = [
             (12.34, 891_000, "$12.34", "$12.34 · 891K tokens"),
-            (0.0, 0, "$0.00", "$0.00 · 0 tokens")
+            (0.0, 0, "$0.00", "$0.00 · 0 tokens"),
         ]
         for (dollars, tokens, expectedValue, expectedDetail) in cases {
             let runtime = TestProviderRuntime(
@@ -276,10 +335,15 @@ final class CursorSpendProviderTests: XCTestCase {
                 snapshot: ProviderSnapshot(
                     providerID: cursor.provider.id,
                     displayName: cursor.provider.displayName,
-                    lines: [.values(label: "Today", values: [
-                        MetricValue(number: dollars, kind: .dollars, estimated: false),
-                        MetricValue(number: Double(tokens), kind: .count, label: "tokens")
-                    ])]
+                    lines: [
+                        .values(
+                            label: "Today",
+                            values: [
+                                MetricValue(number: dollars, kind: .dollars, estimated: false),
+                                MetricValue(number: Double(tokens), kind: .count, label: "tokens"),
+                            ]
+                        )
+                    ]
                 )
             )
             let defaults = isolatedDefaults("render-\(expectedValue)")
@@ -330,8 +394,10 @@ final class CursorUsageClientRequestTests: XCTestCase {
             HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"totalUsageEventsCount":0}"#.utf8))
         }
         let response = try await CursorUsageClient(http: http).fetchUsageEventsPage(
-            accessToken: accessToken, start: Date(timeIntervalSince1970: 1_000),
-            end: Date(timeIntervalSince1970: 2_000), page: 2
+            accessToken: accessToken,
+            start: Date(timeIntervalSince1970: 1_000),
+            end: Date(timeIntervalSince1970: 2_000),
+            page: 2
         )
         XCTAssertEqual(response?.statusCode, 200)
         let request = try XCTUnwrap(http.requests.first)

@@ -16,6 +16,7 @@ enum TokenRotationShutdownGuard {
         }
     }
 
+    /// 토큰 저장·실패 처리 뒤 회전 종료 등록. 성공한 `begin`마다 한 번 호출.
     static func end() {
         let waiters: [CheckedContinuation<Void, Never>] = lock.withLock {
             activeRotations -= 1

@@ -53,11 +53,11 @@ enum CodexWeeklyTimerIdentity {
         let accounts = [
             normalized(tokens.accountID),
             DefaultAccountObserver.chatGPTAccountID(inIDTokenPayload: accessPayload),
-            DefaultAccountObserver.chatGPTAccountID(inIDTokenPayload: idPayload)
+            DefaultAccountObserver.chatGPTAccountID(inIDTokenPayload: idPayload),
         ].compactMap { normalized($0)?.lowercased() }
         guard Set(subjects).count == 1, let subject = subjects.first,
-              Set(accounts).count == 1, let account = accounts.first,
-              let encoded = try? JSONEncoder().encode([subject, account])
+            Set(accounts).count == 1, let account = accounts.first,
+            let encoded = try? JSONEncoder().encode([subject, account])
         else { return nil }
         return SHA256.hash(data: encoded).map { String(format: "%02x", $0) }.joined()
     }

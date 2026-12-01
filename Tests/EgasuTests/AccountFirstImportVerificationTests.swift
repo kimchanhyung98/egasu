@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -14,7 +15,8 @@ final class AccountFirstImportVerificationTests: XCTestCase {
                 XCTFail("A foreign token must not be registered using the local account metadata")
             } catch {
                 XCTAssertEqual(
-                    error as? AccountCredentialImporter.ImportError, .verificationFailed(family: "claude")
+                    error as? AccountCredentialImporter.ImportError,
+                    .verificationFailed(family: "claude")
                 )
             }
 
@@ -66,7 +68,9 @@ final class AccountFirstImportVerificationTests: XCTestCase {
                 fixture.http.beforeResponse = { throw URLError(.timedOut) }
             } else {
                 fixture.http.response = HTTPResponse(
-                    statusCode: Int(failure) ?? 200, headers: [:], body: Data()
+                    statusCode: Int(failure) ?? 200,
+                    headers: [:],
+                    body: Data()
                 )
             }
             let original = try fixture.switcher.readClaudeSwitchState()
@@ -129,7 +133,9 @@ final class AccountFirstImportVerificationTests: XCTestCase {
         XCTAssertTrue(fixture.store.profiles.isEmpty)
         XCTAssertTrue(keychain.currentUserValues.isEmpty)
         XCTAssertEqual(
-            try String(contentsOf: directory.appendingPathComponent(".credentials.json"), encoding: .utf8), source)
+            try String(contentsOf: directory.appendingPathComponent(".credentials.json"), encoding: .utf8),
+            source
+        )
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.workspace.baseDirectory.path))
     }
 
@@ -153,7 +159,9 @@ final class AccountFirstImportVerificationTests: XCTestCase {
             case "revision":
                 let other = try XCTUnwrap(other)
                 let replacement = try fixture.store.beginIdentityReplacement(
-                    profileID: other.id, with: other.identityKey, replacesSharedAuthentication: false
+                    profileID: other.id,
+                    with: other.identityKey,
+                    replacesSharedAuthentication: false
                 )
                 _ = try fixture.store.commitIdentityReplacement(replacement)
             default:
@@ -170,7 +178,9 @@ final class AccountFirstImportVerificationTests: XCTestCase {
                     XCTAssertTrue(error is CancellationError)
                 } else {
                     XCTAssertEqual(
-                        error as? AccountCredentialImporter.ImportError, .verificationFailed(family: "claude"))
+                        error as? AccountCredentialImporter.ImportError,
+                        .verificationFailed(family: "claude")
+                    )
                 }
             }
 
@@ -214,26 +224,40 @@ final class AccountFirstImportVerificationTests: XCTestCase {
         let http = ClaudeReconciliationHTTPClient()
         http.identities = ["token-a": "acct-a|org-a"]
         let switcher = AccountCredentialSwitcher(
-            keychain: keychain, environment: FakeEnvironment(), homeDirectory: root,
-            workspace: workspace, httpClient: http
+            keychain: keychain,
+            environment: FakeEnvironment(),
+            homeDirectory: root,
+            workspace: workspace,
+            httpClient: http
         )
         try switcher.applySharedAuthentication(AccountSwitchRecoveryFixture.entry("a"), family: "claude")
         let importer = AccountCredentialImporter(
-            keychain: keychain, environment: FakeEnvironment(), homeDirectory: root,
-            workspace: workspace, httpClient: http
+            keychain: keychain,
+            environment: FakeEnvironment(),
+            homeDirectory: root,
+            workspace: workspace,
+            httpClient: http
         )
         addTeardownBlock {
             UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
             try? FileManager.default.removeItem(at: root)
         }
         return Fixture(
-            root: root, defaults: defaults, store: AccountProfilesStore(defaults: defaults), keychain: keychain,
-            workspace: workspace, switcher: switcher, importer: importer, http: http
+            root: root,
+            defaults: defaults,
+            store: AccountProfilesStore(defaults: defaults),
+            keychain: keychain,
+            workspace: workspace,
+            switcher: switcher,
+            importer: importer,
+            http: http
         )
     }
 
     private func assertNoRegistration(
-        _ fixture: Fixture, file: StaticString = #filePath, line: UInt = #line
+        _ fixture: Fixture,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) throws {
         XCTAssertTrue(fixture.store.profiles.isEmpty, file: file, line: line)
         XCTAssertNil(fixture.defaults.data(forKey: AccountProfilesStore.storageKey), file: file, line: line)
@@ -242,15 +266,22 @@ final class AccountFirstImportVerificationTests: XCTestCase {
     }
 
     private func assertNoCredentialArtifacts(
-        _ fixture: Fixture, file: StaticString = #filePath, line: UInt = #line
+        _ fixture: Fixture,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) throws {
         XCTAssertTrue(fixture.keychain.values.isEmpty, file: file, line: line)
         XCTAssertEqual(
-            Set(fixture.keychain.currentUserValues.keys), Set([fixture.baseService]),
-            file: file, line: line
+            Set(fixture.keychain.currentUserValues.keys),
+            Set([fixture.baseService]),
+            file: file,
+            line: line
         )
         XCTAssertFalse(
-            FileManager.default.fileExists(atPath: fixture.workspace.baseDirectory.path), file: file, line: line)
+            FileManager.default.fileExists(atPath: fixture.workspace.baseDirectory.path),
+            file: file,
+            line: line
+        )
         XCTAssertNil(try fixture.store.pendingIdentityReplacement(), file: file, line: line)
     }
 }

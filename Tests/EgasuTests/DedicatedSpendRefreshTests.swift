@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -18,8 +19,11 @@ final class DedicatedSpendRefreshTests: XCTestCase {
         XCTAssertEqual(retained?.totalSpendLines, lines(cost: 2, tokens: 200))
         XCTAssertEqual(total(fixture).slices.first?.tokenCount, 200)
         XCTAssertNotNil(fixture.store.providerErrors[fixture.runtime.provider.id])
-        XCTAssertEqual(fixture.cache.loadSnapshots(providerIDs: [fixture.runtime.provider.id])[fixture.runtime.provider.id]?.totalSpendLines,
-                       lines(cost: 2, tokens: 200))
+        XCTAssertEqual(
+            fixture.cache.loadSnapshots(providerIDs: [fixture.runtime.provider.id])[fixture.runtime.provider.id]?
+                .totalSpendLines,
+            lines(cost: 2, tokens: 200)
+        )
     }
 
     func testFirstQuotaFailureCanDisplayLocalTotalsWithoutCachingQuotaSuccess() async throws {
@@ -31,15 +35,22 @@ final class DedicatedSpendRefreshTests: XCTestCase {
         XCTAssertEqual(total(fixture).slices.first?.amountUSD, 2)
         XCTAssertEqual(fixture.store.localSnapshots[fixture.runtime.provider.id]?.lines, [])
         XCTAssertNotNil(fixture.store.providerErrors[fixture.runtime.provider.id])
-        XCTAssertNil(fixture.cache.loadSnapshots(providerIDs: [fixture.runtime.provider.id])[fixture.runtime.provider.id])
-        let state = LocalUsageAPI.State(
-            enabledOrderedIDs: [fixture.runtime.provider.id], knownIDs: [fixture.runtime.provider.id],
-            snapshots: fixture.store.snapshots, limitDescriptors: fixture.store.limitDescriptorsByProvider,
-            errors: fixture.store.providerErrors, generatedAt: now
+        XCTAssertNil(
+            fixture.cache.loadSnapshots(providerIDs: [fixture.runtime.provider.id])[fixture.runtime.provider.id]
         )
-        let response = try XCTUnwrap(JSONSerialization.jsonObject(
-            with: LocalLimitsAPI.encode(providerIDs: state.enabledOrderedIDs, state: state)
-        ) as? [String: Any])
+        let state = LocalUsageAPI.State(
+            enabledOrderedIDs: [fixture.runtime.provider.id],
+            knownIDs: [fixture.runtime.provider.id],
+            snapshots: fixture.store.snapshots,
+            limitDescriptors: fixture.store.limitDescriptorsByProvider,
+            errors: fixture.store.providerErrors,
+            generatedAt: now
+        )
+        let response = try XCTUnwrap(
+            JSONSerialization.jsonObject(
+                with: LocalLimitsAPI.encode(providerIDs: state.enabledOrderedIDs, state: state)
+            ) as? [String: Any]
+        )
         XCTAssertEqual((response["providers"] as? [String: Any])?.count, 0)
         XCTAssertEqual((response["errors"] as? [[String: Any]])?.count, 1)
     }
@@ -66,7 +77,10 @@ final class DedicatedSpendRefreshTests: XCTestCase {
         let fixture = makeFixture(cached: true)
         let refreshedQuota: [MetricLine] = [.progress(label: "Credits", used: 30, limit: 100, format: .percent)]
         fixture.runtime.snapshot = ProviderSnapshot.make(
-            provider: fixture.runtime.provider, plan: "Pro+", lines: refreshedQuota, refreshedAt: now
+            provider: fixture.runtime.provider,
+            plan: "Pro+",
+            lines: refreshedQuota,
+            refreshedAt: now
         )
 
         await fixture.store.refreshAll(force: true)
@@ -76,8 +90,11 @@ final class DedicatedSpendRefreshTests: XCTestCase {
         XCTAssertEqual(retained?.plan, "Pro+")
         XCTAssertEqual(retained?.refreshedAt, now)
         XCTAssertEqual(total(fixture).slices.first?.amountUSD, 1)
-        XCTAssertEqual(fixture.cache.loadSnapshots(providerIDs: [fixture.runtime.provider.id])[fixture.runtime.provider.id]?.totalSpendLines,
-                       fixture.previous.totalSpendLines)
+        XCTAssertEqual(
+            fixture.cache.loadSnapshots(providerIDs: [fixture.runtime.provider.id])[fixture.runtime.provider.id]?
+                .totalSpendLines,
+            fixture.previous.totalSpendLines
+        )
 
         fixture.runtime.snapshot.totalSpendLines = []
         await fixture.store.refreshAll(force: true)
@@ -89,9 +106,11 @@ final class DedicatedSpendRefreshTests: XCTestCase {
         for retainsSpend in [true, false] {
             let fixture = makeFixture(cached: true, retainsSpend: retainsSpend)
             fixture.runtime.snapshot = ProviderSnapshot.make(
-                provider: fixture.runtime.provider, plan: "New plan",
+                provider: fixture.runtime.provider,
+                plan: "New plan",
                 lines: [.progress(label: "Credits", used: 40, limit: 100, format: .percent)],
-                refreshedAt: now, warning: "History unavailable"
+                refreshedAt: now,
+                warning: "History unavailable"
             )
             await fixture.store.refreshAll(force: true)
             let snapshot = fixture.store.localSnapshots[fixture.runtime.provider.id]
@@ -107,8 +126,11 @@ final class DedicatedSpendRefreshTests: XCTestCase {
         let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now)!
         let fixture = makeFixture(cached: true, previousDate: yesterday)
         fixture.runtime.snapshot = ProviderSnapshot.make(
-            provider: fixture.runtime.provider, plan: "Pro", lines: fixture.previous.lines,
-            refreshedAt: now, warning: "History unavailable"
+            provider: fixture.runtime.provider,
+            plan: "Pro",
+            lines: fixture.previous.lines,
+            refreshedAt: now,
+            warning: "History unavailable"
         )
         await fixture.store.refreshAll(force: true)
         XCTAssertNil(fixture.store.localSnapshots[fixture.runtime.provider.id]?.totalSpendLines)
@@ -122,24 +144,43 @@ final class DedicatedSpendRefreshTests: XCTestCase {
         await fixture.store.refreshAll(force: true)
         XCTAssertEqual(fixture.store.localSnapshots[fixture.runtime.provider.id]?.refreshedAt, yesterday)
         let reloadedCache = ProviderSnapshotCache(userDefaults: fixture.defaults, storageKey: "snapshots")
-        let cached = reloadedCache.loadSnapshots(providerIDs: [fixture.runtime.provider.id])[fixture.runtime.provider.id]
+        let cached = reloadedCache.loadSnapshots(providerIDs: [fixture.runtime.provider.id])[
+            fixture.runtime.provider.id
+        ]
         XCTAssertEqual(cached?.totalSpendRefreshedAt, now)
         XCTAssertEqual(cached?.refreshedAt, yesterday)
         XCTAssertNil(reloadedCache.snapshot(providerID: fixture.runtime.provider.id))
 
         fixture.runtime.snapshot = ProviderSnapshot.make(
-            provider: fixture.runtime.provider, plan: "Pro", lines: fixture.previous.lines,
-            refreshedAt: now, warning: "History unavailable"
+            provider: fixture.runtime.provider,
+            plan: "Pro",
+            lines: fixture.previous.lines,
+            refreshedAt: now,
+            warning: "History unavailable"
         )
         let now = now
-        let restartedStore = WidgetDataStore(registry: .from([fixture.runtime]), providers: [fixture.runtime],
-                                             cache: reloadedCache, defaults: fixture.defaults, now: { now })
+        let restartedStore = WidgetDataStore(
+            registry: .from([fixture.runtime]),
+            providers: [fixture.runtime],
+            cache: reloadedCache,
+            defaults: fixture.defaults,
+            now: { now }
+        )
         await restartedStore.refreshAll(force: true)
 
-        XCTAssertEqual(TotalSpendAggregator.total(for: .today, providers: [fixture.runtime.provider],
-                                                  snapshots: restartedStore.snapshots).slices.first?.tokenCount, 200)
-        XCTAssertEqual(reloadedCache.loadSnapshots(providerIDs: [fixture.runtime.provider.id])[fixture.runtime.provider.id]?.totalSpendLines,
-                       lines(cost: 2, tokens: 200))
+        XCTAssertEqual(
+            TotalSpendAggregator.total(
+                for: .today,
+                providers: [fixture.runtime.provider],
+                snapshots: restartedStore.snapshots
+            ).slices.first?.tokenCount,
+            200
+        )
+        XCTAssertEqual(
+            reloadedCache.loadSnapshots(providerIDs: [fixture.runtime.provider.id])[fixture.runtime.provider.id]?
+                .totalSpendLines,
+            lines(cost: 2, tokens: 200)
+        )
     }
 
     func testQuotaAndScanFailureDoNotKeepPreviousDayTodayTotals() async {
@@ -149,7 +190,10 @@ final class DedicatedSpendRefreshTests: XCTestCase {
         await fixture.store.refreshAll(force: true)
 
         XCTAssertTrue(total(fixture).slices.isEmpty)
-        XCTAssertNil(fixture.cache.loadSnapshots(providerIDs: [fixture.runtime.provider.id])[fixture.runtime.provider.id]?.totalSpendLines)
+        XCTAssertNil(
+            fixture.cache.loadSnapshots(providerIDs: [fixture.runtime.provider.id])[fixture.runtime.provider.id]?
+                .totalSpendLines
+        )
         XCTAssertNil(fixture.store.localSnapshots[fixture.runtime.provider.id]?.totalSpendRefreshedAt)
         XCTAssertEqual(fixture.store.localSnapshots[fixture.runtime.provider.id]?.refreshedAt, yesterday)
         XCTAssertEqual(fixture.store.localSnapshots[fixture.runtime.provider.id]?.lines, fixture.previous.lines)
@@ -159,7 +203,10 @@ final class DedicatedSpendRefreshTests: XCTestCase {
         for cached in [true, false] {
             let fixture = makeFixture(cached: cached)
             fixture.runtime.snapshot = ProviderSnapshot.make(
-                provider: fixture.runtime.provider, plan: "Pro", lines: fixture.previous.lines, refreshedAt: now
+                provider: fixture.runtime.provider,
+                plan: "Pro",
+                lines: fixture.previous.lines,
+                refreshedAt: now
             )
             await fixture.store.refreshAll(force: true)
 
@@ -175,14 +222,22 @@ final class DedicatedSpendRefreshTests: XCTestCase {
         for quotaFails in [false, true] {
             let fixture = makeFixture(cached: false)
             fixture.runtime.snapshot = ProviderSnapshot.make(
-                provider: fixture.runtime.provider, plan: "Pro", lines: fixture.previous.lines,
-                totalSpendLines: [], refreshedAt: now.addingTimeInterval(-1)
+                provider: fixture.runtime.provider,
+                plan: "Pro",
+                lines: fixture.previous.lines,
+                totalSpendLines: [],
+                refreshedAt: now.addingTimeInterval(-1)
             )
             await fixture.store.refreshAll(force: true)
-            fixture.runtime.snapshot = quotaFails
+            fixture.runtime.snapshot =
+                quotaFails
                 ? failure(fixture.runtime.provider, spend: nil)
-                : ProviderSnapshot.make(provider: fixture.runtime.provider, plan: "Pro",
-                                        lines: fixture.previous.lines, refreshedAt: now)
+                : ProviderSnapshot.make(
+                    provider: fixture.runtime.provider,
+                    plan: "Pro",
+                    lines: fixture.previous.lines,
+                    refreshedAt: now
+                )
 
             await fixture.store.refreshAll(force: true)
 
@@ -194,7 +249,10 @@ final class DedicatedSpendRefreshTests: XCTestCase {
             XCTAssertTrue(snapshot?.isDegraded == true)
             XCTAssertTrue(total(fixture).slices.isEmpty)
             if quotaFails {
-                XCTAssertEqual(fixture.store.refreshResults[fixture.runtime.provider.id]?.failure?.warningPresentations, [])
+                XCTAssertEqual(
+                    fixture.store.refreshResults[fixture.runtime.provider.id]?.failure?.warningPresentations,
+                    []
+                )
             }
         }
     }
@@ -211,28 +269,51 @@ final class DedicatedSpendRefreshTests: XCTestCase {
         let suite = "DedicatedSpendRefreshTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
-        let provider = Provider(id: "kiro", displayName: "Kiro", icon: .providerMark("kiro"), usesDedicatedSpendLines: true)
+        let provider = Provider(
+            id: "kiro",
+            displayName: "Kiro",
+            icon: .providerMark("kiro"),
+            usesDedicatedSpendLines: true
+        )
         let previous = ProviderSnapshot.make(
-            provider: provider, plan: "Pro",
+            provider: provider,
+            plan: "Pro",
             lines: [.progress(label: "Credits", used: 25, limit: 100, format: .percent)],
-            totalSpendLines: lines(cost: 1, tokens: 100), refreshedAt: previousDate ?? now.addingTimeInterval(-600)
+            totalSpendLines: lines(cost: 1, tokens: 100),
+            refreshedAt: previousDate ?? now.addingTimeInterval(-600)
         )
         let runtime = DedicatedSpendRuntime(provider: provider, snapshot: previous, retainsSpend: retainsSpend)
         let now = now
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", now: { now })
         if cached { cache.store(previous) }
-        let store = WidgetDataStore(registry: .from([runtime]), providers: [runtime], cache: cache,
-                                    defaults: defaults, now: { now })
+        let store = WidgetDataStore(
+            registry: .from([runtime]),
+            providers: [runtime],
+            cache: cache,
+            defaults: defaults,
+            now: { now }
+        )
         return Fixture(runtime: runtime, store: store, cache: cache, defaults: defaults, previous: previous)
     }
 
     private func total(_ fixture: Fixture) -> TotalSpend {
-        TotalSpendAggregator.total(for: .today, providers: [fixture.runtime.provider], snapshots: fixture.store.snapshots)
+        TotalSpendAggregator.total(
+            for: .today,
+            providers: [fixture.runtime.provider],
+            snapshots: fixture.store.snapshots
+        )
     }
 
     private func lines(cost: Double, tokens: Double) -> [MetricLine] {
-        [.values(label: "Today", values: [MetricValue(number: cost, kind: .dollars, estimated: true),
-                                         MetricValue(number: tokens, kind: .count, label: "tokens")])]
+        [
+            .values(
+                label: "Today",
+                values: [
+                    MetricValue(number: cost, kind: .dollars, estimated: true),
+                    MetricValue(number: tokens, kind: .count, label: "tokens"),
+                ]
+            )
+        ]
     }
 
     private func failure(_ provider: Provider, spend: [MetricLine]?) -> ProviderSnapshot {

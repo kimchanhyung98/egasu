@@ -1,4 +1,5 @@
 import Foundation
+
 @testable import Egasu
 
 enum TokscaleStoreTestError: Error, Sendable {

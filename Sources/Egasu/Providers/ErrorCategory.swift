@@ -238,7 +238,8 @@ extension KimiAuthError: CategorizedError {
         switch self {
         case .notLoggedIn, .apiKeyMissing: .notLoggedIn
         case .credentialsUnreadable, .credentialsChanged, .credentialLockUnavailable,
-             .credentialLockCompromised, .credentialSaveFailed: .credentialAccess
+            .credentialLockCompromised, .credentialSaveFailed:
+            .credentialAccess
         case .credentialsInvalid, .unsupportedConfiguration, .configurationInvalid,
             .apiKeyRejected:
             .authInvalid

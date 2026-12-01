@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class LocalLimitsAPITests: XCTestCase {
@@ -12,9 +13,19 @@ final class LocalLimitsAPITests: XCTestCase {
     @MainActor
     private func exportedResources(_ runtime: any ProviderRuntime, line: MetricLine) throws -> [String: [String: Any]] {
         let id = runtime.provider.id
-        let snapshot = ProviderSnapshot.make(provider: runtime.provider, plan: nil, lines: [line], refreshedAt: fetchedAt)
-        let state = LocalUsageAPI.State(enabledOrderedIDs: [id], knownIDs: [id], snapshots: [id: snapshot],
-                                        limitDescriptors: [id: runtime.widgetDescriptors], generatedAt: generatedAt)
+        let snapshot = ProviderSnapshot.make(
+            provider: runtime.provider,
+            plan: nil,
+            lines: [line],
+            refreshedAt: fetchedAt
+        )
+        let state = LocalUsageAPI.State(
+            enabledOrderedIDs: [id],
+            knownIDs: [id],
+            snapshots: [id: snapshot],
+            limitDescriptors: [id: runtime.widgetDescriptors],
+            generatedAt: generatedAt
+        )
         let root = try json(LocalUsageAPI.respond(method: "GET", path: "/v1/limits", state: state).body)
         let providers = try XCTUnwrap(root["providers"] as? [String: [String: Any]])
         return try XCTUnwrap(providers[id]?["resources"] as? [String: [String: Any]])
@@ -22,12 +33,18 @@ final class LocalLimitsAPITests: XCTestCase {
 
     func testClaudeExpiryTracksLastQuotaObservationDespiteLocalRefreshAndCooldown() throws {
         let snapshot = ProviderSnapshot(
-            providerID: "claude@work", displayName: "Claude", lines: [], refreshedAt: generatedAt,
-            quotaObservedAt: fetchedAt, usageRetryAfter: fetchedAt.addingTimeInterval(3600)
+            providerID: "claude@work",
+            displayName: "Claude",
+            lines: [],
+            refreshedAt: generatedAt,
+            quotaObservedAt: fetchedAt,
+            usageRetryAfter: fetchedAt.addingTimeInterval(3600)
         )
         var state = LocalUsageAPI.State(
-            enabledOrderedIDs: ["claude@work"], knownIDs: ["claude@work"],
-            snapshots: ["claude@work": snapshot], generatedAt: fetchedAt.addingTimeInterval(899)
+            enabledOrderedIDs: ["claude@work"],
+            knownIDs: ["claude@work"],
+            snapshots: ["claude@work": snapshot],
+            generatedAt: fetchedAt.addingTimeInterval(899)
         )
         func encoded() throws -> [String: Any] {
             let root = try json(LocalUsageAPI.respond(method: "GET", path: "/v1/limits", state: state).body)
@@ -47,8 +64,12 @@ final class LocalLimitsAPITests: XCTestCase {
     @MainActor
     func testExportsBusinessCreditsWithoutFlex() throws {
         let provider = CodexProvider()
-        let line = MetricLine.progress(label: "Individual Credits", used: 898.386, limit: 2500,
-                                       format: .count(suffix: "credits"))
+        let line = MetricLine.progress(
+            label: "Individual Credits",
+            used: 898.386,
+            limit: 2500,
+            format: .count(suffix: "credits")
+        )
         let resources = try exportedResources(provider, line: line)
         XCTAssertEqual(resources["individualCredits"]?["used"] as? Double, 898.386)
         XCTAssertEqual(resources["individualCredits"]?["unit"] as? String, "credits")
@@ -60,7 +81,10 @@ final class LocalLimitsAPITests: XCTestCase {
         let session = WidgetDescriptor.percent(id: "codex.session", provider: provider, title: "Session")
             .exportingLimit("session", unit: "percent")
         let credits = WidgetDescriptor.combined(
-            id: "codex.credits", provider: provider, title: "Extra Usage", metricLabel: "Credits"
+            id: "codex.credits",
+            provider: provider,
+            title: "Extra Usage",
+            metricLabel: "Credits"
         )
         .exportingLimit("credits", kind: .balance, unit: "credits", source: .value(kind: .count, label: "credits"))
         .exportingLimit("creditValue", kind: .balance, unit: "usd", source: .value(kind: .dollars))
@@ -70,16 +94,22 @@ final class LocalLimitsAPITests: XCTestCase {
             plan: "Pro",
             lines: [
                 .progress(
-                    label: "Session", used: 42, limit: 100, format: .percent,
+                    label: "Session",
+                    used: 42,
+                    limit: 100,
+                    format: .percent,
                     resetsAt: EgasuISO8601.date(from: "2026-07-13T06:00:00.000Z"),
                     periodDurationMs: 18_000_000,
                     colorHex: "#ff0000"
                 ),
-                .values(label: "Credits", values: [
-                    MetricValue(number: 32.84, kind: .dollars),
-                    MetricValue(number: 821, kind: .count, label: "credits")
-                ]),
-                .chart(label: "Usage Trend", points: [], note: "UI only")
+                .values(
+                    label: "Credits",
+                    values: [
+                        MetricValue(number: 32.84, kind: .dollars),
+                        MetricValue(number: 821, kind: .count, label: "credits"),
+                    ]
+                ),
+                .chart(label: "Usage Trend", points: [], note: "UI only"),
             ],
             refreshedAt: fetchedAt
         )
@@ -187,8 +217,11 @@ final class LocalLimitsAPITests: XCTestCase {
     func testFlexibleConsumptionExportsUncappedValueWithoutInventingLimit() throws {
         let provider = Provider(id: "claude", displayName: "Claude", icon: .providerMark("claude"))
         let extra = WidgetDescriptor.boundedDollars(
-            id: "claude.extra", provider: provider, title: "Extra Usage",
-            metricLabel: "Extra usage spent", limit: 100
+            id: "claude.extra",
+            provider: provider,
+            title: "Extra Usage",
+            metricLabel: "Extra usage spent",
+            limit: 100
         ).exportingLimit("extraUsage", unit: "usd", source: .progressOrValue(kind: .dollars))
         let snapshot = ProviderSnapshot(
             providerID: "claude",
@@ -219,15 +252,22 @@ final class LocalLimitsAPITests: XCTestCase {
     func testProgressResourceUnitFollowsRuntimeMetricFormat() throws {
         let provider = Provider(id: "cursor", displayName: "Cursor", icon: .providerMark("cursor"))
         let total = WidgetDescriptor.percent(
-            id: "cursor.usage", provider: provider, title: "Total Usage", metricLabel: "Total usage"
+            id: "cursor.usage",
+            provider: provider,
+            title: "Total Usage",
+            metricLabel: "Total usage"
         ).exportingLimit("totalUsage", unit: "percent")
         let snapshot = ProviderSnapshot(
             providerID: "cursor",
             displayName: "Cursor",
-            lines: [.progress(
-                label: "Total usage", used: 37, limit: 750,
-                format: .count(suffix: "requests")
-            )],
+            lines: [
+                .progress(
+                    label: "Total usage",
+                    used: 37,
+                    limit: 750,
+                    format: .count(suffix: "requests")
+                )
+            ],
             refreshedAt: fetchedAt
         )
         let state = LocalUsageAPI.State(
@@ -252,10 +292,16 @@ final class LocalLimitsAPITests: XCTestCase {
     @MainActor
     func testOpenCodeExportsOnlyTheReportedCurrencyOrPercentResource() throws {
         let provider = OpenCodeProvider()
-        let measured = try exportedResources(provider, line: .progress(label: "Weekly", used: 20, limit: 100, format: .percent))
+        let measured = try exportedResources(
+            provider,
+            line: .progress(label: "Weekly", used: 20, limit: 100, format: .percent)
+        )
         XCTAssertEqual(measured["goWeekly"]?["unit"] as? String, "percent")
         XCTAssertNil(measured["weekly"])
-        let estimated = try exportedResources(provider, line: .progress(label: "Weekly", used: 6, limit: 30, format: .dollars))
+        let estimated = try exportedResources(
+            provider,
+            line: .progress(label: "Weekly", used: 6, limit: 30, format: .dollars)
+        )
         XCTAssertEqual(estimated["weekly"]?["estimated"] as? Bool, true)
         XCTAssertNil(estimated["goWeekly"])
     }
@@ -271,7 +317,7 @@ final class LocalLimitsAPITests: XCTestCase {
             "claude": ["session", "weekly", "sonnet", "fable", "extraUsage"],
             "codex": [
                 "session", "weekly", "monthly", "spark", "sparkWeekly", "sparkMonthly", "credits", "creditValue",
-                "rateLimitResets", "individualCredits"
+                "rateLimitResets", "individualCredits",
             ],
             "cursor": ["totalUsage", "autoUsage", "apiUsage", "onDemand", "requests", "credits"],
             "antigravity": ["geminiSession", "geminiWeekly", "nonGeminiSession", "nonGeminiWeekly", "argonWeekly"],
@@ -285,7 +331,7 @@ final class LocalLimitsAPITests: XCTestCase {
             "opencode": ["session", "weekly", "monthly", "goSession", "goWeekly", "goMonthly"],
             "openrouter": ["credits", "balance", "keyLimit"],
             "qwencloud": ["weekly", "monthly"],
-            "zai": ["session", "weekly", "monthly", "webSearches"]
+            "zai": ["session", "weekly", "monthly", "webSearches"],
         ]
 
         XCTAssertEqual(actual, expected)
@@ -298,11 +344,17 @@ final class LocalLimitsAPITests: XCTestCase {
             "usages": ["limit_month_total": ["used_ratio": 0.25], "limit_month_code": ["used_ratio": 0.15]]
         ])
         let snapshot = ProviderSnapshot(
-            providerID: "kimi", displayName: "Kimi", lines: mapped.lines, refreshedAt: fetchedAt
+            providerID: "kimi",
+            displayName: "Kimi",
+            lines: mapped.lines,
+            refreshedAt: fetchedAt
         )
         let state = LocalUsageAPI.State(
-            enabledOrderedIDs: ["kimi"], knownIDs: ["kimi"], snapshots: ["kimi": snapshot],
-            limitDescriptors: ["kimi": provider.widgetDescriptors], generatedAt: generatedAt
+            enabledOrderedIDs: ["kimi"],
+            knownIDs: ["kimi"],
+            snapshots: ["kimi": snapshot],
+            limitDescriptors: ["kimi": provider.widgetDescriptors],
+            generatedAt: generatedAt
         )
 
         let root = try json(LocalUsageAPI.respond(method: "GET", path: "/v1/limits/kimi", state: state).body)

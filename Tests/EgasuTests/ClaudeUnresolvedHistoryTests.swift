@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -12,7 +13,8 @@ final class ClaudeUnresolvedHistoryTests: XCTestCase {
             let store = makeStore([runtime])
             let peerIdentity = identifiedPeer ? identity : nil
             store.setPeerHistoryDocuments(
-                [peerDocument(tokens: 200, cost: 2, identity: peerIdentity)], ownDeviceID: "local"
+                [peerDocument(tokens: 200, cost: 2, identity: peerIdentity)],
+                ownDeviceID: "local"
             )
             let first = await store.refresh(providerID: "claude", force: true)
             XCTAssertEqual(first, .refreshed)
@@ -27,7 +29,8 @@ final class ClaudeUnresolvedHistoryTests: XCTestCase {
             XCTAssertNotNil(store.providerErrors["claude"])
 
             store.setPeerHistoryDocuments(
-                [peerDocument(tokens: 500, cost: 5, identity: peerIdentity)], ownDeviceID: "local"
+                [peerDocument(tokens: 500, cost: 5, identity: peerIdentity)],
+                ownDeviceID: "local"
             )
             XCTAssertNil(store.snapshots["claude"], "later peer updates must keep the failed card hidden")
 
@@ -45,7 +48,8 @@ final class ClaudeUnresolvedHistoryTests: XCTestCase {
         let runtime = makeRuntime()
         let store = makeStore([runtime], identities: ["claude": identity])
         store.setPeerHistoryDocuments(
-            [peerDocument(tokens: 200, cost: 2, identity: identity)], ownDeviceID: "local"
+            [peerDocument(tokens: 200, cost: 2, identity: identity)],
+            ownDeviceID: "local"
         )
         await store.refresh(providerID: "claude", force: true)
         let original = store.localSnapshots["claude"]
@@ -62,7 +66,8 @@ final class ClaudeUnresolvedHistoryTests: XCTestCase {
         XCTAssertEqual(notifications, 0)
 
         store.setPeerHistoryDocuments(
-            [peerDocument(tokens: 500, cost: 5, identity: identity)], ownDeviceID: "local"
+            [peerDocument(tokens: 500, cost: 5, identity: identity)],
+            ownDeviceID: "local"
         )
         XCTAssertEqual(try todayValues(in: store), [6, 600])
     }
@@ -147,7 +152,10 @@ final class ClaudeUnresolvedHistoryTests: XCTestCase {
         let released = expectation(description: "Codex refresh released")
         var continuation: CheckedContinuation<Void, Never>?
         codex.beforeRefresh = {
-            await withCheckedContinuation { continuation = $0; started.fulfill() }
+            await withCheckedContinuation {
+                continuation = $0
+                started.fulfill()
+            }
             released.fulfill()
         }
         claude.fail()
@@ -183,9 +191,12 @@ final class ClaudeUnresolvedHistoryTests: XCTestCase {
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         let date = now
         return WidgetDataStore(
-            registry: .from(runtimes), providers: runtimes,
+            registry: .from(runtimes),
+            providers: runtimes,
             cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", now: { date }),
-            defaults: defaults, now: { date }, providerIdentityKeys: identities
+            defaults: defaults,
+            now: { date },
+            providerIdentityKeys: identities
         )
     }
 
@@ -196,21 +207,27 @@ final class ClaudeUnresolvedHistoryTests: XCTestCase {
 
     private func snapshot(provider: Provider, tokens: Int, cost: Double) -> ProviderSnapshot {
         ProviderSnapshot(
-            providerID: provider.id, displayName: provider.displayName,
+            providerID: provider.id,
+            displayName: provider.displayName,
             lines: [.progress(label: "Session", used: 40, limit: 100, format: .percent)],
-            refreshedAt: now, usageHistory: history(tokens: tokens, cost: cost)
+            refreshedAt: now,
+            usageHistory: history(tokens: tokens, cost: cost)
         )
     }
 
     private func history(tokens: Int, cost: Double) -> ProviderUsageHistory {
-        ProviderUsageHistory(series: DailyUsageSeries(daily: [
-            DailyUsageEntry(date: "2026-07-16", totalTokens: tokens, costUSD: cost)
-        ]))
+        ProviderUsageHistory(
+            series: DailyUsageSeries(daily: [
+                DailyUsageEntry(date: "2026-07-16", totalTokens: tokens, costUSD: cost)
+            ])
+        )
     }
 
     private func peerDocument(tokens: Int, cost: Double, identity: String?) -> UsageHistoryDocument {
         UsageHistoryDocument(
-            deviceID: "peer", deviceName: "Peer", updatedAt: now.addingTimeInterval(Double(tokens)),
+            deviceID: "peer",
+            deviceName: "Peer",
+            updatedAt: now.addingTimeInterval(Double(tokens)),
             providers: ["claude": history(tokens: tokens, cost: cost)],
             identities: identity.map { ["claude": $0] }
         )

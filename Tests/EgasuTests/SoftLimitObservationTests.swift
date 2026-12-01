@@ -21,7 +21,8 @@ final class SoftLimitObservationTests: XCTestCase {
     }
 
     private func projection(
-        _ snapshot: ProviderSnapshot, window: SoftLimitWindowSelection = .all
+        _ snapshot: ProviderSnapshot,
+        window: SoftLimitWindowSelection = .all
     ) throws -> SoftLimitObservation {
         try XCTUnwrap(
             SoftLimitObservation.project(snapshot: snapshot, descriptors: [weekly, monthly], window: window, now: now)
@@ -34,12 +35,23 @@ final class SoftLimitObservationTests: XCTestCase {
         let reading = try projection(
             snapshot([
                 .progress(
-                    label: "Weekly", used: 40, limit: 100, format: .percent,
-                    resetsAt: weekReset, periodDurationMs: MetricPeriod.weekMs),
+                    label: "Weekly",
+                    used: 40,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: weekReset,
+                    periodDurationMs: MetricPeriod.weekMs
+                ),
                 .progress(
-                    label: "Monthly", used: 90, limit: 100, format: .percent,
-                    resetsAt: monthReset, periodDurationMs: MetricPeriod.monthMs)
-            ]))
+                    label: "Monthly",
+                    used: 90,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: monthReset,
+                    periodDurationMs: MetricPeriod.monthMs
+                ),
+            ])
+        )
 
         XCTAssertEqual(reading.quotaState(thresholdPercent: 90, at: now.addingTimeInterval(-1)), .unknown)
         XCTAssertEqual(reading.maximumUsedFraction(at: now), 0.9)
@@ -76,14 +88,15 @@ final class SoftLimitObservationTests: XCTestCase {
         value.usageRetryAfter = retryAt
         XCTAssertNil(SoftLimitObservation.project(snapshot: value, descriptors: [weekly], window: .weekly, now: now))
         let resumed = try XCTUnwrap(
-            SoftLimitObservation.project(snapshot: value, descriptors: [weekly], window: .weekly, now: retryAt))
+            SoftLimitObservation.project(snapshot: value, descriptors: [weekly], window: .weekly, now: retryAt)
+        )
         XCTAssertEqual(resumed.quotaState(thresholdPercent: 90, at: retryAt), .reached)
     }
 
     func testInvalidRealLimitCannotAuthorizeAnOtherwiseBelowLimitResult() throws {
         let value = snapshot([
             .progress(label: "Weekly", used: 0, limit: 0, format: .percent, periodDurationMs: MetricPeriod.weekMs),
-            .progress(label: "Monthly", used: 90, limit: 100, format: .percent, periodDurationMs: MetricPeriod.monthMs)
+            .progress(label: "Monthly", used: 90, limit: 100, format: .percent, periodDurationMs: MetricPeriod.monthMs),
         ])
         let partial = try projection(value)
         XCTAssertEqual(partial.quotaState(thresholdPercent: 90, at: now), .reached)
@@ -95,14 +108,19 @@ final class SoftLimitObservationTests: XCTestCase {
             .supportingSoftLimit(.weekly).exportingLimit("model", unit: "percent", estimated: true)
         let value = snapshot([
             .progress(label: "Weekly", used: 79, limit: 100, format: .percent, periodDurationMs: MetricPeriod.weekMs),
-            .progress(label: "Model", used: 100, limit: 100, format: .percent, periodDurationMs: MetricPeriod.weekMs)
+            .progress(label: "Model", used: 100, limit: 100, format: .percent, periodDurationMs: MetricPeriod.weekMs),
         ])
         let reading = try XCTUnwrap(
             SoftLimitObservation.project(
-                snapshot: value, descriptors: [weekly, monthly, estimated], window: .all, now: now
-            ))
+                snapshot: value,
+                descriptors: [weekly, monthly, estimated],
+                window: .all,
+                now: now
+            )
+        )
         XCTAssertEqual(reading.quotaState(thresholdPercent: 80, at: now), .belowLimit)
         XCTAssertNil(
-            SoftLimitObservation.project(snapshot: value, descriptors: [monthly, estimated], window: .all, now: now))
+            SoftLimitObservation.project(snapshot: value, descriptors: [monthly, estimated], window: .all, now: now)
+        )
     }
 }

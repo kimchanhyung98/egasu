@@ -9,9 +9,11 @@ struct PriorityLimits: Hashable, Sendable {
     static let standard = PriorityLimits(warning: 30, critical: 10)
 
     static let warningOptions = Array(
-        stride(from: warningRange.upperBound, through: warningRange.lowerBound, by: -step))
+        stride(from: warningRange.upperBound, through: warningRange.lowerBound, by: -step)
+    )
     static let criticalOptions = Array(
-        stride(from: criticalRange.upperBound, through: criticalRange.lowerBound, by: -step))
+        stride(from: criticalRange.upperBound, through: criticalRange.lowerBound, by: -step)
+    )
 
     var warning: Int {
         didSet {

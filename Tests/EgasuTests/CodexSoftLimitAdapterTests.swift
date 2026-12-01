@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -7,11 +8,16 @@ final class CodexSoftLimitAdapterTests: XCTestCase {
         let home = URL(fileURLWithPath: "/tmp/fixture-user")
         let suffix = "/app-server-control/app-server-control.sock"
         for override in [nil, ""] as [String?] {
-            XCTAssertEqual(CodexSoftLimitAdapter.controlSocketPath(codexHome: override, homeDirectory: home),
-                           "/tmp/fixture-user/.codex" + suffix)
+            XCTAssertEqual(
+                CodexSoftLimitAdapter.controlSocketPath(codexHome: override, homeDirectory: home),
+                "/tmp/fixture-user/.codex" + suffix
+            )
         }
         for override in ["/tmp/custom codex", "/tmp/fixture-user/.config/codex", "/tmp/space "] {
-            XCTAssertEqual(CodexSoftLimitAdapter.controlSocketPath(codexHome: override, homeDirectory: home), override + suffix)
+            XCTAssertEqual(
+                CodexSoftLimitAdapter.controlSocketPath(codexHome: override, homeDirectory: home),
+                override + suffix
+            )
         }
     }
 
@@ -22,7 +28,9 @@ final class CodexSoftLimitAdapterTests: XCTestCase {
         let tasks = try await adapter.runningTasks()
 
         XCTAssertEqual(Set(tasks.map(\.sessionID)), ["first", "second"])
-        XCTAssertTrue(rpc.methods.allSatisfy { ["thread/loaded/list", "thread/read", "thread/turns/list"].contains($0) })
+        XCTAssertTrue(
+            rpc.methods.allSatisfy { ["thread/loaded/list", "thread/read", "thread/turns/list"].contains($0) }
+        )
         XCTAssertTrue(rpc.turnRequests.allSatisfy { $0["itemsView"]?.string == "notLoaded" })
     }
 
@@ -36,7 +44,9 @@ final class CodexSoftLimitAdapterTests: XCTestCase {
 
         if case .cancelled = outcome {} else { XCTFail("Expected acknowledged cancellation") }
         XCTAssertEqual(rpc.interrupted, [task.sessionID])
-        XCTAssertFalse(rpc.methods.contains { $0.contains("delete") || $0.contains("archive") || $0.contains("resume") })
+        XCTAssertFalse(
+            rpc.methods.contains { $0.contains("delete") || $0.contains("archive") || $0.contains("resume") }
+        )
         XCTAssertEqual(rpc.closeCalls, 0)
     }
 
@@ -46,7 +56,10 @@ final class CodexSoftLimitAdapterTests: XCTestCase {
         var allowed = true
         rpc.onTurns = { allowed = false }
         do {
-            _ = try await adapter.cancel(.init(providerID: "codex", sessionID: "first", operationID: "first-turn"), isAuthorized: { allowed })
+            _ = try await adapter.cancel(
+                .init(providerID: "codex", sessionID: "first", operationID: "first-turn"),
+                isAuthorized: { allowed }
+            )
             XCTFail("Cancellation should have been revoked")
         } catch is CancellationError {}
         XCTAssertTrue(rpc.interrupted.isEmpty)
@@ -56,7 +69,10 @@ final class CodexSoftLimitAdapterTests: XCTestCase {
         let rpc = FixtureCodexControl()
         let adapter = CodexSoftLimitAdapter(makeConnection: { rpc })
         do {
-            _ = try await adapter.cancel(.init(providerID: "claude", sessionID: "first", operationID: "first-turn"), isAuthorized: { true })
+            _ = try await adapter.cancel(
+                .init(providerID: "claude", sessionID: "first", operationID: "first-turn"),
+                isAuthorized: { true }
+            )
             XCTFail("Expected provider rejection")
         } catch {
             XCTAssertEqual(error as? SoftLimitControlError, .wrongProvider)
@@ -106,23 +122,34 @@ private final class FixtureCodexControl: CodexControlRequesting {
         switch method {
         case "thread/loaded/list":
             return params["cursor"] == nil
-                ? .object(["data": .array([.string("first"), .string("idle"), .string("other-provider")]
-                    + (ephemeralSource == nil ? [] : [.string("ephemeral")])), "nextCursor": .string("next")])
+                ? .object([
+                    "data": .array(
+                        [.string("first"), .string("idle"), .string("other-provider")]
+                            + (ephemeralSource == nil ? [] : [.string("ephemeral")])
+                    ), "nextCursor": .string("next"),
+                ])
                 : .object(["data": .array([.string("second")]), "nextCursor": .null])
         case "thread/read":
-            return .object(["thread": .object([
-                "status": .object(["type": .string(id == "idle" ? "idle" : "active")]),
-                "modelProvider": .string(id == "other-provider" ? "ollama" : "openai"),
-                "ephemeral": .bool(id == "ephemeral"),
-                "threadSource": .string(id == "ephemeral" ? ephemeralSource ?? "unknown" : "user")
-            ])])
+            return .object([
+                "thread": .object([
+                    "status": .object(["type": .string(id == "idle" ? "idle" : "active")]),
+                    "modelProvider": .string(id == "other-provider" ? "ollama" : "openai"),
+                    "ephemeral": .bool(id == "ephemeral"),
+                    "threadSource": .string(id == "ephemeral" ? ephemeralSource ?? "unknown" : "user"),
+                ])
+            ])
         case "thread/turns/list":
             turnRequests.append(params)
             if id == "ephemeral" { throw SoftLimitControlError.rejected(-32600) }
             onTurns?()
-            return .object(["data": .array([.object([
-                "id": .string("\(id)-turn"), "status": .string(interrupted.contains(id) ? "interrupted" : "inProgress")
-            ])])])
+            return .object([
+                "data": .array([
+                    .object([
+                        "id": .string("\(id)-turn"),
+                        "status": .string(interrupted.contains(id) ? "interrupted" : "inProgress"),
+                    ])
+                ])
+            ])
         case "turn/interrupt":
             guard params["turnId"]?.string == "\(id)-turn" else { throw SoftLimitControlError.invalidResponse }
             interrupted.insert(id)

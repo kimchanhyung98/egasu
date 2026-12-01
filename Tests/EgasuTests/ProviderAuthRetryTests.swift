@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class ProviderAuthRetryTests: XCTestCase {
@@ -24,7 +25,9 @@ final class ProviderAuthRetryTests: XCTestCase {
                 var refreshes = 0
                 do {
                     _ = try await ProviderAuthRetry.fetch(
-                        provider: "claude", resource: "profile", token: "original",
+                        provider: "claude",
+                        resource: "profile",
+                        token: "original",
                         attempt: { _ in
                             attempts += 1
                             if duringRetry && attempts == 1 {
@@ -37,7 +40,8 @@ final class ProviderAuthRetryTests: XCTestCase {
                             return "refreshed"
                         },
                         connectionFailed: SampleError.requestFailed(1),
-                        retriedConnectionFailed: SampleError.requestFailed(2), authExpired: SampleError.authExpired
+                        retriedConnectionFailed: SampleError.requestFailed(2),
+                        authExpired: SampleError.authExpired
                     )
                     XCTFail("Cancelled request succeeded")
                 } catch {
@@ -71,7 +75,9 @@ final class ProviderAuthRetryTests: XCTestCase {
             var attempts = 0
             do {
                 _ = try await ProviderAuthRetry.fetch(
-                    provider: "claude", resource: "profile", token: "secret-original",
+                    provider: "claude",
+                    resource: "profile",
+                    token: "secret-original",
                     attempt: { _ in
                         attempts += 1
                         if duringRetry && attempts == 1 {
@@ -81,7 +87,8 @@ final class ProviderAuthRetryTests: XCTestCase {
                     },
                     refreshAccessToken: { "secret-rotated" },
                     connectionFailed: SampleError.requestFailed(1),
-                    retriedConnectionFailed: SampleError.requestFailed(2), authExpired: SampleError.authExpired
+                    retriedConnectionFailed: SampleError.requestFailed(2),
+                    authExpired: SampleError.authExpired
                 )
                 XCTFail("Failed request succeeded")
             } catch {

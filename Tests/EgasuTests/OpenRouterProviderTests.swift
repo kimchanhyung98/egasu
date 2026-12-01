@@ -1,5 +1,6 @@
 import Darwin
 import XCTest
+
 @testable import Egasu
 
 final class OpenRouterAuthStoreTests: XCTestCase {
@@ -102,7 +103,7 @@ final class OpenRouterAuthStoreTests: XCTestCase {
         let alternate = OpenRouterAuthStore.configPaths[1]
         let files = FakeFiles([
             primary: #"{"api_key":"sk-or-old","theme":"dark"}"#,
-            alternate: #"{"key":"sk-or-legacy","tool":{"active":true}}"#
+            alternate: #"{"key":"sk-or-legacy","tool":{"active":true}}"#,
         ])
         let store = OpenRouterAuthStore(files: files, environment: FakeEnvironment())
 
@@ -137,8 +138,13 @@ final class OpenRouterAuthStoreTests: XCTestCase {
         try files.writeText(primary, "sk-or-primary")
         XCTAssertEqual(mkfifo(alternate, S_IRUSR | S_IWUSR), 0)
         let store = UserAPIKeyStore(
-            providerID: "openrouter", configPaths: [primary, alternate], environmentNames: [],
-            files: files, environment: FakeEnvironment(), makeError: { OpenRouterAuthError($0) })
+            providerID: "openrouter",
+            configPaths: [primary, alternate],
+            environmentNames: [],
+            files: files,
+            environment: FakeEnvironment(),
+            makeError: { OpenRouterAuthError($0) }
+        )
 
         XCTAssertThrowsError(try store.deleteKey()) {
             XCTAssertEqual($0 as? OpenRouterAuthError, .deleteFailed)
@@ -175,14 +181,19 @@ final class OpenRouterAuthStoreTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let config = root.appendingPathComponent("openrouter.json")
         let store = UserAPIKeyStore(
-            providerID: "openrouter", configPaths: [config.path], environmentNames: [],
-            files: LocalTextFileAccessor(), environment: FakeEnvironment(), makeError: { OpenRouterAuthError($0) })
+            providerID: "openrouter",
+            configPaths: [config.path],
+            environmentNames: [],
+            files: LocalTextFileAccessor(),
+            environment: FakeEnvironment(),
+            makeError: { OpenRouterAuthError($0) }
+        )
 
         for text in [
             #"["setting"]"#, "42", #"{"theme":"dark""#, "theme=dark\ncompact=true", "\"unfinished",
             "theme=dark", "mode:compact", "values==group", "#comment", "1mode:compact",
             "café=dark", "cafe\u{0301}=dark", "q\u{0301}:compact",
-            #"{"apiKey":{"source":"managed"}}"#, #"{"apiKey":["setting"]}"#, #"{"apiKey":false}"#, #"{"apiKey":42}"#
+            #"{"apiKey":{"source":"managed"}}"#, #"{"apiKey":["setting"]}"#, #"{"apiKey":false}"#, #"{"apiKey":42}"#,
         ] {
             let original = Data(text.utf8)
             try original.write(to: config)
@@ -192,7 +203,8 @@ final class OpenRouterAuthStoreTests: XCTestCase {
                 XCTAssertEqual(ErrorCategory.classify(error), .decoding)
                 XCTAssertEqual(
                     L10n.withLanguage(.english) { UserFacingErrors.message(error) },
-                    "Couldn't save the API key. Check the existing configuration file format.")
+                    "Couldn't save the API key. Check the existing configuration file format."
+                )
             }
             XCTAssertEqual(try Data(contentsOf: config), original)
             try store.deleteKey()
@@ -217,7 +229,7 @@ final class OpenRouterAuthStoreTests: XCTestCase {
     func testSaveReplacesLegacyPlainTextKeyAndFillsBlankConfig() throws {
         let primary = OpenRouterAuthStore.configPaths[0]
         for (existing, expected) in [
-            ("  sk-or-existing\n", "sk-or-existing"), ("  YWJjZA==\n", "YWJjZA=="), ("  \n", nil)
+            ("  sk-or-existing\n", "sk-or-existing"), ("  YWJjZA==\n", "YWJjZA=="), ("  \n", nil),
         ] {
             let files = FakeFiles([primary: existing])
             let store = OpenRouterAuthStore(files: files, environment: FakeEnvironment())
@@ -256,9 +268,15 @@ final class OpenRouterAuthStoreTests: XCTestCase {
         let file = [OpenRouterAuthStore.configPaths[0]: #"{"apiKey":"sk-or-file"}"#]
 
         XCTAssertEqual(OpenRouterAuthStore(files: FakeFiles(), environment: FakeEnvironment()).keyStatus(), .notSet)
-        XCTAssertEqual(OpenRouterAuthStore(files: FakeFiles(), environment: FakeEnvironment(envKey)).keyStatus(), .fromEnvironment)
+        XCTAssertEqual(
+            OpenRouterAuthStore(files: FakeFiles(), environment: FakeEnvironment(envKey)).keyStatus(),
+            .fromEnvironment
+        )
         XCTAssertEqual(OpenRouterAuthStore(files: FakeFiles(file), environment: FakeEnvironment()).keyStatus(), .saved)
-        XCTAssertEqual(OpenRouterAuthStore(files: FakeFiles(file), environment: FakeEnvironment(envKey)).keyStatus(), .overrideActive)
+        XCTAssertEqual(
+            OpenRouterAuthStore(files: FakeFiles(file), environment: FakeEnvironment(envKey)).keyStatus(),
+            .overrideActive
+        )
     }
 
     func testKeyStatusOverrideActiveEvenWhenKeysMatch() {
@@ -312,7 +330,7 @@ final class OpenRouterAuthStoreTests: XCTestCase {
         // alternate config path의 key도 함께 삭제 — 남으면 clear가 동작하지 않는 것처럼 보임
         let files = FakeFiles([
             OpenRouterAuthStore.configPaths[0]: #"{"apiKey":"sk-or-primary"}"#,
-            OpenRouterAuthStore.configPaths[1]: "sk-or-alt"
+            OpenRouterAuthStore.configPaths[1]: "sk-or-alt",
         ])
         let store = OpenRouterAuthStore(files: files, environment: FakeEnvironment())
 
@@ -365,7 +383,7 @@ final class OpenRouterUsageMapperTests: XCTestCase {
             "usage_monthly": 4.5,
             "usage": 2,
             "limit": 5,
-            "limit_remaining": 3
+            "limit_remaining": 3,
         ])
 
         XCTAssertEqual(mapped.plan, "Pay as you go")
@@ -405,13 +423,15 @@ final class OpenRouterProviderTests: XCTestCase {
     func testRefreshMapsBothEndpoints() async throws {
         let provider = OpenRouterProvider(
             authStore: makeAuthStore(key: "sk-or-test"),
-            usageClient: OpenRouterUsageClient(http: RoutingHTTPClient { request in
-                if request.url.absoluteString == OpenRouterUsageClient.creditsURL {
-                    XCTAssertEqual(request.headers["Authorization"], "Bearer sk-or-test")
-                    return jsonResponse(["data": ["total_credits": 100, "total_usage": 40]])
+            usageClient: OpenRouterUsageClient(
+                http: RoutingHTTPClient { request in
+                    if request.url.absoluteString == OpenRouterUsageClient.creditsURL {
+                        XCTAssertEqual(request.headers["Authorization"], "Bearer sk-or-test")
+                        return jsonResponse(["data": ["total_credits": 100, "total_usage": 40]])
+                    }
+                    return jsonResponse(["data": ["is_free_tier": false, "usage_daily": 0.5]])
                 }
-                return jsonResponse(["data": ["is_free_tier": false, "usage_daily": 0.5]])
-            }),
+            ),
             now: { Date(timeIntervalSince1970: 1_800_000_000) }
         )
 
@@ -427,12 +447,14 @@ final class OpenRouterProviderTests: XCTestCase {
     func testRefreshSurvivesKeyEndpointFailure() async {
         let provider = OpenRouterProvider(
             authStore: makeAuthStore(key: "sk-or-test"),
-            usageClient: OpenRouterUsageClient(http: RoutingHTTPClient { request in
-                if request.url.absoluteString == OpenRouterUsageClient.creditsURL {
-                    return jsonResponse(["data": ["total_credits": 100, "total_usage": 40]])
+            usageClient: OpenRouterUsageClient(
+                http: RoutingHTTPClient { request in
+                    if request.url.absoluteString == OpenRouterUsageClient.creditsURL {
+                        return jsonResponse(["data": ["total_credits": 100, "total_usage": 40]])
+                    }
+                    throw OpenRouterUsageError.connectionFailed
                 }
-                throw OpenRouterUsageError.connectionFailed
-            })
+            )
         )
 
         let snapshot = await provider.refresh()
@@ -445,12 +467,14 @@ final class OpenRouterProviderTests: XCTestCase {
         // `/credits` 403이어도 `/key` 성공 시 error 대신 spend row 표시
         let provider = OpenRouterProvider(
             authStore: makeAuthStore(key: "sk-or-test"),
-            usageClient: OpenRouterUsageClient(http: RoutingHTTPClient { request in
-                if request.url.absoluteString == OpenRouterUsageClient.creditsURL {
-                    return HTTPResponse(statusCode: 403, headers: [:], body: Data("{}".utf8))
+            usageClient: OpenRouterUsageClient(
+                http: RoutingHTTPClient { request in
+                    if request.url.absoluteString == OpenRouterUsageClient.creditsURL {
+                        return HTTPResponse(statusCode: 403, headers: [:], body: Data("{}".utf8))
+                    }
+                    return jsonResponse(["data": ["is_free_tier": false, "usage_daily": 0.5, "usage_weekly": 2]])
                 }
-                return jsonResponse(["data": ["is_free_tier": false, "usage_daily": 0.5, "usage_weekly": 2]])
-            })
+            )
         )
 
         let snapshot = await provider.refresh()
@@ -464,10 +488,12 @@ final class OpenRouterProviderTests: XCTestCase {
     func testRefreshWithoutKeyReportsNotLoggedIn() async {
         let provider = OpenRouterProvider(
             authStore: OpenRouterAuthStore(files: FakeFiles(), environment: FakeEnvironment()),
-            usageClient: OpenRouterUsageClient(http: RoutingHTTPClient { _ in
-                XCTFail("should not hit the network without a key")
-                return jsonResponse([:])
-            })
+            usageClient: OpenRouterUsageClient(
+                http: RoutingHTTPClient { _ in
+                    XCTFail("should not hit the network without a key")
+                    return jsonResponse([:])
+                }
+            )
         )
 
         let snapshot = await provider.refresh()
@@ -480,9 +506,11 @@ final class OpenRouterProviderTests: XCTestCase {
         // 두 endpoint 모두 key 거부 — hard auth failure
         let provider = OpenRouterProvider(
             authStore: makeAuthStore(key: "sk-or-bad"),
-            usageClient: OpenRouterUsageClient(http: RoutingHTTPClient { _ in
-                HTTPResponse(statusCode: 401, headers: [:], body: Data("{}".utf8))
-            })
+            usageClient: OpenRouterUsageClient(
+                http: RoutingHTTPClient { _ in
+                    HTTPResponse(statusCode: 401, headers: [:], body: Data("{}".utf8))
+                }
+            )
         )
 
         let snapshot = await provider.refresh()
@@ -494,13 +522,15 @@ final class OpenRouterProviderTests: XCTestCase {
         // `/credits`만 403(해당 key 유형에 gated), `/key`는 200 — key는 유효하므로 invalid key 판정 금지
         let provider = OpenRouterProvider(
             authStore: makeAuthStore(key: "sk-or-test"),
-            usageClient: OpenRouterUsageClient(http: RoutingHTTPClient { request in
-                if request.url.absoluteString == OpenRouterUsageClient.creditsURL {
-                    return HTTPResponse(statusCode: 403, headers: [:], body: Data("{}".utf8))
+            usageClient: OpenRouterUsageClient(
+                http: RoutingHTTPClient { request in
+                    if request.url.absoluteString == OpenRouterUsageClient.creditsURL {
+                        return HTTPResponse(statusCode: 403, headers: [:], body: Data("{}".utf8))
+                    }
+                    // `/key` 200이지만 usable field 없음 → metric line 없음
+                    return jsonResponse(["data": [:]])
                 }
-                // `/key` 200이지만 usable field 없음 → metric line 없음
-                return jsonResponse(["data": [:]])
-            })
+            )
         )
 
         let snapshot = await provider.refresh()
@@ -511,7 +541,10 @@ final class OpenRouterProviderTests: XCTestCase {
     func testProviderAPIKeyManagingDelegatesToAuthStore() throws {
         let files = FakeFiles()
         let provider = OpenRouterProvider(
-            authStore: OpenRouterAuthStore(files: files, environment: FakeEnvironment(["OPENROUTER_API_KEY": "sk-or-env"])),
+            authStore: OpenRouterAuthStore(
+                files: files,
+                environment: FakeEnvironment(["OPENROUTER_API_KEY": "sk-or-env"])
+            ),
             usageClient: OpenRouterUsageClient(http: RoutingHTTPClient { _ in jsonResponse([:]) })
         )
 

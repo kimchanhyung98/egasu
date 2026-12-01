@@ -87,7 +87,10 @@ struct SettingsPicker<Value: Hashable>: View {
     let title: (Value) -> String
 
     init(
-        _ label: String, selection: Binding<Value>, options: [Value], info: String? = nil,
+        _ label: String,
+        selection: Binding<Value>,
+        options: [Value],
+        info: String? = nil,
         title: @escaping (Value) -> String
     ) {
         self.label = label

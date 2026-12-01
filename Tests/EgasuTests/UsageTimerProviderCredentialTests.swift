@@ -1,5 +1,6 @@
-import os
 import XCTest
+import os
+
 @testable import Egasu
 
 @MainActor
@@ -15,18 +16,24 @@ final class UsageTimerProviderCredentialTests: XCTestCase {
                 usageClient: ZAIUsageClient(
                     http: RoutingHTTPClient { _ in
                         .init(
-                            statusCode: 200, headers: [:],
+                            statusCode: 200,
+                            headers: [:],
                             body: Data(
                                 #"{"data":{"limits":[{"type":"CREDIT_LIMIT","unit":3,"number":5,"percentage":0,"nextResetTime":1800018000000}]}}"#
-                                    .utf8))
-                    }),
-                now: { Self.now }, pricing: { .empty }
+                                    .utf8
+                            )
+                        )
+                    }
+                ),
+                now: { Self.now },
+                pricing: { .empty }
             )
             _ = await provider.refresh()
             let observation = try XCTUnwrap(provider.usageTimerObservations.first)
             let cli = LaunchProbe()
             let prepared = try await provider.prepareUsageTimer(
-                observation, executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli)
+                observation,
+                executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli)
             )
             let session = try XCTUnwrap(prepared)
             files.files[path] = replacement
@@ -52,21 +59,29 @@ final class UsageTimerProviderCredentialTests: XCTestCase {
                 let elapsed = clock.withLock { $0.timeIntervalSince(preparedAt) }
                 let reset = 1_800_018_000_000 + (elapsed > 0 ? resetAdvance * 1000 : 0)
                 return .init(
-                    statusCode: 200, headers: [:],
+                    statusCode: 200,
+                    headers: [:],
                     body: Data(
                         """
                         {"data":{"limits":[{"type":"CREDIT_LIMIT","unit":3,"number":5,
                         "percentage":0,"nextResetTime":\(reset)}]}}
-                        """.utf8))
+                        """.utf8
+                    )
+                )
             }
             let provider = ZAIProvider(
                 authStore: ZAIAuthStore(files: FakeFiles(), environment: FakeEnvironment(["ZAI_API_KEY": "fixture"])),
-                usageClient: ZAIUsageClient(http: client), now: { clock.withLock { $0 } }, pricing: { .empty })
+                usageClient: ZAIUsageClient(http: client),
+                now: { clock.withLock { $0 } },
+                pricing: { .empty }
+            )
             _ = await provider.refresh()
             let observation = try XCTUnwrap(provider.usageTimerObservations.first)
             let probe = LaunchProbe()
             let prepared = try await provider.prepareUsageTimer(
-                observation, executors: .init(codex: UsageTimerRouterTests.Executor(), cli: probe))
+                observation,
+                executors: .init(codex: UsageTimerRouterTests.Executor(), cli: probe)
+            )
             let session = try XCTUnwrap(prepared)
             clock.withLock { $0.addTimeInterval(65) }
 
@@ -87,7 +102,10 @@ final class UsageTimerProviderCredentialTests: XCTestCase {
                 }
                 if request.url.path.contains("loadCodeAssist") {
                     return .init(
-                        statusCode: 200, headers: [:], body: Data(#"{"paidTier":{"name":"Google AI Pro"}}"#.utf8))
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data(#"{"paidTier":{"name":"Google AI Pro"}}"#.utf8)
+                    )
                 }
                 return .init(statusCode: 404, headers: [:], body: Data())
             }
@@ -95,13 +113,16 @@ final class UsageTimerProviderCredentialTests: XCTestCase {
                 authStore: AntigravityAuthStore(keychain: keychain, files: FakeFiles(), now: { Self.now }),
                 usageClient: AntigravityUsageClient(lsHTTP: routing, http: routing),
                 discovery: LanguageServerDiscovery(processRunner: DiscoveryRunner(hasLS: false)),
-                usageScan: { _, _ in nil }, now: { Self.now }, pricing: { .empty }
+                usageScan: { _, _ in nil },
+                now: { Self.now },
+                pricing: { .empty }
             )
             _ = await provider.refresh()
             let observation = try XCTUnwrap(provider.usageTimerObservations.first)
             let cli = LaunchProbe()
             let prepared = try await provider.prepareUsageTimer(
-                observation, executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli)
+                observation,
+                executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli)
             )
             let session = try XCTUnwrap(prepared)
             keychain.value = replacement.map { Self.keychainValue(refreshToken: $0) }
@@ -127,11 +148,14 @@ final class UsageTimerProviderCredentialTests: XCTestCase {
         let provider = AntigravityProvider(
             authStore: AntigravityAuthStore(
                 keychain: FakeKeychain(Self.keychainValue(refreshToken: "original")),
-                files: FakeFiles(), now: { Self.now }
+                files: FakeFiles(),
+                now: { Self.now }
             ),
             usageClient: AntigravityUsageClient(lsHTTP: routing, http: routing),
             discovery: LanguageServerDiscovery(processRunner: DiscoveryRunner(hasLS: true)),
-            usageScan: { _, _ in nil }, now: { Self.now }, pricing: { .empty }
+            usageScan: { _, _ in nil },
+            now: { Self.now },
+            pricing: { .empty }
         )
 
         let snapshot = await provider.refresh()
@@ -156,8 +180,10 @@ final class UsageTimerProviderCredentialTests: XCTestCase {
                 ? Data(
                     String(decoding: Self.summary, as: UTF8.self)
                         .replacingOccurrences(
-                            of: "weekly\",\"remainingFraction\":1", with: "weekly\",\"remainingFraction\":0"
-                        ).utf8)
+                            of: "weekly\",\"remainingFraction\":1",
+                            with: "weekly\",\"remainingFraction\":0"
+                        ).utf8
+                )
                 : Self.summary
             let routing = RoutingHTTPClient { request in
                 if request.url.path.contains("retrieveUserQuotaSummary") {
@@ -169,7 +195,9 @@ final class UsageTimerProviderCredentialTests: XCTestCase {
                 authStore: AntigravityAuthStore(keychain: FakeKeychain(token), files: FakeFiles(), now: { Self.now }),
                 usageClient: AntigravityUsageClient(lsHTTP: routing, http: routing),
                 discovery: LanguageServerDiscovery(processRunner: DiscoveryRunner(hasLS: false)),
-                usageScan: { _, _ in nil }, now: { Self.now }, pricing: { .empty }
+                usageScan: { _, _ in nil },
+                now: { Self.now },
+                pricing: { .empty }
             )
 
             let snapshot = await provider.refresh()
@@ -178,7 +206,8 @@ final class UsageTimerProviderCredentialTests: XCTestCase {
             XCTAssertEqual(snapshot.lines.count, 4)
             XCTAssertTrue(provider.usageTimerObservations.isEmpty)
             let hosts = routing.requests.filter { $0.url.path.contains("retrieveUserQuotaSummary") }.compactMap(
-                \.url.host)
+                \.url.host
+            )
             XCTAssertFalse(hosts.isEmpty)
             XCTAssertEqual(hosts.count, Set(hosts).count, "Each host must be queried only once")
         }
@@ -190,13 +219,24 @@ final class UsageTimerProviderCredentialTests: XCTestCase {
             usageClient: ZAIUsageClient(
                 http: RoutingHTTPClient { _ in
                     .init(statusCode: 200, headers: [:], body: Data(#"{"data":{"limits":[]}}"#.utf8))
-                }), now: { Self.now }, pricing: { .empty })
+                }
+            ),
+            now: { Self.now },
+            pricing: { .empty }
+        )
         let fixture = try UsageTimerRouterTests.Fixture()
         defer { fixture.remove() }
         let cli = LaunchProbe()
         let router = UsageTimerRouter(
-            providers: [provider], isProviderEnabled: { _ in true }, executor: fixture.executor(),
-            cliExecutor: cli, store: fixture.store, report: { _, _ in }, refresh: { _, _ in }, now: { Self.now })
+            providers: [provider],
+            isProviderEnabled: { _ in true },
+            executor: fixture.executor(),
+            cliExecutor: cli,
+            store: fixture.store,
+            report: { _, _ in },
+            refresh: { _, _ in },
+            now: { Self.now }
+        )
 
         let snapshot = await provider.refresh()
         router.receive(snapshot, trigger: .manual)
@@ -218,11 +258,18 @@ final class UsageTimerProviderCredentialTests: XCTestCase {
                 http: RoutingHTTPClient { request in
                     if request.url == ZAIUsageClient.subscriptionURL { clock.withLock { $0.addTimeInterval(120) } }
                     return .init(
-                        statusCode: 200, headers: [:],
+                        statusCode: 200,
+                        headers: [:],
                         body: Data(
                             #"{"data":{"limits":[{"type":"CREDIT_LIMIT","unit":3,"number":5,"percentage":0,"nextResetTime":1800018000000}]}}"#
-                                .utf8))
-                }), now: { clock.withLock { $0 } }, pricing: { .empty })
+                                .utf8
+                        )
+                    )
+                }
+            ),
+            now: { clock.withLock { $0 } },
+            pricing: { .empty }
+        )
 
         let snapshot = await provider.refresh()
 
@@ -234,7 +281,8 @@ final class UsageTimerProviderCredentialTests: XCTestCase {
     func testArgonOnlyUnusedQuotaDoesNotProbeCloudCodeOrDegradeLanguageServerResult() async {
         let body = Data(
             #"{"groups":[{"buckets":[{"bucketId":"gemini-5h","remainingFraction":0.8},{"bucketId":"3p-5h","remainingFraction":0.8},{"bucketId":"gemini-argon-wtu-weekly","remainingFraction":1}]}]}"#
-                .utf8)
+                .utf8
+        )
         let routing = RoutingHTTPClient { request in
             if request.url.host == "127.0.0.1", request.url.path.hasSuffix("/RetrieveUserQuotaSummary") {
                 return .init(statusCode: 200, headers: [:], body: body)
@@ -243,11 +291,16 @@ final class UsageTimerProviderCredentialTests: XCTestCase {
         }
         let provider = AntigravityProvider(
             authStore: AntigravityAuthStore(
-                keychain: FakeKeychain(Self.keychainValue(refreshToken: "original")), files: FakeFiles(),
-                now: { Self.now }),
+                keychain: FakeKeychain(Self.keychainValue(refreshToken: "original")),
+                files: FakeFiles(),
+                now: { Self.now }
+            ),
             usageClient: AntigravityUsageClient(lsHTTP: routing, http: routing),
             discovery: LanguageServerDiscovery(processRunner: DiscoveryRunner(hasLS: true)),
-            usageScan: { _, _ in nil }, now: { Self.now }, pricing: { .empty })
+            usageScan: { _, _ in nil },
+            now: { Self.now },
+            pricing: { .empty }
+        )
 
         let snapshot = await provider.refresh()
 
@@ -273,7 +326,8 @@ final class UsageTimerProviderCredentialTests: XCTestCase {
             {"bucketId":"3p-weekly","remainingFraction":1,"resetTime":"2027-01-22T08:00:00Z"}
           ]}
         ]}
-        """#.utf8)
+        """#.utf8
+    )
 
     private final class LaunchProbe: UsageTimerCLIExecuting {
         var launchCount = 0
@@ -294,7 +348,10 @@ final class UsageTimerProviderCredentialTests: XCTestCase {
     private struct DiscoveryRunner: ProcessRunning {
         let hasLS: Bool
         func run(
-            executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval
+            executable: String,
+            arguments: [String],
+            environment: [String: String],
+            timeout: TimeInterval
         ) throws -> ProcessResult {
             guard hasLS else { return .init(exitCode: 0, stdout: "", stderr: "") }
             let output =

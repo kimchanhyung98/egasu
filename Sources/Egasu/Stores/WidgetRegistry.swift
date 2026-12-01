@@ -66,7 +66,8 @@ struct WidgetRegistry: Sendable {
         for id in defaults where !savedIDs.contains(id) {
             let family = ProviderAccountID.family(of: id)
             if ProviderAccountID.isAccountCard(id),
-               let anchor = result.lastIndex(where: { ProviderAccountID.family(of: $0) == family }) {
+                let anchor = result.lastIndex(where: { ProviderAccountID.family(of: $0) == family })
+            {
                 result.insert(id, at: result.index(after: anchor))
             } else {
                 result.append(id)

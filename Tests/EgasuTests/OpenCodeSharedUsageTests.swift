@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -49,7 +50,7 @@ final class OpenCodeSharedUsageTests: XCTestCase {
             for (label, expected) in [
                 ("Today", !nativeYesterday),
                 ("Yesterday", nativeYesterday),
-                ("Last 30 Days", true)
+                ("Last 30 Days", true),
             ] {
                 guard case let .values(_, values, _, _, _, _)? = snapshot.line(label: label) else {
                     return XCTFail("expected \(label) spend tile")
@@ -61,8 +62,12 @@ final class OpenCodeSharedUsageTests: XCTestCase {
 
     func testNativeReadFailurePreservesSharedHistoryWithoutGoMeters() async {
         for hasGoKey in [true, false] {
-            let provider = makeProvider(records: [record(cost: 2)], native: true,
-                                        nativeFailure: true, hasGoKey: hasGoKey)
+            let provider = makeProvider(
+                records: [record(cost: 2)],
+                native: true,
+                nativeFailure: true,
+                hasGoKey: hasGoKey
+            )
             let snapshot = await provider.refresh()
             XCTAssertEqual(snapshot.usageHistory?.series.daily.first?.totalTokens, 200)
             XCTAssertEqual(snapshot.usageHistory?.series.daily.first?.costUSD, 2)
@@ -70,14 +75,21 @@ final class OpenCodeSharedUsageTests: XCTestCase {
             XCTAssertNil(snapshot.plan)
             XCTAssertNil(snapshot.line(label: "Session"))
             XCTAssertFalse(snapshot.lines.contains(where: \.isError))
-            XCTAssertTrue(snapshot.warning?.contains(OpenCodeUsageError.databaseUnreadable.localizedDescription) == true)
+            XCTAssertTrue(
+                snapshot.warning?.contains(OpenCodeUsageError.databaseUnreadable.localizedDescription) == true
+            )
         }
     }
 
     func testNativeReadFailureWithoutSharedHistoryDoesNotShowZeroUsage() async {
         for sharedFailure in [true, false] {
-            let provider = makeProvider(records: [], native: true, nativeFailure: true,
-                                        hasGoKey: true, sharedFailure: sharedFailure)
+            let provider = makeProvider(
+                records: [],
+                native: true,
+                nativeFailure: true,
+                hasGoKey: true,
+                sharedFailure: sharedFailure
+            )
             let snapshot = await provider.refresh()
             XCTAssertNil(snapshot.usageHistory)
             XCTAssertNil(snapshot.line(label: "Session"))
@@ -139,8 +151,13 @@ final class OpenCodeSharedUsageTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let now = now
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", now: { now })
-        let store = WidgetDataStore(registry: .from([provider]), providers: [provider], cache: cache,
-                                    defaults: defaults, now: { now })
+        let store = WidgetDataStore(
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults,
+            now: { now }
+        )
         let initiallyDetected = await provider.hasLocalCredentials()
         XCTAssertTrue(initiallyDetected)
         await store.refreshAll(force: true)
@@ -159,16 +176,28 @@ final class OpenCodeSharedUsageTests: XCTestCase {
 
     private func record(cost: Double, origin: UsageRecord.CostOrigin = .reported) -> UsageRecord {
         UsageRecord(
-            sourceID: "pi", formatID: "pi-session", sessionID: "shared-session", id: "shared-request",
-            kind: "message", timestamp: now.addingTimeInterval(-1800), providerID: "opencode-go",
-            model: "glm-5.2", totalTokens: 200, recordedCostUSD: cost, costOrigin: origin
+            sourceID: "pi",
+            formatID: "pi-session",
+            sessionID: "shared-session",
+            id: "shared-request",
+            kind: "message",
+            timestamp: now.addingTimeInterval(-1800),
+            providerID: "opencode-go",
+            model: "glm-5.2",
+            totalTokens: 200,
+            recordedCostUSD: cost,
+            costOrigin: origin
         )
     }
 
     private func makeProvider(
-        records: [UsageRecord], native: Bool, nativeFailure: Bool = false,
-        hasGoKey: Bool = false, sharedFailure: Bool = false,
-        sharedUsage: UsageCollectionCoordinator? = nil, nativeAt: Date? = nil
+        records: [UsageRecord],
+        native: Bool,
+        nativeFailure: Bool = false,
+        hasGoKey: Bool = false,
+        sharedFailure: Bool = false,
+        sharedUsage: UsageCollectionCoordinator? = nil,
+        nativeAt: Date? = nil
     ) -> OpenCodeProvider {
         let now = self.now
         let timestamp = Int((nativeAt ?? now.addingTimeInterval(-3600)).timeIntervalSince1970 * 1000)
@@ -176,7 +205,9 @@ final class OpenCodeSharedUsageTests: XCTestCase {
         return OpenCodeProvider(
             http: RoutingHTTPClient { _ in throw URLError(.timedOut) },
             authStore: OpenCodeAuthStore(
-                files: FakeFiles(hasGoKey ? ["/fixture/auth.json": #"{"opencode-go":{"type":"api","key":"fixture"}}"#] : [:]),
+                files: FakeFiles(
+                    hasGoKey ? ["/fixture/auth.json": #"{"opencode-go":{"type":"api","key":"fixture"}}"#] : [:]
+                ),
                 environment: FakeEnvironment(["OPENCODE_DATA_DIR": "/fixture"]),
                 homeDirectory: { URL(fileURLWithPath: "/fixture-home") }
             ),
@@ -184,7 +215,8 @@ final class OpenCodeSharedUsageTests: XCTestCase {
                 sqlite: SharedOpenCodeSQLite(payload: payload, shouldFail: nativeFailure),
                 databasePaths: { native ? ["/fixture/opencode.db"] : [] }
             ),
-            sharedUsage: sharedUsage ?? .init(collectors: [SharedOpenCodeRecords(records: records, shouldFail: sharedFailure)]),
+            sharedUsage: sharedUsage
+                ?? .init(collectors: [SharedOpenCodeRecords(records: records, shouldFail: sharedFailure)]),
             now: { now }
         )
     }
@@ -194,9 +226,12 @@ private struct SharedOpenCodeRecords: UsageCollecting {
     let records: [UsageRecord]
     var shouldFail = false
     func collect(since: Date) async -> UsageCollection? {
-        UsageCollection(records: records, sources: [
-            .init(sourceID: "pi", completedStores: shouldFail ? 0 : 1, failedStores: shouldFail ? 1 : 0)
-        ])
+        UsageCollection(
+            records: records,
+            sources: [
+                .init(sourceID: "pi", completedStores: shouldFail ? 0 : 1, failedStores: shouldFail ? 1 : 0)
+            ]
+        )
     }
 }
 

@@ -11,7 +11,8 @@ enum OpenRouterUsageMapper {
     /// 달러 기준 크레딧 사용량·잔액 생성. 누적 사용액·충전액이 올바르지 않거나 잔액이 유한하지 않으면 빈 배열.
     static func creditsLines(from data: [String: Any]) -> [MetricLine] {
         guard let totalUsage = ProviderParse.number(data["total_usage"]),
-              let totalCredits = ProviderParse.number(data["total_credits"]) else { return [] }
+            let totalCredits = ProviderParse.number(data["total_credits"])
+        else { return [] }
         let balance = totalCredits - totalUsage
         guard balance.isFinite else { return [] }
 
@@ -21,16 +22,19 @@ enum OpenRouterUsageMapper {
             lines.append(.progress(label: "Credits", used: totalUsage, limit: totalCredits, format: .dollars))
         }
         // 실측 0과 초과 사용에 따른 음수 잔액 모두 유지.
-        lines.append(.values(
-            label: "Balance",
-            values: [MetricValue(number: balance, kind: .dollars)]
-        ))
+        lines.append(
+            .values(
+                label: "Balance",
+                values: [MetricValue(number: balance, kind: .dollars)]
+            )
+        )
         return lines
     }
 
     /// 키의 기간별 지출·선택적 상한·요금제 이름 생성.
     static func keyMetrics(
-        from data: [String: Any], includePeriodUsage: Bool = true
+        from data: [String: Any],
+        includePeriodUsage: Bool = true
     ) -> (plan: String?, lines: [MetricLine], hasInvalidKeyLimit: Bool) {
         var lines: [MetricLine] = []
         var hasInvalidKeyLimit = false
@@ -45,12 +49,14 @@ enum OpenRouterUsageMapper {
         if let limit = ProviderParse.number(data["limit"]), limit > 0 {
             // `usage`는 전체 기간 누적액 — 현재 한도 창의 잔여액으로만 사용량 계산.
             if let remaining = ProviderParse.number(data["limit_remaining"]) {
-                lines.append(.progress(
-                    label: "Key Limit",
-                    used: max(0, limit - max(0, remaining)),
-                    limit: limit,
-                    format: .dollars
-                ))
+                lines.append(
+                    .progress(
+                        label: "Key Limit",
+                        used: max(0, limit - max(0, remaining)),
+                        limit: limit,
+                        format: .dollars
+                    )
+                )
             } else {
                 hasInvalidKeyLimit = true
             }

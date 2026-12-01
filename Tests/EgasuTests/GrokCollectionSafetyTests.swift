@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -9,8 +10,12 @@ final class GrokCollectionSafetyTests: XCTestCase {
         let files = GrokCollectionFiles()
         files.unreadable = true
         let record = UsageRecordFixture.record(
-            timestamp: instant, providerID: "grok", model: "grok-build", cost: 0.25,
-            tokens: TokenBreakdown(input: 100), total: 100
+            timestamp: instant,
+            providerID: "grok",
+            model: "grok-build",
+            cost: 0.25,
+            tokens: TokenBreakdown(input: 100),
+            total: 100
         )
         let provider = makeProvider(files: files, records: [record])
 
@@ -30,7 +35,11 @@ final class GrokCollectionSafetyTests: XCTestCase {
         let now = instant
         let cache = ProviderSnapshotCache(userDefaults: defaults, now: { now })
         let store = WidgetDataStore(
-            registry: .from([provider]), providers: [provider], cache: cache, defaults: defaults, now: { now }
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults,
+            now: { now }
         )
         var degradation: [Bool] = []
         store.onRefreshOutcome = { _, _, _, _, degraded in degradation.append(degraded) }
@@ -60,12 +69,14 @@ final class GrokCollectionSafetyTests: XCTestCase {
         let path = GrokAuthStore.authPath
         let auth = FakeFiles([path: #"{"https://auth.x.ai::client":{"key":"token"}}"#])
         let provider = makeProvider(
-            files: GrokCollectionFiles(), auth: auth,
+            files: GrokCollectionFiles(),
+            auth: auth,
             http: GrokCollectionHTTP(beforeRequest: { request in
                 if request.url != GrokUsageClient.creditsConfigURL {
                     auth.files[path] = #"{"https://auth.x.ai::client":{"key":"replaced-token"}}"#
                 }
-            }))
+            })
+        )
 
         let snapshot = await provider.refresh()
 
@@ -100,22 +111,29 @@ final class GrokCollectionSafetyTests: XCTestCase {
     }
 
     private func makeProvider(
-        files: GrokCollectionFiles, records: [UsageRecord] = [],
-        auth: FakeFiles? = nil, http: GrokCollectionHTTP = GrokCollectionHTTP()
+        files: GrokCollectionFiles,
+        records: [UsageRecord] = [],
+        auth: FakeFiles? = nil,
+        http: GrokCollectionHTTP = GrokCollectionHTTP()
     ) -> GrokProvider {
         let now = instant
-        let authFiles = auth ?? FakeFiles([
-            GrokAuthStore.authPath: #"{"https://auth.x.ai::client":{"key":"token","expires_at":"2099-01-01T00:00:00Z"}}"#
-        ])
+        let authFiles =
+            auth
+            ?? FakeFiles([
+                GrokAuthStore.authPath:
+                    #"{"https://auth.x.ai::client":{"key":"token","expires_at":"2099-01-01T00:00:00Z"}}"#
+            ])
         return GrokProvider(
             authStore: GrokAuthStore(files: authFiles, environment: FakeEnvironment(), now: { now }),
             usageClient: GrokUsageClient(httpClient: http),
             logUsageScanner: GrokLogUsageScanner(
-                files: files, environment: FakeEnvironment(),
+                files: files,
+                environment: FakeEnvironment(),
                 homeDirectory: { URL(fileURLWithPath: "/fixture/grok-collection-safety") }
             ),
             sharedUsage: UsageCollectionCoordinator(collectors: [GrokCollectionStub(records: records)]),
-            now: { now }, pricing: { TestPricing.bundled }
+            now: { now },
+            pricing: { TestPricing.bundled }
         )
     }
 }
@@ -138,8 +156,10 @@ private final class GrokCollectionHTTP: HTTPClient, @unchecked Sendable {
         requests.append(request)
         beforeRequest(request)
         return HTTPResponse(
-            statusCode: 200, headers: [:],
-            body: request.url == GrokUsageClient.creditsConfigURL ? GrokCreditsFixtures.capturedResponseBody : Data("{}".utf8)
+            statusCode: 200,
+            headers: [:],
+            body: request.url == GrokUsageClient.creditsConfigURL
+                ? GrokCreditsFixtures.capturedResponseBody : Data("{}".utf8)
         )
     }
 }
@@ -152,9 +172,9 @@ private final class GrokCollectionFiles: TextFileAccessing, @unchecked Sendable 
     func readText(_ path: String) throws -> String {
         if unreadable { throw CocoaError(.fileReadNoPermission) }
         return """
-        {"ts":"2026-11-01T09:00:00Z","pid":1,"sid":"s","msg":"backend_search: model switch","ctx":{"model_id":"grok-build","api_backend":"Responses"}}
-        {"ts":"2026-11-01T09:01:00Z","pid":1,"sid":"s","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":100,"completion_tokens":20}}
-        """
+            {"ts":"2026-11-01T09:00:00Z","pid":1,"sid":"s","msg":"backend_search: model switch","ctx":{"model_id":"grok-build","api_backend":"Responses"}}
+            {"ts":"2026-11-01T09:01:00Z","pid":1,"sid":"s","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":100,"completion_tokens":20}}
+            """
     }
 
     func writeText(_ path: String, _ text: String) throws { throw CocoaError(.fileWriteNoPermission) }

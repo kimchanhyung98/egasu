@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 final class PanelGeometryTests: XCTestCase {
@@ -12,12 +13,20 @@ final class PanelGeometryTests: XCTestCase {
         let panel = MenuBarPanel(contentRect: NSRect(x: 0, y: 0, width: PanelMetrics.width, height: 120))
         panel.isReleasedWhenClosed = false
         panel.alphaValue = 0
-        let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 320),
-                             styleMask: .borderless, backing: .buffered, defer: false)
+        let sheet = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: 320),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
         sheet.isReleasedWhenClosed = false
         sheet.alphaValue = 0
         let controller = PanelHeightController(
-            panel: panel, defaults: defaults, currentScreen: { .accounts }, currentTab: { .allUsage })
+            panel: panel,
+            defaults: defaults,
+            currentScreen: { .accounts },
+            currentTab: { .allUsage }
+        )
         controller.installBridge()
         defer {
             if panel.attachedSheet != nil { panel.endSheet(sheet) }
@@ -40,8 +49,11 @@ final class PanelGeometryTests: XCTestCase {
 
         XCTAssertEqual(defaults.double(forKey: "openusage.panel.height.accounts"), 120)
         controller.saveBeforeClosing()
-        XCTAssertEqual(defaults.double(forKey: "openusage.panel.height.accounts"), 120,
-                       "시트 확장 중 닫아도 콘텐츠 높이만 저장")
+        XCTAssertEqual(
+            defaults.double(forKey: "openusage.panel.height.accounts"),
+            120,
+            "시트 확장 중 닫아도 콘텐츠 높이만 저장"
+        )
 
         panel.endSheet(sheet)
         try await waitForHeight { panel.attachedSheet == nil && panel.frame.height == 120 }
@@ -111,19 +123,29 @@ final class PanelGeometryTests: XCTestCase {
         XCTAssertEqual(PanelGeometry.height(content: 120, attachedSheet: 320), 340)
         XCTAssertEqual(PanelGeometry.height(content: 550, attachedSheet: 320), 550)
         XCTAssertEqual(PanelGeometry.height(content: 120, attachedSheet: nil), 120)
-        XCTAssertEqual(PanelGeometry.clampedHeight(
-            PanelGeometry.height(content: 120, attachedSheet: 320), maximum: 200
-        ), 200)
+        XCTAssertEqual(
+            PanelGeometry.clampedHeight(
+                PanelGeometry.height(content: 120, attachedSheet: 320),
+                maximum: 200
+            ),
+            200
+        )
     }
 
     func testAccountDetailExcludesTheDepartedFooterWhileWaitingForVisibleBars() {
         func measure(_ detail: String?, top: CGFloat, bottom: CGFloat) -> CGFloat? {
             let geometry = ScrollGeometry(
-                contentOffset: .zero, contentSize: CGSize(width: 340, height: 500),
+                contentOffset: .zero,
+                contentSize: CGSize(width: 340, height: 500),
                 contentInsets: EdgeInsets(top: top, leading: 0, bottom: bottom, trailing: 0),
-                containerSize: CGSize(width: 340, height: 200))
+                containerSize: CGSize(width: 340, height: 200)
+            )
             return PanelPageMeasurement(
-                screen: .accounts, tab: .priority, detail: detail, hasFooter: detail == nil, geometry: geometry
+                screen: .accounts,
+                tab: .priority,
+                detail: detail,
+                hasFooter: detail == nil,
+                geometry: geometry
             )?.height
         }
         XCTAssertEqual(measure("codex", top: 30, bottom: 47), 530)

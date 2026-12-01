@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class UsageCollectionIntegrationTests: XCTestCase {
@@ -37,23 +38,38 @@ final class UsageCollectionIntegrationTests: XCTestCase {
         let home = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: home) }
         let log = CodexLogFixture.tokenCount(
-            timestamp: "2026-11-01T01:00:00Z", last: CodexLogFixture.usage(input: 100, output: 20), model: "gpt-5.2"
+            timestamp: "2026-11-01T01:00:00Z",
+            last: CodexLogFixture.usage(input: 100, output: 20),
+            model: "gpt-5.2"
         )
-        try UsageRecordFixture.write(log, to: home.appendingPathComponent(
-            ".openclaw/agents/main/agent/codex-home/sessions/rollout.jsonl"
-        ))
-        try UsageRecordFixture.write(log, to: home.appendingPathComponent(
-            ".openclaw/agents/main/agent/cli-auth/codex/old/sessions/rollout.jsonl"
-        ))
-        let scanner = CodexLogUsageScanner(environment: FakeEnvironment([:]), homeDirectory: { home },
-                                           incrementalScanner: IncrementalJSONLScanner())
+        try UsageRecordFixture.write(
+            log,
+            to: home.appendingPathComponent(
+                ".openclaw/agents/main/agent/codex-home/sessions/rollout.jsonl"
+            )
+        )
+        try UsageRecordFixture.write(
+            log,
+            to: home.appendingPathComponent(
+                ".openclaw/agents/main/agent/cli-auth/codex/old/sessions/rollout.jsonl"
+            )
+        )
+        let scanner = CodexLogUsageScanner(
+            environment: FakeEnvironment([:]),
+            homeDirectory: { home },
+            incrementalScanner: IncrementalJSONLScanner()
+        )
         let disabled = await scanner.scan(now: now, pricing: TestPricing.bundled)
         XCTAssertNil(disabled)
         let enabled = await scanner.scan(now: now, pricing: TestPricing.bundled, includeSharedHomes: true)
         XCTAssertEqual(enabled?.series.daily.first?.totalTokens, 120)
-        let account = CodexLogUsageScanner(environment: FakeEnvironment([:]), homeDirectory: { home },
-                                           incrementalScanner: IncrementalJSONLScanner(),
-                                           cacheIdentityOverride: "fixture-account", rootsOverride: [])
+        let account = CodexLogUsageScanner(
+            environment: FakeEnvironment([:]),
+            homeDirectory: { home },
+            incrementalScanner: IncrementalJSONLScanner(),
+            cacheIdentityOverride: "fixture-account",
+            rootsOverride: []
+        )
         let isolated = await account.scan(now: now, pricing: TestPricing.bundled, includeSharedHomes: true)
         XCTAssertNil(isolated)
     }
@@ -63,7 +79,9 @@ final class UsageCollectionIntegrationTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: home) }
         try UsageRecordFixture.write(
             #"{"type":"usage.record","model":"k2d6-agent","usageScope":"session","time":1793494800000,"usage":{"inputOther":100,"output":10,"inputCacheRead":20}}"#,
-            to: home.appendingPathComponent("Library/Application Support/kimi-desktop/daimon-share/daimon/runtime/kimi-code/home/sessions/work/ctitle-1/agents/main/wire.jsonl")
+            to: home.appendingPathComponent(
+                "Library/Application Support/kimi-desktop/daimon-share/daimon/runtime/kimi-code/home/sessions/work/ctitle-1/agents/main/wire.jsonl"
+            )
         )
         let kimi = KimiUsageScanner(environment: FakeEnvironment([:]), homeDirectory: home)
         let kimiScan = try await kimi.scan(now: now)
@@ -84,19 +102,25 @@ final class UsageCollectionIntegrationTests: XCTestCase {
     func testUnverifiedDevinDesktopRecordCannotReplaceNativeCLIRequest() async throws {
         let home = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: home) }
-        let metadata = #"{"request_id":"r1","created_at":"2026-11-01T01:00:00Z","generation_model":"claude-sonnet-4-6","metrics":{"input_tokens":100,"output_tokens":10,"cache_read_tokens":20}}"#
+        let metadata =
+            #"{"request_id":"r1","created_at":"2026-11-01T01:00:00Z","generation_model":"claude-sonnet-4-6","metrics":{"input_tokens":100,"output_tokens":10,"cache_read_tokens":20}}"#
         let session = home.appendingPathComponent(".local/share/devin/cli/sessions/s")
         try UsageRecordFixture.write(#"{"v":1,"id":"s"}"#, to: session.appendingPathComponent("meta.json"))
         try UsageRecordFixture.write(
-            #"{"kind":"node","at":1793494800,"node":{"id":1,"message":{"role":"assistant","metadata":"# + metadata + "}}}\n",
+            #"{"kind":"node","at":1793494800,"node":{"id":1,"message":{"role":"assistant","metadata":"# + metadata
+                + "}}}\n",
             to: session.appendingPathComponent("log.jsonl")
         )
         let scanner = DevinUsageScanner(environment: FakeEnvironment([:]), homeDirectory: home)
         let nativeScan = try await scanner.scan(now: now, pricing: TestPricing.bundled)
         XCTAssertEqual(nativeScan?.series.daily.first?.totalTokens, 130)
-        let unverifiedMetadata = metadata.replacingOccurrences(of: "\"input_tokens\":100", with: "\"input_tokens\":1000")
+        let unverifiedMetadata = metadata.replacingOccurrences(
+            of: "\"input_tokens\":100",
+            with: "\"input_tokens\":1000"
+        )
         try UsageRecordFixture.write(
-            #"{"providerId":"devin-cli","notification":{"sessionUpdate":"usage_update","metadata":"# + unverifiedMetadata + "}}\n",
+            #"{"providerId":"devin-cli","notification":{"sessionUpdate":"usage_update","metadata":"#
+                + unverifiedMetadata + "}}\n",
             to: home.appendingPathComponent("Library/Application Support/Devin/User/acp-events/session.ndjson")
         )
         let scan = try await scanner.scan(now: now, pricing: TestPricing.bundled)

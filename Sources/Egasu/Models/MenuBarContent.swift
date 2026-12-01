@@ -108,21 +108,30 @@ enum MenuBarContentBuilder {
     /// 데이터 없는 행(실패한 예측 등)은 자리를 차지하지 않음. 계정 배지는 `multiAccountFamilies`의 패밀리에만.
     /// Priority 모드에서 고정하지 않은 소진됨은 남는 칸에만 표시하고 `+N`에 세지 않음.
     static func build(
-        board: PriorityBoard, limit: MenuBarLimit, selection: MenuBarSelection = .runningOut,
-        multiAccountFamilies: Set<String> = [], style: MenuBarStyle = .text,
-        showMetricLabels: Bool = true, showAccountNames: Bool = false, hideAccountNames: Bool = false,
-        showResetCountdown: Bool = false, now: Date = Date()
+        board: PriorityBoard,
+        limit: MenuBarLimit,
+        selection: MenuBarSelection = .runningOut,
+        multiAccountFamilies: Set<String> = [],
+        style: MenuBarStyle = .text,
+        showMetricLabels: Bool = true,
+        showAccountNames: Bool = false,
+        hideAccountNames: Bool = false,
+        showResetCountdown: Bool = false,
+        now: Date = Date()
     ) -> MenuBarContent {
         guard limit != .iconOnly else { return MenuBarContent(items: []) }
-        let counted: [(DashboardAccount, DashboardLine)] = switch selection {
-        case .runningOut: board.runningOut.map { ($0.account, $0.line) }
-        case .priority:
-            board.pinned.map { ($0.account, $0.line) }
-                + (board.attention + board.useItOrLoseIt).map { ($0.account, $0.line) }
-        case .pinnedOnly: board.pinned.map { ($0.account, $0.line) }
-        }
+        let counted: [(DashboardAccount, DashboardLine)] =
+            switch selection {
+            case .runningOut: board.runningOut.map { ($0.account, $0.line) }
+            case .priority:
+                board.pinned.map { ($0.account, $0.line) }
+                    + (board.attention + board.useItOrLoseIt).map { ($0.account, $0.line) }
+            case .pinnedOnly: board.pinned.map { ($0.account, $0.line) }
+            }
         let usedUp = selection == .priority ? board.usedUp.map { ($0.account, $0.line) } : []
-        func withData(_ candidates: [(DashboardAccount, DashboardLine)]) -> [(DashboardAccount, DashboardLine, WidgetData)] {
+        func withData(
+            _ candidates: [(DashboardAccount, DashboardLine)]
+        ) -> [(DashboardAccount, DashboardLine, WidgetData)] {
             candidates.compactMap { account, line in
                 let presented = line.data.presented(at: now)
                 guard presented.hasData, style != .bars || presented.isBounded else { return nil }
@@ -180,7 +189,9 @@ enum MenuBarContentBuilder {
 
     /// 계정이 둘 이상인 패밀리 — 메뉴 막대에서 계정 이니셜 배지로 구분.
     static func multiAccountFamilies(_ accounts: [DashboardAccount]) -> Set<String> {
-        let counts = Dictionary(grouping: accounts, by: { AppContainer.dashboardFamilyID(for: $0.id) }).mapValues(\.count)
+        let counts = Dictionary(grouping: accounts, by: { AppContainer.dashboardFamilyID(for: $0.id) }).mapValues(
+            \.count
+        )
         return Set(counts.filter { $0.value > 1 }.keys)
     }
 

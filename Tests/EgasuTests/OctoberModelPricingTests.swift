@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class OctoberModelPricingTests: XCTestCase {
@@ -10,7 +11,7 @@ final class OctoberModelPricingTests: XCTestCase {
             ("claude-opus-5-5-fast", 8, 10, 0.4, 40),
             ("claude-sonnet-5-5", 2, 2.5, 0.1, 10),
             ("claude-haiku-5-5", 0.1, 0.125, 0.01, 0.5),
-            ("claude-mythos-5-1", 10, 12.5, 0.25, 50)
+            ("claude-mythos-5-1", 10, 12.5, 0.25, 50),
         ]
         for (model, input, write, read, output) in cases {
             let rates = try XCTUnwrap(pricing.resolve(model: model), model)
@@ -33,8 +34,11 @@ final class OctoberModelPricingTests: XCTestCase {
         )
 
         let tokens = TokenBreakdown(
-            input: 200_000, cacheWrite5m: 100_000, cacheWrite1h: 100_000,
-            cacheRead: 500_000, output: 20_000
+            input: 200_000,
+            cacheWrite5m: 100_000,
+            cacheWrite1h: 100_000,
+            cacheRead: 500_000,
+            output: 20_000
         )
         var fastTokens = tokens
         fastTokens.isFast = true
@@ -48,8 +52,11 @@ final class OctoberModelPricingTests: XCTestCase {
         let rates = try XCTUnwrap(pricing.resolve(model: "anthropic/claude-haiku-5.5"))
         XCTAssertEqual(rates.longContextThresholdTokens, 100_000)
         let boundary = TokenBreakdown(
-            input: 25_000, cacheWrite5m: 25_000, cacheWrite1h: 25_000,
-            cacheRead: 25_000, output: 10_000
+            input: 25_000,
+            cacheWrite5m: 25_000,
+            cacheWrite1h: 25_000,
+            cacheRead: 25_000,
+            output: 10_000
         )
         var over = boundary
         over.cacheRead += 1
@@ -59,7 +66,8 @@ final class OctoberModelPricingTests: XCTestCase {
         XCTAssertEqual(rates.costDollars(for: over, applyLongContextRates: false), 0.01587501, accuracy: 1e-12)
         XCTAssertEqual(
             rates.costDollars(for: TokenBreakdown(input: 100_000, output: 500_000)),
-            0.26, accuracy: 1e-12
+            0.26,
+            accuracy: 1e-12
         )
     }
 
@@ -71,7 +79,8 @@ final class OctoberModelPricingTests: XCTestCase {
         XCTAssertEqual(rates.cacheReadPerMillion, 0.2)
         XCTAssertEqual(
             rates.costDollars(for: TokenBreakdown(input: 900_000, cacheRead: 100_000, output: 20_000)),
-            2.02, accuracy: 1e-9
+            2.02,
+            accuracy: 1e-9
         )
     }
 
@@ -79,7 +88,7 @@ final class OctoberModelPricingTests: XCTestCase {
         for model in [
             "grok-4.20-0309-reasoning",
             "xai/grok-4.20-0309-non-reasoning",
-            "grok-4.20-multi-agent-0309"
+            "grok-4.20-multi-agent-0309",
         ] {
             let rates = try XCTUnwrap(pricing.resolve(model: model), model)
             XCTAssertEqual(rates.inputPerMillion, 1.25, model)
@@ -87,11 +96,15 @@ final class OctoberModelPricingTests: XCTestCase {
             XCTAssertEqual(rates.outputPerMillion, 2.5, model)
             XCTAssertEqual(
                 rates.costDollars(for: TokenBreakdown(input: 150_000, cacheRead: 50_000, output: 10_000)),
-                0.2225, accuracy: 1e-9, model
+                0.2225,
+                accuracy: 1e-9,
+                model
             )
             XCTAssertEqual(
                 rates.costDollars(for: TokenBreakdown(input: 150_001, cacheRead: 50_000, output: 10_000)),
-                0.4450025, accuracy: 1e-9, model
+                0.4450025,
+                accuracy: 1e-9,
+                model
             )
         }
     }
@@ -121,11 +134,15 @@ final class OctoberModelPricingTests: XCTestCase {
         for model in ["grok-4.5-latest", "grok-build-latest", "xai/grok-build-latest"] {
             XCTAssertEqual(pricing.resolve(model: model), rates, model)
             XCTAssertEqual(
-                try XCTUnwrap(pricing.estimatedCostDollars(
-                    model: model,
-                    tokens: TokenBreakdown(input: 50_000, cacheRead: 100_000, output: 10_000)
-                )),
-                0.19, accuracy: 1e-9, model
+                try XCTUnwrap(
+                    pricing.estimatedCostDollars(
+                        model: model,
+                        tokens: TokenBreakdown(input: 50_000, cacheRead: 100_000, output: 10_000)
+                    )
+                ),
+                0.19,
+                accuracy: 1e-9,
+                model
             )
         }
     }
@@ -135,7 +152,7 @@ final class OctoberModelPricingTests: XCTestCase {
             ("gemini-4-argon", 4, 0.2, 20),
             ("gemini-3.8-flash", 1.5, 0.15, 7.5),
             ("gemini-3.6-flash", 1.5, 0.15, 7.5),
-            ("gemini-3.5-flash-lite", 0.3, 0.03, 2.5)
+            ("gemini-3.5-flash-lite", 0.3, 0.03, 2.5),
         ]
         for (model, input, read, output) in cases {
             let rates = try XCTUnwrap(pricing.resolve(model: model), model)
@@ -146,7 +163,10 @@ final class OctoberModelPricingTests: XCTestCase {
         }
         XCTAssertEqual(pricing.resolve(model: "google/gemini-4-argon-high"), pricing.resolve(model: "gemini-4-argon"))
         XCTAssertEqual(pricing.resolve(model: "gemini-3.5-flash"), pricing.resolve(model: "gemini-3.6-flash"))
-        XCTAssertEqual(pricing.resolve(model: "google/gemini-3.7-flash-preview"), pricing.resolve(model: "gemini-3.8-flash"))
+        XCTAssertEqual(
+            pricing.resolve(model: "google/gemini-3.7-flash-preview"),
+            pricing.resolve(model: "gemini-3.8-flash")
+        )
         for model in ["gemini-3.6-flash-20260101", "gemini-4-argon-audio", "gemini-3.8-flash-fast"] {
             XCTAssertNil(pricing.supplement.canonicalName(for: model), model)
         }
@@ -173,7 +193,7 @@ final class OctoberModelPricingTests: XCTestCase {
             ("zai/glm-5.3-flash", 0.15, 0.03, 0.5),
             ("glm-5.3-flashx", 0.37, 0.075, 1.25),
             ("z-ai/glm-5.3-flashx-legal", 0.37, 0.075, 1.25),
-            ("meta/muse-wonder-1.0-high", 4, 0.2, 20)
+            ("meta/muse-wonder-1.0-high", 4, 0.2, 20),
         ]
         for (model, input, read, output) in cases {
             let rates = try XCTUnwrap(pricing.resolve(model: model), model)

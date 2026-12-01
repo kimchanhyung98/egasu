@@ -2,6 +2,7 @@ import CoreImage
 import SwiftUI
 import Vision
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -36,7 +37,7 @@ final class AlertSettingsTests: XCTestCase {
         defaults.set(true, forKey: key)
         let settings = NotificationSettingsStore(defaults: defaults)
         let titles: [(LanguageSetting, String)] = [
-            (.english, "Burning Fast"), (.korean, "빠른 소진"), (.japanese, "急速な消費")
+            (.english, "Burning Fast"), (.korean, "빠른 소진"), (.japanese, "急速な消費"),
         ]
         for (language, title) in titles {
             L10n.withLanguage(language) {
@@ -152,10 +153,13 @@ final class AlertSettingsTests: XCTestCase {
                 response = value
                 return value
             }
-            let update = SettingsAlertsTab.requestAuthorization(request: { request }) {
-                refreshed = true
-                displayedResponse = response
-            }
+            let update = SettingsAlertsTab.requestAuthorization(
+                request: { request },
+                refresh: {
+                    refreshed = true
+                    displayedResponse = response
+                }
+            )
             await fulfillment(of: [started], timeout: 2)
             XCTAssertFalse(refreshed, "허용·거부 응답 전에는 안내 상태를 다시 읽지 않음")
             try XCTUnwrap(reply).resume(returning: granted)
@@ -175,8 +179,8 @@ final class AlertSettingsTests: XCTestCase {
                 started.fulfill()
             }
         }
-        let first = SettingsAlertsTab.requestAuthorization(request: { request }) { refreshCount += 1 }
-        let second = SettingsAlertsTab.requestAuthorization(request: { request }) { refreshCount += 1 }
+        let first = SettingsAlertsTab.requestAuthorization(request: { request }, refresh: { refreshCount += 1 })
+        let second = SettingsAlertsTab.requestAuthorization(request: { request }, refresh: { refreshCount += 1 })
         await fulfillment(of: [started], timeout: 2)
         XCTAssertEqual(refreshCount, 0)
         try XCTUnwrap(reply).resume(returning: false)
@@ -187,9 +191,10 @@ final class AlertSettingsTests: XCTestCase {
 
     func testAlreadyDeniedPermissionStillRefreshesTheNotice() async {
         var refreshed = false
-        let update = SettingsAlertsTab.requestAuthorization(request: { Task { false } }) {
-            refreshed = true
-        }
+        let update = SettingsAlertsTab.requestAuthorization(
+            request: { Task { false } },
+            refresh: { refreshed = true }
+        )
         await update.value
         XCTAssertTrue(refreshed)
     }
@@ -216,7 +221,7 @@ final class AlertSettingsTests: XCTestCase {
                         let expected = [
                             L10n.settings("Show in Priority"), L10n.settings("Receive Alerts"),
                             L10n.settings("Warning"), L10n.settings("Critical"),
-                            L10n.dashboard("Burning Fast"), L10n.dashboard("Use It or Lose It")
+                            L10n.dashboard("Burning Fast"), L10n.dashboard("Use It or Lose It"),
                         ]
                         let view = Form {
                             SettingsAlertConditionsSection(display: display, notifications: notifications)
@@ -233,7 +238,9 @@ final class AlertSettingsTests: XCTestCase {
                         let host = NSHostingView(rootView: view)
                         let window = NSWindow(
                             contentRect: NSRect(x: 0, y: 0, width: PanelMetrics.width, height: 300),
-                            styleMask: .borderless, backing: .buffered, defer: false
+                            styleMask: .borderless,
+                            backing: .buffered,
+                            defer: false
                         )
                         window.isReleasedWhenClosed = false
                         window.appearance = NSAppearance(named: appearance == .dark ? .darkAqua : .aqua)

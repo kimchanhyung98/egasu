@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -29,16 +30,32 @@ final class CursorCredentialPreservationTests: XCTestCase {
                 }
                 return try cursorPreservationRefreshResponse(accessToken: "late-rotation")
             }
-            let provider = CursorProvider(authStore: store, usageClient: CursorUsageClient(http: http), pricing: { .empty })
+            let provider = CursorProvider(
+                authStore: store,
+                usageClient: CursorUsageClient(http: http),
+                pricing: { .empty }
+            )
 
             let snapshot = await provider.refresh()
 
             XCTAssertEqual(snapshot.errorCategory, .other)
             XCTAssertEqual(http.requests.map(\.url), [CursorUsageClient.refreshURL])
-            XCTAssertEqual(try database.value(for: CursorAuthStore.accessTokenKey), startsInSQLite ? oldAccess : newAccess)
-            XCTAssertEqual(try database.value(for: CursorAuthStore.refreshTokenKey), startsInSQLite ? "original-refresh" : "new-refresh")
-            XCTAssertEqual(keychain.storedValue(for: CursorAuthStore.keychainAccessTokenService), startsInSQLite ? newAccess : oldAccess)
-            XCTAssertEqual(keychain.storedValue(for: CursorAuthStore.keychainRefreshTokenService), startsInSQLite ? "new-refresh" : "original-refresh")
+            XCTAssertEqual(
+                try database.value(for: CursorAuthStore.accessTokenKey),
+                startsInSQLite ? oldAccess : newAccess
+            )
+            XCTAssertEqual(
+                try database.value(for: CursorAuthStore.refreshTokenKey),
+                startsInSQLite ? "original-refresh" : "new-refresh"
+            )
+            XCTAssertEqual(
+                keychain.storedValue(for: CursorAuthStore.keychainAccessTokenService),
+                startsInSQLite ? newAccess : oldAccess
+            )
+            XCTAssertEqual(
+                keychain.storedValue(for: CursorAuthStore.keychainRefreshTokenService),
+                startsInSQLite ? "new-refresh" : "original-refresh"
+            )
             XCTAssertEqual(store.loadAuthState()?.source, startsInSQLite ? .keychain : .sqlite)
         }
     }
@@ -80,10 +97,12 @@ final class CursorCredentialPreservationTests: XCTestCase {
         let snapshot = await provider.refresh()
 
         XCTAssertEqual(
-            try keychain.readGenericPassword(service: CursorAuthStore.keychainAccessTokenService), newAccess
+            try keychain.readGenericPassword(service: CursorAuthStore.keychainAccessTokenService),
+            newAccess
         )
         XCTAssertEqual(
-            try keychain.readGenericPassword(service: CursorAuthStore.keychainRefreshTokenService), "account-b-refresh"
+            try keychain.readGenericPassword(service: CursorAuthStore.keychainRefreshTokenService),
+            "account-b-refresh"
         )
         XCTAssertEqual(http.requests.filter { $0.url == CursorUsageClient.refreshURL }.count, 1)
         XCTAssertEqual(snapshot.errorCategory, .other)
@@ -139,7 +158,8 @@ final class CursorCredentialPreservationTests: XCTestCase {
         }
         let provider = CursorProvider(
             authStore: CursorAuthStore(sqlite: CursorPreservationEmptySQLite(), keychain: keychain),
-            usageClient: CursorUsageClient(http: http), pricing: { TestPricing.bundled }
+            usageClient: CursorUsageClient(http: http),
+            pricing: { TestPricing.bundled }
         )
 
         let snapshot = await provider.refresh()
@@ -163,7 +183,8 @@ final class CursorCredentialPreservationTests: XCTestCase {
         }
         let provider = CursorProvider(
             authStore: CursorAuthStore(sqlite: database, keychain: CursorPreservationKeychain()),
-            usageClient: CursorUsageClient(http: http), pricing: { TestPricing.bundled }
+            usageClient: CursorUsageClient(http: http),
+            pricing: { TestPricing.bundled }
         )
 
         let snapshot = await provider.refresh()
@@ -188,13 +209,17 @@ final class CursorCredentialPreservationTests: XCTestCase {
         }
         let provider = CursorProvider(
             authStore: CursorAuthStore(sqlite: CursorPreservationEmptySQLite(), keychain: keychain),
-            usageClient: CursorUsageClient(http: http), pricing: { TestPricing.bundled }
+            usageClient: CursorUsageClient(http: http),
+            pricing: { TestPricing.bundled }
         )
 
         let snapshot = await provider.refresh()
 
         XCTAssertEqual(try keychain.readGenericPassword(service: CursorAuthStore.keychainAccessTokenService), external)
-        XCTAssertEqual(try keychain.readGenericPassword(service: CursorAuthStore.keychainRefreshTokenService), "external-refresh")
+        XCTAssertEqual(
+            try keychain.readGenericPassword(service: CursorAuthStore.keychainRefreshTokenService),
+            "external-refresh"
+        )
         XCTAssertEqual(snapshot.errorCategory, .other)
         XCTAssertEqual(http.requests.map(\.url), [CursorUsageClient.usageURL, CursorUsageClient.refreshURL])
     }
@@ -211,7 +236,8 @@ final class CursorCredentialPreservationTests: XCTestCase {
         }
         let provider = CursorProvider(
             authStore: CursorAuthStore(sqlite: CursorPreservationEmptySQLite(), keychain: keychain),
-            usageClient: CursorUsageClient(http: http), pricing: { TestPricing.bundled }
+            usageClient: CursorUsageClient(http: http),
+            pricing: { TestPricing.bundled }
         )
 
         let snapshot = await provider.refresh()
@@ -277,15 +303,20 @@ final class CursorCredentialPreservationTests: XCTestCase {
                 if request.headers["Authorization"] == "Bearer \(first)" {
                     return HTTPResponse(statusCode: 401, headers: [:], body: Data())
                 }
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"enabled":true,"planUsage":{"limit":40000,"remaining":32000,"totalPercentUsed":20}}"#.utf8
-                ))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        #"{"enabled":true,"planUsage":{"limit":40000,"remaining":32000,"totalPercentUsed":20}}"#.utf8
+                    )
+                )
             }
             return HTTPResponse(statusCode: 404, headers: [:], body: Data())
         }
         let provider = CursorProvider(
             authStore: CursorAuthStore(sqlite: database, keychain: CursorPreservationKeychain()),
-            usageClient: CursorUsageClient(http: http), pricing: { TestPricing.bundled }
+            usageClient: CursorUsageClient(http: http),
+            pricing: { TestPricing.bundled }
         )
 
         let snapshot = await provider.refresh()
@@ -345,7 +376,8 @@ private func cursorPreservationToken(subject: String, expiresAt: Int) -> String 
 
 private func cursorPreservationRefreshResponse(accessToken: String) throws -> HTTPResponse {
     HTTPResponse(
-        statusCode: 200, headers: [:],
+        statusCode: 200,
+        headers: [:],
         body: try JSONSerialization.data(withJSONObject: ["access_token": accessToken])
     )
 }

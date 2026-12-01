@@ -55,12 +55,15 @@ struct ClaudeConfigDirDiscovery {
         // 등록된 home은 정확한 계정 handle — bounded ambient 스캔보다 우선, launch 예산 안에서 카드 바인딩 필수.
         for candidate in additionalDirectories + candidateDirectories() {
             if now().timeIntervalSince(started) > timeBudget {
-                result.notes.append("claude config-dir scan hit its \(Int(timeBudget * 1000))ms budget; finishing with partial results")
+                result.notes.append(
+                    "claude config-dir scan hit its \(Int(timeBudget * 1000))ms budget; finishing with partial results"
+                )
                 break
             }
             let canonicalPath = canonical(candidate.path)
             guard visited.insert(canonicalPath).inserted,
-                  !excluded.contains(canonicalPath) else { continue }
+                !excluded.contains(canonicalPath)
+            else { continue }
             if let finding = claudeCandidate(at: candidate, notes: &result.notes) {
                 result.findings.append(finding)
             }
@@ -91,11 +94,12 @@ struct ClaudeConfigDirDiscovery {
     }
 
     private static func filesystemSubdirectories(of url: URL) -> [URL] {
-        let contents = (try? FileManager.default.contentsOfDirectory(
-            at: url,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: []
-        )) ?? []
+        let contents =
+            (try? FileManager.default.contentsOfDirectory(
+                at: url,
+                includingPropertiesForKeys: [.isDirectoryKey],
+                options: []
+            )) ?? []
         return contents.filter {
             (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
         }
@@ -106,11 +110,13 @@ struct ClaudeConfigDirDiscovery {
         guard let identityText = try? files.readTextIfPresent(url.path + "/.claude.json") else {
             return nil
         }
-        guard let parsed = try? JSONDecoder().decode(
-                  DefaultAccountObserver.ClaudeStateFile.self, from: Data(identityText.utf8)
-              ),
-              let account = parsed.oauthAccount,
-              let key = DefaultAccountObserver.claudeIdentityKey(account)
+        guard
+            let parsed = try? JSONDecoder().decode(
+                DefaultAccountObserver.ClaudeStateFile.self,
+                from: Data(identityText.utf8)
+            ),
+            let account = parsed.oauthAccount,
+            let key = DefaultAccountObserver.claudeIdentityKey(account)
         else {
             notes.append("claude config discovery: skipped candidate without account identity")
             return nil
@@ -118,7 +124,8 @@ struct ClaudeConfigDirDiscovery {
 
         // credential 형태: dir의 `.credentials.json` 또는 계산된 keychain 항목 —
         // 가능한 경로 표기 전부를 attributes-only로 probe(secret·prompt 없음).
-        let fileBacked = (try? files.readTextIfPresent(url.path + "/.credentials.json"))
+        let fileBacked =
+            (try? files.readTextIfPresent(url.path + "/.credentials.json"))
             .flatMap { $0 }
             .flatMap { ClaudeAuthStore.parseCredentials($0) }?
             .claudeAiOauth?.accessToken?.nilIfEmpty != nil
@@ -182,7 +189,8 @@ struct ClaudeConfigDirDiscovery {
             return [expandTilde(raw)]
         }
         let home = homeDirectory()
-        let xdg = environment.value(for: "XDG_CONFIG_HOME")?.nilIfEmpty.map(expandTilde)
+        let xdg =
+            environment.value(for: "XDG_CONFIG_HOME")?.nilIfEmpty.map(expandTilde)
             ?? home.appendingPathComponent(".config").path
         return [xdg + "/claude", home.appendingPathComponent(".claude").path]
     }

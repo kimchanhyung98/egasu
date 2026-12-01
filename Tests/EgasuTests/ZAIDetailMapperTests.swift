@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class ZAIDetailMapperTests: XCTestCase {
@@ -9,7 +10,7 @@ final class ZAIDetailMapperTests: XCTestCase {
         for cached in [false, true] {
             let parsed = try map(models: [
                 model("glm-5.3", input: 1_000_000),
-                model("glm-4.5-flash", input: cached ? 0 : 1, cached: cached ? 1 : 0)
+                model("glm-4.5-flash", input: cached ? 0 : 1, cached: cached ? 1 : 0),
             ])
             let day = try XCTUnwrap(parsed.days["2026-11-02"])
             XCTAssertEqual(day.tokens, 1_000_001)
@@ -29,7 +30,7 @@ final class ZAIDetailMapperTests: XCTestCase {
     func testUnknownCachedModelStillMakesPaidDailyCostIncomplete() throws {
         let parsed = try map(models: [
             model("glm-5.3", input: 1_000_000),
-            model("glm-4.5-flash-unknown", cached: 1)
+            model("glm-4.5-flash-unknown", cached: 1),
         ])
         let day = try XCTUnwrap(parsed.days["2026-11-02"])
         XCTAssertEqual(day.tokens, 1_000_001)
@@ -43,7 +44,7 @@ final class ZAIDetailMapperTests: XCTestCase {
         for name in ["glm-5.4", "zai/glm-5.4", "z-ai/glm-5.4"] {
             let parsed = try map(models: [
                 model("glm-5.3", input: 1_000_000),
-                model(name, input: 100_000, cached: 200_000, output: 50_000)
+                model(name, input: 100_000, cached: 200_000, output: 50_000),
             ])
             let day = try XCTUnwrap(parsed.days["2026-11-02"])
             XCTAssertEqual(day.tokens, 1_350_000, name)
@@ -59,15 +60,18 @@ final class ZAIDetailMapperTests: XCTestCase {
                 "zai/glm-test-extreme":{"cost":{"input":1e308,"output":1}},
                 "zai/glm-test-normal":{"cost":{"input":1,"output":1}}
             }}}
-            """#.utf8)
+            """#.utf8
+        )
         let catalog = try PricingCatalogCodecs.catalogFromModelsDev(data)
         let pricing = ModelPricing(supplement: PricingSupplement(), primary: PricingCatalog(), secondary: catalog)
 
         let parsed = try map(
             models: [
                 model("glm-test-normal", input: 1),
-                model("glm-test-extreme", input: 1, output: 2)
-            ], pricing: pricing)
+                model("glm-test-extreme", input: 1, output: 2),
+            ],
+            pricing: pricing
+        )
         let day = try XCTUnwrap(parsed.days["2026-11-02"])
         XCTAssertEqual(day.tokens, 4)
         XCTAssertTrue(day.tokensComplete)
@@ -78,7 +82,7 @@ final class ZAIDetailMapperTests: XCTestCase {
         let parsed = try map(buckets: [
             ["modelCode": "cached_input", "totalTokensUsage": [20, 40]],
             ["modelCode": "uncached_input", "tokensUsage": [60, 80]],
-            ["modelCode": "output", "totalTokensUsage": [100, 120]]
+            ["modelCode": "output", "totalTokensUsage": [100, 120]],
         ])
         XCTAssertEqual(parsed.days["2026-11-02"]?.tokens, 420)
         XCTAssertEqual(parsed.days["2026-11-02"]?.tokensComplete, true)
@@ -91,37 +95,49 @@ final class ZAIDetailMapperTests: XCTestCase {
                 XCTAssertThrowsError(try map(buckets: [["modelCode": code, "totalTokensUsage": values]]), code)
             }
         }
-        XCTAssertThrowsError(try map(buckets: [
-            ["modelCode": "cached_input", "totalTokensUsage": [40, 20]]
-        ]))
+        XCTAssertThrowsError(
+            try map(buckets: [
+                ["modelCode": "cached_input", "totalTokensUsage": [40, 20]]
+            ])
+        )
     }
 
     private func model(_ code: String, input: Int = 0, cached: Int = 0, output: Int = 0) -> [String: Any] {
-        ["modelCode": code, "cachedInputTokensUsage": [cached],
-         "uncachedInputTokensUsage": [input], "outputTokensUsage": [output]]
+        [
+            "modelCode": code, "cachedInputTokensUsage": [cached],
+            "uncachedInputTokensUsage": [input], "outputTokensUsage": [output],
+        ]
     }
 
-    private func map(models: [[String: Any]], pricing: ModelPricing = TestPricing.bundled) throws
+    private func map(
+        models: [[String: Any]],
+        pricing: ModelPricing = TestPricing.bundled
+    ) throws
         -> ZAIDetailMapper.Parsed
     {
         let body = try JSONSerialization.data(withJSONObject: [
             "data": ["modelUsage": ["xTime": ["2026-11-02"], "modelDataList": models]]
         ])
         return try ZAIDetailMapper.map(
-            body, window: ZAIDetailWindow(days: ["2026-11-02"], hourly: false), pricing: pricing
+            body,
+            window: ZAIDetailWindow(days: ["2026-11-02"], hourly: false),
+            pricing: pricing
         )
     }
 
     private func map(buckets: [[String: Any]]) throws -> ZAIDetailMapper.Parsed {
         let models = ["glm-4.5", "glm-4.5-air"].map { model -> [String: Any] in
-            ["modelCode": model, "cachedInputTokensUsage": [10, 20],
-             "uncachedInputTokensUsage": [30, 40], "outputTokensUsage": [50, 60]]
+            [
+                "modelCode": model, "cachedInputTokensUsage": [10, 20],
+                "uncachedInputTokensUsage": [30, 40], "outputTokensUsage": [50, 60],
+            ]
         }
         let body = try JSONSerialization.data(withJSONObject: [
             "data": ["modelUsage": ["xTime": ["00:00:00", "01:00:00"], "modelDataList": buckets + models]]
         ])
         return try ZAIDetailMapper.map(
-            body, window: ZAIDetailWindow(days: ["2026-11-02"], hourly: true, hourlyThrough: 1),
+            body,
+            window: ZAIDetailWindow(days: ["2026-11-02"], hourly: true, hourlyThrough: 1),
             pricing: TestPricing.bundled
         )
     }

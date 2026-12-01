@@ -1,16 +1,19 @@
 import XCTest
+
 @testable import Egasu
 
 final class GrokLogUsageScannerTests: XCTestCase {
     private let since = EgasuISO8601.date(from: "2026-06-01T00:00:00.000Z")!
 
     func testOfficialBuildAliasesKeepNativeUsagePriced() throws {
-        for model in ["grok-code-fast", "xai/grok-code-fast", "grok-code-fast-1",
-                      "grok-code-fast-1-0825", "grok-build-0.1"] {
+        for model in [
+            "grok-code-fast", "xai/grok-code-fast", "grok-code-fast-1",
+            "grok-code-fast-1-0825", "grok-build-0.1",
+        ] {
             let log = """
-            {"pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"\(model)"}}
-            {"ts":"2026-06-10T10:00:00Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000,"completion_tokens":100}}
-            """
+                {"pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"\(model)"}}
+                {"ts":"2026-06-10T10:00:00Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000,"completion_tokens":100}}
+                """
             let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
             XCTAssertEqual(usage.series.daily.first?.totalTokens, 1_100, model)
             XCTAssertEqual(try XCTUnwrap(usage.series.daily.first?.costUSD), 0.0012, accuracy: 1e-9, model)
@@ -23,12 +26,12 @@ final class GrokLogUsageScannerTests: XCTestCase {
         for (model, expected) in [
             ("xai/grok-4.6", 16.0), ("xai/grok-4-6-high", 16.0),
             ("xai/grok-4.6-fast", 16.0), ("xai/grok-4-6-fast-xhigh", 16.0),
-            ("xai/grok-4.6-high-fast", 16.0)
+            ("xai/grok-4.6-high-fast", 16.0),
         ] {
             let log = """
-            {"pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"\(model)"}}
-            {"ts":"2026-06-10T10:00:00Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":1000000}}
-            """
+                {"pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"\(model)"}}
+                {"ts":"2026-06-10T10:00:00Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":1000000}}
+                """
             let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
             XCTAssertEqual(usage.series.daily.first?.totalTokens, 2_000_000, model)
             XCTAssertEqual(try XCTUnwrap(usage.series.daily.first?.costUSD), expected, accuracy: 1e-9, model)
@@ -42,11 +45,11 @@ final class GrokLogUsageScannerTests: XCTestCase {
     func testAttributesTokensToPerProcessModelAndPrices() {
         // fixture: pid 100은 grok-build, pid 200은 grok-composer-2.5-fast — token row는 각 process의 현재 model로 가격 산정
         let log = """
-        {"ts":"2026-06-10T09:00:00.000Z","pid":100,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"ts":"2026-06-10T09:00:00.000Z","pid":200,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
-        {"ts":"2026-06-10T10:00:00.000Z","pid":100,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"cached_prompt_tokens":0,"completion_tokens":1000000,"reasoning_tokens":0}}
-        {"ts":"2026-06-10T11:00:00.000Z","pid":200,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"cached_prompt_tokens":0,"completion_tokens":1000000,"reasoning_tokens":0}}
-        """
+            {"ts":"2026-06-10T09:00:00.000Z","pid":100,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"ts":"2026-06-10T09:00:00.000Z","pid":200,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
+            {"ts":"2026-06-10T10:00:00.000Z","pid":100,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"cached_prompt_tokens":0,"completion_tokens":1000000,"reasoning_tokens":0}}
+            {"ts":"2026-06-10T11:00:00.000Z","pid":200,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"cached_prompt_tokens":0,"completion_tokens":1000000,"reasoning_tokens":0}}
+            """
 
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
 
@@ -60,11 +63,11 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
     func testTracksMidProcessModelSwitch() {
         let log = """
-        {"ts":"2026-06-12T08:00:00.000Z","pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"ts":"2026-06-12T09:00:00.000Z","pid":7,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"cached_prompt_tokens":0,"completion_tokens":0,"reasoning_tokens":0}}
-        {"ts":"2026-06-12T10:00:00.000Z","pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
-        {"ts":"2026-06-12T11:00:00.000Z","pid":7,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"cached_prompt_tokens":0,"completion_tokens":0,"reasoning_tokens":0}}
-        """
+            {"ts":"2026-06-12T08:00:00.000Z","pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"ts":"2026-06-12T09:00:00.000Z","pid":7,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"cached_prompt_tokens":0,"completion_tokens":0,"reasoning_tokens":0}}
+            {"ts":"2026-06-12T10:00:00.000Z","pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
+            {"ts":"2026-06-12T11:00:00.000Z","pid":7,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"cached_prompt_tokens":0,"completion_tokens":0,"reasoning_tokens":0}}
+            """
 
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
 
@@ -74,13 +77,13 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
     func testModelRequestDoesNotChangeAttributionUntilApplied() {
         let log = """
-        {"pid":7,"sid":"parent","msg":"backend_search: model switch","ctx":{"new_model":"grok-build"}}
-        {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        {"pid":7,"sid":"parent","msg":"model changed","ctx":{"model":"grok-composer-2.5-fast"}}
-        {"ts":"2026-06-12T10:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        {"pid":7,"sid":"parent","msg":"backend_search: model switch","ctx":{"new_model":"grok-composer-2.5-fast"}}
-        {"ts":"2026-06-12T11:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        """
+            {"pid":7,"sid":"parent","msg":"backend_search: model switch","ctx":{"new_model":"grok-build"}}
+            {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            {"pid":7,"sid":"parent","msg":"model changed","ctx":{"model":"grok-composer-2.5-fast"}}
+            {"ts":"2026-06-12T10:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            {"pid":7,"sid":"parent","msg":"backend_search: model switch","ctx":{"new_model":"grok-composer-2.5-fast"}}
+            {"ts":"2026-06-12T11:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            """
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
         XCTAssertEqual(usage.series.daily.first?.totalTokens, 3_000_000)
         XCTAssertEqual(usage.series.daily.first?.costUSD, 7)
@@ -92,16 +95,16 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
     func testProcessRestartClearsAmbiguityOnlyForReusedPID() {
         let log = """
-        {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"ts":"2026-06-12T09:00:00Z","pid":7,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        {"pid":7,"msg":"subagent model resolved","ctx":{"child_model":"grok-composer-2.5-fast"}}
-        {"pid":8,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"pid":8,"msg":"subagent model resolved","ctx":{"child_model":"grok-composer-2.5-fast"}}
-        {"pid":7,"msg":"process resource limits","ctx":{"nofile":[1024,4096]}}
-        {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
-        {"ts":"2026-06-12T10:00:00Z","pid":7,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        {"ts":"2026-06-12T11:00:00Z","pid":8,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        """
+            {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"ts":"2026-06-12T09:00:00Z","pid":7,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            {"pid":7,"msg":"subagent model resolved","ctx":{"child_model":"grok-composer-2.5-fast"}}
+            {"pid":8,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"pid":8,"msg":"subagent model resolved","ctx":{"child_model":"grok-composer-2.5-fast"}}
+            {"pid":7,"msg":"process resource limits","ctx":{"nofile":[1024,4096]}}
+            {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
+            {"ts":"2026-06-12T10:00:00Z","pid":7,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            {"ts":"2026-06-12T11:00:00Z","pid":8,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            """
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
         XCTAssertEqual(usage.series.daily.first?.totalTokens, 2_000_000)
         XCTAssertEqual(usage.series.daily.first?.costUSD, 5)
@@ -110,13 +113,13 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
     func testProcessRestartClearsResumedSessionModelAndPreservesOtherPID() {
         let log = """
-        {"pid":7,"sid":"same","msg":"backend_search: model switch","ctx":{"new_model":"grok-build"}}
-        {"pid":8,"sid":"same","msg":"backend_search: model switch","ctx":{"new_model":"grok-build"}}
-        {"pid":7,"msg":"process resource limits"}
-        {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
-        {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"same","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        {"ts":"2026-06-12T10:00:00Z","pid":8,"sid":"same","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        """
+            {"pid":7,"sid":"same","msg":"backend_search: model switch","ctx":{"new_model":"grok-build"}}
+            {"pid":8,"sid":"same","msg":"backend_search: model switch","ctx":{"new_model":"grok-build"}}
+            {"pid":7,"msg":"process resource limits"}
+            {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
+            {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"same","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            {"ts":"2026-06-12T10:00:00Z","pid":8,"sid":"same","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            """
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
         XCTAssertEqual(usage.series.daily.first?.totalTokens, 2_000_000)
         XCTAssertEqual(usage.series.daily.first?.costUSD, 5)
@@ -126,14 +129,14 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
     func testProcessRestartClearsPreviousDefaultAndInheritedSession() {
         let log = """
-        {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"ts":"2026-05-31T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1}}
-        {"pid":7,"msg":"process resource limits"}
-        {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
-        {"pid":7,"msg":"subagent model resolved","ctx":{"child_model":"grok-build"}}
-        {"ts":"2026-06-12T10:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        """
+            {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"ts":"2026-05-31T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1}}
+            {"pid":7,"msg":"process resource limits"}
+            {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
+            {"pid":7,"msg":"subagent model resolved","ctx":{"child_model":"grok-build"}}
+            {"ts":"2026-06-12T10:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            """
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
         XCTAssertTrue(usage.series.daily.isEmpty)
         XCTAssertNil(usage.usageHistory)
@@ -142,12 +145,12 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
     func testSessionsSharingProcessKeepTheirOwnModels() {
         let log = """
-        {"pid":7,"sid":"parent","msg":"backend_search: model switch","ctx":{"new_model":"grok-build"}}
-        {"pid":7,"sid":"child","msg":"backend_search: model switch","ctx":{"new_model":"grok-composer-2.5-fast"}}
-        {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"unknown-default"}}
-        {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":1000000}}
-        {"ts":"2026-06-12T10:00:00Z","pid":7,"sid":"child","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":1000000}}
-        """
+            {"pid":7,"sid":"parent","msg":"backend_search: model switch","ctx":{"new_model":"grok-build"}}
+            {"pid":7,"sid":"child","msg":"backend_search: model switch","ctx":{"new_model":"grok-composer-2.5-fast"}}
+            {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"unknown-default"}}
+            {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":1000000}}
+            {"ts":"2026-06-12T10:00:00Z","pid":7,"sid":"child","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":1000000}}
+            """
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
         XCTAssertEqual(usage.series.daily.first?.totalTokens, 4_000_000)
         XCTAssertEqual(usage.series.daily.first?.costUSD, 24)
@@ -159,13 +162,13 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
     func testProcessModelChangeUpdatesInheritedButNotExplicitSessionModels() {
         let log = """
-        {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"pid":7,"sid":"explicit","msg":"backend_search: model switch","ctx":{"new_model":"grok-build"}}
-        {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"inherited","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
-        {"ts":"2026-06-12T10:00:00Z","pid":7,"sid":"inherited","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        {"ts":"2026-06-12T11:00:00Z","pid":7,"sid":"explicit","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        """
+            {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"pid":7,"sid":"explicit","msg":"backend_search: model switch","ctx":{"new_model":"grok-build"}}
+            {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"inherited","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
+            {"ts":"2026-06-12T10:00:00Z","pid":7,"sid":"inherited","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            {"ts":"2026-06-12T11:00:00Z","pid":7,"sid":"explicit","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            """
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
         XCTAssertEqual(usage.series.daily.first?.totalTokens, 3_000_000)
         XCTAssertEqual(usage.series.daily.first?.costUSD, 7)
@@ -178,32 +181,35 @@ final class GrokLogUsageScannerTests: XCTestCase {
     func testAmbiguousProcessWithoutSessionIDWarnsAndPreservesHistory() {
         let diagnostics = DiagnosticEventRecorder()
         let log = """
-        {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"pid":7,"msg":"subagent model resolved","ctx":{"child_model":"grok-composer-2.5-fast"}}
-        {"ts":"2026-05-31T09:00:00Z","pid":7,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000}}
-        {"ts":"2026-06-12T09:00:00Z","pid":7,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000}}
-        {"ts":"2026-06-12T10:00:00Z","pid":7,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":0}}
-        """
+            {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"pid":7,"msg":"subagent model resolved","ctx":{"child_model":"grok-composer-2.5-fast"}}
+            {"ts":"2026-05-31T09:00:00Z","pid":7,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000}}
+            {"ts":"2026-06-12T09:00:00Z","pid":7,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000}}
+            {"ts":"2026-06-12T10:00:00Z","pid":7,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":0}}
+            """
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
         XCTAssertTrue(usage.series.daily.isEmpty)
         XCTAssertEqual(usage.rejectedMetadataRows, 1)
         XCTAssertNotNil(usage.metadataWarning)
         XCTAssertNil(usage.usageHistory)
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .decoding, providerID: "grok")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .decoding, providerID: "grok")
+            ]
+        )
     }
 
     func testProcessSwitchBeforeUnscopedChildPreservesLatestParentModel() {
         let log = """
-        {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"ts":"2026-05-31T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1}}
-        {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
-        {"pid":7,"msg":"subagent model resolved","ctx":{"child_model":"grok-build"}}
-        {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        {"ts":"2026-06-12T10:00:00Z","pid":7,"sid":"unknown-child","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        """
+            {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"ts":"2026-05-31T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1}}
+            {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
+            {"pid":7,"msg":"subagent model resolved","ctx":{"child_model":"grok-build"}}
+            {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            {"ts":"2026-06-12T10:00:00Z","pid":7,"sid":"unknown-child","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            """
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
         XCTAssertEqual(usage.series.daily.first?.totalTokens, 1_000_000)
         XCTAssertEqual(usage.series.daily.first?.costUSD, 3)
@@ -213,11 +219,11 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
     func testSameSessionIDInDifferentProcessesIsIndependent() {
         let log = """
-        {"pid":7,"sid":"session","msg":"backend_search: model switch","ctx":{"new_model":"grok-build"}}
-        {"pid":8,"sid":"session","msg":"backend_search: model switch","ctx":{"new_model":"grok-composer-2.5-fast"}}
-        {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"session","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        {"ts":"2026-06-12T10:00:00Z","pid":8,"sid":"session","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        """
+            {"pid":7,"sid":"session","msg":"backend_search: model switch","ctx":{"new_model":"grok-build"}}
+            {"pid":8,"sid":"session","msg":"backend_search: model switch","ctx":{"new_model":"grok-composer-2.5-fast"}}
+            {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"session","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            {"ts":"2026-06-12T10:00:00Z","pid":8,"sid":"session","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            """
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
         XCTAssertEqual(usage.series.daily.first?.totalTokens, 2_000_000)
         XCTAssertEqual(usage.series.daily.first?.costUSD, 5)
@@ -225,13 +231,13 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
     func testUnscopedChildModelCannotChangeParentOrPriceUnknownChild() {
         let log = """
-        {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"ts":"2026-05-31T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1}}
-        {"pid":7,"msg":"subagent model resolved","ctx":{"child_model":"grok-composer-2.5-fast","parent_model":"grok-build"}}
-        {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
-        {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        {"ts":"2026-06-12T10:00:00Z","pid":7,"sid":"unknown-child","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        """
+            {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"ts":"2026-05-31T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1}}
+            {"pid":7,"msg":"subagent model resolved","ctx":{"child_model":"grok-composer-2.5-fast","parent_model":"grok-build"}}
+            {"pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
+            {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            {"ts":"2026-06-12T10:00:00Z","pid":7,"sid":"unknown-child","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            """
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
         XCTAssertEqual(usage.series.daily.first?.totalTokens, 1_000_000)
         XCTAssertEqual(usage.series.daily.first?.costUSD, 2)
@@ -242,11 +248,11 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
     func testScopedChildModelIsUsedWhenSessionIsKnown() {
         let log = """
-        {"pid":7,"sid":"parent","msg":"backend_search: model switch","ctx":{"new_model":"grok-build"}}
-        {"pid":7,"sid":"child","msg":"subagent model resolved","ctx":{"child_model":"grok-composer-2.5-fast"}}
-        {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"child","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        {"ts":"2026-06-12T10:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
-        """
+            {"pid":7,"sid":"parent","msg":"backend_search: model switch","ctx":{"new_model":"grok-build"}}
+            {"pid":7,"sid":"child","msg":"subagent model resolved","ctx":{"child_model":"grok-composer-2.5-fast"}}
+            {"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"child","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            {"ts":"2026-06-12T10:00:00Z","pid":7,"sid":"parent","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000}}
+            """
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
         XCTAssertEqual(usage.series.daily.first?.costUSD, 5)
         XCTAssertEqual(usage.rejectedMetadataRows, 0)
@@ -255,9 +261,9 @@ final class GrokLogUsageScannerTests: XCTestCase {
     func testUsesCachedReadRateForCachedPromptTokens() {
         // 1M 입력 중 800k는 캐시 읽기 — 캐시를 포함한 요청 전체에 장문 단가 적용.
         let log = """
-        {"ts":"2026-06-12T08:00:00.000Z","pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"ts":"2026-06-12T09:00:00.000Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"cached_prompt_tokens":800000,"completion_tokens":0,"reasoning_tokens":0}}
-        """
+            {"ts":"2026-06-12T08:00:00.000Z","pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"ts":"2026-06-12T09:00:00.000Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"cached_prompt_tokens":800000,"completion_tokens":0,"reasoning_tokens":0}}
+            """
 
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
 
@@ -267,12 +273,12 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
     func testSkipsRowsWithoutTokenFieldsAndOutsideWindow() {
         let log = """
-        {"ts":"2026-06-10T09:00:00.000Z","pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"ts":"2026-05-30T09:00:00.000Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":0,"reasoning_tokens":0}}
-        {"ts":"2026-06-10T10:00:00.000Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"loop_index":3,"model_elapsed_ms":10}}
-        {"ts":"2026-06-10T10:30:00.000Z","pid":1,"sid":"session","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":null,"cached_prompt_tokens":null,"completion_tokens":null,"reasoning_tokens":null}}
-        {"ts":"2026-06-10T11:00:00.000Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":500000,"completion_tokens":0,"reasoning_tokens":0}}
-        """
+            {"ts":"2026-06-10T09:00:00.000Z","pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"ts":"2026-05-30T09:00:00.000Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":0,"reasoning_tokens":0}}
+            {"ts":"2026-06-10T10:00:00.000Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"loop_index":3,"model_elapsed_ms":10}}
+            {"ts":"2026-06-10T10:30:00.000Z","pid":1,"sid":"session","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":null,"cached_prompt_tokens":null,"completion_tokens":null,"reasoning_tokens":null}}
+            {"ts":"2026-06-10T11:00:00.000Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":500000,"completion_tokens":0,"reasoning_tokens":0}}
+            """
 
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
 
@@ -285,9 +291,9 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
     func testOnlyAbsentUsageKeepsAValidEmptyHistory() {
         let log = """
-        {"pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"ts":"2026-06-10T10:00:00Z","pid":1,"sid":"session","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":null,"cached_prompt_tokens":null,"completion_tokens":null,"reasoning_tokens":null}}
-        """
+            {"pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"ts":"2026-06-10T10:00:00Z","pid":1,"sid":"session","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":null,"cached_prompt_tokens":null,"completion_tokens":null,"reasoning_tokens":null}}
+            """
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
         XCTAssertTrue(usage.series.daily.isEmpty)
         XCTAssertEqual(usage.rejectedNumericRows, 0)
@@ -298,25 +304,28 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
     func testUnpricedModelKeepsTokensAndOmitsPartialCost() {
         let log = """
-        {"ts":"2026-06-10T09:00:00.000Z","pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-unknown-model"}}
-        {"ts":"2026-06-10T10:00:00.000Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":0,"reasoning_tokens":0}}
-        {"ts":"2026-06-10T11:00:00.000Z","pid":2,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"ts":"2026-06-10T12:00:00.000Z","pid":2,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":500000,"completion_tokens":0,"reasoning_tokens":0}}
-        """
+            {"ts":"2026-06-10T09:00:00.000Z","pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-unknown-model"}}
+            {"ts":"2026-06-10T10:00:00.000Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":0,"reasoning_tokens":0}}
+            {"ts":"2026-06-10T11:00:00.000Z","pid":2,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"ts":"2026-06-10T12:00:00.000Z","pid":2,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":500000,"completion_tokens":0,"reasoning_tokens":0}}
+            """
 
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
 
         XCTAssertEqual(usage.series.daily.first?.totalTokens, 1_500_000)
         XCTAssertNil(usage.series.daily.first?.costUSD)
         XCTAssertEqual(usage.unknownModelsByDay["2026-06-10"], ["grok-unknown-model"])
-        XCTAssertEqual(Set(usage.modelUsage?.daily.first?.models.map(\.model) ?? []), ["grok-build", "grok-unknown-model"])
+        XCTAssertEqual(
+            Set(usage.modelUsage?.daily.first?.models.map(\.model) ?? []),
+            ["grok-build", "grok-unknown-model"]
+        )
     }
 
     func testUnpricedModelOnlyRetainsTokenDay() {
         let log = """
-        {"ts":"2026-06-10T09:00:00.000Z","pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-unknown-model"}}
-        {"ts":"2026-06-10T10:00:00.000Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":0,"reasoning_tokens":0}}
-        """
+            {"ts":"2026-06-10T09:00:00.000Z","pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-unknown-model"}}
+            {"ts":"2026-06-10T10:00:00.000Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":0,"reasoning_tokens":0}}
+            """
 
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
 
@@ -328,11 +337,11 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
     func testZeroTokenUnknownModelDoesNotHidePricedUsage() {
         let log = """
-        {"ts":"2026-06-10T09:00:00Z","pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-unknown-model"}}
-        {"ts":"2026-06-10T10:00:00Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":0,"completion_tokens":0,"reasoning_tokens":0}}
-        {"ts":"2026-06-10T11:00:00Z","pid":2,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"ts":"2026-06-10T12:00:00Z","pid":2,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":0,"reasoning_tokens":0}}
-        """
+            {"ts":"2026-06-10T09:00:00Z","pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-unknown-model"}}
+            {"ts":"2026-06-10T10:00:00Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":0,"completion_tokens":0,"reasoning_tokens":0}}
+            {"ts":"2026-06-10T11:00:00Z","pid":2,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"ts":"2026-06-10T12:00:00Z","pid":2,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":0,"reasoning_tokens":0}}
+            """
 
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
 
@@ -344,8 +353,8 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
     func testUnattributedRowsAreExcludedWithoutWarning() {
         let log = """
-        {"ts":"2026-06-10T10:00:00.000Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":0,"reasoning_tokens":0}}
-        """
+            {"ts":"2026-06-10T10:00:00.000Z","pid":1,"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":1000000,"completion_tokens":0,"reasoning_tokens":0}}
+            """
 
         let usage = GrokLogUsageScanner.parse(log, since: since, pricing: TestPricing.bundled)
 
@@ -368,7 +377,11 @@ final class GrokLogUsageScannerTests: XCTestCase {
             homeDirectory: { URL(fileURLWithPath: "/home/ignored") }
         )
 
-        let usage = await scanner.scan(daysBack: 30, now: EgasuISO8601.date(from: "2026-06-18T00:00:00.000Z")!, pricing: TestPricing.bundled)
+        let usage = await scanner.scan(
+            daysBack: 30,
+            now: EgasuISO8601.date(from: "2026-06-18T00:00:00.000Z")!,
+            pricing: TestPricing.bundled
+        )
 
         XCTAssertEqual(usage?.series.daily.first?.totalTokens, 1_000_000)
     }
@@ -405,9 +418,12 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
         XCTAssertNil(missing)
         XCTAssertEqual(warnings.counts, [1])
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "grok")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "grok")
+            ]
+        )
 
         files.shouldFail = false
         let recovered = await scanner.scan(pricing: TestPricing.bundled)
@@ -416,11 +432,14 @@ final class GrokLogUsageScannerTests: XCTestCase {
 
         XCTAssertNotNil(recovered)
         XCTAssertEqual(warnings.counts, [1, 1])
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "grok"),
-            DiagnosticEvent(.historyScan, result: .success, providerID: "grok"),
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "grok")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "grok"),
+                DiagnosticEvent(.historyScan, result: .success, providerID: "grok"),
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "grok"),
+            ]
+        )
     }
 
     func testUnreadableLogWarnsOnceUntilItRecovers() async {

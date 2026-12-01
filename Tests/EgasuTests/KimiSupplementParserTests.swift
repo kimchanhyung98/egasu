@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -14,7 +15,9 @@ final class KimiSupplementParserTests: XCTestCase {
             let first = try row(work: work, id: "first", input: 100) + Data([0x0A])
             let second = try row(work: work, id: "second", input: 200)
             let collector = UsageFileCollector(
-                sourceID: work ? "kimi-work" : "kimi-cli", roots: [root], scanner: IncrementalJSONLScanner(),
+                sourceID: work ? "kimi-work" : "kimi-cli",
+                roots: [root],
+                scanner: IncrementalJSONLScanner(),
                 includeFile: { $0.lastPathComponent == "wire.jsonl" },
                 parse: { try KimiSupplementParser.parse($0, path: $1, work: work) }
             )
@@ -61,7 +64,9 @@ final class KimiSupplementParserTests: XCTestCase {
 
     func testDuplicatePrefersValidUsageOverLargerIncompleteUsage() throws {
         let valid = try row(work: true, id: "same", input: 100)
-        let invalid = Data(#"{"type":"usage.record","id":"same","time":1800000000000,"usage":{"inputOther":999,"output":10}}"#.utf8)
+        let invalid = Data(
+            #"{"type":"usage.record","id":"same","time":1800000000000,"usage":{"inputOther":999,"output":10}}"#.utf8
+        )
         for data in [valid + Data([0x0A]) + invalid, invalid + Data([0x0A]) + valid] {
             let records = try KimiSupplementParser.parse(data, path: "/fixture/wire.jsonl", work: true)
             XCTAssertEqual(records.count, 1)
@@ -72,7 +77,10 @@ final class KimiSupplementParserTests: XCTestCase {
 
     func testLegacyDuplicatePrefersValidOverLargerMissingTimestamp() throws {
         let valid = try row(work: false, id: "same", input: 100)
-        let invalid = Data(#"{"message":{"type":"StatusUpdate","payload":{"message_id":"same","token_usage":{"input_other":999,"output":10}}}}"#.utf8)
+        let invalid = Data(
+            #"{"message":{"type":"StatusUpdate","payload":{"message_id":"same","token_usage":{"input_other":999,"output":10}}}}"#
+                .utf8
+        )
         for data in [valid + Data([0x0A]) + invalid, invalid + Data([0x0A]) + valid] {
             let records = try KimiSupplementParser.parse(data, path: "/fixture/wire.jsonl", work: false)
             XCTAssertEqual(records.count, 1)
@@ -82,20 +90,27 @@ final class KimiSupplementParserTests: XCTestCase {
     }
 
     func testExplicitNonKimiRoutingIsPreservedButNotAttributed() throws {
-        let request = #"{"type":"llm.request","agentId":"main","kind":"loop","modelAlias":"kimi-code/custom","model":"gpt-5"}"#
-        let usage = #"{"type":"usage.record","id":"r","agentId":"main","usageScope":"turn","model":"kimi-code/custom","time":1800000000000,"usage":{"inputOther":100,"output":10,"inputCacheRead":20}}"#
-        let records = try KimiSupplementParser.parse(Data((request + "\n" + usage).utf8), path: "/fixture/wire.jsonl", work: true)
+        let request =
+            #"{"type":"llm.request","agentId":"main","kind":"loop","modelAlias":"kimi-code/custom","model":"gpt-5"}"#
+        let usage =
+            #"{"type":"usage.record","id":"r","agentId":"main","usageScope":"turn","model":"kimi-code/custom","time":1800000000000,"usage":{"inputOther":100,"output":10,"inputCacheRead":20}}"#
+        let records = try KimiSupplementParser.parse(
+            Data((request + "\n" + usage).utf8),
+            path: "/fixture/wire.jsonl",
+            work: true
+        )
         XCTAssertEqual(records.first?.totalTokens, 130)
         XCTAssertNil(records.first?.providerID)
         XCTAssertTrue(records.first?.issues.isEmpty == true)
     }
 
     func testIncompleteExplicitRequestIsUnattributedButAbsentRequestRetainsWorkFallback() throws {
-        let usage = #"{"type":"usage.record","id":"r","agentId":"main","usageScope":"turn","model":"kimi-code/k3","time":1800000000000,"usage":{"inputOther":100,"output":10,"inputCacheRead":20}}"#
+        let usage =
+            #"{"type":"usage.record","id":"r","agentId":"main","usageScope":"turn","model":"kimi-code/k3","time":1800000000000,"usage":{"inputOther":100,"output":10,"inputCacheRead":20}}"#
         let models: [Any?] = [nil, false, ""]
         for model in models {
             var request: [String: Any] = [
-                "type": "llm.request", "agentId": "main", "kind": "loop", "modelAlias": "kimi-code/k3"
+                "type": "llm.request", "agentId": "main", "kind": "loop", "modelAlias": "kimi-code/k3",
             ]
             if let model { request["model"] = model }
             let data = try JSONSerialization.data(withJSONObject: request) + Data([0x0A]) + Data(usage.utf8)
@@ -110,11 +125,13 @@ final class KimiSupplementParserTests: XCTestCase {
 
     func testLinkedWorkRequestRequiresMatchingAliasesAndRecoversAfterDamagedRouting() throws {
         let alias = "kimi-code/k3"
-        for (requestAlias, usageModel) in [(nil, alias), (alias, nil), (alias, "kimi-code/other"), (alias, alias)] as [(String?, String?)] {
+        for (requestAlias, usageModel) in [(nil, alias), (alias, nil), (alias, "kimi-code/other"), (alias, alias)]
+            as [(String?, String?)]
+        {
             var request: [String: Any] = ["type": "llm.request", "agentId": "main", "kind": "loop", "model": "k3"]
             var usage: [String: Any] = [
                 "type": "usage.record", "id": "r", "agentId": "main", "usageScope": "turn", "time": 1_800_000_000_000,
-                "usage": ["inputOther": 100, "output": 10, "inputCacheRead": 20]
+                "usage": ["inputOther": 100, "output": 10, "inputCacheRead": 20],
             ]
             request["modelAlias"] = requestAlias
             usage["model"] = usageModel
@@ -130,11 +147,16 @@ final class KimiSupplementParserTests: XCTestCase {
     }
 
     func testUnlinkedUsageWithExplicitNonKimiRequestStaysUnattributed() throws {
-        let usage = #"{"type":"usage.record","time":1800000000000,"usage":{"inputOther":100,"output":10,"inputCacheRead":20}}"#
+        let usage =
+            #"{"type":"usage.record","time":1800000000000,"usage":{"inputOther":100,"output":10,"inputCacheRead":20}}"#
         let nonKimi = #"{"type":"llm.request","agentId":"main","modelAlias":"external","model":"gpt-5"}"#
         let kimi = #"{"type":"llm.request","agentId":"main","modelAlias":"kimi-code/k3","model":"k3"}"#
         for (prefix, expected) in [(nonKimi + "\n", Optional<String>.none), ("", "kimi"), (kimi + "\n", "kimi")] {
-            let records = try KimiSupplementParser.parse(Data((prefix + usage).utf8), path: "/fixture/wire.jsonl", work: true)
+            let records = try KimiSupplementParser.parse(
+                Data((prefix + usage).utf8),
+                path: "/fixture/wire.jsonl",
+                work: true
+            )
             XCTAssertEqual(records.first?.providerID, expected)
             XCTAssertEqual(records.first?.totalTokens, 130)
         }
@@ -144,7 +166,9 @@ final class KimiSupplementParserTests: XCTestCase {
         for missing in ["inputOther", "output", "inputCacheRead"] {
             var usage = ["inputOther": 100, "output": 10, "inputCacheRead": 20]
             usage.removeValue(forKey: missing)
-            let data = try JSONSerialization.data(withJSONObject: ["type": "usage.record", "time": 1_800_000_000_000, "usage": usage] as [String: Any])
+            let data = try JSONSerialization.data(
+                withJSONObject: ["type": "usage.record", "time": 1_800_000_000_000, "usage": usage] as [String: Any]
+            )
             let records = try KimiSupplementParser.parse(data, path: "/fixture/wire.jsonl", work: true)
             XCTAssertTrue(records[0].issues.contains(.invalidMetadata))
         }
@@ -163,9 +187,14 @@ final class KimiSupplementParserTests: XCTestCase {
     func testWorkCollectorOnlyReadsExactAgentWirePaths() async throws {
         let home = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: home) }
-        let root = home.appendingPathComponent("Library/Application Support/kimi-desktop/daimon-share/daimon/runtime/kimi-code/home/sessions")
+        let root = home.appendingPathComponent(
+            "Library/Application Support/kimi-desktop/daimon-share/daimon/runtime/kimi-code/home/sessions"
+        )
         let data = try row(work: true, id: "r", input: 100)
-        for path in ["workspace/session/agents/main/wire.jsonl", "workspace/session/agents/main/backup/wire.jsonl", "workspace/session/backup/agents/main/wire.jsonl"] {
+        for path in [
+            "workspace/session/agents/main/wire.jsonl", "workspace/session/agents/main/backup/wire.jsonl",
+            "workspace/session/backup/agents/main/wire.jsonl",
+        ] {
             try UsageRecordFixture.write(data, to: root.appendingPathComponent(path))
         }
         let collector = UsageSourceCollectors.kimiWork(home: home, scanner: IncrementalJSONLScanner())
@@ -179,15 +208,20 @@ final class KimiSupplementParserTests: XCTestCase {
         if work {
             object = [
                 "type": "usage.record", "id": id, "time": Int(now.timeIntervalSince1970 * 1_000),
-                "usage": ["inputOther": input, "output": 10, "inputCacheRead": 20, "inputCacheCreation": 0]
+                "usage": ["inputOther": input, "output": 10, "inputCacheRead": 20, "inputCacheCreation": 0],
             ]
         } else {
             object = [
                 "timestamp": now.timeIntervalSince1970,
-                "message": ["type": "StatusUpdate", "payload": [
-                    "message_id": id,
-                    "token_usage": ["input_other": input, "output": 10, "input_cache_read": 20, "input_cache_creation": 0]
-                ]]
+                "message": [
+                    "type": "StatusUpdate",
+                    "payload": [
+                        "message_id": id,
+                        "token_usage": [
+                            "input_other": input, "output": 10, "input_cache_read": 20, "input_cache_creation": 0,
+                        ],
+                    ],
+                ],
             ]
         }
         return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])

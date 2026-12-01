@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -8,7 +9,10 @@ final class WidgetDataStoreDeadlineTests: XCTestCase {
         let store = makeStore([runtime], timeout: 60).store
         let started = Gate()
         let release = Gate()
-        runtime.beforeRefresh = { started.open(); await release.wait() }
+        runtime.beforeRefresh = {
+            started.open()
+            await release.wait()
+        }
         let refresh = Task { await store.refresh(providerID: "claude", force: true) }
         await started.wait()
         let waiting = Gate()
@@ -35,7 +39,10 @@ final class WidgetDataStoreDeadlineTests: XCTestCase {
         let store = makeStore([runtime]).store
         let started = Gate()
         let release = Gate()
-        runtime.beforeRefresh = { started.open(); await release.wait() }
+        runtime.beforeRefresh = {
+            started.open()
+            await release.wait()
+        }
         let refresh = Task { await store.refresh(providerID: "codex", force: true) }
         await started.wait()
         let outcome = await refresh.value
@@ -63,7 +70,10 @@ final class WidgetDataStoreDeadlineTests: XCTestCase {
         let store = makeStore([runtime]).store
         let started = Gate()
         let release = Gate()
-        runtime.beforeRefresh = { started.open(); await release.wait() }
+        runtime.beforeRefresh = {
+            started.open()
+            await release.wait()
+        }
         let refresh = Task { await store.refresh(providerID: "codex@retired", force: true) }
         await started.wait()
         store.replaceProviderCatalog(registry: .from([]), providers: [], identityKeys: [:])
@@ -91,7 +101,10 @@ final class WidgetDataStoreDeadlineTests: XCTestCase {
         let store = makeStore(runtimes, timeout: 60).store
         let started = expectation(description: "First refresh started")
         let releases = runtimes.map { _ in Gate() }
-        runtimes[0].beforeRefresh = { started.fulfill(); await releases[0].wait() }
+        runtimes[0].beforeRefresh = {
+            started.fulfill()
+            await releases[0].wait()
+        }
         let firstRefresh = Task { await store.refresh(providerID: runtimes[0].provider.id, force: true) }
         await fulfillment(of: [started], timeout: 2)
         let remainingRefreshes = runtimes.indices.dropFirst().map { index in
@@ -146,7 +159,11 @@ final class WidgetDataStoreDeadlineTests: XCTestCase {
         let started = expectation(description: "Slow refresh started")
         let finished = expectation(description: "Late refresh finished")
         let gate = Gate()
-        runtime.beforeRefresh = { started.fulfill(); await gate.wait(); finished.fulfill() }
+        runtime.beforeRefresh = {
+            started.fulfill()
+            await gate.wait()
+            finished.fulfill()
+        }
         runtime.snapshot.plan = "Late result"
         let task = Task { await store.refresh(providerID: "codex", force: true, trigger: .manual) }
         await fulfillment(of: [started], timeout: 2)
@@ -196,7 +213,10 @@ final class WidgetDataStoreDeadlineTests: XCTestCase {
     func testTimeoutUsesFailureBackoffAndScheduledRefreshRecoversAfterExpiry() async {
         let runtime = Runtime()
         let finished = expectation(description: "Cancelled provider finished")
-        runtime.beforeRefresh = { try? await Task.sleep(for: .seconds(60)); finished.fulfill() }
+        runtime.beforeRefresh = {
+            try? await Task.sleep(for: .seconds(60))
+            finished.fulfill()
+        }
         let fixture = makeStore([runtime])
         let recorder = Recorder(fixture.store)
         let failed = await fixture.store.refresh(providerID: "codex")
@@ -226,7 +246,10 @@ final class WidgetDataStoreDeadlineTests: XCTestCase {
             outcomeHandler?(id, outcome, category, trigger, degraded)
             if id == "codex", outcome == .failed { timedOut.fulfill() }
         }
-        slow.beforeRefresh = { await gate.wait(); finished.fulfill() }
+        slow.beforeRefresh = {
+            await gate.wait()
+            finished.fulfill()
+        }
         let batch = Task { await fixture.store.refreshAll(force: true) }
         await fulfillment(of: [timedOut], timeout: 2)
         XCTAssertEqual(fast.refreshCount, 0)
@@ -261,7 +284,9 @@ final class WidgetDataStoreDeadlineTests: XCTestCase {
                 started.fulfill()
                 await gate.wait()
                 lateFinished.fulfill()
-            } onCancel: { workCancelled.fulfill() }
+            } onCancel: {
+                workCancelled.fulfill()
+            }
         }
         fixture.store.onFreshSnapshot = { _, _, _ in
             XCTFail("Cancelled batch must not publish a snapshot")
@@ -297,13 +322,19 @@ final class WidgetDataStoreDeadlineTests: XCTestCase {
             let started = expectation(description: "Refresh started before \(boundary)")
             let finished = expectation(description: "Old work finished")
             let gate = Gate()
-            runtime.beforeRefresh = { started.fulfill(); await gate.wait(); finished.fulfill() }
+            runtime.beforeRefresh = {
+                started.fulfill()
+                await gate.wait()
+                finished.fulfill()
+            }
             let task = Task { await fixture.store.refresh(providerID: "codex", force: true) }
             await fulfillment(of: [started], timeout: 2)
             switch boundary {
             case "catalog":
                 fixture.store.replaceProviderCatalog(
-                    registry: .from([runtime]), providers: [runtime], identityKeys: ["codex": "account-B"]
+                    registry: .from([runtime]),
+                    providers: [runtime],
+                    identityKeys: ["codex": "account-B"]
                 )
             case "authentication": fixture.store.invalidateAuthentication(for: "codex")
             default: _ = fixture.store.credentialsDidChange(for: "codex")
@@ -331,9 +362,15 @@ final class WidgetDataStoreDeadlineTests: XCTestCase {
         let expiry = Date(timeIntervalSince1970: 1_800_000_000)
         let http = RoutingHTTPClient { request in
             if request.url == CodexUsageClient.resetCreditsURL {
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data("""
-                {"credits":[{"id":"RateLimitResetCredit_test","status":"available","expires_at":"\(EgasuISO8601.string(from: expiry))"}],"available_count":1}
-                """.utf8))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        """
+                        {"credits":[{"id":"RateLimitResetCredit_test","status":"available","expires_at":"\(EgasuISO8601.string(from: expiry))"}],"available_count":1}
+                        """.utf8
+                    )
+                )
             }
             XCTAssertEqual(request.url, CodexUsageClient.consumeResetCreditURL)
             return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"code":"reset","windows_reset":2}"#.utf8))
@@ -344,7 +381,8 @@ final class WidgetDataStoreDeadlineTests: XCTestCase {
         )
         let binding = try XCTUnwrap(CodexResetClaimBinding(authState: credential))
         let service = CodexResetClaimService(
-            usageClient: CodexUsageClient(http: http), credentialLoader: { _, _ in credential },
+            usageClient: CodexUsageClient(http: http),
+            credentialLoader: { _, _ in credential },
             refreshAfterClaim: { _ in
                 await fixture.store.refreshAfterClaim(providerID: "codex", retryDelay: .milliseconds(1))
             }
@@ -364,8 +402,13 @@ final class WidgetDataStoreDeadlineTests: XCTestCase {
         let clock = Clock()
         let cache = ProviderSnapshotCache(userDefaults: defaults, now: { clock.date })
         let store = WidgetDataStore(
-            registry: .from(runtimes), providers: runtimes, cache: cache, defaults: defaults,
-            now: { clock.date }, providerRefreshTimeout: timeout, providerIdentityKeys: ["codex": "account-A"]
+            registry: .from(runtimes),
+            providers: runtimes,
+            cache: cache,
+            defaults: defaults,
+            now: { clock.date },
+            providerRefreshTimeout: timeout,
+            providerIdentityKeys: ["codex": "account-A"]
         )
         return Fixture(store: store, cache: cache, clock: clock)
     }
@@ -388,7 +431,9 @@ final class WidgetDataStoreDeadlineTests: XCTestCase {
         var quotaInvalidations = 0
         init(_ store: WidgetDataStore) {
             store.onRefreshOutcome = { [self] _, outcome, category, trigger, _ in
-                outcomes.append(outcome); categories.append(category); triggers.append(trigger)
+                outcomes.append(outcome)
+                categories.append(category)
+                triggers.append(trigger)
             }
             store.onFreshSnapshot = { [self] _, _, _ in freshSnapshots += 1 }
             store.onLocalHistoryChanged = { [self] in historyChanges += 1 }
@@ -406,11 +451,14 @@ final class WidgetDataStoreDeadlineTests: XCTestCase {
         init(id: String = "codex") {
             provider = Provider(id: id, displayName: id.capitalized, icon: .providerMark(id))
             snapshot = ProviderSnapshot(
-                providerID: id, displayName: id.capitalized,
+                providerID: id,
+                displayName: id.capitalized,
                 lines: [.progress(label: "Session", used: 42, limit: 100, format: .percent)],
-                usageHistory: ProviderUsageHistory(series: DailyUsageSeries(daily: [
-                    DailyUsageEntry(date: "2026-09-13", totalTokens: 42, costUSD: 3)
-                ]))
+                usageHistory: ProviderUsageHistory(
+                    series: DailyUsageSeries(daily: [
+                        DailyUsageEntry(date: "2026-09-13", totalTokens: 42, costUSD: 3)
+                    ])
+                )
             )
         }
         func hasLocalCredentials() async -> Bool { true }

@@ -8,7 +8,7 @@ final class ZAIProvider: ProviderRuntime {
         icon: .providerMark("zai"),
         links: [
             ProviderLink(label: "Dashboard", url: "https://z.ai/manage-apikey/coding-plan/personal/my-plan"),
-            ProviderLink(label: "API Keys", url: "https://z.ai/manage-apikey/apikey-list")
+            ProviderLink(label: "API Keys", url: "https://z.ai/manage-apikey/apikey-list"),
         ],
         usesDedicatedSpendLines: true
     )
@@ -37,21 +37,35 @@ final class ZAIProvider: ProviderRuntime {
 
     var widgetDescriptors: [WidgetDescriptor] {
         [
-            .percent(id: "zai.session", provider: provider, title: "Session",
-                     metricLabel: "Session")
-                .exportingLimit("session", unit: "percent"),
-            .percent(id: "zai.weekly", provider: provider, title: "Weekly",
-                     metricLabel: "Weekly")
-                .supportingSoftLimit(.weekly)
-                .exportingLimit("weekly", unit: "percent"),
+            .percent(
+                id: "zai.session",
+                provider: provider,
+                title: "Session",
+                metricLabel: "Session"
+            )
+            .exportingLimit("session", unit: "percent"),
+            .percent(
+                id: "zai.weekly",
+                provider: provider,
+                title: "Weekly",
+                metricLabel: "Weekly"
+            )
+            .supportingSoftLimit(.weekly)
+            .exportingLimit("weekly", unit: "percent"),
             .percent(id: "zai.monthly", provider: provider, title: "Monthly")
                 .supportingSoftLimit(.monthly)
                 .exportingLimit("monthly", unit: "percent"),
-            .boundedCount(id: "zai.webSearches", provider: provider, title: "Web Searches",
-                          metricLabel: "Web Searches", limit: 1000, suffix: "searches",
-                          periodDurationMs: ZAIUsageMapper.monthlyPeriodMs)
+            .boundedCount(
+                id: "zai.webSearches",
+                provider: provider,
+                title: "Web Searches",
+                metricLabel: "Web Searches",
+                limit: 1000,
+                suffix: "searches",
+                periodDurationMs: ZAIUsageMapper.monthlyPeriodMs
+            )
             .supportingSoftLimit(.weekly, .monthly)
-                .exportingLimit("webSearches", unit: "searches")
+            .exportingLimit("webSearches", unit: "searches"),
         ]
     }
 
@@ -90,11 +104,14 @@ final class ZAIProvider: ProviderRuntime {
                 guard current == auth else { throw ZAIAuthError.credentialsChanged }
                 recordUsageTimer(lines: mapped.lines, apiKey: auth.apiKey, observedAt: observedAt)
                 return ProviderSnapshot.make(
-                    provider: provider, plan: mapped.plan, lines: mapped.lines,
+                    provider: provider,
+                    plan: mapped.plan,
+                    lines: mapped.lines,
                     totalSpendLines: statistics.lines,
                     refreshedAt: refreshedAt,
                     warning: statistics.warnings.isEmpty ? nil : statistics.warnings.joined(separator: " "),
-                    warningPresentation: statistics.warnings.isEmpty ? nil : statistics.warnings.map { LocalizedMessage($0) },
+                    warningPresentation: statistics.warnings.isEmpty
+                        ? nil : statistics.warnings.map { LocalizedMessage($0) },
                     isDegraded: statistics.isDegraded ? true : nil,
                     liveQuotaObservedAt: observedAt
                 )
@@ -109,14 +126,17 @@ final class ZAIProvider: ProviderRuntime {
     }
 
     private func loadStatistics(
-        apiKey: String, at date: Date
+        apiKey: String,
+        at date: Date
     ) async -> (lines: [MetricLine]?, warnings: [String], isDegraded: Bool) {
         let calendar = calendar ?? .current
         let window = ZAIActivityWindow(now: date, calendar: calendar)
         let prices = await pricing()
         let previousWindow = ZAIDetailWindow(days: Array(window.days.dropLast()), hourly: false)
         let todayWindow = ZAIDetailWindow(
-            days: [window.days.last!], hourly: true, hourlyThrough: calendar.component(.hour, from: date)
+            days: [window.days.last!],
+            hourly: true,
+            hourlyThrough: calendar.component(.hour, from: date)
         )
         let activity = await loadActivity(apiKey: apiKey, at: date)
         let previous = await loadDetails(apiKey: apiKey, window: previousWindow, pricing: prices)
@@ -136,10 +156,14 @@ final class ZAIProvider: ProviderRuntime {
                 lines.append(priced)
             } else {
                 if let fallback = activity?.first(where: { $0.label == period.lineLabel })
-                    ?? detailTokenLine(period: period, keys: keys, days: days) {
+                    ?? detailTokenLine(period: period, keys: keys, days: days)
+                {
                     lines.append(fallback)
                     if case .values(_, let values, _, _, _, _) = fallback,
-                       values.contains(where: { $0.number > 0 }) { costUnavailable = true }
+                        values.contains(where: { $0.number > 0 })
+                    {
+                        costUnavailable = true
+                    }
                 }
                 if keys.contains(where: { (days[$0]?.tokens ?? 0) > 0 }) { costUnavailable = true }
             }
@@ -153,7 +177,10 @@ final class ZAIProvider: ProviderRuntime {
         }
         if costUnavailable, !Task.isCancelled {
             AppDiagnostics.record(
-                .historyScan, result: .degraded, category: .decoding, providerID: provider.id,
+                .historyScan,
+                result: .degraded,
+                category: .decoding,
+                providerID: provider.id,
                 localContext: "coding plan model breakdown or exact pricing incomplete"
             )
         }
@@ -161,40 +188,54 @@ final class ZAIProvider: ProviderRuntime {
     }
 
     private func pricedLine(
-        period: TotalSpendPeriod, keys: [String], days: [String: ZAIDetailMapper.Day]
+        period: TotalSpendPeriod,
+        keys: [String],
+        days: [String: ZAIDetailMapper.Day]
     ) -> MetricLine? {
         var tokens = 0
         var cost = 0.0
         for key in keys {
             guard let day = days[key], let amount = day.costUSD,
-                  let next = UsageLogNumbers.sum(tokens, day.tokens), (cost + amount).isFinite else { return nil }
+                let next = UsageLogNumbers.sum(tokens, day.tokens), (cost + amount).isFinite
+            else { return nil }
             tokens = next
             cost += amount
         }
         // 상세가 비어 있으면 이미 보고된 activity 토큰을 0으로 덮지 않음.
         guard tokens > 0 else { return nil }
-        return .values(label: period.lineLabel, values: [
-            MetricValue(number: cost, kind: .dollars, estimated: true),
-            MetricValue(number: Double(tokens), kind: .count, label: "tokens")
-        ])
+        return .values(
+            label: period.lineLabel,
+            values: [
+                MetricValue(number: cost, kind: .dollars, estimated: true),
+                MetricValue(number: Double(tokens), kind: .count, label: "tokens"),
+            ]
+        )
     }
 
     private func detailTokenLine(
-        period: TotalSpendPeriod, keys: [String], days: [String: ZAIDetailMapper.Day]
+        period: TotalSpendPeriod,
+        keys: [String],
+        days: [String: ZAIDetailMapper.Day]
     ) -> MetricLine? {
         var tokens = 0
         for key in keys {
             guard let day = days[key], day.tokensComplete,
-                  let next = UsageLogNumbers.sum(tokens, day.tokens) else { return nil }
+                let next = UsageLogNumbers.sum(tokens, day.tokens)
+            else { return nil }
             tokens = next
         }
-        return .values(label: period.lineLabel, values: [
-            MetricValue(number: Double(tokens), kind: .count, label: "tokens")
-        ])
+        return .values(
+            label: period.lineLabel,
+            values: [
+                MetricValue(number: Double(tokens), kind: .count, label: "tokens")
+            ]
+        )
     }
 
     private func loadDetails(
-        apiKey: String, window: ZAIDetailWindow, pricing: ModelPricing
+        apiKey: String,
+        window: ZAIDetailWindow,
+        pricing: ModelPricing
     ) async -> ZAIDetailMapper.Parsed? {
         do {
             try Task.checkCancellation()
@@ -206,7 +247,10 @@ final class ZAIProvider: ProviderRuntime {
         } catch {
             guard !Task.isCancelled else { return nil }
             AppDiagnostics.record(
-                .historyScan, result: .degraded, providerID: provider.id, error: error,
+                .historyScan,
+                result: .degraded,
+                providerID: provider.id,
+                error: error,
                 localContext: "coding plan model detail unavailable"
             )
             return nil
@@ -225,7 +269,10 @@ final class ZAIProvider: ProviderRuntime {
         } catch {
             guard !Task.isCancelled else { return nil }
             AppDiagnostics.record(
-                .historyScan, result: .degraded, providerID: provider.id, error: error,
+                .historyScan,
+                result: .degraded,
+                providerID: provider.id,
+                error: error,
                 localContext: "coding plan token activity unavailable"
             )
             return nil

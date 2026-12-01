@@ -26,7 +26,8 @@ protocol UsageTimerCLIExecuting {
 
 extension UsageTimerCLIExecuting {
     func session(
-        observation: UsageTimerObservation, configuration: UsageTimerCLIConfiguration,
+        observation: UsageTimerObservation,
+        configuration: UsageTimerCLIConfiguration,
         now: @escaping @Sendable () -> Date,
         validateLogin: @escaping @MainActor @Sendable () async throws -> Bool,
         readQuota: @escaping @MainActor @Sendable () async throws -> UsageTimerObservation?,
@@ -71,7 +72,8 @@ extension UsageTimerCLIExecuting {
                 }
                 return result
             },
-            verify: verify ?? readQuota)
+            verify: verify ?? readQuota
+        )
     }
 }
 
@@ -107,13 +109,16 @@ final class UsageTimerCLIExecutor: UsageTimerCLIExecuting {
             return failure("Usage timer requires the provider's current CLI. Install or update it and refresh.")
         }
         let directory = baseDirectory.appendingPathComponent(
-            "\(StorageNamespace.current.name).UsageTimer-\(UUID().uuidString)")
+            "\(StorageNamespace.current.name).UsageTimer-\(UUID().uuidString)"
+        )
         var result: UsageTimerExecutionResult
         let launchState = OSAllocatedUnfairLock(initialState: false)
         do {
             try FileManager.default.createDirectory(
-                at: directory, withIntermediateDirectories: true,
-                attributes: [.posixPermissions: 0o700])
+                at: directory,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
             var request = try makeRequest(configuration, executable: executable, directory: directory)
             var helpRequest = request
             helpRequest.arguments = ["--help"]
@@ -163,11 +168,14 @@ final class UsageTimerCLIExecutor: UsageTimerCLIExecuting {
             guard await canLaunch(), !Task.isCancelled else { throw UsageTimerError.accountChanged }
             // 시작 직후 취소·시간 초과도 전송 가능성이 있는 시도로 유지.
             let response = try await runner.run(
-                request, onLaunch: { launchState.withLock { $0 = true } }, onOutput: { _ in }
+                request,
+                onLaunch: { launchState.withLock { $0 = true } },
+                onOutput: { _ in }
             )
             let completed = response.exitCode == 0 && Self.completed(response.output, configuration: configuration)
             result = UsageTimerExecutionResult(
-                launched: true, completed: completed,
+                launched: true,
+                completed: completed,
                 failureDescription: completed
                     ? nil : "Usage timer message did not complete. Check the provider's CLI login and refresh."
             )
@@ -177,8 +185,10 @@ final class UsageTimerCLIExecutor: UsageTimerCLIExecuting {
             result = UsageTimerExecutionResult(launched: launchState.withLock { $0 }, completed: false)
         } catch {
             AppDiagnostics.failure(
-                .weeklyTimer, error: error,
-                localContext: "Usage timer CLI failed")
+                .weeklyTimer,
+                error: error,
+                localContext: "Usage timer CLI failed"
+            )
             let message =
                 switch error {
                 case ExecutorError.unsupportedCLI:
@@ -204,7 +214,9 @@ final class UsageTimerCLIExecutor: UsageTimerCLIExecuting {
     }
 
     func makeRequest(
-        _ configuration: UsageTimerCLIConfiguration, executable: URL, directory: URL
+        _ configuration: UsageTimerCLIConfiguration,
+        executable: URL,
+        directory: URL
     ) throws -> StreamingProcessRequest {
         let path =
             shellEnvironment.value(for: "PATH")
@@ -232,13 +244,17 @@ final class UsageTimerCLIExecutor: UsageTimerCLIExecuting {
             try FileManager.default.createSymbolicLink(
                 at: library.appendingPathComponent("Keychains"),
                 withDestinationURL: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-                    "Library/Keychains")
+                    "Library/Keychains"
+                )
             )
             let settings = directory.appendingPathComponent(".gemini/antigravity-cli/settings.json")
             try FileManager.default.createDirectory(
-                at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
+                at: settings.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
             try Data(#"{"toolPermission":"strict","historySize":0,"disableSlashCommands":true}"#.utf8).write(
-                to: settings)
+                to: settings
+            )
             arguments = ["--print", Self.prompt, "--output-format", "json", "--model", model]
         case .kimi(let token, let baseURL):
             environment["HOME"] = directory.path
@@ -275,12 +291,16 @@ final class UsageTimerCLIExecutor: UsageTimerCLIExecuting {
             ).write(to: agent)
             arguments = [
                 "--prompt", Self.prompt, "--agent-file", agent.path, "--output-format", "stream-json",
-                "--skills-dir", directory.path
+                "--skills-dir", directory.path,
             ]
         }
         return StreamingProcessRequest(
-            executableURL: executable, arguments: arguments, environment: environment,
-            currentDirectoryURL: directory, timeout: 60, outputLimit: 32_768,
+            executableURL: executable,
+            arguments: arguments,
+            environment: environment,
+            currentDirectoryURL: directory,
+            timeout: 60,
+            outputLimit: 32_768,
             captureStandardErrorSeparately: true
         )
     }
@@ -289,7 +309,7 @@ final class UsageTimerCLIExecutor: UsageTimerCLIExecuting {
         "--print", prompt, "--output-format", "json", "--tools", "", "--strict-mcp-config",
         "--mcp-config", #"{"mcpServers":{}}"#, "--setting-sources", "",
         "--settings", #"{"disableAllHooks":true,"autoMemoryEnabled":false}"#,
-        "--disable-slash-commands", "--no-session-persistence"
+        "--disable-slash-commands", "--no-session-persistence",
     ]
 
     private static func completed(_ output: String, configuration: UsageTimerCLIConfiguration) -> Bool {

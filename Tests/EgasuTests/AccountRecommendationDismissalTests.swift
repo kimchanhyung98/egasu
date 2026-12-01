@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -27,11 +28,15 @@ final class AccountRecommendationDismissalTests: XCTestCase {
                     windows: [
                         .session: .init(
                             percent: index.isMultiple(of: 2) ? 96 : 20,
-                            reset: start.addingTimeInterval(Double(index + 1) * 900)),
+                            reset: start.addingTimeInterval(Double(index + 1) * 900)
+                        ),
                         .weekly: .init(
                             percent: index.isMultiple(of: 2) ? 96 : 20,
-                            reset: start.addingTimeInterval(604_800))
-                    ], codexAccountKey: family == "codex" ? profile.id : nil)
+                            reset: start.addingTimeInterval(604_800)
+                        ),
+                    ],
+                    codexAccountKey: family == "codex" ? profile.id : nil
+                )
             }
         }
 
@@ -51,8 +56,11 @@ final class AccountRecommendationDismissalTests: XCTestCase {
             now = start.addingTimeInterval(seconds)
             quotas[id]?.windows[.session] = .init(percent: used, reset: reset.map(start.addingTimeInterval))
             settings.observeSession(
-                for: try XCTUnwrap(profiles.first { $0.id == id }), quota: try XCTUnwrap(quotas[id]),
-                observedAt: now, at: now)
+                for: try XCTUnwrap(profiles.first { $0.id == id }),
+                quota: try XCTUnwrap(quotas[id]),
+                observedAt: now,
+                at: now
+            )
         }
     }
 
@@ -97,14 +105,20 @@ final class AccountRecommendationDismissalTests: XCTestCase {
         var missing = try XCTUnwrap(f.quotas["A"])
         missing.windows[.session] = nil
         f.settings.observeSession(
-            for: a, quota: missing, observedAt: f.start.addingTimeInterval(1000),
-            at: f.start.addingTimeInterval(1000))
+            for: a,
+            quota: missing,
+            observedAt: f.start.addingTimeInterval(1000),
+            at: f.start.addingTimeInterval(1000)
+        )
         var reset = try XCTUnwrap(f.quotas["A"])
         reset.windows[.session] = .init(percent: 0, reset: nil)
         for (observed, current) in [(-1.0, 1000.0), (1000, 100)] {
             f.settings.observeSession(
-                for: a, quota: reset, observedAt: f.start.addingTimeInterval(observed),
-                at: f.start.addingTimeInterval(current))
+                for: a,
+                quota: reset,
+                observedAt: f.start.addingTimeInterval(observed),
+                at: f.start.addingTimeInterval(current)
+            )
         }
         XCTAssertNil(f.recommendation("A"))
     }
@@ -300,7 +314,9 @@ final class AccountRecommendationDismissalTests: XCTestCase {
             let f = try Fixture(family: "codex")
             defer { f.cleanup() }
             f.quotas["A"]?.windows[.session] = .init(
-                percent: initiallyExpired ? 20 : 0, reset: initiallyExpired ? f.start.addingTimeInterval(-10) : nil)
+                percent: initiallyExpired ? 20 : 0,
+                reset: initiallyExpired ? f.start.addingTimeInterval(-10) : nil
+            )
             try f.dismiss("A")
             if !initiallyExpired { try f.observe("A", at: 10, used: 20, reset: 5) }
             try f.observe("A", at: 100, used: 0, reset: 18_100)

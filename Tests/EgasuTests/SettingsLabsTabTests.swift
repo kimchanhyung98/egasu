@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Vision
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -41,7 +42,7 @@ final class SettingsLabsTabTests: XCTestCase {
         let titles: [(LanguageSetting, [String])] = [
             (.english, ["General", "Display", "Alerts", "Advanced", "Labs"]),
             (.korean, ["일반", "표시", "알림", "고급", "실험실"]),
-            (.japanese, ["一般", "表示", "アラート", "詳細設定", "ラボ"])
+            (.japanese, ["一般", "表示", "アラート", "詳細設定", "ラボ"]),
         ]
         for (language, expected) in titles {
             for scheme in [ColorScheme.light, .dark] {
@@ -57,7 +58,11 @@ final class SettingsLabsTabTests: XCTestCase {
                     return try XCTUnwrap(renderer.cgImage)
                 }
                 let labelArea = CGRect(
-                    x: 0, y: image.height / 2, width: image.width, height: image.height - image.height / 2)
+                    x: 0,
+                    y: image.height / 2,
+                    width: image.width,
+                    height: image.height - image.height / 2
+                )
                 let labels = try await recognizedText(in: XCTUnwrap(image.cropping(to: labelArea)), language: language)
                 for title in expected {
                     XCTAssertTrue(labels.contains(title.lowercased()), "\(language) \(scheme) \(title): \(labels)")
@@ -80,19 +85,28 @@ final class SettingsLabsTabTests: XCTestCase {
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let helper = CommandLineToolInstaller(
             sourcePath: "/bin/sh",
-            destinationPath: temporary.appendingPathComponent("egasu").path)
+            destinationPath: temporary.appendingPathComponent("egasu").path
+        )
         let account = SoftLimitAccountStatus(
-            id: "codex", name: "Codex", quota: .belowLimit, usedFraction: 0.5, estimatedFraction: nil,
-            cancellation: .init(phase: .unsupported, message: ""), supportsPreflight: true)
+            id: "codex",
+            name: "Codex",
+            quota: .belowLimit,
+            usedFraction: 0.5,
+            estimatedFraction: nil,
+            cancellation: .init(phase: .unsupported, message: ""),
+            supportsPreflight: true
+        )
         defaults.set(false, forKey: MenuBarPrivacyStore.key)
         let privacy = MenuBarPrivacyStore(defaults: defaults, probe: { false }, installChangeNotifications: { _ in })
         let telemetry = TelemetryRecorder(
-            sink: DisabledSink(), store: TelemetryStore(defaults: defaults),
-            snapshot: { .init(enabledProviders: [], enabledMetricIDs: [], pinnedMetricIDs: []) })
+            sink: DisabledSink(),
+            store: TelemetryStore(defaults: defaults),
+            snapshot: { .init(enabledProviders: [], enabledMetricIDs: [], pinnedMetricIDs: []) }
+        )
         let screens: [(SettingsTab, LanguageSetting, String)] = [
             (.advanced, .english, "settings-advanced-light.png"),
             (.labs, .english, "settings-labs-light.png"),
-            (.labs, .korean, "settings-labs-ko-light.png")
+            (.labs, .korean, "settings-labs-ko-light.png"),
         ]
         for (tab, language, fileName) in screens {
             updater.betaChannelEnabled = tab == .labs
@@ -103,12 +117,17 @@ final class SettingsLabsTabTests: XCTestCase {
                     Form {
                         if tab == .labs {
                             SettingsLabsSections(
-                                settings: settings, accounts: { [account] }, commandLineTool: helper,
-                                recommendations: recommendations)
+                                settings: settings,
+                                accounts: { [account] },
+                                commandLineTool: helper,
+                                recommendations: recommendations
+                            )
                         } else {
                             SettingsAdvancedSections(
-                                privacy: privacy, telemetry: telemetry,
-                                tokscaleSync: TokscaleSyncStore(defaults: defaults))
+                                privacy: privacy,
+                                telemetry: telemetry,
+                                tokscaleSync: TokscaleSyncStore(defaults: defaults)
+                            )
                         }
                     }
                     .formStyle(.grouped)
@@ -131,7 +150,7 @@ final class SettingsLabsTabTests: XCTestCase {
             let text = try await recognizedText(in: image, language: language)
             for key in [
                 "Soft Limit", "Weekly and Monthly", "Quota Status", "Terminal Commands", "Copy Command",
-                "Terminal Helper", "Privacy Mode", "Account Recommendations"
+                "Terminal Helper", "Privacy Mode", "Account Recommendations",
             ] {
                 let label = L10n.withLanguage(language) { L10n.settings(key).filter(\.isLetter).lowercased() }
                 let expected = tab == (key == "Privacy Mode" ? .advanced : .labs)
@@ -149,7 +168,10 @@ final class SettingsLabsTabTests: XCTestCase {
     private func makeWindow(_ host: NSView, scheme: ColorScheme) -> NSWindow {
         let window = NSWindow(
             contentRect: .init(origin: .zero, size: host.fittingSize),
-            styleMask: .borderless, backing: .buffered, defer: false)
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         window.contentView = host

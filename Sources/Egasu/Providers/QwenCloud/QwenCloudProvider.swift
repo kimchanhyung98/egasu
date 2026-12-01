@@ -3,7 +3,9 @@ import Foundation
 @MainActor
 final class QwenCloudProvider: CredentialBoundSnapshotProvider {
     let provider = Provider(
-        id: "qwencloud", displayName: "QwenCloud", icon: .providerMark("qwencloud"),
+        id: "qwencloud",
+        displayName: "QwenCloud",
+        icon: .providerMark("qwencloud"),
         links: [ProviderLink(label: "Dashboard", url: "https://home.qwencloud.com")]
     )
     private let cli: QwenCloudCLI
@@ -17,7 +19,7 @@ final class QwenCloudProvider: CredentialBoundSnapshotProvider {
             .percent(id: "qwencloud.weekly", provider: provider, title: "Weekly", showsPeriodWithoutResetDate: false)
                 .supportingSoftLimit(.weekly).exportingLimit("weekly", unit: "percent"),
             .percent(id: "qwencloud.monthly", provider: provider, title: "Monthly", showsPeriodWithoutResetDate: false)
-                .supportingSoftLimit(.monthly, acceptsMissingDuration: true).exportingLimit("monthly", unit: "percent")
+                .supportingSoftLimit(.monthly, acceptsMissingDuration: true).exportingLimit("monthly", unit: "percent"),
         ]
     }
 
@@ -42,7 +44,10 @@ final class QwenCloudProvider: CredentialBoundSnapshotProvider {
             }
             let observedAt = Date()
             var snapshot = ProviderSnapshot.make(
-                provider: provider, plan: usage.plan, lines: [usage.line], refreshedAt: observedAt,
+                provider: provider,
+                plan: usage.plan,
+                lines: [usage.line],
+                refreshedAt: observedAt,
                 liveQuotaObservedAt: observedAt
             )
             snapshot.producedByIdentityKey = requestedIdentity
@@ -51,7 +56,9 @@ final class QwenCloudProvider: CredentialBoundSnapshotProvider {
             let current = await currentIdentityKey(allowKeychainInteraction: false)
             let changed = requestedIdentity != nil && current != requestedIdentity
             var snapshot = ProviderSnapshot.error(
-                provider: provider, error: changed ? QwenCloudError.loginChanged : error)
+                provider: provider,
+                error: changed ? QwenCloudError.loginChanged : error
+            )
             snapshot.producedByIdentityKey = current
             return snapshot
         }
@@ -107,8 +114,12 @@ struct QwenCloudUsage {
         return Self(
             plan: individual["name"] as? String,
             line: .progress(
-                label: weekly != nil ? "Weekly" : "Monthly", used: used, limit: 100, format: .percent,
-                resetsAt: reset, periodDurationMs: weekly != nil ? MetricPeriod.weekMs : nil
+                label: weekly != nil ? "Weekly" : "Monthly",
+                used: used,
+                limit: 100,
+                format: .percent,
+                resetsAt: reset,
+                periodDurationMs: weekly != nil ? MetricPeriod.weekMs : nil
             )
         )
     }

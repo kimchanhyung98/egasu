@@ -1,5 +1,6 @@
-import os
 import XCTest
+import os
+
 @testable import Egasu
 
 @MainActor
@@ -11,10 +12,17 @@ final class ClaudePersistentCooldownTests: XCTestCase {
         let clock = OSAllocatedUnfairLock(initialState: start)
         let count = OSAllocatedUnfairLock(initialState: 0)
         let http = RoutingHTTPClient { _ in
-            let attempt = count.withLock { $0 += 1; return $0 }
-            return HTTPResponse(statusCode: attempt == 2 ? 429 : 200, headers: [:], body: Data(
-                #"{"five_hour":{"utilization":25}}"#.utf8
-            ))
+            let attempt = count.withLock {
+                $0 += 1
+                return $0
+            }
+            return HTTPResponse(
+                statusCode: attempt == 2 ? 429 : 200,
+                headers: [:],
+                body: Data(
+                    #"{"five_hour":{"utilization":25}}"#.utf8
+                )
+            )
         }
         let files = credentials()
         func makeProvider() -> ClaudeProvider {
@@ -25,7 +33,8 @@ final class ClaudePersistentCooldownTests: XCTestCase {
         clock.withLock { $0 = start.addingTimeInterval(1) }
         let limited = await makeProvider().refresh()
         XCTAssertEqual(limited.usageRetryAfter, start.addingTimeInterval(901))
-        files.files["/tmp/claude/.credentials.json"] = #"{"claudeAiOauth":{"accessToken":"rotated","expiresAt":4102444800000,"scopes":["user:profile"]}}"#
+        files.files["/tmp/claude/.credentials.json"] =
+            #"{"claudeAiOauth":{"accessToken":"rotated","expiresAt":4102444800000,"scopes":["user:profile"]}}"#
         clock.withLock { $0 = start.addingTimeInterval(100) }
         let restarted = await makeProvider().refresh()
         XCTAssertEqual(restarted.quotaObservedAt, start)
@@ -78,9 +87,13 @@ final class ClaudePersistentCooldownTests: XCTestCase {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         let clock = OSAllocatedUnfairLock(initialState: start)
         let files = credentials()
-        let http = FakeHTTPClient(response: HTTPResponse(
-            statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":25}}"#.utf8)
-        ))
+        let http = FakeHTTPClient(
+            response: HTTPResponse(
+                statusCode: 200,
+                headers: [:],
+                body: Data(#"{"five_hour":{"utilization":25}}"#.utf8)
+            )
+        )
         let first = await provider(files: files, http: http, store: store, now: { clock.withLock { $0 } }).refresh()
         XCTAssertEqual(first.quotaObservedAt, start)
         clock.withLock { $0 = start.addingTimeInterval(-3600) }
@@ -96,14 +109,19 @@ final class ClaudePersistentCooldownTests: XCTestCase {
         let tokenStarted = expectation(description: "Token refresh started")
         let gate = UsageGate()
         let files = credentials()
-        files.files["/tmp/claude/.credentials.json"] = #"{"claudeAiOauth":{"accessToken":"old","refreshToken":"refresh","expiresAt":1,"scopes":["user:profile"]}}"#
+        files.files["/tmp/claude/.credentials.json"] =
+            #"{"claudeAiOauth":{"accessToken":"old","refreshToken":"refresh","expiresAt":1,"scopes":["user:profile"]}}"#
         let http = RoutingHTTPClient { request in
             if !request.url.absoluteString.hasSuffix("/api/oauth/usage") {
                 tokenStarted.fulfill()
                 await gate.wait()
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"access_token":"new","refresh_token":"new-refresh","expires_in":3600}"#.utf8
-                ))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        #"{"access_token":"new","refresh_token":"new-refresh","expires_in":3600}"#.utf8
+                    )
+                )
             }
             return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":25}}"#.utf8))
         }
@@ -137,8 +155,10 @@ final class ClaudePersistentCooldownTests: XCTestCase {
             await gate.wait()
             try Task.checkCancellation()
             return HTTPResponse(
-                statusCode: 200, headers: [:],
-                body: Data(#"{"access_token":"new","refresh_token":"new-refresh","expires_in":3600}"#.utf8))
+                statusCode: 200,
+                headers: [:],
+                body: Data(#"{"access_token":"new","refresh_token":"new-refresh","expires_in":3600}"#.utf8)
+            )
         }
         let runtime = provider(files: files, http: http, store: isolatedClaudeUsageStore())
         let refresh = Task {
@@ -183,17 +203,25 @@ final class ClaudePersistentCooldownTests: XCTestCase {
             let gate = UsageGate()
             let count = OSAllocatedUnfairLock(initialState: 0)
             let http = RoutingHTTPClient { _ in
-                let attempt = count.withLock { $0 += 1; return $0 }
+                let attempt = count.withLock {
+                    $0 += 1
+                    return $0
+                }
                 if attempt == 1 {
                     started.fulfill()
                     await gate.wait()
                     switch failure {
                     case .connectionFailed: throw URLError(.notConnectedToInternet)
                     case .requestFailed(let status): return HTTPResponse(statusCode: status, headers: [:], body: Data())
-                    case .invalidResponse: return HTTPResponse(statusCode: 200, headers: [:], body: Data("invalid".utf8))
+                    case .invalidResponse:
+                        return HTTPResponse(statusCode: 200, headers: [:], body: Data("invalid".utf8))
                     }
                 }
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":25}}"#.utf8))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(#"{"five_hour":{"utilization":25}}"#.utf8)
+                )
             }
             let files = credentials()
             let first = provider(files: files, http: http, store: store)
@@ -224,7 +252,8 @@ final class ClaudePersistentCooldownTests: XCTestCase {
             let store = isolatedClaudeUsageStore(onContention: { contended.fulfill() })
             let gate = UsageGate()
             let files = credentials()
-            files.files["/tmp/claude/.credentials.json"] = #"{"claudeAiOauth":{"accessToken":"old","refreshToken":"refresh","expiresAt":1,"scopes":["user:profile"]}}"#
+            files.files["/tmp/claude/.credentials.json"] =
+                #"{"claudeAiOauth":{"accessToken":"old","refreshToken":"refresh","expiresAt":1,"scopes":["user:profile"]}}"#
             let http = RoutingHTTPClient { _ in
                 started.fulfill()
                 await gate.wait()
@@ -254,10 +283,16 @@ final class ClaudePersistentCooldownTests: XCTestCase {
         let store = isolatedClaudeUsageStore(onContention: { contended.fulfill() })
         let gate = UsageGate()
         let files = credentials()
-        files.files["/tmp/claude/.credentials.json"] = #"{"claudeAiOauth":{"accessToken":"revoked-access","refreshToken":"revoked-refresh","expiresAt":1,"scopes":["user:profile"]}}"#
+        files.files["/tmp/claude/.credentials.json"] =
+            #"{"claudeAiOauth":{"accessToken":"revoked-access","refreshToken":"revoked-refresh","expiresAt":1,"scopes":["user:profile"]}}"#
         let calls = OSAllocatedUnfairLock(initialState: 0)
         let http = RoutingHTTPClient { _ in
-            if calls.withLock({ $0 += 1; return $0 }) == 1 { started.fulfill() }
+            if calls.withLock({
+                $0 += 1
+                return $0
+            }) == 1 {
+                started.fulfill()
+            }
             await gate.wait()
             return HTTPResponse(statusCode: 400, headers: [:], body: Data(#"{"error":"invalid_grant"}"#.utf8))
         }
@@ -274,7 +309,10 @@ final class ClaudePersistentCooldownTests: XCTestCase {
         XCTAssertEqual(http.requests.count, 1)
         XCTAssertEqual(firstResult.errorCategory, .authExpired)
         XCTAssertEqual(shared.lines, firstResult.lines)
-        let savedFiles = try FileManager.default.contentsOfDirectory(at: store.directory, includingPropertiesForKeys: nil)
+        let savedFiles = try FileManager.default.contentsOfDirectory(
+            at: store.directory,
+            includingPropertiesForKeys: nil
+        )
         for file in savedFiles where file.pathExtension == "json" {
             let saved = try String(contentsOf: file, encoding: .utf8)
             XCTAssertFalse(saved.contains("revoked-access"))
@@ -290,12 +328,17 @@ final class ClaudePersistentCooldownTests: XCTestCase {
         let store = isolatedClaudeUsageStore(onContention: { contended.fulfill() })
         let gate = UsageGate()
         let files = credentials()
-        files.files["/tmp/claude/.credentials.json"] = #"{"claudeAiOauth":{"accessToken":"old","refreshToken":"refresh","expiresAt":4102444800000,"scopes":["user:profile"]}}"#
+        files.files["/tmp/claude/.credentials.json"] =
+            #"{"claudeAiOauth":{"accessToken":"old","refreshToken":"refresh","expiresAt":4102444800000,"scopes":["user:profile"]}}"#
         let http = RoutingHTTPClient { request in
             if !request.url.absoluteString.hasSuffix("/api/oauth/usage") {
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"access_token":"new","refresh_token":"new-refresh","expires_in":3600}"#.utf8
-                ))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        #"{"access_token":"new","refresh_token":"new-refresh","expires_in":3600}"#.utf8
+                    )
+                )
             }
             if request.headers["Authorization"] == "Bearer old" {
                 started.fulfill()
@@ -325,8 +368,10 @@ final class ClaudePersistentCooldownTests: XCTestCase {
         let gate = UsageGate()
         let revokedFiles = credentials()
         let validFiles = credentials()
-        revokedFiles.files["/tmp/claude/.credentials.json"] = #"{"claudeAiOauth":{"accessToken":"shared-access","refreshToken":"revoked-refresh","expiresAt":1,"scopes":["user:profile"]}}"#
-        validFiles.files["/tmp/claude/.credentials.json"] = #"{"claudeAiOauth":{"accessToken":"shared-access","refreshToken":"valid-refresh","expiresAt":1,"scopes":["user:profile"]}}"#
+        revokedFiles.files["/tmp/claude/.credentials.json"] =
+            #"{"claudeAiOauth":{"accessToken":"shared-access","refreshToken":"revoked-refresh","expiresAt":1,"scopes":["user:profile"]}}"#
+        validFiles.files["/tmp/claude/.credentials.json"] =
+            #"{"claudeAiOauth":{"accessToken":"shared-access","refreshToken":"valid-refresh","expiresAt":1,"scopes":["user:profile"]}}"#
         let http = RoutingHTTPClient { request in
             if !request.url.absoluteString.hasSuffix("/api/oauth/usage") {
                 let parameters = try JSONDecoder().decode([String: String].self, from: XCTUnwrap(request.body))
@@ -335,9 +380,13 @@ final class ClaudePersistentCooldownTests: XCTestCase {
                     await gate.wait()
                     return HTTPResponse(statusCode: 400, headers: [:], body: Data(#"{"error":"invalid_grant"}"#.utf8))
                 }
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"access_token":"valid-access","refresh_token":"new-refresh","expires_in":3600}"#.utf8
-                ))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        #"{"access_token":"valid-access","refresh_token":"new-refresh","expires_in":3600}"#.utf8
+                    )
+                )
             }
             return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":25}}"#.utf8))
         }
@@ -363,12 +412,23 @@ final class ClaudePersistentCooldownTests: XCTestCase {
         let productionCalls = OSAllocatedUnfairLock(initialState: 0)
         let http = RoutingHTTPClient { request in
             if request.url.host == "custom.example" {
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":75}}"#.utf8))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(#"{"five_hour":{"utilization":75}}"#.utf8)
+                )
             }
-            let attempt = productionCalls.withLock { $0 += 1; return $0 }
-            return HTTPResponse(statusCode: attempt == 1 ? 200 : 429, headers: [:], body: Data(
-                #"{"five_hour":{"utilization":25}}"#.utf8
-            ))
+            let attempt = productionCalls.withLock {
+                $0 += 1
+                return $0
+            }
+            return HTTPResponse(
+                statusCode: attempt == 1 ? 200 : 429,
+                headers: [:],
+                body: Data(
+                    #"{"five_hour":{"utilization":25}}"#.utf8
+                )
+            )
         }
         let files = credentials()
         let production = provider(files: files, http: http, store: store, now: { clock.withLock { $0 } })
@@ -377,7 +437,10 @@ final class ClaudePersistentCooldownTests: XCTestCase {
         let limited = await production.refresh()
         clock.withLock { $0 = start.addingTimeInterval(2) }
         let custom = await provider(
-            files: files, http: http, store: store, now: { clock.withLock { $0 } },
+            files: files,
+            http: http,
+            store: store,
+            now: { clock.withLock { $0 } },
             environment: ["CLAUDE_CODE_CUSTOM_OAUTH_URL": "https://custom.example"]
         ).refresh()
         clock.withLock { $0 = start.addingTimeInterval(3) }
@@ -385,8 +448,16 @@ final class ClaudePersistentCooldownTests: XCTestCase {
 
         XCTAssertNil(custom.usageRetryAfter)
         XCTAssertEqual(custom.liveQuotaObservedAt, start.addingTimeInterval(2))
-        XCTAssertEqual(custom.line(label: "Session"), .progress(label: "Session", used: 75, limit: 100,
-                                                               format: .percent, periodDurationMs: MetricPeriod.sessionMs))
+        XCTAssertEqual(
+            custom.line(label: "Session"),
+            .progress(
+                label: "Session",
+                used: 75,
+                limit: 100,
+                format: .percent,
+                periodDurationMs: MetricPeriod.sessionMs
+            )
+        )
         XCTAssertEqual(returned.usageRetryAfter, limited.usageRetryAfter)
         XCTAssertEqual(returned.quotaObservedAt, start)
         XCTAssertEqual(returned.line(label: "Session"), limited.line(label: "Session"))
@@ -412,20 +483,32 @@ final class ClaudePersistentCooldownTests: XCTestCase {
     private func credentials() -> FakeFiles {
         FakeFiles([
             "/tmp/claude/.claude.json": claudeUsageTestIdentity(),
-            "/tmp/claude/.credentials.json": #"{"claudeAiOauth":{"accessToken":"token","expiresAt":4102444800000,"scopes":["user:profile"]}}"#
+            "/tmp/claude/.credentials.json":
+                #"{"claudeAiOauth":{"accessToken":"token","expiresAt":4102444800000,"scopes":["user:profile"]}}"#,
         ])
     }
 
     private func provider(
-        files: FakeFiles, http: HTTPClient, store: ClaudeUsageStateStore,
+        files: FakeFiles,
+        http: HTTPClient,
+        store: ClaudeUsageStateStore,
         now: @escaping @Sendable () -> Date = Date.init,
         environment: [String: String] = [:]
     ) -> ClaudeProvider {
         ClaudeProvider(
-            authStore: ClaudeAuthStore(environment: FakeEnvironment(environment.merging(["CLAUDE_CONFIG_DIR": "/tmp/claude"]) { _, value in value }),
-                                       files: files, keychain: FakeKeychain(), now: now),
-            usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: store,
-            logUsageScanner: ClaudeLogFixture.scanner(home: nil), now: now, pricing: { TestPricing.bundled }
+            authStore: ClaudeAuthStore(
+                environment: FakeEnvironment(
+                    environment.merging(["CLAUDE_CONFIG_DIR": "/tmp/claude"]) { _, value in value }
+                ),
+                files: files,
+                keychain: FakeKeychain(),
+                now: now
+            ),
+            usageClient: ClaudeUsageClient(httpClient: http),
+            usageStateStore: store,
+            logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+            now: now,
+            pricing: { TestPricing.bundled }
         )
     }
 }

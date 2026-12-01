@@ -26,12 +26,12 @@ struct AntigravityUsageClient: Sendable {
     static let lsService = "exa.language_server_pb.LanguageServerService"
     static let cloudCodeURLs = [
         "https://daily-cloudcode-pa.googleapis.com",
-        "https://cloudcode-pa.googleapis.com"
+        "https://cloudcode-pa.googleapis.com",
     ]
     /// 실사용량을 보고하는 daily 우선. production은 누락되거나 유효하지 않은 항목만 보충.
     private static let quotaSummaryURLs = [
         "https://daily-cloudcode-pa.googleapis.com",
-        "https://cloudcode-pa.googleapis.com"
+        "https://cloudcode-pa.googleapis.com",
     ]
     static let fetchModelsPath = "/v1internal:fetchAvailableModels"
     static let loadCodeAssistPath = "/v1internal:loadCodeAssist"
@@ -42,7 +42,9 @@ struct AntigravityUsageClient: Sendable {
     // refresh-token grant에 필수 — 없으면 앱 종료 상태에서 keychain token refresh 불가.
     static let googleClientID = "1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com"
     static let googleClientSecret = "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"
-    static let lsMetadata = ["ideName": "antigravity", "extensionName": "antigravity", "ideVersion": "unknown", "locale": "en"]
+    static let lsMetadata = [
+        "ideName": "antigravity", "extensionName": "antigravity", "ideVersion": "unknown", "locale": "en",
+    ]
 
     /// LS의 self-signed cert를 신뢰하는 loopback 세션 — 원격 호출은 전체 검증.
     var lsHTTP: HTTPClient
@@ -66,7 +68,7 @@ struct AntigravityUsageClient: Sendable {
             headers: [
                 "Content-Type": "application/json",
                 "Connect-Protocol-Version": "1",
-                "x-codeium-csrf-token": csrf
+                "x-codeium-csrf-token": csrf,
             ],
             body: body,
             timeout: 10
@@ -86,7 +88,9 @@ struct AntigravityUsageClient: Sendable {
             path: Self.loadCodeAssistPath,
             token: token,
             userAgent: Self.clientUserAgent,
-            payload: Data(#"{"metadata":{"ideType":"ANTIGRAVITY","platform":"PLATFORM_UNSPECIFIED","pluginType":"GEMINI"}}"#.utf8)
+            payload: Data(
+                #"{"metadata":{"ideType":"ANTIGRAVITY","platform":"PLATFORM_UNSPECIFIED","pluginType":"GEMINI"}}"#.utf8
+            )
         )
     }
 
@@ -118,7 +122,10 @@ struct AntigravityUsageClient: Sendable {
         for base in Self.quotaSummaryURLs {
             guard let url = URL(string: base + Self.quotaSummaryPath) else { continue }
             let request = Self.cloudCodeRequest(
-                url: url, token: token, userAgent: Self.clientUserAgent, payload: Data("{}".utf8)
+                url: url,
+                token: token,
+                userAgent: Self.clientUserAgent,
+                payload: Data("{}".utf8)
             )
             let response: HTTPResponse
             do {
@@ -160,7 +167,7 @@ struct AntigravityUsageClient: Sendable {
                 "Accept": "application/json",
                 "Content-Type": "application/json",
                 "Authorization": "Bearer \(token)",
-                "User-Agent": userAgent
+                "User-Agent": userAgent,
             ],
             body: payload,
             timeout: 15
@@ -174,7 +181,7 @@ struct AntigravityUsageClient: Sendable {
             "client_id=\(Self.googleClientID.urlFormEncoded)",
             "client_secret=\(Self.googleClientSecret.urlFormEncoded)",
             "refresh_token=\(refreshToken.urlFormEncoded)",
-            "grant_type=refresh_token"
+            "grant_type=refresh_token",
         ].joined(separator: "&")
         let request = HTTPRequest(
             method: "POST",
@@ -187,17 +194,17 @@ struct AntigravityUsageClient: Sendable {
         switch response.statusCode {
         case 200..<300:
             guard let decoded = try? JSONDecoder().decode(GoogleTokenResponse.self, from: response.body),
-                  let access = decoded.accessToken?.nilIfEmpty
+                let access = decoded.accessToken?.nilIfEmpty
             else {
-                return .unavailable // 2xx지만 decode 불가/빈 값 — 일시 장애로 취급
+                return .unavailable  // 2xx지만 decode 불가/빈 값 — 일시 장애로 취급
             }
             return .refreshed(accessToken: access, expiresIn: decoded.expiresIn ?? 3600)
         case 408, 429:
-            return .unavailable // timeout/rate limit — revoked token이 아닌 일시 장애
+            return .unavailable  // timeout/rate limit — revoked token이 아닌 일시 장애
         case 400..<500:
-            return .authFailed // invalid_grant/invalid_client — refresh token revoked 또는 만료
+            return .authFailed  // invalid_grant/invalid_client — refresh token revoked 또는 만료
         default:
-            return .unavailable // 5xx 및 나머지 — 일시 장애
+            return .unavailable  // 5xx 및 나머지 — 일시 장애
         }
     }
 }

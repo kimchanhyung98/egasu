@@ -1,5 +1,6 @@
 import UserNotifications
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -16,7 +17,8 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
 
         func scheduler() -> ScheduledReminders {
             ScheduledReminders(
-                prefix: CodexCreditExpiryReminders.prefix, now: { self.now },
+                prefix: CodexCreditExpiryReminders.prefix,
+                now: { self.now },
                 pending: {
                     self.nextPendingRead?.fulfill()
                     self.nextPendingRead = nil
@@ -26,7 +28,13 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
                     guard current() else { return }
                     self.attempts += 1
                     if self.requests.count < self.capacity { self.requests[reminder.id] = reminder }
-                }, remove: { ids in ids.forEach { self.requests.removeValue(forKey: $0) } })
+                },
+                remove: { ids in
+                    for id in ids {
+                        self.requests.removeValue(forKey: id)
+                    }
+                }
+            )
         }
     }
 
@@ -36,21 +44,33 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
         return UserDefaults(suiteName: suite)!
     }
 
-    func snapshot(count: Int, expiries: [Date], observed: Date? = nil, card: String = "codex")
+    func snapshot(
+        count: Int,
+        expiries: [Date],
+        observed: Date? = nil,
+        card: String = "codex"
+    )
         -> ProviderSnapshot
     {
         ProviderSnapshot(
-            providerID: card, displayName: "Codex",
+            providerID: card,
+            displayName: "Codex",
             lines: [
                 .values(
-                    label: "Rate Limit Resets", values: [MetricValue(number: Double(count), kind: .count)],
-                    expiriesAt: expiries)
+                    label: "Rate Limit Resets",
+                    values: [MetricValue(number: Double(count), kind: .count)],
+                    expiriesAt: expiries
+                )
             ],
-            quotaObservedAt: observed)
+            quotaObservedAt: observed
+        )
     }
 
     func auth(
-        subject: String, workspace: String = "workspace", source: CodexAuthState.Source, generation: Int = 1
+        subject: String,
+        workspace: String = "workspace",
+        source: CodexAuthState.Source,
+        generation: Int = 1
     ) throws -> CodexAuthState {
         let payload = try JSONSerialization.data(withJSONObject: ["sub": subject, "iat": generation])
         let tokens = CodexTokens(accessToken: "e30.\(payload.base64EncodedString()).fixture", accountID: workspace)
@@ -79,7 +99,8 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
         XCTAssertEqual(center.requests.values.filter { $0.subtitle == "A" }.count, 4)
         XCTAssertEqual(
             Set(center.requests.values.map(\.date)),
-            [expiry.addingTimeInterval(-86400), expiry.addingTimeInterval(-43200)])
+            [expiry.addingTimeInterval(-86400), expiry.addingTimeInterval(-43200)]
+        )
         await scheduler.reconcile(accounts: [second, first], now: start).value
         let relaunched = CodexCreditExpiryReminders(scheduler: center.scheduler(), defaults: store)
         await relaunched.reconcile(accounts: [first, second], now: start).value
@@ -130,14 +151,22 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
         let submitting = expectation(description: "시스템에 예약 요청")
         var resume: CheckedContinuation<Void, Never>?
         let scheduler = ScheduledReminders(
-            prefix: CodexCreditExpiryReminders.prefix, now: { center.now }, pending: { Array(center.requests.values) },
+            prefix: CodexCreditExpiryReminders.prefix,
+            now: { center.now },
+            pending: { Array(center.requests.values) },
             schedule: { request, current in
                 await withCheckedContinuation {
                     resume = $0
                     submitting.fulfill()
                 }
                 if current() { center.requests[request.id] = request }
-            }, remove: { ids in ids.forEach { center.requests.removeValue(forKey: $0) } })
+            },
+            remove: { ids in
+                for id in ids {
+                    center.requests.removeValue(forKey: id)
+                }
+            }
+        )
         let reminders = CodexCreditExpiryReminders(scheduler: scheduler, defaults: defaults())
         let account = ("a", "A", snapshot(count: 1, expiries: [expiry]))
         let active = reminders.reconcile(accounts: [account], now: start)
@@ -156,7 +185,7 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
         let accounts = [
             ("no-dates", "A", snapshot(count: 2, expiries: [])),
             ("used", "B", snapshot(count: 0, expiries: [start.addingTimeInterval(172800)])),
-            ("soon", "C", snapshot(count: 3, expiries: [start, shortly, start.addingTimeInterval(13 * 3600)]))
+            ("soon", "C", snapshot(count: 3, expiries: [start, shortly, start.addingTimeInterval(13 * 3600)])),
         ]
         await scheduler.reconcile(accounts: accounts, now: start).value
         XCTAssertEqual(center.requests.count, 1)
@@ -199,17 +228,26 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
         let provider = Provider(id: "codex", displayName: "Codex", icon: .providerMark("codex"))
         let reading = try verified(
             snapshot(count: 1, expiries: [start.addingTimeInterval(172800)]),
-            using: auth(subject: "user-a", workspace: "a", source: .keychain))
+            using: auth(subject: "user-a", workspace: "a", source: .keychain)
+        )
         let cache = ProviderSnapshotCache(userDefaults: defaults, persistsWrites: false, now: { center.now })
         let transient = ProviderSnapshot.error(provider: provider, message: "unavailable", category: .http5xx)
         let auth = ProviderSnapshot.error(provider: provider, message: "sign in", category: .authExpired)
         let runtime = SequenceProviderRuntime(
-            provider: provider, descriptors: [], snapshots: [reading, transient, auth])
+            provider: provider,
+            descriptors: [],
+            snapshots: [reading, transient, auth]
+        )
         func launch() -> WidgetDataStore {
             let store = WidgetDataStore(
-                registry: WidgetRegistry.from([runtime]), providers: [runtime], cache: cache,
-                defaults: defaults, now: { center.now }, notificationSettings: { settings },
-                providerIdentityKeys: ["codex": "a"])
+                registry: WidgetRegistry.from([runtime]),
+                providers: [runtime],
+                cache: cache,
+                defaults: defaults,
+                now: { center.now },
+                notificationSettings: { settings },
+                providerIdentityKeys: ["codex": "a"]
+            )
             store.configureCodexCreditReminders(scheduler: center.scheduler())
             return store
         }
@@ -235,21 +273,29 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
         let provider = Provider(id: "codex", displayName: "Codex", icon: .providerMark("codex"))
         let reading = try verified(
             snapshot(count: 1, expiries: [start.addingTimeInterval(172800)]),
-            using: auth(subject: "user-a", workspace: "account-a", source: .keychain))
+            using: auth(subject: "user-a", workspace: "account-a", source: .keychain)
+        )
         var second = reading
         second.liveQuotaObservedAt = start.addingTimeInterval(60)
         let runtime = TogglingProviderRuntime(provider: provider, descriptors: [], first: reading, second: second)
         let cache = ProviderSnapshotCache(userDefaults: defaults, persistsWrites: false, now: { center.now })
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([runtime]), providers: [runtime], cache: cache,
-            defaults: defaults, now: { center.now }, notificationSettings: { settings },
-            providerIdentityKeys: ["codex": "account-a"])
+            registry: WidgetRegistry.from([runtime]),
+            providers: [runtime],
+            cache: cache,
+            defaults: defaults,
+            now: { center.now },
+            notificationSettings: { settings },
+            providerIdentityKeys: ["codex": "account-a"]
+        )
         let firstSchedule = expectation(description: "첫 예약")
         let restored = expectation(description: "계정 재확인 후 복구")
         var didSchedule = false
         let cancelled = expectation(description: "해당 계정의 기존 두 예약 취소")
         let scheduler = ScheduledReminders(
-            prefix: CodexCreditExpiryReminders.prefix, now: { center.now }, pending: { Array(center.requests.values) },
+            prefix: CodexCreditExpiryReminders.prefix,
+            now: { center.now },
+            pending: { Array(center.requests.values) },
             schedule: { request, current in
                 guard current() else { return }
                 center.requests[request.id] = request
@@ -259,9 +305,12 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
                 }
             },
             remove: { ids in
-                ids.forEach { center.requests.removeValue(forKey: $0) }
+                for id in ids {
+                    center.requests.removeValue(forKey: id)
+                }
                 if center.requests.isEmpty { cancelled.fulfill() }
-            })
+            }
+        )
         store.configureCodexCreditReminders(scheduler: scheduler)
         _ = await store.refresh(providerID: "codex", force: true)
         await fulfillment(of: [firstSchedule], timeout: 3)
@@ -291,7 +340,8 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
         settings.codexCreditExpiry = true
         let cached = try verified(
             snapshot(count: 2, expiries: [expiry, expiry], observed: start),
-            using: auth(subject: "user-a", source: .keychain))
+            using: auth(subject: "user-a", source: .keychain)
+        )
         let firstKey = try XCTUnwrap(cached.liveQuotaAccountKey)
         let cache = ProviderSnapshotCache(userDefaults: defaults, now: { center.now })
         cache.store(cached, producedByIdentityKey: "workspace")
@@ -304,20 +354,28 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
         let transient = ProviderSnapshot.error(provider: provider, message: "unavailable", category: .http5xx)
         let fresh = try verified(
             snapshot(count: 1, expiries: [expiry], observed: start.addingTimeInterval(1)),
-            using: auth(subject: "user-b", source: .keychain))
+            using: auth(subject: "user-b", source: .keychain)
+        )
         let runtime = TogglingProviderRuntime(provider: provider, descriptors: [], first: transient, second: fresh)
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([runtime]), providers: [runtime],
+            registry: WidgetRegistry.from([runtime]),
+            providers: [runtime],
             cache: ProviderSnapshotCache(userDefaults: defaults, now: { center.now }),
-            defaults: defaults, now: { center.now }, notificationSettings: { settings },
-            providerIdentityKeys: catalogIdentity.map { ["codex": $0] } ?? [:])
+            defaults: defaults,
+            now: { center.now },
+            notificationSettings: { settings },
+            providerIdentityKeys: catalogIdentity.map { ["codex": $0] } ?? [:]
+        )
         let profiles = AccountProfilesStore(defaults: defaults)
         _ = try profiles.add(family: "codex", label: "Previous user", identityKey: "workspace")
         let cardProfiles = AppContainer.accountProfileIDsByCardID(
             assembly: ProviderAccountAssembly(identityKeysByCard: catalogIdentity.map { ["codex": $0] } ?? [:]),
-            profiles: profiles)
+            profiles: profiles
+        )
         AppContainer.configureQuotaNotificationNames(
-            dataStore: store, accounts: ProviderAccountsStore(defaults: defaults), profiles: profiles
+            dataStore: store,
+            accounts: ProviderAccountsStore(defaults: defaults),
+            profiles: profiles
         ) { cardProfiles[$0] }
         XCTAssertNotNil(store.localSnapshots["codex"])
         store.configureCodexCreditReminders(scheduler: center.scheduler())
@@ -350,14 +408,23 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
         let second = try verified(base, using: auth(subject: "bob", source: .file(path: "/fixture/auth.json")))
         let keychain = try verified(base, using: auth(subject: "bob", source: .keychain))
         let runtime = SequenceProviderRuntime(
-            provider: CodexProvider.makeProvider(), descriptors: [], snapshots: [first, rotated, second, keychain])
+            provider: CodexProvider.makeProvider(),
+            descriptors: [],
+            snapshots: [first, rotated, second, keychain]
+        )
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([runtime]), providers: [runtime],
+            registry: WidgetRegistry.from([runtime]),
+            providers: [runtime],
             cache: ProviderSnapshotCache(userDefaults: defaults, persistsWrites: false),
-            defaults: defaults, now: { center.now }, notificationSettings: { settings },
-            providerIdentityKeys: ["codex": "workspace"])
+            defaults: defaults,
+            now: { center.now },
+            notificationSettings: { settings },
+            providerIdentityKeys: ["codex": "workspace"]
+        )
         AppContainer.configureQuotaNotificationNames(
-            dataStore: store, accounts: ProviderAccountsStore(defaults: defaults), profiles: profiles
+            dataStore: store,
+            accounts: ProviderAccountsStore(defaults: defaults),
+            profiles: profiles
         ) { _ in profile.id }
         store.configureCodexCreditReminders(scheduler: center.scheduler())
 
@@ -374,8 +441,13 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
             cardID: "codex",
             credits: .credit(
                 .init(
-                    binding: try XCTUnwrap(first.codexResetClaimBinding), expiry: expiry, creditID: "used",
-                    remainingAtExpiry: 1)))
+                    binding: try XCTUnwrap(first.codexResetClaimBinding),
+                    expiry: expiry,
+                    creditID: "used",
+                    remainingAtExpiry: 1
+                )
+            )
+        )
         await checkCount(2)
         let remainingAliceIDs = Set(center.requests.keys)
         _ = await store.refresh(providerID: "codex", force: true)
@@ -398,15 +470,18 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
         let two = Data(
             """
             {"available_count":2,"credits":[{"id":"one","expires_at":\(seconds)},{"id":"two","expires_at":\(seconds)}]}
-            """.utf8)
+            """.utf8
+        )
         let partial = Data(
             """
             {"available_count":2,"credits":[{"id":"one","expires_at":\(seconds)}]}
-            """.utf8)
+            """.utf8
+        )
         let undated = Data(
             """
             {"available_count":2,"credits":[{"id":"one","expires_at":\(seconds)},{"id":"two"}]}
-            """.utf8)
+            """.utf8
+        )
         let empty = Data(#"{"available_count":0,"credits":[]}"#.utf8)
         let incomplete = Data(#"{"available_count":2,"credits":[]}"#.utf8)
         let profileID = UUID().uuidString
@@ -416,10 +491,11 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
         let single = Data(
             """
             {"available_count":1,"credits":[{"id":"one","expires_at":\(seconds)}]}
-            """.utf8)
+            """.utf8
+        )
         let cases = [
             (empty, 200, 0), (single, 200, 0), (two, 200, 1), (partial, 200, 1),
-            (undated, 200, 1), (incomplete, 200, 2), (empty, 503, 2)
+            (undated, 200, 1), (incomplete, 200, 2), (empty, 503, 2),
         ]
         for (body, status, remaining) in cases {
             let defaults = defaults()
@@ -428,20 +504,36 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
             settings.codexCreditExpiry = true
             let provider = CodexProvider.makeProvider(id: card)
             let reading = try verified(
-                snapshot(count: 2, expiries: [expiry, expiry], observed: start, card: card), using: state)
+                snapshot(count: 2, expiries: [expiry, expiry], observed: start, card: card),
+                using: state
+            )
             let transient = ProviderSnapshot.error(provider: provider, message: "unavailable", category: .http5xx)
             let runtime = TogglingProviderRuntime(
-                provider: provider, descriptors: [], first: reading, second: transient)
+                provider: provider,
+                descriptors: [],
+                first: reading,
+                second: transient
+            )
             let store = WidgetDataStore(
-                registry: WidgetRegistry.from([runtime]), providers: [runtime],
+                registry: WidgetRegistry.from([runtime]),
+                providers: [runtime],
                 cache: ProviderSnapshotCache(userDefaults: defaults, persistsWrites: false),
-                defaults: defaults, now: { center.now }, notificationSettings: { settings },
-                providerIdentityKeys: [card: "account-a"])
+                defaults: defaults,
+                now: { center.now },
+                notificationSettings: { settings },
+                providerIdentityKeys: [card: "account-a"]
+            )
             let profiles = AccountProfilesStore(defaults: defaults)
             let profile = try profiles.add(
-                family: "codex", label: "Current user", identityKey: "account-a", id: profileID)
+                family: "codex",
+                label: "Current user",
+                identityKey: "account-a",
+                id: profileID
+            )
             AppContainer.configureQuotaNotificationNames(
-                dataStore: store, accounts: ProviderAccountsStore(defaults: defaults), profiles: profiles
+                dataStore: store,
+                accounts: ProviderAccountsStore(defaults: defaults),
+                profiles: profiles
             ) { _ in profile.id }
             store.configureCodexCreditReminders(scheduler: center.scheduler())
             _ = await store.refresh(providerID: card, force: true)
@@ -456,11 +548,13 @@ final class CodexCreditExpiryReminderTests: XCTestCase {
                     : HTTPResponse(statusCode: status, headers: [:], body: body)
             }
             let service = CodexResetClaimService(
-                usageClient: CodexUsageClient(http: http), credentialLoader: { _, _ in state },
+                usageClient: CodexUsageClient(http: http),
+                credentialLoader: { _, _ in state },
                 refreshAfterClaim: { _ in
                     let result = await store.refresh(providerID: card, force: true)
                     XCTAssertEqual(result, .failed)
-                })
+                }
+            )
             service.onUnavailable = { store.codexCreditsUnavailable(cardID: card, credits: $0) }
             let result = await service.claim(creditExpiringAt: expiry, redeemRequestID: "selection", binding: binding)
             XCTAssertEqual(result, remaining == 2 ? .failed : .noCredit)

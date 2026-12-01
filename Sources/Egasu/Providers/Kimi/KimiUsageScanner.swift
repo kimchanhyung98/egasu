@@ -64,7 +64,9 @@ actor KimiUsageScanner {
                 messages.append("Some Kimi Code usage records are invalid. Token totals may be incomplete.")
             }
             if hasUnpricedUsage {
-                messages.append("Some Kimi Code usage has unknown model routing or cache pricing. Affected periods show tokens only.")
+                messages.append(
+                    "Some Kimi Code usage has unknown model routing or cache pricing. Affected periods show tokens only."
+                )
             }
             return messages
         }
@@ -113,7 +115,9 @@ actor KimiUsageScanner {
             let paths = wireFiles(failures: &fileErrors)
             var work = UsageCollection(records: [])
             for collector in supplementalCollectors ?? [] {
-                guard let collected = await collector.collect(since: .distantPast), !Task.isCancelled else { throw CancellationError() }
+                guard let collected = await collector.collect(since: .distantPast), !Task.isCancelled else {
+                    throw CancellationError()
+                }
                 work.records += collected.records
                 work.sources += collected.sources
             }
@@ -140,9 +144,13 @@ actor KimiUsageScanner {
                         cache[path] = (stamp, parsed)
                     }
                     files.append(parsed)
-                    nativeEntries[path] = Set(parsed.records.compactMap { record in
-                        record.wireEntryID.map { WireIdentity(id: $0, timestamp: record.timestamp, tokens: record.tokens) }
-                    })
+                    nativeEntries[path] = Set(
+                        parsed.records.compactMap { record in
+                            record.wireEntryID.map {
+                                WireIdentity(id: $0, timestamp: record.timestamp, tokens: record.tokens)
+                            }
+                        }
+                    )
                 } catch is CancellationError {
                     throw CancellationError()
                 } catch {
@@ -155,7 +163,9 @@ actor KimiUsageScanner {
             for record in UsageRecordDeduplicator.records(work.records) {
                 guard record.providerID == "kimi" else { continue }
                 if let path = record.filePath, let id = record.id, let date = record.timestamp,
-                   nativeEntries[path]?.contains(WireIdentity(id: id, timestamp: date, tokens: record.totalTokens)) == true {
+                    nativeEntries[path]?.contains(WireIdentity(id: id, timestamp: date, tokens: record.totalTokens))
+                        == true
+                {
                     continue
                 }
                 guard record.issues.isEmpty, let date = record.timestamp, record.tokens != nil else {
@@ -183,11 +193,12 @@ actor KimiUsageScanner {
     /// 알려진 session/agent 경로만 탐색. 백업·내보내기·구형 Python 로그는 집계하지 않음.
     private func wireFiles(failures: inout [KimiHistoryError]) -> [String] {
         let raw = environment.value(for: "KIMI_CODE_HOME")?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let root = raw.flatMap { $0.isEmpty ? nil : $0 }.map { path in
-            if path == "~" { return homeDirectory }
-            if path.hasPrefix("~/") { return homeDirectory.appendingPathComponent(String(path.dropFirst(2))) }
-            return URL(fileURLWithPath: path, isDirectory: true)
-        } ?? homeDirectory.appendingPathComponent(".kimi-code", isDirectory: true)
+        let root =
+            raw.flatMap { $0.isEmpty ? nil : $0 }.map { path in
+                if path == "~" { return homeDirectory }
+                if path.hasPrefix("~/") { return homeDirectory.appendingPathComponent(String(path.dropFirst(2))) }
+                return URL(fileURLWithPath: path, isDirectory: true)
+            } ?? homeDirectory.appendingPathComponent(".kimi-code", isDirectory: true)
         let directory = root.appendingPathComponent("sessions", isDirectory: true)
         let manager = FileManager.default
         func directories(_ root: URL) -> [URL] {
@@ -208,9 +219,13 @@ actor KimiUsageScanner {
                 for agent in agents {
                     let wire = agent.appendingPathComponent("wire.jsonl")
                     do {
-                        guard try wire.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
+                        guard try wire.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                            continue
+                        }
                         paths.insert(wire.resolvingSymlinksInPath().path)
-                    } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+                    } catch let error as CocoaError
+                        where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile
+                    {
                         continue
                     } catch {
                         failures.append(.unreadable)
@@ -229,7 +244,8 @@ actor KimiUsageScanner {
         // 마지막 JSON이 완전하면 줄바꿈 없이도 처리. append 중인 불완전 행만 다음 스캔으로 보류.
         let tailStart = data.lastIndex(of: 0x0A).map { data.index(after: $0) } ?? data.startIndex
         let tail = data.suffix(from: tailStart)
-        let completeTail = tail.isEmpty || (try? JSONSerialization.jsonObject(with: tail, options: .fragmentsAllowed)) != nil
+        let completeTail =
+            tail.isEmpty || (try? JSONSerialization.jsonObject(with: tail, options: .fragmentsAllowed)) != nil
         let complete = completeTail ? data : data.prefix(upTo: tailStart)
         for (index, line) in JSONLScanning.lines(in: complete).enumerated() {
             try Task.checkCancellation()
@@ -241,7 +257,7 @@ actor KimiUsageScanner {
             }
             if type == "metadata" {
                 guard let version = object["protocol_version"] as? String,
-                      ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5"].contains(version)
+                    ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5"].contains(version)
                 else { throw KimiHistoryError.unsupportedFormat }
                 continue
             }
@@ -258,11 +274,12 @@ actor KimiUsageScanner {
                     result.invalidRows += 1
                     continue
                 }
-                let scope: String? = switch object["kind"] as? String {
-                case "loop": "turn"
-                case "compaction": "session"
-                default: nil
-                }
+                let scope: String? =
+                    switch object["kind"] as? String {
+                    case "loop": "turn"
+                    case "compaction": "session"
+                    default: nil
+                    }
                 if let scope {
                     requests[agent]?.removeValue(forKey: scope)
                 } else {
@@ -270,8 +287,9 @@ actor KimiUsageScanner {
                 }
                 requests[agent]?.removeValue(forKey: "latest")
                 if let alias = object["modelAlias"] as? String,
-                   let model = object["model"] as? String,
-                   !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    let model = object["model"] as? String,
+                    !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                {
                     // 타입 오류는 미지원 값으로 유지하여 필드 누락의 기본 가격을 적용하지 않음.
                     let protocolName = object["provider"].map { $0 as? String ?? "" }
                     let thinkingEffort = object["thinkingEffort"].map { $0 as? String ?? "" }
@@ -301,20 +319,21 @@ actor KimiUsageScanner {
             guard
                 request.map({ $0.alias == alias })
                     ?? (!requestContextObserved && canonicalModel(requestlessModel) != nil),
-                  let milliseconds = count(object["time"]),
-                  let usage = object["usage"] as? [String: Any],
-                  let input = count(usage["inputOther"]),
-                  let output = count(usage["output"]),
-                  let cacheWrite = count(usage["inputCacheCreation"])
+                let milliseconds = count(object["time"]),
+                let usage = object["usage"] as? [String: Any],
+                let input = count(usage["inputOther"]),
+                let output = count(usage["output"]),
+                let cacheWrite = count(usage["inputCacheCreation"])
             else {
                 result.invalidRows += 1
                 continue
             }
             // OpenAI 계열의 캐시 읽기 생략 시 inputOther는 전체 입력. 캐시 과금 구분은 미확정.
-            let cacheReadUnknown = usage["inputCacheRead"] == nil
+            let cacheReadUnknown =
+                usage["inputCacheRead"] == nil
                 && (scopedRequest?.protocolName == "openai" || scopedRequest?.protocolName == "openai_responses")
             guard let cacheRead = cacheReadUnknown ? 0 : count(usage["inputCacheRead"]),
-                  let tokens = UsageLogNumbers.sum(input, output, cacheRead, cacheWrite)
+                let tokens = UsageLogNumbers.sum(input, output, cacheRead, cacheWrite)
             else {
                 result.invalidRows += 1
                 continue
@@ -323,15 +342,28 @@ actor KimiUsageScanner {
             let model = (request?.model ?? requestlessModel).lowercased()
             guard isKimiRoute(alias: alias, model: model) else { continue }
             let pricingModel = scopedRequest?.model ?? (request == nil ? requestlessModel : nil)
-            result.records.append(Record(
-                timestamp: Date(timeIntervalSince1970: Double(milliseconds) / 1_000),
-                tokens: tokens,
-                pricingInput: cacheReadUnknown ? nil : pricingModel.map { PricingInput(
-                    model: $0, protocolName: scopedRequest?.protocolName, thinkingEffort: scopedRequest?.thinkingEffort,
-                    tokens: TokenBreakdown(input: input, cacheWrite5m: cacheWrite, cacheRead: cacheRead, output: output)
-                ) },
-                wireEntryID: UsageJSON.string(object["id"]) ?? "row:\(index)"
-            ))
+            result.records.append(
+                Record(
+                    timestamp: Date(timeIntervalSince1970: Double(milliseconds) / 1_000),
+                    tokens: tokens,
+                    pricingInput: cacheReadUnknown
+                        ? nil
+                        : pricingModel.map {
+                            PricingInput(
+                                model: $0,
+                                protocolName: scopedRequest?.protocolName,
+                                thinkingEffort: scopedRequest?.thinkingEffort,
+                                tokens: TokenBreakdown(
+                                    input: input,
+                                    cacheWrite5m: cacheWrite,
+                                    cacheRead: cacheRead,
+                                    output: output
+                                )
+                            )
+                        },
+                    wireEntryID: UsageJSON.string(object["id"]) ?? "row:\(index)"
+                )
+            )
         }
         return result
     }
@@ -364,13 +396,16 @@ actor KimiUsageScanner {
         default: return nil
         }
         guard let rates = pricing.resolve(model: canonical),
-              input.tokens.cacheRead == 0 || rates.cacheReadIsExplicit
+            input.tokens.cacheRead == 0 || rates.cacheReadIsExplicit
         else { return nil }
         return rates.costDollars(for: input.tokens)
     }
 
     static func aggregate(
-        _ files: [ParsedFile], now: Date, calendar: Calendar = .current, pricing: ModelPricing = .empty
+        _ files: [ParsedFile],
+        now: Date,
+        calendar: Calendar = .current,
+        pricing: ModelPricing = .empty
     ) -> Result {
         let days = UsageHistoryWindow.dayKeys(through: now, calendar: calendar)
         var totals: [String: Int] = [:]
@@ -390,7 +425,8 @@ actor KimiUsageScanner {
                 total = next.partialValue
                 totals[day, default: 0] += record.tokens
                 if let cost = estimatedCost(record.pricingInput, pricing: pricing),
-                   cost >= 0, cost.isFinite, ((costs[day] ?? 0) + cost).isFinite {
+                    cost >= 0, cost.isFinite, ((costs[day] ?? 0) + cost).isFinite
+                {
                     costs[day, default: 0] += cost
                 } else {
                     unpricedDays.insert(day)
@@ -398,9 +434,15 @@ actor KimiUsageScanner {
             }
         }
         return Result(
-            series: DailyUsageSeries(daily: totals.keys.sorted(by: >).map {
-                DailyUsageEntry(date: $0, totalTokens: totals[$0]!, costUSD: unpricedDays.contains($0) ? nil : costs[$0])
-            }),
+            series: DailyUsageSeries(
+                daily: totals.keys.sorted(by: >).map {
+                    DailyUsageEntry(
+                        date: $0,
+                        totalTokens: totals[$0]!,
+                        costUSD: unpricedDays.contains($0) ? nil : costs[$0]
+                    )
+                }
+            ),
             invalidRows: invalidRows
         )
     }

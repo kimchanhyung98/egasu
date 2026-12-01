@@ -223,11 +223,15 @@ extension AccountCredentialSwitcher.Error: UserPresentableError {
         case .incompleteClaudeAuthentication:
             .init("Claude sign-in has not finished updating its account state. Finish signing in and try again.")
         case .conflictingClaudeAuthentication:
-            .init("Claude sign-ins in different locations conflict. Open Accounts, open the Claude account, then choose Sign In Again.")
+            .init(
+                "Claude sign-ins in different locations conflict. Open Accounts, open the Claude account, then choose Sign In Again."
+            )
         case .switchVerificationFailed(let label):
             .init("Switching to %@ could not be verified. Check the selected account and try again.", [String(label)])
         case .switchRecoveryRequired:
-            .init("Claude account switch recovery is required. Open Accounts, open the Claude account you want to use, then choose Use Claude.")
+            .init(
+                "Claude account switch recovery is required. Open Accounts, open the Claude account you want to use, then choose Use Claude."
+            )
         case .selectionSaveFailed:
             .init("egasu couldn't save the selected account. The recovery record was kept. Try again.")
         }
@@ -252,7 +256,9 @@ extension AccountProfileError: UserPresentableError {
         case .removeSelectedProfile:
             .init("This account is currently selected. Select another account before removing it.")
         case .registryUnreadable:
-            .init("egasu couldn't read the saved account list. It was left unchanged. Restart egasu and check the log before trying again.")
+            .init(
+                "egasu couldn't read the saved account list. It was left unchanged. Restart egasu and check the log before trying again."
+            )
         }
     }
 }
@@ -278,9 +284,13 @@ extension AccountCredentialImporter.RemovalError: UserPresentableError {
     var presentationMessage: LocalizedMessage {
         switch self {
         case .workspace:
-            .init("egasu couldn't delete this account's sign-in workspace. The account and its saved authentication were not removed — try again.")
+            .init(
+                "egasu couldn't delete this account's sign-in workspace. The account and its saved authentication were not removed — try again."
+            )
         case .snapshot:
-            .init("egasu couldn't delete the saved Keychain authentication. The account remains registered and ready, so you can try removing it again.")
+            .init(
+                "egasu couldn't delete the saved Keychain authentication. The account remains registered and ready, so you can try removing it again."
+            )
         }
     }
 }

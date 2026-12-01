@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class KimiAuthStoreTests: XCTestCase {
@@ -51,7 +52,7 @@ final class KimiAuthStoreTests: XCTestCase {
                 home.appendingPathComponent(".kimi-code/config.toml").path: config,
                 home.appendingPathComponent("other/config.toml").path: config,
                 defaultCredential.path: credentialJSON(access: "default", expiresAt: 4_000),
-                alternateCredential.path: credentialJSON(access: "alternate", expiresAt: 4_000)
+                alternateCredential.path: credentialJSON(access: "alternate", expiresAt: 4_000),
             ]),
             environment: effective,
             homeDirectory: { home }
@@ -69,7 +70,7 @@ final class KimiAuthStoreTests: XCTestCase {
         let store = KimiAuthStore(
             files: FakeFiles([
                 current.path: credentialJSON(access: "current", expiresAt: 4_000),
-                legacy.path: credentialJSON(access: "legacy", expiresAt: 4_000)
+                legacy.path: credentialJSON(access: "legacy", expiresAt: 4_000),
             ]),
             environment: FakeEnvironment(),
             homeDirectory: { home }
@@ -105,7 +106,7 @@ final class KimiAuthStoreTests: XCTestCase {
         let store = KimiAuthStore(
             files: FakeFiles([
                 current.path: "not-json",
-                legacy.path: credentialJSON(access: "legacy", expiresAt: 4_000)
+                legacy.path: credentialJSON(access: "legacy", expiresAt: 4_000),
             ]),
             environment: FakeEnvironment(),
             homeDirectory: { home }
@@ -137,7 +138,7 @@ final class KimiAuthStoreTests: XCTestCase {
         let overrides = [
             "KIMI_CODE_BASE_URL": "https://example.invalid/v1",
             "KIMI_CODE_OAUTH_HOST": "https://example.invalid",
-            "KIMI_OAUTH_HOST": "https://example.invalid"
+            "KIMI_OAUTH_HOST": "https://example.invalid",
         ]
 
         for (key, value) in overrides {
@@ -158,7 +159,7 @@ final class KimiAuthStoreTests: XCTestCase {
             files: FakeFiles(),
             environment: FakeEnvironment([
                 "KIMI_CODE_BASE_URL": "  HTTPS://API.KIMI.COM/coding/v1/ ",
-                "KIMI_CODE_OAUTH_HOST": "https://AUTH.KIMI.COM/"
+                "KIMI_CODE_OAUTH_HOST": "https://AUTH.KIMI.COM/",
             ]),
             homeDirectory: { URL(fileURLWithPath: "/Users/test") }
         )
@@ -255,34 +256,78 @@ final class KimiAuthStoreTests: XCTestCase {
         )
         let store = KimiAuthStore(files: FakeFiles(), environment: FakeEnvironment())
 
-        XCTAssertTrue(store.needsRefresh(
-            document(source: source, access: "access", refresh: "refresh", expiresAt: now.addingTimeInterval(300), expiresIn: 60),
-            now: now
-        ))
-        XCTAssertFalse(store.needsRefresh(
-            document(source: source, access: "access", refresh: "refresh", expiresAt: now.addingTimeInterval(301), expiresIn: 60),
-            now: now
-        ))
-        XCTAssertTrue(store.needsRefresh(
-            document(source: source, access: "access", refresh: "refresh", expiresAt: now.addingTimeInterval(1_800), expiresIn: 3_600),
-            now: now
-        ))
-        XCTAssertFalse(store.needsRefresh(
-            document(source: source, access: "access", refresh: "refresh", expiresAt: now.addingTimeInterval(1_801), expiresIn: 3_600),
-            now: now
-        ))
-        XCTAssertFalse(store.needsRefresh(
-            document(source: source, access: "access", refresh: "refresh", expiresAt: nil, expiresIn: 3_600),
-            now: now
-        ))
-        XCTAssertFalse(store.needsRefresh(
-            document(source: source, access: "access", refresh: "refresh", expiresAt: Date(timeIntervalSince1970: 0), expiresIn: 3_600),
-            now: now
-        ))
-        XCTAssertFalse(store.needsRefresh(
-            document(source: source, access: nil, refresh: "refresh", expiresAt: now, expiresIn: 3_600),
-            now: now
-        ))
+        XCTAssertTrue(
+            store.needsRefresh(
+                document(
+                    source: source,
+                    access: "access",
+                    refresh: "refresh",
+                    expiresAt: now.addingTimeInterval(300),
+                    expiresIn: 60
+                ),
+                now: now
+            )
+        )
+        XCTAssertFalse(
+            store.needsRefresh(
+                document(
+                    source: source,
+                    access: "access",
+                    refresh: "refresh",
+                    expiresAt: now.addingTimeInterval(301),
+                    expiresIn: 60
+                ),
+                now: now
+            )
+        )
+        XCTAssertTrue(
+            store.needsRefresh(
+                document(
+                    source: source,
+                    access: "access",
+                    refresh: "refresh",
+                    expiresAt: now.addingTimeInterval(1_800),
+                    expiresIn: 3_600
+                ),
+                now: now
+            )
+        )
+        XCTAssertFalse(
+            store.needsRefresh(
+                document(
+                    source: source,
+                    access: "access",
+                    refresh: "refresh",
+                    expiresAt: now.addingTimeInterval(1_801),
+                    expiresIn: 3_600
+                ),
+                now: now
+            )
+        )
+        XCTAssertFalse(
+            store.needsRefresh(
+                document(source: source, access: "access", refresh: "refresh", expiresAt: nil, expiresIn: 3_600),
+                now: now
+            )
+        )
+        XCTAssertFalse(
+            store.needsRefresh(
+                document(
+                    source: source,
+                    access: "access",
+                    refresh: "refresh",
+                    expiresAt: Date(timeIntervalSince1970: 0),
+                    expiresIn: 3_600
+                ),
+                now: now
+            )
+        )
+        XCTAssertFalse(
+            store.needsRefresh(
+                document(source: source, access: nil, refresh: "refresh", expiresAt: now, expiresIn: 3_600),
+                now: now
+            )
+        )
     }
 
     func testPersistencePreservesUnknownFieldsAndFractionalExpiry() throws {
@@ -292,7 +337,9 @@ final class KimiAuthStoreTests: XCTestCase {
             credential: credential,
             lockTarget: URL(fileURLWithPath: "/tmp/kimi/oauth/kimi-code")
         )
-        let files = FakeFiles([credential.path: #"{"access_token":"old","refresh_token":"old-refresh","custom":{"keep":true}}"#])
+        let files = FakeFiles([
+            credential.path: #"{"access_token":"old","refresh_token":"old-refresh","custom":{"keep":true}}"#
+        ])
         let store = KimiAuthStore(files: files, environment: FakeEnvironment())
         let live = KimiCredentialDocument(
             credentials: KimiCredentials(
@@ -347,15 +394,17 @@ final class KimiAuthStoreTests: XCTestCase {
             rawJSON: rawJSON
         )
 
-        XCTAssertThrowsError(try store.persistRotatedCredentials(
-            replacing: live,
-            with: KimiTokenRefresh(
-                accessToken: "new",
-                refreshToken: "new-refresh",
-                expiresAt: Date(timeIntervalSince1970: 4_000),
-                expiresIn: 3_600
+        XCTAssertThrowsError(
+            try store.persistRotatedCredentials(
+                replacing: live,
+                with: KimiTokenRefresh(
+                    accessToken: "new",
+                    refreshToken: "new-refresh",
+                    expiresAt: Date(timeIntervalSince1970: 4_000),
+                    expiresIn: 3_600
+                )
             )
-        )) { error in
+        ) { error in
             XCTAssertEqual(error as? KimiAuthError, .credentialSaveFailed)
         }
     }
@@ -380,15 +429,17 @@ final class KimiAuthStoreTests: XCTestCase {
             rawJSON: #"{"access_token":"old","refresh_token":"old-refresh"}"#
         )
 
-        XCTAssertThrowsError(try store.persistRotatedCredentials(
-            replacing: live,
-            with: KimiTokenRefresh(
-                accessToken: "new",
-                refreshToken: "new-refresh",
-                expiresAt: Date(timeIntervalSince1970: 4_000),
-                expiresIn: 3_600
+        XCTAssertThrowsError(
+            try store.persistRotatedCredentials(
+                replacing: live,
+                with: KimiTokenRefresh(
+                    accessToken: "new",
+                    refreshToken: "new-refresh",
+                    expiresAt: Date(timeIntervalSince1970: 4_000),
+                    expiresIn: 3_600
+                )
             )
-        )) { error in
+        ) { error in
             XCTAssertEqual(error as? KimiAuthError, .credentialLockCompromised)
         }
         XCTAssertEqual(files.files[credential.path], #"{"access_token":"changed"}"#)

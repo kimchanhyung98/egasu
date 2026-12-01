@@ -29,17 +29,20 @@ enum ZAIDetailMapper {
 
     static func map(_ body: Data, window: ZAIDetailWindow, pricing: ModelPricing) throws -> Parsed {
         guard let envelope = try? JSONDecoder().decode(Envelope.self, from: body),
-              envelope.success != false, envelope.code == nil || envelope.code == 0 || envelope.code == 200,
-              let usage = envelope.data?.modelUsage else { throw ZAIUsageError.invalidResponse }
+            envelope.success != false, envelope.code == nil || envelope.code == 0 || envelope.code == 200,
+            let usage = envelope.data?.modelUsage
+        else { throw ZAIUsageError.invalidResponse }
 
         if usage.xTime.isEmpty, usage.modelDataList.isEmpty { return Parsed(days: [:]) }
         let axis = try validatedAxis(usage.xTime, window: window)
         let axisDays = axis.days
         let coveredDays = Set(axisDays)
-        var days = Dictionary(uniqueKeysWithValues: window.days.map { day in
-            let complete = coveredDays.contains(day) && axis.completeHourly
-            return (day, Day(tokensComplete: complete, costUSD: complete ? 0 : nil))
-        })
+        var days = Dictionary(
+            uniqueKeysWithValues: window.days.map { day in
+                let complete = coveredDays.contains(day) && axis.completeHourly
+                return (day, Day(tokensComplete: complete, costUSD: complete ? 0 : nil))
+            }
+        )
         var seenModels = Set<String>()
         var seenBuckets = Set<String>()
         var bucketTotals: [String: [Int]] = [:]
@@ -57,17 +60,19 @@ enum ZAIDetailMapper {
             }
             let resolved = try resolvedModel(model, pricing: pricing)
             guard seenModels.insert(resolved.id).inserted, !axisDays.isEmpty,
-                  let cached = model.cachedInputTokensUsage, cached.count == axisDays.count,
-                  let input = model.uncachedInputTokensUsage, input.count == axisDays.count,
-                  let output = model.outputTokensUsage, output.count == axisDays.count else {
+                let cached = model.cachedInputTokensUsage, cached.count == axisDays.count,
+                let input = model.uncachedInputTokensUsage, input.count == axisDays.count,
+                let output = model.outputTokensUsage, output.count == axisDays.count
+            else {
                 throw ZAIUsageError.invalidResponse
             }
             let reported = model.totalTokensUsage ?? model.tokensUsage
             if let reported, reported.count != axisDays.count { throw ZAIUsageError.invalidResponse }
             for index in axisDays.indices {
                 guard let tokens = UsageLogNumbers.sum(cached[index].value, input[index].value, output[index].value),
-                      reported == nil || reported?[index].value == tokens,
-                      let nextTokens = UsageLogNumbers.sum(days[axisDays[index]]!.tokens, tokens) else {
+                    reported == nil || reported?[index].value == tokens,
+                    let nextTokens = UsageLogNumbers.sum(days[axisDays[index]]!.tokens, tokens)
+                else {
                     throw ZAIUsageError.invalidResponse
                 }
                 var day = days[axisDays[index]]!
@@ -77,10 +82,13 @@ enum ZAIDetailMapper {
                 outputTotals[index] += output[index].value
                 if tokens > 0 {
                     if let rates = resolved.rates,
-                       cached[index].value == 0 || rates.cacheReadIsExplicit,
-                       let current = day.costUSD {
+                        cached[index].value == 0 || rates.cacheReadIsExplicit,
+                        let current = day.costUSD
+                    {
                         let breakdown = TokenBreakdown(
-                            input: input[index].value, cacheRead: cached[index].value, output: output[index].value
+                            input: input[index].value,
+                            cacheRead: cached[index].value,
+                            output: output[index].value
                         )
                         let cost = rates.costDollars(for: breakdown, applyLongContextRates: false)
                         let totalCost = current + cost
@@ -107,7 +115,8 @@ enum ZAIDetailMapper {
     }
 
     private static func validatedAxis(
-        _ axis: [String], window: ZAIDetailWindow
+        _ axis: [String],
+        window: ZAIDetailWindow
     ) throws -> (days: [String], completeHourly: Bool) {
         var seen = Set<String>()
         let allowedDays = Set(window.days)
@@ -115,9 +124,10 @@ enum ZAIDetailMapper {
             if window.hourly {
                 let parts = value.split(whereSeparator: { $0 == " " || $0 == "T" })
                 guard parts.count == 1 || (parts.count == 2 && String(parts[0]) == window.days[0]),
-                      let time = parts.last,
-                      time.range(of: #"^(?:[01][0-9]|2[0-3]):00(?::00)?$"#, options: .regularExpression) != nil,
-                      seen.insert(String(time.prefix(2))).inserted else { throw ZAIUsageError.invalidResponse }
+                    let time = parts.last,
+                    time.range(of: #"^(?:[01][0-9]|2[0-3]):00(?::00)?$"#, options: .regularExpression) != nil,
+                    seen.insert(String(time.prefix(2))).inserted
+                else { throw ZAIUsageError.invalidResponse }
                 return window.days[0]
             }
             guard allowedDays.contains(value), seen.insert(value).inserted else {
@@ -125,13 +135,16 @@ enum ZAIDetailMapper {
             }
             return value
         }
-        let complete = !window.hourly || (0...(window.hourlyThrough ?? 23)).allSatisfy {
-            seen.contains(String(format: "%02d", $0))
-        }
+        let complete =
+            !window.hourly
+            || (0...(window.hourlyThrough ?? 23)).allSatisfy {
+                seen.contains(String(format: "%02d", $0))
+            }
         return (days, complete)
     }
 
-    private static func resolvedModel(_ model: Model, pricing: ModelPricing) throws -> (id: String, rates: ModelRates?) {
+    private static func resolvedModel(_ model: Model, pricing: ModelPricing) throws -> (id: String, rates: ModelRates?)
+    {
         let code = canonicalID(model.modelCode, pricing: pricing)
         let name = canonicalID(model.modelName, pricing: pricing)
         let codeRates = code.flatMap { exactRates($0, pricing: pricing) }
@@ -212,7 +225,8 @@ enum ZAIDetailMapper {
 
         init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
-            let number = (try? container.decode(Int.self))
+            let number =
+                (try? container.decode(Int.self))
                 ?? (try? container.decode(String.self)).flatMap { UsageLogNumbers.count($0) }
             guard let number, number >= 0 else {
                 throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid token count")

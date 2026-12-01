@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -13,7 +14,8 @@ final class NotificationReminderIntegrationTests: XCTestCase {
 
         func scheduler(prefix: String) -> ScheduledReminders {
             ScheduledReminders(
-                prefix: prefix, now: { self.now },
+                prefix: prefix,
+                now: { self.now },
                 pending: {
                     self.reads[prefix, default: 0] += 1
                     return Array(self.requests.values)
@@ -23,7 +25,12 @@ final class NotificationReminderIntegrationTests: XCTestCase {
                     self.writes[prefix, default: 0] += 1
                     self.requests[item.id] = item
                 },
-                remove: { ids in ids.forEach { self.requests[$0] = nil } })
+                remove: { ids in
+                    for id in ids {
+                        self.requests[id] = nil
+                    }
+                }
+            )
         }
 
         func pending(prefix: String) -> [String: ScheduledReminder] {
@@ -59,7 +66,9 @@ final class NotificationReminderIntegrationTests: XCTestCase {
         XCTAssertEqual(quotaRequests.count, 2)
         let binding = try XCTUnwrap(reading.codexResetClaimBinding)
         store.codexCreditsUnavailable(
-            cardID: "codex", credits: .expiry(binding: binding, date: center.now.addingTimeInterval(3 * 86_400)))
+            cardID: "codex",
+            credits: .expiry(binding: binding, date: center.now.addingTimeInterval(3 * 86_400))
+        )
         await waitFor { center.pending(prefix: creditPrefix).isEmpty }
         XCTAssertEqual(center.requests, quotaRequests)
         XCTAssertEqual(center.writes[quotaPrefix], quotaWrites)
@@ -77,14 +86,19 @@ final class NotificationReminderIntegrationTests: XCTestCase {
         let transient: [(any Error, ErrorCategory)] = [
             (CodexUsageError.connectionFailed, .network),
             (CodexUsageError.requestFailed(429), .rateLimited),
-            (KeychainError.accessBusy, .credentialAccess)
+            (KeychainError.accessBusy, .credentialAccess),
         ]
         let changed = CodexAuthError.credentialsChanged
         let provider = CodexProvider.makeProvider()
         let errors = transient.map { ProviderSnapshot.error(provider: provider, error: $0.0) }
         let (store, settings) = launch(
-            reading: first, defaults: defaults, suite: suite, center: center,
-            following: errors + [.error(provider: provider, error: changed), first], others: [other])
+            reading: first,
+            defaults: defaults,
+            suite: suite,
+            center: center,
+            following: errors + [.error(provider: provider, error: changed), first],
+            others: [other]
+        )
         XCTAssertNotEqual(first.liveQuotaAccountKey, other.liveQuotaAccountKey)
         settings.weeklyMonthlyResetReminders = true
         settings.codexCreditExpiry = true
@@ -126,7 +140,7 @@ final class NotificationReminderIntegrationTests: XCTestCase {
 
     func testCodexCredentialReadFailureDuringTokenSavePreservesBothReminderKinds() async throws {
         let scenarios: [(source: CredentialSource, proactive: Bool)] = [
-            (.file, true), (.keychain, true), (.keychain, false), (.savedAccount, false)
+            (.file, true), (.keychain, true), (.keychain, false), (.savedAccount, false),
         ]
         for (source, proactive) in scenarios {
             let center = Center()
@@ -137,7 +151,13 @@ final class NotificationReminderIntegrationTests: XCTestCase {
             let first = try reading(at: center.now)
             let other = try reading(at: center.now, profileID: UUID().uuidString, subject: "second-user")
             let (store, settings) = launch(
-                reading: first, defaults: defaults, suite: suite, center: center, following: [failure], others: [other])
+                reading: first,
+                defaults: defaults,
+                suite: suite,
+                center: center,
+                following: [failure],
+                others: [other]
+            )
             settings.weeklyMonthlyResetReminders = true
             settings.codexCreditExpiry = true
 
@@ -181,19 +201,29 @@ final class NotificationReminderIntegrationTests: XCTestCase {
             if request.url == CodexUsageClient.usageURL {
                 files.unreadablePaths.insert(path)
                 return HTTPResponse(
-                    statusCode: 200, headers: [:],
+                    statusCode: 200,
+                    headers: [:],
                     body: Data(
-                        #"{"rate_limit":{"primary_window":{"used_percent":20,"limit_window_seconds":604800}}}"#.utf8))
+                        #"{"rate_limit":{"primary_window":{"used_percent":20,"limit_window_seconds":604800}}}"#.utf8
+                    )
+                )
             }
             return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"available_count":0}"#.utf8))
         }
         let provider = CodexProvider(
             authStore: CodexAuthStore(
-                environment: FakeEnvironment(), files: files, keychain: FakeKeychain(),
-                scope: .home(path: home), expectedIdentityKey: "workspace", now: { now }),
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: FakeKeychain(),
+                scope: .home(path: home),
+                expectedIdentityKey: "workspace",
+                now: { now }
+            ),
             usageClient: CodexUsageClient(http: http),
             logUsageScanner: CodexLogUsageScanner(cacheIdentityOverride: UUID().uuidString, rootsOverride: []),
-            includeSharedUsage: false, now: { now }, pricing: { .empty }
+            includeSharedUsage: false,
+            now: { now },
+            pricing: { .empty }
         )
 
         let failure = await provider.refresh()
@@ -208,7 +238,13 @@ final class NotificationReminderIntegrationTests: XCTestCase {
         let first = try reading(at: now)
         let other = try reading(at: now, profileID: UUID().uuidString, subject: "second-user")
         let (store, settings) = launch(
-            reading: first, defaults: defaults, suite: suite, center: center, following: [failure], others: [other])
+            reading: first,
+            defaults: defaults,
+            suite: suite,
+            center: center,
+            following: [failure],
+            others: [other]
+        )
         settings.weeklyMonthlyResetReminders = true
         settings.codexCreditExpiry = true
         let firstOutcome = await store.refresh(providerID: first.providerID, force: true)
@@ -230,7 +266,9 @@ final class NotificationReminderIntegrationTests: XCTestCase {
     private enum CredentialSource: Sendable, Equatable { case file, keychain, savedAccount }
 
     private func codexSaveVerificationFailure(
-        at now: Date, source: CredentialSource, proactive: Bool
+        at now: Date,
+        source: CredentialSource,
+        proactive: Bool
     ) async throws -> ProviderSnapshot {
         let expiry = Int(now.addingTimeInterval(proactive ? 60 : 3_600).timeIntervalSince1970)
         let payload = Data(#"{"sub":"fixture-user","exp":\#(expiry)}"#.utf8).base64EncodedString()
@@ -245,7 +283,9 @@ final class NotificationReminderIntegrationTests: XCTestCase {
         let profileID = "fixture"
         let snapshotService = AccountCredentialVault.service(family: "codex", profileID: profileID)
         let savedEntry = String(
-            decoding: try JSONEncoder().encode(AccountCredentialVault.Entry(credential: original)), as: UTF8.self)
+            decoding: try JSONEncoder().encode(AccountCredentialVault.Entry(credential: original)),
+            as: UTF8.self
+        )
         let scope: CodexCredentialScope
         switch source {
         case .file:
@@ -272,16 +312,26 @@ final class NotificationReminderIntegrationTests: XCTestCase {
                 keychain.beforeRead = { _ in throw readError }
             }
             return HTTPResponse(
-                statusCode: 200, headers: [:],
+                statusCode: 200,
+                headers: [:],
                 body: Data(
-                    #"{"access_token":"fixture-rotated","refresh_token":"fixture-refresh-rotated"}"#.utf8))
+                    #"{"access_token":"fixture-rotated","refresh_token":"fixture-refresh-rotated"}"#.utf8
+                )
+            )
         }
         let provider = CodexProvider(
             authStore: CodexAuthStore(
-                environment: FakeEnvironment(), files: files, keychain: keychain, scope: scope, now: { now }),
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: keychain,
+                scope: scope,
+                now: { now }
+            ),
             usageClient: CodexUsageClient(http: http),
             logUsageScanner: CodexLogUsageScanner(cacheIdentityOverride: UUID().uuidString, rootsOverride: []),
-            includeSharedUsage: false, now: { now }, pricing: { .empty }
+            includeSharedUsage: false,
+            now: { now },
+            pricing: { .empty }
         )
 
         let snapshot = await provider.refresh()
@@ -310,8 +360,13 @@ final class NotificationReminderIntegrationTests: XCTestCase {
         XCTAssertEqual(first.liveQuotaAccountKey, aliasReading.liveQuotaAccountKey)
         let provider = CodexProvider.makeProvider()
         let (store, settings) = launch(
-            reading: first, defaults: defaults, suite: suite, center: center,
-            following: [.error(provider: provider, error: CodexAuthError.credentialsChanged)], others: [aliasReading])
+            reading: first,
+            defaults: defaults,
+            suite: suite,
+            center: center,
+            following: [.error(provider: provider, error: CodexAuthError.credentialsChanged)],
+            others: [aliasReading]
+        )
         settings.weeklyMonthlyResetReminders = true
         settings.codexCreditExpiry = true
         for card in [first.providerID, aliasReading.providerID] {
@@ -333,8 +388,10 @@ final class NotificationReminderIntegrationTests: XCTestCase {
 
         let remaining = runtime(for: first)
         store.replaceProviderCatalog(
-            registry: WidgetRegistry.from([remaining]), providers: [remaining],
-            identityKeys: [first.providerID: "workspace"])
+            registry: WidgetRegistry.from([remaining]),
+            providers: [remaining],
+            identityKeys: [first.providerID: "workspace"]
+        )
         await waitFor { center.requests.isEmpty }
     }
 
@@ -345,7 +402,12 @@ final class NotificationReminderIntegrationTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let reading = try reading(at: center.now)
         let unrelated = ScheduledReminder(
-            id: "other.notification", date: center.now.addingTimeInterval(345_600), title: "", subtitle: "", body: "")
+            id: "other.notification",
+            date: center.now.addingTimeInterval(345_600),
+            title: "",
+            subtitle: "",
+            body: ""
+        )
         center.requests[unrelated.id] = unrelated
 
         let beforeRestart: [String: ScheduledReminder]
@@ -402,19 +464,27 @@ final class NotificationReminderIntegrationTests: XCTestCase {
     }
 
     private func launch(
-        reading: ProviderSnapshot, defaults: UserDefaults, suite: String, center: Center,
-        following: [ProviderSnapshot] = [], others: [ProviderSnapshot] = []
+        reading: ProviderSnapshot,
+        defaults: UserDefaults,
+        suite: String,
+        center: Center,
+        following: [ProviderSnapshot] = [],
+        others: [ProviderSnapshot] = []
     ) -> (WidgetDataStore, NotificationSettingsStore) {
         let settings = NotificationSettingsStore(defaults: defaults)
         let enablement = ProviderEnablementStore(defaults: defaults)
         let providers = [runtime(for: reading, following: following)] + others.map { runtime(for: $0) }
         let identities = Dictionary(uniqueKeysWithValues: providers.map { ($0.provider.id, "workspace") })
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from(providers), providers: providers,
+            registry: WidgetRegistry.from(providers),
+            providers: providers,
             cache: ProviderSnapshotCache(userDefaults: defaults, storageDomainName: suite, now: { center.now }),
-            defaults: defaults, isProviderEnabled: { enablement.isEnabled($0) },
-            now: { center.now }, notificationSettings: { settings },
-            providerIdentityKeys: identities)
+            defaults: defaults,
+            isProviderEnabled: { enablement.isEnabled($0) },
+            now: { center.now },
+            notificationSettings: { settings },
+            providerIdentityKeys: identities
+        )
         let quota = QuotaResetReminders(scheduler: center.scheduler(prefix: quotaPrefix), defaults: defaults)
         store.onQuotaInvalidated = { quota.invalidate($0) }
         store.onFreshSnapshot = { snapshot, _, _ in quota.receivedSnapshot(snapshot) }
@@ -429,12 +499,16 @@ final class NotificationReminderIntegrationTests: XCTestCase {
     private func runtime(for reading: ProviderSnapshot, following: [ProviderSnapshot] = []) -> SequenceProviderRuntime {
         let provider = CodexProvider.makeProvider(id: reading.providerID)
         return SequenceProviderRuntime(
-            provider: provider, descriptors: CodexProvider(provider: provider).widgetDescriptors,
-            snapshots: [reading] + following)
+            provider: provider,
+            descriptors: CodexProvider(provider: provider).widgetDescriptors,
+            snapshots: [reading] + following
+        )
     }
 
     private func reading(
-        at now: Date, profileID: String? = nil, subject: String = "fixture-user"
+        at now: Date,
+        profileID: String? = nil,
+        subject: String = "fixture-user"
     ) throws -> ProviderSnapshot {
         let payload = try JSONSerialization.data(withJSONObject: ["sub": subject]).base64EncodedString()
         let auth = CodexAuth(tokens: CodexTokens(accessToken: "e30.\(payload).signature", accountID: "workspace"))
@@ -442,17 +516,28 @@ final class NotificationReminderIntegrationTests: XCTestCase {
         let binding = try XCTUnwrap(CodexResetClaimBinding(authState: CodexAuthState(auth: auth, source: source)))
         let card = profileID.map { AccountUsageCardPlanner.cardID(family: "codex", profileID: $0) } ?? "codex"
         var reading = ProviderSnapshot.make(
-            provider: CodexProvider.makeProvider(id: card), plan: nil,
+            provider: CodexProvider.makeProvider(id: card),
+            plan: nil,
             lines: [
                 .progress(
-                    label: "Weekly", used: 20, limit: 100, format: .percent,
-                    resetsAt: now.addingTimeInterval(2 * 86_400), periodDurationMs: MetricPeriod.weekMs),
+                    label: "Weekly",
+                    used: 20,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: now.addingTimeInterval(2 * 86_400),
+                    periodDurationMs: MetricPeriod.weekMs
+                ),
                 .values(
-                    label: "Rate Limit Resets", values: [MetricValue(number: 1, kind: .count)],
-                    expiriesAt: [now.addingTimeInterval(3 * 86_400)])
-            ], refreshedAt: now, liveQuotaObservedAt: now,
+                    label: "Rate Limit Resets",
+                    values: [MetricValue(number: 1, kind: .count)],
+                    expiriesAt: [now.addingTimeInterval(3 * 86_400)]
+                ),
+            ],
+            refreshedAt: now,
+            liveQuotaObservedAt: now,
             liveQuotaAccountKey: try XCTUnwrap(binding.verifiedAccountKey),
-            codexResetClaimBinding: binding)
+            codexResetClaimBinding: binding
+        )
         reading.codexSwitchIdentity = try XCTUnwrap(DefaultAccountObserver.codexIdentity(for: auth)?.identityKey)
         return reading
     }

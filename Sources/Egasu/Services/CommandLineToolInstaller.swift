@@ -14,7 +14,10 @@ final class CommandLineToolInstaller {
     }
 
     enum Operation { case install, uninstall }
-    enum OperationResult { case success, cancelled, failure(String, code: Int? = nil) }
+    enum OperationResult {
+        case success, cancelled
+        case failure(String, code: Int? = nil)
+    }
 
     private(set) var status: Status
     private(set) var errorMessage: String?
@@ -40,13 +43,14 @@ final class CommandLineToolInstaller {
         self.destinationPath = destinationPath
         self.fileManager = fileManager
         self.waitForVerification = waitForVerification
-        self.performPrivileged = performPrivileged ?? { operation, source, destination in
-            CommandLineToolInstaller.runPrivileged(
-                operation: operation,
-                sourcePath: source,
-                destinationPath: destination
-            )
-        }
+        self.performPrivileged =
+            performPrivileged ?? { operation, source, destination in
+                CommandLineToolInstaller.runPrivileged(
+                    operation: operation,
+                    sourcePath: source,
+                    destinationPath: destination
+                )
+            }
         self.status = Self.currentStatus(
             sourcePath: sourcePath,
             destinationPath: destinationPath,
@@ -72,8 +76,12 @@ final class CommandLineToolInstaller {
         }
         guard isExecutableHelper(at: sourcePath) else {
             errorMessage = L10n.errors("The bundled terminal helper couldn't be found. Reinstall egasu and try again.")
-            AppDiagnostics.record(.cliInstall, result: .failure, category: .storage,
-                                  localContext: "Bundled terminal helper is missing or not executable")
+            AppDiagnostics.record(
+                .cliInstall,
+                result: .failure,
+                category: .storage,
+                localContext: "Bundled terminal helper is missing or not executable"
+            )
             return
         }
         errorMessage = nil
@@ -88,8 +96,11 @@ final class CommandLineToolInstaller {
                     "The terminal helper could not be verified. Check that the shortcut points to the executable bundled with egasu."
                 )
                 AppDiagnostics.record(
-                    .cliInstall, result: .failure, category: .storage,
-                    localContext: "Installed terminal helper link or executable could not be verified")
+                    .cliInstall,
+                    result: .failure,
+                    category: .storage,
+                    localContext: "Installed terminal helper link or executable could not be verified"
+                )
                 return
             }
         }
@@ -118,7 +129,8 @@ final class CommandLineToolInstaller {
         case .cancelled:
             AppDiagnostics.record(operation, result: .cancelled)
         case .failure(let message, let code):
-            let context = "Terminal helper \(action) failed"
+            let context =
+                "Terminal helper \(action) failed"
                 + (code.map { "; error_code=\($0)" } ?? "")
             let category: ErrorCategory
             if let code, (1...255).contains(code) {
@@ -129,7 +141,8 @@ final class CommandLineToolInstaller {
                 category = .other
             }
             AppDiagnostics.record(operation, result: .failure, category: category, localContext: context)
-            errorMessage = action == "install"
+            errorMessage =
+                action == "install"
                 ? L10n.errors("Couldn't install the terminal helper: %@", L10n.errors(message))
                 : L10n.errors("Couldn't remove the terminal helper: %@", L10n.errors(message))
         }
@@ -158,15 +171,15 @@ final class CommandLineToolInstaller {
         switch operation {
         case .install:
             command = """
-            if [ -e \(shellQuote(destinationPath)) ] || [ -L \(shellQuote(destinationPath)) ]; then exit 73; fi
-            /bin/mkdir -p \(shellQuote(directory)) && /bin/ln -s \(shellQuote(sourcePath)) \(shellQuote(destinationPath))
-            """
+                if [ -e \(shellQuote(destinationPath)) ] || [ -L \(shellQuote(destinationPath)) ]; then exit 73; fi
+                /bin/mkdir -p \(shellQuote(directory)) && /bin/ln -s \(shellQuote(sourcePath)) \(shellQuote(destinationPath))
+                """
         case .uninstall:
             command = """
-            target=$(/usr/bin/readlink \(shellQuote(destinationPath))) || exit 74
-            [ "$target" = \(shellQuote(sourcePath)) ] || exit 75
-            /bin/rm \(shellQuote(destinationPath))
-            """
+                target=$(/usr/bin/readlink \(shellQuote(destinationPath))) || exit 74
+                [ "$target" = \(shellQuote(sourcePath)) ] || exit 75
+                /bin/rm \(shellQuote(destinationPath))
+                """
         }
 
         return runPrivileged(command: command)
@@ -177,10 +190,14 @@ final class CommandLineToolInstaller {
         case .success: return
         case .cancelled: throw CocoaError(.userCancelled)
         case .failure(let message, let code):
-            throw NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileWriteNoPermission.rawValue, userInfo: [
-                NSLocalizedDescriptionKey: message,
-                NSUnderlyingErrorKey: NSError(domain: NSOSStatusErrorDomain, code: code ?? -1)
-            ])
+            throw NSError(
+                domain: NSCocoaErrorDomain,
+                code: CocoaError.fileWriteNoPermission.rawValue,
+                userInfo: [
+                    NSLocalizedDescriptionKey: message,
+                    NSUnderlyingErrorKey: NSError(domain: NSOSStatusErrorDomain, code: code ?? -1),
+                ]
+            )
         }
     }
 
@@ -188,16 +205,16 @@ final class CommandLineToolInstaller {
     static func replacementCommand(at url: URL, expected: String, target: String) -> String {
         let template = url.deletingLastPathComponent().appendingPathComponent(".egasu-link.XXXXXX").path
         return """
-        set -e
-        [ -L \(shellQuote(url.path)) ] || exit 74
-        [ "$(/usr/bin/readlink \(shellQuote(url.path)))" = \(shellQuote(expected)) ] || exit 75
-        temporary=$(/usr/bin/mktemp -d \(shellQuote(template)))
-        trap '/bin/rm -rf "$temporary"' EXIT
-        /bin/ln -s \(shellQuote(target)) "$temporary/link"
-        [ -L \(shellQuote(url.path)) ] || exit 74
-        [ "$(/usr/bin/readlink \(shellQuote(url.path)))" = \(shellQuote(expected)) ] || exit 75
-        /bin/mv -h -f "$temporary/link" \(shellQuote(url.path))
-        """
+            set -e
+            [ -L \(shellQuote(url.path)) ] || exit 74
+            [ "$(/usr/bin/readlink \(shellQuote(url.path)))" = \(shellQuote(expected)) ] || exit 75
+            temporary=$(/usr/bin/mktemp -d \(shellQuote(template)))
+            trap '/bin/rm -rf "$temporary"' EXIT
+            /bin/ln -s \(shellQuote(target)) "$temporary/link"
+            [ -L \(shellQuote(url.path)) ] || exit 74
+            [ "$(/usr/bin/readlink \(shellQuote(url.path)))" = \(shellQuote(expected)) ] || exit 75
+            /bin/mv -h -f "$temporary/link" \(shellQuote(url.path))
+            """
     }
 
     private static func runPrivileged(command: String) -> OperationResult {
@@ -223,7 +240,8 @@ final class CommandLineToolInstaller {
     }
 
     private static func appleScriptStringLiteral(_ value: String) -> String {
-        let escaped = value
+        let escaped =
+            value
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
         return "\"\(escaped)\""

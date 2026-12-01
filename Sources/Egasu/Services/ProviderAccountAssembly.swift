@@ -44,30 +44,38 @@ struct ProviderAccountAssembly: Equatable {
     ) -> ProviderAccountAssembly {
         // 인증 저장소와 같은 `ProcessEnvironmentReader`를 사용하여 계정 식별자와 사용량이 같은 홈을 참조.
         // 첫 Finder/Dock launch(캡처 미완료·snapshot 부재)는 family별 read skip — override 부재로 오독 금지; process 환경에 override가 보이는 family는 해석 유지.
-        let shellFactsReadable = !waitsForLoginShell
+        let shellFactsReadable =
+            !waitsForLoginShell
             || LoginShellEnvironment.shared.capturedSuccessfully
             || ShellEnvironmentSnapshotStore.launchSnapshot != nil
-        let families = shellFactsReadable
+        let families =
+            shellFactsReadable
             ? ProviderAccountID.families
             : ProviderAccountID.families.filter { family in
                 guard let key = Self.homeOverrideKeys[family] else { return false }
                 return ProcessInfo.processInfo.environment[key]?.nilIfEmpty != nil
             }
         if families.count < ProviderAccountID.families.count {
-            AppLog.info(.config, "account identity read skipped for \(ProviderAccountID.families.subtracting(families).sorted().joined(separator: ", ")): login shell cold and no shell-environment snapshot exists yet")
+            AppLog.info(
+                .config,
+                "account identity read skipped for \(ProviderAccountID.families.subtracting(families).sorted().joined(separator: ", ")): login shell cold and no shell-environment snapshot exists yet"
+            )
         }
         let profileStore = accountProfiles ?? AccountProfilesStore(defaults: defaults)
 
         // managed Codex 전환은 provider와 identity read를 shared `~/.codex/auth.json`에 고정 — 파일 실존 시에만 (legacy `~/.config/codex` 전용 로그인은 switch 전까지 기존 소스 목록 유지).
         let sharedCodexAuthFile = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".codex/auth.json").path
-        let codexManaged = families.contains("codex")
+        let codexManaged =
+            families.contains("codex")
             && !profileStore.profiles(family: "codex").isEmpty
             && FileManager.default.fileExists(atPath: sharedCodexAuthFile)
         let managedProfiles = profileStore.profiles
-        let snapshotProfileIDs = Set(managedProfiles.compactMap { profile in
-            AccountCredentialVault().contains(profile: profile) ? profile.id : nil
-        })
+        let snapshotProfileIDs = Set(
+            managedProfiles.compactMap { profile in
+                AccountCredentialVault().contains(profile: profile) ? profile.id : nil
+            }
+        )
         return make(
             observer: DefaultAccountObserver(pinsCodexSharedHome: codexManaged),
             accountsStore: accountsStore ?? ProviderAccountsStore(defaults: defaults),
@@ -119,12 +127,14 @@ struct ProviderAccountAssembly: Equatable {
             case .resolved(let identityKey, let label, let anchor):
                 identityKeys[family] = identityKey
                 defaultHomePaths[family] = anchor
-                observations.append(ProviderAccountsStore.AccountObservation(
-                    family: family,
-                    identityKey: identityKey,
-                    label: label,
-                    sources: [ProviderAccountSource(kind: .defaultHome, anchor: anchor, holdsDefaultSource: true)]
-                ))
+                observations.append(
+                    ProviderAccountsStore.AccountObservation(
+                        family: family,
+                        identityKey: identityKey,
+                        label: label,
+                        sources: [ProviderAccountSource(kind: .defaultHome, anchor: anchor, holdsDefaultSource: true)]
+                    )
+                )
                 AppLog.info(.config, "accounts: \(family) default identity resolved")
             case .unresolved(let reason):
                 // 실제 로그인이 계정을 식별 못 하는 빈도 관측용 로그.
@@ -141,7 +151,10 @@ struct ProviderAccountAssembly: Equatable {
         let claudeOutcome = outcomes.first { $0.family == "claude" }?.outcome
         if let claudeDiscovery, let claudeOutcome {
             if case .unresolved = claudeOutcome {
-                AppLog.info(.config, "discovery: claude default login present but its identity is unreadable → skipping extra-account candidates this launch")
+                AppLog.info(
+                    .config,
+                    "discovery: claude default login present but its identity is unreadable → skipping extra-account candidates this launch"
+                )
             } else {
                 let defaultKey = identityKeys["claude"]
                 let scan = claudeDiscovery.run(observedDefaultHome: defaultHomePaths["claude"])
@@ -159,7 +172,9 @@ struct ProviderAccountAssembly: Equatable {
                     if identityKey == defaultKey {
                         // 공유 home과 같은 계정: dir은 그 카드의 추가 spend-log root — 이미 화면에 있는 계정의 로그.
                         defaultClaudeExtraLogRoots += findings.map { URL(fileURLWithPath: $0.anchorPath) }
-                        if let index = observations.firstIndex(where: { $0.family == "claude" && $0.identityKey == identityKey }) {
+                        if let index = observations.firstIndex(where: {
+                            $0.family == "claude" && $0.identityKey == identityKey
+                        }) {
                             observations[index].sources += findings.map {
                                 ProviderAccountSource(
                                     kind: .configDir,
@@ -169,7 +184,10 @@ struct ProviderAccountAssembly: Equatable {
                                 )
                             }
                         }
-                        AppLog.info(.config, "discovery: \(findings.count) config dir(s) fold onto the default claude card (same account)")
+                        AppLog.info(
+                            .config,
+                            "discovery: \(findings.count) config dir(s) fold onto the default claude card (same account)"
+                        )
                     } else {
                         // 등록하지 않은 계정 — 카드도 record도 만들지 않음. Settings 등록이 노출의 유일한 경로.
                         foundClaudeAccounts.append((identityKey, findings.first?.label, findings))
@@ -182,9 +200,11 @@ struct ProviderAccountAssembly: Equatable {
         _ = accountsStore.reconcile(with: observations)
 
         // 비활성 managed profile은 Keychain snapshot 기반 snapshot 카드로 렌더 — home-backed 카드로 이미 보이는 계정은 중복 생성 금지.
-        let preferredProfileIDs = Dictionary(uniqueKeysWithValues: ProviderAccountID.families.compactMap { family in
-            accountProfiles?.preferredProfileID(family: family).map { (family, $0) }
-        })
+        let preferredProfileIDs = Dictionary(
+            uniqueKeysWithValues: ProviderAccountID.families.compactMap { family in
+                accountProfiles?.preferredProfileID(family: family).map { (family, $0) }
+            }
+        )
         let snapshotCards = AccountUsageCardPlanner.snapshotCards(
             profiles: managedProfiles,
             preferredProfileIDs: preferredProfileIDs,

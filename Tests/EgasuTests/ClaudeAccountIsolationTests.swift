@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -25,7 +26,9 @@ final class ClaudeAccountIsolationTests: XCTestCase {
 
         fixture.files.files["/tmp/claude/.claude.json"] = claudeUsageTestIdentity("account-b")
         fixture.files.files[path] = credentials(
-            access: "account-b", refresh: "refresh-b", plan: "max"
+            access: "account-b",
+            refresh: "refresh-b",
+            plan: "max"
         )
         let switched = await fixture.provider.refresh()
 
@@ -51,7 +54,9 @@ final class ClaudeAccountIsolationTests: XCTestCase {
         XCTAssertEqual(sessionUsage(initial), 25)
         fixture.files.files["/tmp/claude/.claude.json"] = claudeUsageTestIdentity("account-b")
         fixture.files.files[path] = credentials(
-            access: "shared", refresh: "refresh-b", plan: "max"
+            access: "shared",
+            refresh: "refresh-b",
+            plan: "max"
         )
 
         let switched = await fixture.provider.refresh()
@@ -80,7 +85,10 @@ final class ClaudeAccountIsolationTests: XCTestCase {
         let initial = await fixture.provider.refresh()
         XCTAssertEqual(sessionUsage(initial), 25)
         fixture.files.files[path] = credentials(
-            access: "old-access", refresh: "old-refresh", plan: "pro", expiresAt: 1
+            access: "old-access",
+            refresh: "old-refresh",
+            plan: "pro",
+            expiresAt: 1
         )
 
         let rotated = await fixture.provider.refresh()
@@ -92,7 +100,10 @@ final class ClaudeAccountIsolationTests: XCTestCase {
     func testReloginDuringTokenRotationCannotBeOverwrittenOrPublished() async {
         let diagnostics = DiagnosticEventRecorder()
         let accountA = credentials(
-            access: "account-a", refresh: "refresh-a", plan: "pro", expiresAt: 1
+            access: "account-a",
+            refresh: "refresh-a",
+            plan: "pro",
+            expiresAt: 1
         )
         let accountB = credentials(access: "account-b", refresh: "refresh-b", plan: "max")
         let files = FakeFiles([path: accountA])
@@ -113,16 +124,24 @@ final class ClaudeAccountIsolationTests: XCTestCase {
         let snapshot = await fixture.provider.refresh()
 
         XCTAssertEqual(sessionUsage(snapshot), 75)
-        XCTAssertEqual(diagnostics.events.filter { $0.operation == .credentialRefresh }, [
-            DiagnosticEvent(.credentialRefresh, result: .success, providerID: "claude")
-        ])
-        XCTAssertEqual(diagnostics.events.filter { $0.operation == .credentialSave }, [
-            DiagnosticEvent(.credentialSave, result: .bindingChanged, providerID: "claude")
-        ])
+        XCTAssertEqual(
+            diagnostics.events.filter { $0.operation == .credentialRefresh },
+            [
+                DiagnosticEvent(.credentialRefresh, result: .success, providerID: "claude")
+            ]
+        )
+        XCTAssertEqual(
+            diagnostics.events.filter { $0.operation == .credentialSave },
+            [
+                DiagnosticEvent(.credentialSave, result: .bindingChanged, providerID: "claude")
+            ]
+        )
         XCTAssertEqual(fixture.files.files[path], accountB)
-        XCTAssertFalse(fixture.http.requests.contains {
-            $0.headers["Authorization"] == "Bearer account-a2"
-        })
+        XCTAssertFalse(
+            fixture.http.requests.contains {
+                $0.headers["Authorization"] == "Bearer account-a2"
+            }
+        )
     }
 
     func testReloginDuringUsageRequestReloadsBeforePublishing() async {
@@ -174,7 +193,10 @@ final class ClaudeAccountIsolationTests: XCTestCase {
 
     func testHigherPriorityLoginAddedDuringTokenRotationPreventsOldWriteAndQuery() async {
         let accountA = credentials(
-            access: "account-a", refresh: "refresh-a", plan: "pro", expiresAt: 1
+            access: "account-a",
+            refresh: "refresh-a",
+            plan: "pro",
+            expiresAt: 1
         )
         let accountB = credentials(access: "account-b", refresh: "refresh-b", plan: "max")
         let files = FakeFiles([path: accountA])
@@ -203,15 +225,19 @@ final class ClaudeAccountIsolationTests: XCTestCase {
 
         XCTAssertEqual(sessionUsage(snapshot), 75)
         XCTAssertEqual(files.files[path], accountA)
-        XCTAssertFalse(fixture.http.requests.contains {
-            $0.headers["Authorization"] == "Bearer account-a2"
-        })
+        XCTAssertFalse(
+            fixture.http.requests.contains {
+                $0.headers["Authorization"] == "Bearer account-a2"
+            }
+        )
     }
 
     func testEarlierCandidateRotationDoesNotAuthorizeUnverifiedFileFallback() async {
         let fileAccount = credentials(access: "file-b", refresh: "file-refresh", plan: "pro")
         let keychainAccount = credentials(
-            access: "keychain-a", refresh: "keychain-refresh", plan: "max"
+            access: "keychain-a",
+            refresh: "keychain-refresh",
+            plan: "max"
         )
         let files = FakeFiles([path: fileAccount])
         let keychain = ServiceKeychain()
@@ -227,7 +253,9 @@ final class ClaudeAccountIsolationTests: XCTestCase {
                 return HTTPResponse(
                     statusCode: 200,
                     headers: [:],
-                    body: Data(#"{"access_token":"keychain-a2","refresh_token":"keychain-refresh-2","expires_in":3600}"#.utf8)
+                    body: Data(
+                        #"{"access_token":"keychain-a2","refresh_token":"keychain-refresh-2","expires_in":3600}"#.utf8
+                    )
                 )
             }
             if request.headers["Authorization"] == "Bearer file-b" {
@@ -254,11 +282,14 @@ final class ClaudeAccountIsolationTests: XCTestCase {
         let keychain = ServiceKeychain()
         let store = ClaudeAuthStore(
             environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/tmp/claude"]),
-            files: files, keychain: keychain
+            files: files,
+            keychain: keychain
         )
         let service = store.keychainServiceCandidates().first!
         keychain.currentUserValues[service] = credentials(
-            access: "keychain-a", refresh: "keychain-refresh", plan: "max"
+            access: "keychain-a",
+            refresh: "keychain-refresh",
+            plan: "max"
         )
         let fixture = makeFixture(files: files, keychain: keychain) { request in
             if request.url.absoluteString.hasSuffix("/v1/oauth/token") {
@@ -276,13 +307,19 @@ final class ClaudeAccountIsolationTests: XCTestCase {
         XCTAssertFalse(snapshot.lines.isEmpty)
         XCTAssertTrue(snapshot.lines.allSatisfy(\.isError))
         XCTAssertEqual(files.files[path], fileAccount)
-        XCTAssertEqual(diagnostics.events.filter { $0.operation == .credentialRefresh }, [
-            DiagnosticEvent(.credentialRefresh, result: .failure, category: .authExpired, providerID: "claude")
-        ])
+        XCTAssertEqual(
+            diagnostics.events.filter { $0.operation == .credentialRefresh },
+            [
+                DiagnosticEvent(.credentialRefresh, result: .failure, category: .authExpired, providerID: "claude")
+            ]
+        )
         XCTAssertFalse(diagnostics.events.contains { $0.operation == .credentialSave })
-        XCTAssertEqual(usageRequests(fixture.http).compactMap { $0.headers["Authorization"] }, [
-            "Bearer keychain-a"
-        ])
+        XCTAssertEqual(
+            usageRequests(fixture.http).compactMap { $0.headers["Authorization"] },
+            [
+                "Bearer keychain-a"
+            ]
+        )
     }
 
     func testUnsavedScopeLossDoesNotRetryTheConsumedRefreshGrant() async {
@@ -306,14 +343,23 @@ final class ClaudeAccountIsolationTests: XCTestCase {
     func testReloginAfterPersistenceFailureDoesNotDegradeNewLoginSnapshot() async {
         let diagnostics = DiagnosticEventRecorder()
         let accountB = credentials(access: "account-b", refresh: "refresh-b", plan: "max")
-        let keychain = IsolationFailingKeychain(value: credentials(
-            access: "account-a", refresh: "refresh-a", plan: "pro", expiresAt: 1
-        ))
+        let keychain = IsolationFailingKeychain(
+            value: credentials(
+                access: "account-a",
+                refresh: "refresh-a",
+                plan: "pro",
+                expiresAt: 1
+            )
+        )
         let fixture = makeFixture(files: FakeFiles([:]), keychain: keychain) { request in
             if request.url.absoluteString.hasSuffix("/v1/oauth/token") {
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"access_token":"account-a2","refresh_token":"refresh-a2","expires_in":3600}"#.utf8
-                ))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        #"{"access_token":"account-a2","refresh_token":"refresh-a2","expires_in":3600}"#.utf8
+                    )
+                )
             }
             if request.headers["Authorization"] == "Bearer account-a2" {
                 keychain.value = accountB
@@ -329,15 +375,24 @@ final class ClaudeAccountIsolationTests: XCTestCase {
         XCTAssertEqual(sessionUsage(snapshot), 75)
         XCTAssertNil(snapshot.isDegraded)
         XCTAssertEqual(keychain.value, accountB)
-        XCTAssertEqual(diagnostics.events.filter { $0.operation == .credentialRefresh }, [
-            DiagnosticEvent(.credentialRefresh, result: .success, providerID: "claude")
-        ])
-        XCTAssertEqual(diagnostics.events.filter { $0.operation == .credentialSave }, [
-            DiagnosticEvent(.credentialSave, result: .degraded, category: .permission, providerID: "claude")
-        ])
-        XCTAssertEqual(usageRequests(fixture.http).compactMap { $0.headers["Authorization"] }, [
-            "Bearer account-a2", "Bearer account-b"
-        ])
+        XCTAssertEqual(
+            diagnostics.events.filter { $0.operation == .credentialRefresh },
+            [
+                DiagnosticEvent(.credentialRefresh, result: .success, providerID: "claude")
+            ]
+        )
+        XCTAssertEqual(
+            diagnostics.events.filter { $0.operation == .credentialSave },
+            [
+                DiagnosticEvent(.credentialSave, result: .degraded, category: .permission, providerID: "claude")
+            ]
+        )
+        XCTAssertEqual(
+            usageRequests(fixture.http).compactMap { $0.headers["Authorization"] },
+            [
+                "Bearer account-a2", "Bearer account-b",
+            ]
+        )
     }
 
     func testPersistenceFailureStillVerifiesRotatedFileFallbackWithoutOverwritingKeychain() async {
@@ -345,26 +400,42 @@ final class ClaudeAccountIsolationTests: XCTestCase {
         let keychainAccount = credentials(access: "keychain-a", refresh: "keychain-refresh", plan: "max")
         let keychain = IsolationFailingKeychain(value: keychainAccount)
         let fileAccount = credentials(
-            access: "file-b", refresh: "file-refresh", plan: "pro", expiresAt: 1
+            access: "file-b",
+            refresh: "file-refresh",
+            plan: "pro",
+            expiresAt: 1
         )
         let files = FakeFiles([path: fileAccount])
         let fixture = makeFixture(files: files, keychain: keychain) { request in
             if request.url.absoluteString.hasSuffix("/v1/oauth/token") {
                 let parameters = try JSONDecoder().decode([String: String].self, from: XCTUnwrap(request.body))
                 if parameters["refresh_token"] == "keychain-refresh" {
-                    return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                        #"{"access_token":"keychain-a2","refresh_token":"keychain-refresh-2","expires_in":3600}"#.utf8
-                    ))
+                    return HTTPResponse(
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data(
+                            #"{"access_token":"keychain-a2","refresh_token":"keychain-refresh-2","expires_in":3600}"#
+                                .utf8
+                        )
+                    )
                 }
                 XCTAssertEqual(parameters["refresh_token"], "file-refresh")
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"access_token":"file-b2","refresh_token":"file-refresh-2","expires_in":3600}"#.utf8
-                ))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        #"{"access_token":"file-b2","refresh_token":"file-refresh-2","expires_in":3600}"#.utf8
+                    )
+                )
             }
             if request.headers["Authorization"] == "Bearer file-b2" {
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"account":{"uuid":"account-b"},"organization":{"uuid":"test-org"}}"#.utf8
-                ))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        #"{"account":{"uuid":"account-b"},"organization":{"uuid":"test-org"}}"#.utf8
+                    )
+                )
             }
             return HTTPResponse(statusCode: 401, headers: [:], body: Data())
         }
@@ -378,13 +449,19 @@ final class ClaudeAccountIsolationTests: XCTestCase {
         let saved = ClaudeAuthStore.parseCredentials(files.files[path] ?? "")?.claudeAiOauth
         XCTAssertEqual(saved?.accessToken, "file-b2")
         XCTAssertEqual(saved?.refreshToken, "file-refresh-2")
-        XCTAssertEqual(diagnostics.events.filter { $0.operation == .credentialSave }, [
-            DiagnosticEvent(.credentialSave, result: .degraded, category: .permission, providerID: "claude"),
-            DiagnosticEvent(.credentialSave, result: .success, providerID: "claude")
-        ])
-        XCTAssertEqual(usageRequests(fixture.http).compactMap { $0.headers["Authorization"] }, [
-            "Bearer keychain-a", "Bearer keychain-a2"
-        ])
+        XCTAssertEqual(
+            diagnostics.events.filter { $0.operation == .credentialSave },
+            [
+                DiagnosticEvent(.credentialSave, result: .degraded, category: .permission, providerID: "claude"),
+                DiagnosticEvent(.credentialSave, result: .success, providerID: "claude"),
+            ]
+        )
+        XCTAssertEqual(
+            usageRequests(fixture.http).compactMap { $0.headers["Authorization"] },
+            [
+                "Bearer keychain-a", "Bearer keychain-a2",
+            ]
+        )
     }
 
     private struct Fixture {

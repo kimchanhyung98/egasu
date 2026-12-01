@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class UsageTimerObservationTests: XCTestCase {
@@ -10,23 +11,31 @@ final class UsageTimerObservationTests: XCTestCase {
             let weeklySlot = sessionSlot == "primary_window" ? "secondary_window" : "primary_window"
             let rate: [String: Any] = [
                 sessionSlot: ["limit_window_seconds": 18_000, "used_percent": 0.1, "reset_at": 1_800_018_000],
-                weeklySlot: ["limit_window_seconds": 604_800, "used_percent": 0, "reset_at": 1_800_604_800]
+                weeklySlot: ["limit_window_seconds": 604_800, "used_percent": 0, "reset_at": 1_800_604_800],
             ]
-            let body: [String: Any] = ["rate_limit": rate, "additional_rate_limits": [
-                ["limit_name": "GPT-5.3-Codex-Spark", "rate_limit": rate]
-            ]]
+            let body: [String: Any] = [
+                "rate_limit": rate,
+                "additional_rate_limits": [
+                    ["limit_name": "GPT-5.3-Codex-Spark", "rate_limit": rate]
+                ],
+            ]
             let observations = CodexUsageMapper.timerObservations(
                 response: .init(statusCode: 200, headers: [:], body: try JSONSerialization.data(withJSONObject: body)),
-                accountKey: "account", observedAt: observedAt
+                accountKey: "account",
+                observedAt: observedAt
             )
             XCTAssertEqual(observations.count, 4)
-            XCTAssertEqual(Set(observations.map(\.timerID)), [
-                "codex.default.weekly", "codex.default.session", "codex.spark.weekly", "codex.spark.session"
-            ])
+            XCTAssertEqual(
+                Set(observations.map(\.timerID)),
+                [
+                    "codex.default.weekly", "codex.default.session", "codex.spark.weekly", "codex.spark.session",
+                ]
+            )
             XCTAssertEqual(Set(observations.map(\.storageKey)).count, 4)
             XCTAssertEqual(
                 observations.first(where: { $0.timerID == "codex.default.weekly" })?.storageKey,
-                "account", "Existing weekly record must stay readable"
+                "account",
+                "Existing weekly record must stay readable"
             )
             for observation in observations {
                 let isSession = observation.timerID.hasSuffix(".session")
@@ -44,25 +53,63 @@ final class UsageTimerObservationTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = UsageTimerAttemptStore(fileURL: directory.appendingPathComponent("attempts.json"))
         var observation = UsageTimerObservation(
-            accountKey: "account", usedPercent: 0, resetsAt: nil, observedAt: observedAt,
-            timerID: "codex.default.session", duration: 18_000
+            accountKey: "account",
+            usedPercent: 0,
+            resetsAt: nil,
+            observedAt: observedAt,
+            timerID: "codex.default.session",
+            duration: 18_000
         )
-        XCTAssertNotNil(try store.begin(accountKey: observation.storageKey, resetBefore: nil,
-                                       now: observedAt, budgetWindow: observation.budgetWindow))
-        XCTAssertNil(try store.begin(accountKey: observation.storageKey, resetBefore: nil,
-                                    now: observedAt.addingTimeInterval(299), budgetWindow: observation.budgetWindow))
-        XCTAssertNotNil(try store.begin(accountKey: observation.storageKey, resetBefore: nil,
-                                       now: observedAt.addingTimeInterval(300), budgetWindow: observation.budgetWindow))
+        XCTAssertNotNil(
+            try store.begin(
+                accountKey: observation.storageKey,
+                resetBefore: nil,
+                now: observedAt,
+                budgetWindow: observation.budgetWindow
+            )
+        )
+        XCTAssertNil(
+            try store.begin(
+                accountKey: observation.storageKey,
+                resetBefore: nil,
+                now: observedAt.addingTimeInterval(299),
+                budgetWindow: observation.budgetWindow
+            )
+        )
+        XCTAssertNotNil(
+            try store.begin(
+                accountKey: observation.storageKey,
+                resetBefore: nil,
+                now: observedAt.addingTimeInterval(300),
+                budgetWindow: observation.budgetWindow
+            )
+        )
         let restarted = UsageTimerAttemptStore(fileURL: store.fileURL)
-        XCTAssertFalse(try restarted.canAttempt(accountKey: observation.storageKey,
-                                                now: observedAt.addingTimeInterval(17_999), budgetWindow: observation.budgetWindow))
-        XCTAssertTrue(try restarted.canAttempt(accountKey: observation.storageKey,
-                                               now: observedAt.addingTimeInterval(18_000), budgetWindow: observation.budgetWindow))
+        XCTAssertFalse(
+            try restarted.canAttempt(
+                accountKey: observation.storageKey,
+                now: observedAt.addingTimeInterval(17_999),
+                budgetWindow: observation.budgetWindow
+            )
+        )
+        XCTAssertTrue(
+            try restarted.canAttempt(
+                accountKey: observation.storageKey,
+                now: observedAt.addingTimeInterval(18_000),
+                budgetWindow: observation.budgetWindow
+            )
+        )
         for timerID in ["codex.default.weekly", "codex.spark.session", "codex.spark.weekly"] {
             observation.timerID = timerID
             observation.duration = timerID.hasSuffix(".weekly") ? 604_800 : 18_000
-            XCTAssertTrue(try restarted.canAttempt(accountKey: observation.storageKey, now: observedAt,
-                                                   budgetWindow: observation.budgetWindow), timerID)
+            XCTAssertTrue(
+                try restarted.canAttempt(
+                    accountKey: observation.storageKey,
+                    now: observedAt,
+                    budgetWindow: observation.budgetWindow
+                ),
+                timerID
+            )
         }
     }
 
@@ -71,7 +118,7 @@ final class UsageTimerObservationTests: XCTestCase {
             let otherSlot = slot == "primary_window" ? "secondary_window" : "primary_window"
             let response = try response(rateLimit: [
                 slot: ["limit_window_seconds": 604_800, "used_percent": 0],
-                otherSlot: ["limit_window_seconds": 18_000, "used_percent": 73]
+                otherSlot: ["limit_window_seconds": 18_000, "used_percent": 73],
             ])
 
             let observation = try XCTUnwrap(observation(response))
@@ -96,7 +143,7 @@ final class UsageTimerObservationTests: XCTestCase {
         for rateLimit: [String: Any] in [
             [:],
             ["secondary_window": ["limit_window_seconds": 604_800]],
-            ["secondary_window": ["used_percent": 0]]
+            ["secondary_window": ["used_percent": 0]],
         ] {
             XCTAssertNil(observation(try response(rateLimit: rateLimit, headers: headers)))
         }
@@ -105,13 +152,17 @@ final class UsageTimerObservationTests: XCTestCase {
     func testSparkWeeklyWindowCannotReplaceTheDefaultBucket() throws {
         let body: [String: Any] = [
             "rate_limit": ["primary_window": ["limit_window_seconds": 18_000, "used_percent": 0]],
-            "additional_rate_limits": [[
-                "limit_name": "GPT-5.3-Codex-Spark",
-                "rate_limit": ["secondary_window": ["limit_window_seconds": 604_800, "used_percent": 0]]
-            ]]
+            "additional_rate_limits": [
+                [
+                    "limit_name": "GPT-5.3-Codex-Spark",
+                    "rate_limit": ["secondary_window": ["limit_window_seconds": 604_800, "used_percent": 0]],
+                ]
+            ],
         ]
         let response = HTTPResponse(
-            statusCode: 200, headers: [:], body: try JSONSerialization.data(withJSONObject: body)
+            statusCode: 200,
+            headers: [:],
+            body: try JSONSerialization.data(withJSONObject: body)
         )
         XCTAssertNil(observation(response))
     }
@@ -135,9 +186,13 @@ final class UsageTimerObservationTests: XCTestCase {
             ])
             XCTAssertNil(observation(response), "Unexpected usage: \(usage)")
         }
-        XCTAssertNil(observation(try response(rateLimit: [
-            "secondary_window": ["limit_window_seconds": 604_800]
-        ])))
+        XCTAssertNil(
+            observation(
+                try response(rateLimit: [
+                    "secondary_window": ["limit_window_seconds": 604_800]
+                ])
+            )
+        )
     }
 
     func testOnlySuccessfulHTTPResponsesProduceObservations() throws {
@@ -154,7 +209,7 @@ final class UsageTimerObservationTests: XCTestCase {
         let response = try response(rateLimit: [
             "secondary_window": [
                 "limit_window_seconds": 604_800, "used_percent": 0,
-                "reset_at": 1_800_012_345, "reset_after_seconds": 60
+                "reset_at": 1_800_012_345, "reset_after_seconds": 60,
             ]
         ])
         XCTAssertEqual(observation(response)?.resetsAt, Date(timeIntervalSince1970: 1_800_012_345))
@@ -164,7 +219,7 @@ final class UsageTimerObservationTests: XCTestCase {
     func testResetDateUsesServerRelativeDurationAndNeverInventsAnAbsentDate() throws {
         let relative = try response(rateLimit: [
             "secondary_window": [
-                "limit_window_seconds": 604_800, "used_percent": 0, "reset_after_seconds": 120
+                "limit_window_seconds": 604_800, "used_percent": 0, "reset_after_seconds": 120,
             ]
         ])
         XCTAssertEqual(observation(relative)?.resetsAt, observedAt.addingTimeInterval(120))
@@ -181,7 +236,7 @@ final class UsageTimerObservationTests: XCTestCase {
             let response = try response(rateLimit: [
                 "secondary_window": [
                     "limit_window_seconds": 604_800, "used_percent": 0,
-                    "reset_at": reset, "reset_after_seconds": 120
+                    "reset_at": reset, "reset_after_seconds": 120,
                 ]
             ])
             let result = try XCTUnwrap(observation(response))
@@ -196,7 +251,7 @@ final class UsageTimerObservationTests: XCTestCase {
             let response = try response(rateLimit: [
                 "secondary_window": [
                     "limit_window_seconds": 604_800, "used_percent": 0,
-                    "reset_after_seconds": remainingSeconds
+                    "reset_after_seconds": remainingSeconds,
                 ]
             ])
             let result = try XCTUnwrap(observation(response))
@@ -234,8 +289,10 @@ final class UsageTimerObservationTests: XCTestCase {
         differentlyCased.tokens?.accountID = " WORKSPACE-ONE "
         differentlyCased.tokens?.idToken = try token(subject: "user-one", account: "Workspace-One")
 
-        XCTAssertEqual(CodexWeeklyTimerIdentity.accountKey(for: differentlyCased),
-                       try XCTUnwrap(CodexWeeklyTimerIdentity.accountKey(for: original)))
+        XCTAssertEqual(
+            CodexWeeklyTimerIdentity.accountKey(for: differentlyCased),
+            try XCTUnwrap(CodexWeeklyTimerIdentity.accountKey(for: original))
+        )
     }
 
     func testConflictingAccessAndIDTokenSubjectsRejectIdentity() throws {
@@ -259,13 +316,19 @@ final class UsageTimerObservationTests: XCTestCase {
     }
 
     func testMissingIdentityAndAPIKeyOnlyCredentialsAreRejected() throws {
-        let missingSubject = CodexAuth(tokens: CodexTokens(
-            accessToken: try token(subject: nil, account: "workspace-one"), accountID: "workspace-one"
-        ))
+        let missingSubject = CodexAuth(
+            tokens: CodexTokens(
+                accessToken: try token(subject: nil, account: "workspace-one"),
+                accountID: "workspace-one"
+            )
+        )
         let missingWorkspace = CodexAuth(tokens: CodexTokens(accessToken: try token(subject: "user-one", account: nil)))
-        let missingAccess = CodexAuth(tokens: CodexTokens(
-            idToken: try token(subject: "user-one", account: "workspace-one"), accountID: "workspace-one"
-        ))
+        let missingAccess = CodexAuth(
+            tokens: CodexTokens(
+                idToken: try token(subject: "user-one", account: "workspace-one"),
+                accountID: "workspace-one"
+            )
+        )
         let opaqueAccess = CodexAuth(tokens: CodexTokens(accessToken: "opaque", accountID: "workspace-one"))
 
         for auth in [missingSubject, missingWorkspace, missingAccess, opaqueAccess, CodexAuth(apiKey: "api-key")] {
@@ -278,21 +341,27 @@ final class UsageTimerObservationTests: XCTestCase {
     }
 
     private func response(
-        rateLimit: [String: Any], status: Int = 200, headers: [String: String] = [:]
+        rateLimit: [String: Any],
+        status: Int = 200,
+        headers: [String: String] = [:]
     ) throws -> HTTPResponse {
         HTTPResponse(
-            statusCode: status, headers: headers,
+            statusCode: status,
+            headers: headers,
             body: try JSONSerialization.data(withJSONObject: ["rate_limit": rateLimit])
         )
     }
 
     private func auth(subject: String, account: String, tokenVersion: Int = 1) throws -> CodexAuth {
-        CodexAuth(tokens: CodexTokens(
-            accessToken: try token(subject: subject, account: account, tokenVersion: tokenVersion),
-            refreshToken: "refresh-\(tokenVersion)",
-            idToken: try token(subject: subject, account: account, tokenVersion: tokenVersion),
-            accountID: account
-        ), lastRefresh: "refresh-time-\(tokenVersion)")
+        CodexAuth(
+            tokens: CodexTokens(
+                accessToken: try token(subject: subject, account: account, tokenVersion: tokenVersion),
+                refreshToken: "refresh-\(tokenVersion)",
+                idToken: try token(subject: subject, account: account, tokenVersion: tokenVersion),
+                accountID: account
+            ),
+            lastRefresh: "refresh-time-\(tokenVersion)"
+        )
     }
 
     private func token(subject: String?, account: String?, tokenVersion: Int = 1) throws -> String {

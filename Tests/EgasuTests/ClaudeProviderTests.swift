@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class ClaudeAuthStoreTests: XCTestCase {
@@ -14,15 +15,19 @@ final class ClaudeAuthStoreTests: XCTestCase {
 
     func testCredentialDiagnosticsLabelIsTokenFreeWithSourceRefreshAndExpiredFlags() {
         // diagnostics에 source 종류·refresh 유무·만료 여부만 포함, token 값 노출 금지 (#738)
-        let now = Date(timeIntervalSince1970: 1_000_000) // 밀리초 기준 1_000_000_000
+        let now = Date(timeIntervalSince1970: 1_000_000)  // 밀리초 기준 1_000_000_000
 
         let fresh = ClaudeCredentialState(
-            oauth: ClaudeOAuth(accessToken: "ACCESS_SECRET", refreshToken: "REFRESH_SECRET", expiresAt: 2_000_000_000_000),
+            oauth: ClaudeOAuth(
+                accessToken: "ACCESS_SECRET",
+                refreshToken: "REFRESH_SECRET",
+                expiresAt: 2_000_000_000_000
+            ),
             source: .keychainCurrentUser(service: "Claude Code-credentials"),
             inferenceOnly: false
         )
         XCTAssertEqual(fresh.diagnosticsLabel(now: now), "keychainCurrentUser refresh=yes expired=no")
-        XCTAssertFalse(fresh.diagnosticsLabel(now: now).contains("SECRET")) // token 값 미노출
+        XCTAssertFalse(fresh.diagnosticsLabel(now: now).contains("SECRET"))  // token 값 미노출
 
         // refresh token 없음 + 이미 만료된 access token: self-heal 불가능한 #738 형태
         let lockedOut = ClaudeCredentialState(
@@ -44,7 +49,8 @@ final class ClaudeAuthStoreTests: XCTestCase {
     func testPrefersCurrentUserKeychainCredentialsBeforeFile() {
         let files = FakeFiles([
             "/tmp/claude/.claude.json": claudeUsageTestIdentity(),
-            "/tmp/claude/.credentials.json": #"{"claudeAiOauth":{"accessToken":"file-token","subscriptionType":"pro"}}"#
+            "/tmp/claude/.credentials.json":
+                #"{"claudeAiOauth":{"accessToken":"file-token","subscriptionType":"pro"}}"#,
         ])
         let keychain = ServiceKeychain()
         let store = ClaudeAuthStore(
@@ -53,7 +59,8 @@ final class ClaudeAuthStoreTests: XCTestCase {
             keychain: keychain
         )
         let hashedService = store.keychainServiceCandidates().first!
-        keychain.currentUserValues[hashedService] = #"{"claudeAiOauth":{"accessToken":"keychain-token","subscriptionType":"max"}}"#
+        keychain.currentUserValues[hashedService] =
+            #"{"claudeAiOauth":{"accessToken":"keychain-token","subscriptionType":"max"}}"#
 
         let credentials = store.loadCredentialCandidates().first
 
@@ -66,7 +73,8 @@ final class ClaudeAuthStoreTests: XCTestCase {
         // #738 회귀: 파일 expiry가 더 늦어도 live source of truth인 keychain 우선, 파일은 fallback 후보로 유지
         let files = FakeFiles([
             "/tmp/claude/.claude.json": claudeUsageTestIdentity(),
-            "/tmp/claude/.credentials.json": #"{"claudeAiOauth":{"accessToken":"file-token","expiresAt":4102444800000,"subscriptionType":"pro"}}"#
+            "/tmp/claude/.credentials.json":
+                #"{"claudeAiOauth":{"accessToken":"file-token","expiresAt":4102444800000,"subscriptionType":"pro"}}"#,
         ])
         let keychain = ServiceKeychain()
         let store = ClaudeAuthStore(
@@ -75,7 +83,8 @@ final class ClaudeAuthStoreTests: XCTestCase {
             keychain: keychain
         )
         let hashedService = store.keychainServiceCandidates().first!
-        keychain.currentUserValues[hashedService] = #"{"claudeAiOauth":{"accessToken":"keychain-token","expiresAt":4070908800000,"subscriptionType":"max"}}"#
+        keychain.currentUserValues[hashedService] =
+            #"{"claudeAiOauth":{"accessToken":"keychain-token","expiresAt":4070908800000,"subscriptionType":"max"}}"#
 
         let candidates = store.loadCredentialCandidates()
 
@@ -138,7 +147,7 @@ final class ClaudeAuthStoreTests: XCTestCase {
         let files = FakeFiles([
             "/tmp/claude/.claude.json": claudeUsageTestIdentity(),
             "/tmp/claude/.credentials.json":
-                #"{"claudeAiOauth":{"accessToken":"file-token","subscriptionType":"max","scopes":["user:inference","user:profile"]}}"#
+                #"{"claudeAiOauth":{"accessToken":"file-token","subscriptionType":"max","scopes":["user:inference","user:profile"]}}"#,
         ])
         let keychain = ServiceKeychain()
         let store = ClaudeAuthStore(
@@ -184,7 +193,7 @@ final class ClaudeAuthStoreTests: XCTestCase {
             (nil, nil),
             ([], nil),
             (["user:profile"], "user:profile"),
-            (["user:profile", "user:inference"], "user:profile user:inference")
+            (["user:profile", "user:inference"], "user:profile user:inference"),
         ]
         for (scopes, expected) in cases {
             let client = ClaudeUsageClient(
@@ -193,7 +202,8 @@ final class ClaudeAuthStoreTests: XCTestCase {
                     let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: String])
                     XCTAssertEqual(fields["scope"], expected)
                     return .init(statusCode: 200, headers: [:], body: Data())
-                })
+                }
+            )
             _ = try await client.refreshToken("fixture", scopes: scopes, config: config)
         }
     }
@@ -222,9 +232,12 @@ final class ClaudeUsageMapperTests: XCTestCase {
         let body = Data(
             #"""
             {"limits":[{"kind":"weekly_scoped","scope":{"model":{"display_name":"Fable"}},"percent":15},null]}
-            """#.utf8)
+            """#.utf8
+        )
         let mapped = try ClaudeUsageMapper.mapUsageResponse(
-            HTTPResponse(statusCode: 200, headers: [:], body: body), credentials: ClaudeOAuth())
+            HTTPResponse(statusCode: 200, headers: [:], body: body),
+            credentials: ClaudeOAuth()
+        )
 
         XCTAssertEqual(progress(mapped.lines, "Fable")?.used, 15)
         XCTAssertEqual(mapped.hasIncompleteWeeklyQuota, true)
@@ -234,14 +247,16 @@ final class ClaudeUsageMapperTests: XCTestCase {
         let response = HTTPResponse(
             statusCode: 200,
             headers: [:],
-            body: Data("""
-            {
-              "five_hour": { "utilization": 10, "resets_at": "2099-01-01T00:00:00.000Z" },
-              "seven_day": { "utilization": 20, "resets_at": "2099-01-01T00:00:00.000Z" },
-              "seven_day_sonnet": { "utilization": 5, "resets_at": "2099-01-01T00:00:00.000Z" },
-              "extra_usage": { "is_enabled": true, "used_credits": 500, "monthly_limit": 1000 }
-            }
-            """.utf8)
+            body: Data(
+                """
+                {
+                  "five_hour": { "utilization": 10, "resets_at": "2099-01-01T00:00:00.000Z" },
+                  "seven_day": { "utilization": 20, "resets_at": "2099-01-01T00:00:00.000Z" },
+                  "seven_day_sonnet": { "utilization": 5, "resets_at": "2099-01-01T00:00:00.000Z" },
+                  "extra_usage": { "is_enabled": true, "used_credits": 500, "monthly_limit": 1000 }
+                }
+                """.utf8
+            )
         )
 
         let mapped = try ClaudeUsageMapper.mapUsageResponse(
@@ -284,20 +299,22 @@ final class ClaudeUsageMapperTests: XCTestCase {
         let response = HTTPResponse(
             statusCode: 200,
             headers: [:],
-            body: Data("""
-            {
-              "five_hour": { "utilization": 10, "resets_at": "2099-01-01T00:00:00.000Z" },
-              "seven_day": { "utilization": 20, "resets_at": "2099-01-01T00:00:00.000Z" },
-              "seven_day_sonnet": null,
-              "limits": [
-                { "kind": "session", "group": "session", "percent": 10, "resets_at": "2099-01-01T00:00:00.000Z" },
-                { "kind": "weekly_all", "group": "weekly", "percent": 20, "resets_at": "2099-01-08T00:00:00.000Z" },
-                { "kind": "weekly_scoped", "group": "weekly", "percent": 7,
-                  "resets_at": "2099-01-08T00:00:00.000Z",
-                  "scope": { "model": { "display_name": "Fable", "id": null }, "surface": null } }
-              ]
-            }
-            """.utf8)
+            body: Data(
+                """
+                {
+                  "five_hour": { "utilization": 10, "resets_at": "2099-01-01T00:00:00.000Z" },
+                  "seven_day": { "utilization": 20, "resets_at": "2099-01-01T00:00:00.000Z" },
+                  "seven_day_sonnet": null,
+                  "limits": [
+                    { "kind": "session", "group": "session", "percent": 10, "resets_at": "2099-01-01T00:00:00.000Z" },
+                    { "kind": "weekly_all", "group": "weekly", "percent": 20, "resets_at": "2099-01-08T00:00:00.000Z" },
+                    { "kind": "weekly_scoped", "group": "weekly", "percent": 7,
+                      "resets_at": "2099-01-08T00:00:00.000Z",
+                      "scope": { "model": { "display_name": "Fable", "id": null }, "surface": null } }
+                  ]
+                }
+                """.utf8
+            )
         )
 
         let mapped = try ClaudeUsageMapper.mapUsageResponse(
@@ -323,7 +340,8 @@ final class ClaudeUsageMapperTests: XCTestCase {
             credentials: ClaudeOAuth(subscriptionType: "max")
         )
 
-        guard case .values(_, let values, _, _, _, _)? = mapped.lines.first(where: { $0.label == "Extra usage spent" }) else {
+        guard case .values(_, let values, _, _, _, _)? = mapped.lines.first(where: { $0.label == "Extra usage spent" })
+        else {
             return XCTFail("Expected an Extra usage spent .values line")
         }
         XCTAssertEqual(values.count, 1)
@@ -376,8 +394,15 @@ final class ClaudeUsageMapperTests: XCTestCase {
         XCTAssertEqual(text(mapped.lines, "Note"), "Live usage rate limited - retry in ~10m")
     }
 
-    private func progress(_ lines: [MetricLine], _ label: String) -> (used: Double, limit: Double, resetsAt: Date?, periodDurationMs: Int?)? {
-        guard case .progress(_, let used, let limit, _, let resetsAt, let periodDurationMs, _) = lines.first(where: { $0.label == label }) else {
+    private func progress(
+        _ lines: [MetricLine],
+        _ label: String
+    ) -> (used: Double, limit: Double, resetsAt: Date?, periodDurationMs: Int?)? {
+        guard
+            case .progress(_, let used, let limit, _, let resetsAt, let periodDurationMs, _) = lines.first(where: {
+                $0.label == label
+            })
+        else {
             return nil
         }
         return (used, limit, resetsAt, periodDurationMs)
@@ -402,17 +427,23 @@ final class ClaudeUsageMapperTests: XCTestCase {
 final class ClaudeProviderTests: XCTestCase {
     func testRefreshFetchesLiveUsageAndScansConfigDirLogs() async throws {
         let now = EgasuISO8601.date(from: "2026-02-20T16:00:00.000Z")!
-        let httpClient = FakeHTTPClient(response: HTTPResponse(
-            statusCode: 200,
-            headers: [:],
+        let httpClient = FakeHTTPClient(
+            response: HTTPResponse(
+                statusCode: 200,
+                headers: [:],
                 body: Data(
                     #"{"five_hour":{"utilization":25,"resets_at":"2099-01-01T00:00:00.000Z"},"seven_day":{"utilization":60},"seven_day_sonnet":{}}"#
-                        .utf8)
-        ))
+                        .utf8
+                )
+            )
+        )
         // 픽스처 라인에 costUSD 포함 → 타일은 계산이 아닌 전달된 달러 값
         let home = try ClaudeLogFixture.makeHome(files: [
             "project-a/session.jsonl": ClaudeLogFixture.usageLine(
-                timestamp: "2026-02-20T16:00:00.000Z", input: 100, output: 50, costUSD: 0.25
+                timestamp: "2026-02-20T16:00:00.000Z",
+                input: 100,
+                output: 50,
+                costUSD: 0.25
             )
         ])
         let provider = ClaudeProvider(
@@ -420,7 +451,8 @@ final class ClaudeProviderTests: XCTestCase {
                 environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/tmp/claude"]),
                 files: FakeFiles([
                     "/tmp/claude/.claude.json": claudeUsageTestIdentity(),
-                    "/tmp/claude/.credentials.json": #"{"claudeAiOauth":{"accessToken":"token","subscriptionType":"pro","scopes":["user:profile"]}}"#
+                    "/tmp/claude/.credentials.json":
+                        #"{"claudeAiOauth":{"accessToken":"token","subscriptionType":"pro","scopes":["user:profile"]}}"#,
                 ]),
                 keychain: FakeKeychain(),
                 now: { now }
@@ -437,28 +469,44 @@ final class ClaudeProviderTests: XCTestCase {
         XCTAssertEqual(snapshot.incompleteQuotaWindows, [.weekly])
         let observation = try XCTUnwrap(
             SoftLimitObservation.project(
-                snapshot: snapshot, descriptors: provider.widgetDescriptors, window: .weekly, now: now))
+                snapshot: snapshot,
+                descriptors: provider.widgetDescriptors,
+                window: .weekly,
+                now: now
+            )
+        )
         XCTAssertEqual(observation.quotaState(thresholdPercent: 90, at: now), .unknown)
         XCTAssertEqual(observation.quotaState(thresholdPercent: 60, at: now), .reached)
         XCTAssertEqual(snapshot.plan, "Pro")
         XCTAssertNotNil(snapshot.lines.first(where: { $0.label == "Session" }))
-        XCTAssertEqual(values(snapshot.lines, "Today"),
-                       [MetricValue(number: 0.25, kind: .dollars, estimated: true),
-                        MetricValue(number: 150, kind: .count, label: "tokens")])
-        XCTAssertTrue(httpClient.requests.contains { $0.url.absoluteString == "https://api.anthropic.com/api/oauth/usage" })
+        XCTAssertEqual(
+            values(snapshot.lines, "Today"),
+            [
+                MetricValue(number: 0.25, kind: .dollars, estimated: true),
+                MetricValue(number: 150, kind: .count, label: "tokens"),
+            ]
+        )
+        XCTAssertTrue(
+            httpClient.requests.contains { $0.url.absoluteString == "https://api.anthropic.com/api/oauth/usage" }
+        )
     }
 
     func testInferenceOnlyScopeSurfacesReloginWarningAndSkipsUsageCallButKeepsSpendTiles() async throws {
         // `user:profile` scope 없는 credential: soft warning 표시 + usage 호출 skip, 로컬 spend 타일은 유지
         let now = EgasuISO8601.date(from: "2026-02-20T16:00:00.000Z")!
-        let httpClient = FakeHTTPClient(response: HTTPResponse(
-            statusCode: 200,
-            headers: [:],
-            body: Data(#"{"five_hour":{"utilization":25,"resets_at":"2099-01-01T00:00:00.000Z"}}"#.utf8)
-        ))
+        let httpClient = FakeHTTPClient(
+            response: HTTPResponse(
+                statusCode: 200,
+                headers: [:],
+                body: Data(#"{"five_hour":{"utilization":25,"resets_at":"2099-01-01T00:00:00.000Z"}}"#.utf8)
+            )
+        )
         let home = try ClaudeLogFixture.makeHome(files: [
             "project-a/session.jsonl": ClaudeLogFixture.usageLine(
-                timestamp: "2026-02-20T16:00:00.000Z", input: 100, output: 50, costUSD: 0.25
+                timestamp: "2026-02-20T16:00:00.000Z",
+                input: 100,
+                output: 50,
+                costUSD: 0.25
             )
         ])
         let provider = ClaudeProvider(
@@ -466,7 +514,8 @@ final class ClaudeProviderTests: XCTestCase {
                 environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/tmp/claude"]),
                 files: FakeFiles([
                     "/tmp/claude/.claude.json": claudeUsageTestIdentity(),
-                    "/tmp/claude/.credentials.json": #"{"claudeAiOauth":{"accessToken":"token","subscriptionType":"max","rateLimitTier":"default_claude_max_5x","scopes":["user:inference"]}}"#
+                    "/tmp/claude/.credentials.json":
+                        #"{"claudeAiOauth":{"accessToken":"token","subscriptionType":"max","rateLimitTier":"default_claude_max_5x","scopes":["user:inference"]}}"#,
                 ]),
                 keychain: FakeKeychain(),
                 now: { now }
@@ -532,7 +581,7 @@ final class ClaudeProviderTests: XCTestCase {
             """
         let files = FakeFiles([
             "/tmp/claude/.claude.json": claudeUsageTestIdentity(),
-            "/tmp/claude/.credentials.json": credential
+            "/tmp/claude/.credentials.json": credential,
         ])
         let httpClient = RoutingHTTPClient { request in
             if request.url.absoluteString.hasSuffix("/api/oauth/usage") {
@@ -580,7 +629,8 @@ final class ClaudeProviderTests: XCTestCase {
         let now = EgasuISO8601.date(from: "2026-02-20T16:00:00.000Z")!
         let files = FakeFiles([
             "/tmp/claude/.claude.json": claudeUsageTestIdentity(),
-            "/tmp/claude/.credentials.json": #"{"claudeAiOauth":{"accessToken":"fresh-access","refreshToken":"fresh-refresh","expiresAt":4070908800000,"subscriptionType":"pro","scopes":["user:profile"]}}"#
+            "/tmp/claude/.credentials.json":
+                #"{"claudeAiOauth":{"accessToken":"fresh-access","refreshToken":"fresh-refresh","expiresAt":4070908800000,"subscriptionType":"pro","scopes":["user:profile"]}}"#,
         ])
         let keychain = ServiceKeychain()
         let authStore = ClaudeAuthStore(
@@ -591,7 +641,8 @@ final class ClaudeProviderTests: XCTestCase {
         )
         // keychain을 항상 먼저 probe → expiry 재정렬이 아닌 auth-failure fallback 검증
         let hashedService = authStore.keychainServiceCandidates().first!
-        keychain.currentUserValues[hashedService] = #"{"claudeAiOauth":{"accessToken":"stale-access","refreshToken":"stale-refresh","expiresAt":4102444800000,"subscriptionType":"max","scopes":["user:profile"]}}"#
+        keychain.currentUserValues[hashedService] =
+            #"{"claudeAiOauth":{"accessToken":"stale-access","refreshToken":"stale-refresh","expiresAt":4102444800000,"subscriptionType":"max","scopes":["user:profile"]}}"#
 
         let httpClient = RoutingHTTPClient { request in
             if request.url.absoluteString.hasSuffix("/api/oauth/usage") {
@@ -609,9 +660,13 @@ final class ClaudeProviderTests: XCTestCase {
                 guard request.headers["Authorization"] == "Bearer fresh-access" else {
                     return HTTPResponse(statusCode: 401, headers: [:], body: Data())
                 }
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"account":{"uuid":"account-a"},"organization":{"uuid":"test-org"}}"#.utf8
-                ))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        #"{"account":{"uuid":"account-a"},"organization":{"uuid":"test-org"}}"#.utf8
+                    )
+                )
             }
             // refresh endpoint: stale 후보만 도달, 해당 refresh token은 revoked
             return HTTPResponse(statusCode: 400, headers: [:], body: Data(#"{"error":"invalid_grant"}"#.utf8))
@@ -629,16 +684,20 @@ final class ClaudeProviderTests: XCTestCase {
 
         XCTAssertEqual(Self.progress(snapshot.lines, "Session")?.used, 42)
         XCTAssertNil(badge(snapshot.lines, "Error"))
-        XCTAssertEqual(httpClient.requests.map(\.url.path), [
-            "/api/oauth/usage", "/v1/oauth/token", "/api/oauth/profile", "/api/oauth/usage"
-        ])
+        XCTAssertEqual(
+            httpClient.requests.map(\.url.path),
+            [
+                "/api/oauth/usage", "/v1/oauth/token", "/api/oauth/profile", "/api/oauth/usage",
+            ]
+        )
     }
 
     func testSurfacesAuthErrorWhenTheIdentifiedCredentialIsExpired() async {
         let now = EgasuISO8601.date(from: "2026-02-20T16:00:00.000Z")!
         let files = FakeFiles([
             "/tmp/claude/.claude.json": claudeUsageTestIdentity(),
-            "/tmp/claude/.credentials.json": #"{"claudeAiOauth":{"accessToken":"file-stale","refreshToken":"file-refresh","expiresAt":4070908800000,"subscriptionType":"pro","scopes":["user:profile"]}}"#
+            "/tmp/claude/.credentials.json":
+                #"{"claudeAiOauth":{"accessToken":"file-stale","refreshToken":"file-refresh","expiresAt":4070908800000,"subscriptionType":"pro","scopes":["user:profile"]}}"#,
         ])
         let keychain = ServiceKeychain()
         let authStore = ClaudeAuthStore(
@@ -675,7 +734,9 @@ final class ClaudeProviderTests: XCTestCase {
                     files: files,
                     keychain: FakeKeychain()
                 ),
-                usageClient: ClaudeUsageClient(httpClient: FakeHTTPClient(response: HTTPResponse(statusCode: 200, headers: [:], body: Data()))),
+                usageClient: ClaudeUsageClient(
+                    httpClient: FakeHTTPClient(response: HTTPResponse(statusCode: 200, headers: [:], body: Data()))
+                ),
                 logUsageScanner: ClaudeLogFixture.scanner(home: nil),
                 pricing: { TestPricing.bundled }
             )
@@ -686,26 +747,31 @@ final class ClaudeProviderTests: XCTestCase {
         XCTAssertEqual(badge(plainSnapshot.lines, "Error"), ClaudeAuthError.notLoggedIn.localizedDescription)
 
         // 공백 accessToken은 store의 isEmpty 검사는 통과하지만 provider의 trim 필터에서 제거
-        let corruptCLI = makeProvider(files: FakeFiles([
-            "~/.claude/.credentials.json": #"{"claudeAiOauth":{"accessToken":"   "}}"#
-        ]))
+        let corruptCLI = makeProvider(
+            files: FakeFiles([
+                "~/.claude/.credentials.json": #"{"claudeAiOauth":{"accessToken":"   "}}"#
+            ])
+        )
         let corruptSnapshot = await corruptCLI.refresh()
         XCTAssertEqual(badge(corruptSnapshot.lines, "Error"), ClaudeAuthError.notLoggedIn.localizedDescription)
     }
 
     func testRateLimitedResponseMapsToRetryBadgeNotError() async {
         let now = EgasuISO8601.date(from: "2026-02-20T16:00:00.000Z")!
-        let httpClient = FakeHTTPClient(response: HTTPResponse(
-            statusCode: 429,
-            headers: ["retry-after": "600"],
-            body: Data()
-        ))
+        let httpClient = FakeHTTPClient(
+            response: HTTPResponse(
+                statusCode: 429,
+                headers: ["retry-after": "600"],
+                body: Data()
+            )
+        )
         let provider = ClaudeProvider(
             authStore: ClaudeAuthStore(
                 environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/tmp/claude"]),
                 files: FakeFiles([
                     "/tmp/claude/.claude.json": claudeUsageTestIdentity(),
-                    "/tmp/claude/.credentials.json": #"{"claudeAiOauth":{"accessToken":"token","subscriptionType":"pro","scopes":["user:profile"]}}"#
+                    "/tmp/claude/.credentials.json":
+                        #"{"claudeAiOauth":{"accessToken":"token","subscriptionType":"pro","scopes":["user:profile"]}}"#,
                 ]),
                 keychain: FakeKeychain(),
                 now: { now }
@@ -751,7 +817,8 @@ final class ClaudeProviderTests: XCTestCase {
                 environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/tmp/claude"]),
                 files: FakeFiles([
                     "/tmp/claude/.claude.json": claudeUsageTestIdentity(),
-                    "/tmp/claude/.credentials.json": #"{"claudeAiOauth":{"accessToken":"token","subscriptionType":"pro","scopes":["user:profile"]}}"#
+                    "/tmp/claude/.credentials.json":
+                        #"{"claudeAiOauth":{"accessToken":"token","subscriptionType":"pro","scopes":["user:profile"]}}"#,
                 ]),
                 keychain: FakeKeychain(),
                 now: { clock.now }
@@ -797,7 +864,8 @@ final class ClaudeProviderTests: XCTestCase {
         let now = EgasuISO8601.date(from: "2026-02-20T16:00:00.000Z")!
         let files = FakeFiles([
             "/tmp/claude/.claude.json": claudeUsageTestIdentity(),
-            "/tmp/claude/.credentials.json": #"{"claudeAiOauth":{"accessToken":"stale-token","refreshToken":"refresh-1","expiresAt":4102444800000,"subscriptionType":"pro","scopes":["user:profile"]}}"#
+            "/tmp/claude/.credentials.json":
+                #"{"claudeAiOauth":{"accessToken":"stale-token","refreshToken":"refresh-1","expiresAt":4102444800000,"subscriptionType":"pro","scopes":["user:profile"]}}"#,
         ])
         let httpClient = RoutingHTTPClient { request in
             if request.url.absoluteString.hasSuffix("/api/oauth/usage") {
@@ -846,8 +914,15 @@ final class ClaudeProviderTests: XCTestCase {
         return value
     }
 
-    private static func progress(_ lines: [MetricLine], _ label: String) -> (used: Double, limit: Double, resetsAt: Date?, periodDurationMs: Int?)? {
-        guard case .progress(_, let used, let limit, _, let resetsAt, let periodDurationMs, _) = lines.first(where: { $0.label == label }) else {
+    private static func progress(
+        _ lines: [MetricLine],
+        _ label: String
+    ) -> (used: Double, limit: Double, resetsAt: Date?, periodDurationMs: Int?)? {
+        guard
+            case .progress(_, let used, let limit, _, let resetsAt, let periodDurationMs, _) = lines.first(where: {
+                $0.label == label
+            })
+        else {
             return nil
         }
         return (used, limit, resetsAt, periodDurationMs)
@@ -858,7 +933,8 @@ private final class CallCounter: @unchecked Sendable {
     private let lock = NSLock()
     private var value = 0
     func next() -> Int {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
+        defer { lock.unlock() }
         value += 1
         return value
     }
@@ -869,11 +945,13 @@ private final class TestClock: @unchecked Sendable {
     private var value: Date
     init(_ value: Date) { self.value = value }
     var now: Date {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
+        defer { lock.unlock() }
         return value
     }
     func set(_ value: Date) {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
+        defer { lock.unlock() }
         self.value = value
     }
 }

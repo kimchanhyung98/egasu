@@ -1,24 +1,28 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
 final class CodexWeeklyTimerCompatibilityTests: XCTestCase {
     func testOlderCLIRevalidatesBeforeWritingAuthAndUsesTheValidatedConfiguration() async throws {
-        let fixture = try CompatibilityFixture(preflight: """
-        for argument in "$@"; do
-          if [ "$argument" = 'features.daemon_auto_start=false' ]; then
-            printf '%s\\n' '\(Self.unsupportedDaemonSetting)' >&2
-            exit 1
-          fi
-        done
-        exit 0
-        """, message: """
-        for argument in "$@"; do
-          if [ "$argument" = 'features.daemon_auto_start=false' ]; then exit 91; fi
-        done
-        printf '%s\\n' '{"type":"turn.completed"}'
-        """)
+        let fixture = try CompatibilityFixture(
+            preflight: """
+                for argument in "$@"; do
+                  if [ "$argument" = 'features.daemon_auto_start=false' ]; then
+                    printf '%s\\n' '\(Self.unsupportedDaemonSetting)' >&2
+                    exit 1
+                  fi
+                done
+                exit 0
+                """,
+            message: """
+                for argument in "$@"; do
+                  if [ "$argument" = 'features.daemon_auto_start=false' ]; then exit 91; fi
+                done
+                printf '%s\\n' '{"type":"turn.completed"}'
+                """
+        )
         defer { fixture.remove() }
 
         let result = await fixture.executor.execute(auth: Self.auth)
@@ -46,15 +50,18 @@ final class CodexWeeklyTimerCompatibilityTests: XCTestCase {
     }
 
     func testCurrentCLIKeepsDaemonDisabledWithoutRetry() async throws {
-        let fixture = try CompatibilityFixture(preflight: "exit 0", message: """
-        for argument in "$@"; do
-          if [ "$argument" = 'features.daemon_auto_start=false' ]; then
-            printf '%s\\n' '{"type":"turn.completed"}'
-            exit 0
-          fi
-        done
-        exit 92
-        """)
+        let fixture = try CompatibilityFixture(
+            preflight: "exit 0",
+            message: """
+                for argument in "$@"; do
+                  if [ "$argument" = 'features.daemon_auto_start=false' ]; then
+                    printf '%s\\n' '{"type":"turn.completed"}'
+                    exit 0
+                  fi
+                done
+                exit 92
+                """
+        )
         defer { fixture.remove() }
 
         let result = await fixture.executor.execute(auth: Self.auth)
@@ -74,7 +81,8 @@ final class CodexWeeklyTimerCompatibilityTests: XCTestCase {
             defer { fixture.remove() }
 
             let result = await fixture.executor.execute(auth: Self.auth)
-            let context = "Diagnostic: \(diagnostic); failure: \(result.failureDescription ?? "none"); processes: \(fixture.processTrace)"
+            let context =
+                "Diagnostic: \(diagnostic); failure: \(result.failureDescription ?? "none"); processes: \(fixture.processTrace)"
 
             XCTAssertFalse(result.launched, context)
             XCTAssertFalse(result.completed, context)
@@ -98,7 +106,9 @@ final class CodexWeeklyTimerCompatibilityTests: XCTestCase {
     }
 
     func testCompatibilityRetryStillFailsClosedAndRunsOnlyOnce() async throws {
-        let fixture = try CompatibilityFixture(preflight: "printf '%s\\n' '\(Self.unsupportedDaemonSetting)' >&2\nexit 1")
+        let fixture = try CompatibilityFixture(
+            preflight: "printf '%s\\n' '\(Self.unsupportedDaemonSetting)' >&2\nexit 1"
+        )
         defer { fixture.remove() }
 
         let result = await fixture.executor.execute(auth: Self.auth)
@@ -112,10 +122,14 @@ final class CodexWeeklyTimerCompatibilityTests: XCTestCase {
 
     private static let unsupportedDaemonSetting =
         "Error: unknown configuration field `features.daemon_auto_start` in -c/--config override"
-    private static let auth = CodexAuth(tokens: CodexTokens(
-        accessToken: "synthetic-access", refreshToken: "synthetic-refresh",
-        idToken: "synthetic-id", accountID: "synthetic-account"
-    ))
+    private static let auth = CodexAuth(
+        tokens: CodexTokens(
+            accessToken: "synthetic-access",
+            refreshToken: "synthetic-refresh",
+            idToken: "synthetic-id",
+            accountID: "synthetic-account"
+        )
+    )
 }
 
 @MainActor
@@ -127,27 +141,33 @@ private struct CompatibilityFixture {
     var messageLog: URL { executable.appendingPathExtension("message") }
     var processTrace: [String] { processRunner.trace }
     var executor: CodexWeeklyTimerExecutor {
-        CodexWeeklyTimerExecutor(processRunner: processRunner, executableResolver: { executable }, baseDirectory: workspaceRoot)
+        CodexWeeklyTimerExecutor(
+            processRunner: processRunner,
+            executableResolver: { executable },
+            baseDirectory: workspaceRoot
+        )
     }
 
     init(preflight: String, message: String = "exit 93") throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("egasu.TimerCompatibility.\(UUID().uuidString)")
+        root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "egasu.TimerCompatibility.\(UUID().uuidString)"
+        )
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         executable = root.appendingPathComponent("fake-codex")
         let source = """
-        #!/bin/sh
-        if [ "$1" = "exec" ] && [ "$2" = "--help" ]; then
-          printf '%s\\n' '--json --ephemeral --ignore-user-config --ignore-rules --skip-git-repo-check'
-          exit 0
-        fi
-        if [ "$1" = "app-server" ]; then
-          [ ! -e "$CODEX_HOME/auth.json" ] || exit 94
-          printf '%s\\n' PRECHECK "$@" >> "$0.preflights"
-          \(preflight)
-        fi
-        printf '%s\\n' "$@" > "$0.message"
-        \(message)
-        """
+            #!/bin/sh
+            if [ "$1" = "exec" ] && [ "$2" = "--help" ]; then
+              printf '%s\\n' '--json --ephemeral --ignore-user-config --ignore-rules --skip-git-repo-check'
+              exit 0
+            fi
+            if [ "$1" = "app-server" ]; then
+              [ ! -e "$CODEX_HOME/auth.json" ] || exit 94
+              printf '%s\\n' PRECHECK "$@" >> "$0.preflights"
+              \(preflight)
+            fi
+            printf '%s\\n' "$@" > "$0.message"
+            \(message)
+            """
         try Data(source.utf8).write(to: executable)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
     }
@@ -172,7 +192,8 @@ private final class CompatibilityProcessRunner: StreamingProcessRunning, @unchec
     var trace: [String] { lock.withLock { events } }
 
     func run(
-        _ request: StreamingProcessRequest, onOutput: @escaping @Sendable (String) -> Void
+        _ request: StreamingProcessRequest,
+        onOutput: @escaping @Sendable (String) -> Void
     ) async throws -> StreamingProcessResult {
         try await run(request, onLaunch: {}, onOutput: onOutput)
     }
@@ -185,12 +206,18 @@ private final class CompatibilityProcessRunner: StreamingProcessRunning, @unchec
         let command = request.arguments.prefix(2).joined(separator: " ")
         let started = Date()
         do {
-            let result = try await StreamingProcessRunner().run(request, onLaunch: {
-                self.lock.withLock { self.events.append("\(command): launched") }
-                onLaunch()
-            }, onOutput: onOutput)
+            let result = try await StreamingProcessRunner().run(
+                request,
+                onLaunch: {
+                    self.lock.withLock { self.events.append("\(command): launched") }
+                    onLaunch()
+                },
+                onOutput: onOutput
+            )
             lock.withLock {
-                events.append("\(command): exit \(result.exitCode), \(Date().timeIntervalSince(started))s, stdout \(result.output.count) chars, stderr \(result.standardError)")
+                events.append(
+                    "\(command): exit \(result.exitCode), \(Date().timeIntervalSince(started))s, stdout \(result.output.count) chars, stderr \(result.standardError)"
+                )
             }
             return result
         } catch {

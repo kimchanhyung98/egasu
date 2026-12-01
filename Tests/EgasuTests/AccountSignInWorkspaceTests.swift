@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class AccountSignInWorkspaceTests: XCTestCase {
@@ -107,7 +108,9 @@ final class AccountSignInWorkspaceTests: XCTestCase {
             XCTAssertEqual(path, egasu.path)
         }
         XCTAssertFalse(
-            FileManager.default.fileExists(atPath: outside.appendingPathComponent("AccountSignIn/claude/profile-1").path)
+            FileManager.default.fileExists(
+                atPath: outside.appendingPathComponent("AccountSignIn/claude/profile-1").path
+            )
         )
     }
 

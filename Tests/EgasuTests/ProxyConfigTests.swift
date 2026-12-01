@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class ProxyConfigTests: XCTestCase {
@@ -12,7 +13,9 @@ final class ProxyConfigTests: XCTestCase {
     }
 
     func testParsesAuthenticatedHTTPProxy() {
-        let config = ProxyConfig.load(text: #"{"proxy":{"enabled":true,"url":"http://user:pass@proxy.example.com:8080"}}"#)
+        let config = ProxyConfig.load(
+            text: #"{"proxy":{"enabled":true,"url":"http://user:pass@proxy.example.com:8080"}}"#
+        )
 
         XCTAssertEqual(config?.scheme, .http)
         XCTAssertEqual(config?.host, "proxy.example.com")

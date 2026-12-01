@@ -37,7 +37,8 @@ public struct UsageReader {
     }
 
     init(
-        userDefaults: UserDefaults, providers: [ProviderRuntime],
+        userDefaults: UserDefaults,
+        providers: [ProviderRuntime],
         identityKeys: @escaping () -> [String: String] = { [:] }
     ) {
         self.defaults = userDefaults
@@ -45,7 +46,8 @@ public struct UsageReader {
         self.identityKeysOverride = identityKeys
     }
 
-    public func read(providerID requestedProviderID: String? = nil, force: Bool = false) async throws -> UsageReadResult {
+    public func read(providerID requestedProviderID: String? = nil, force: Bool = false) async throws -> UsageReadResult
+    {
         let context = try await makeContext()
         let requestedToken = requestedProviderID?.lowercased()
         let matchedIDs: Set<String>? = requestedToken.map { token in
@@ -75,7 +77,10 @@ public struct UsageReader {
         let settings = activeSoftLimitSettings()
         let enabled = ProviderEnablementStore(defaults: defaults).isEnabled(id)
         let context = try await makeContext(
-            prepare: settings != nil && enabled, resolveAccounts: isManagedFamily, preflightCardID: id)
+            prepare: settings != nil && enabled,
+            resolveAccounts: isManagedFamily,
+            preflightCardID: id
+        )
         guard context.knownIDs.contains(id) else { throw UsageReaderError.unknownProvider(id) }
         // 로컬 진단에는 프로바이더 종류와 고정 사유만 기록. 계정 ID와 사용량은 제외.
         func unknown(_ reason: StaticString) -> SoftLimitCheckStatus {
@@ -91,13 +96,18 @@ public struct UsageReader {
             let homeVariable = id == "codex" ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"
             guard
                 Self.matchesTerminalHome(
-                    boundHome: boundHome, defaultDirectory: ".\(id)", override: terminal.value(for: homeVariable),
-                    homeDirectory: FileManager.default.homeDirectoryForCurrentUser)
+                    boundHome: boundHome,
+                    defaultDirectory: ".\(id)",
+                    override: terminal.value(for: homeVariable),
+                    homeDirectory: FileManager.default.homeDirectoryForCurrentUser
+                )
             else { return unknown("terminal_home_mismatch") }
             if id == "claude",
                 !Self.matchesClaudeTerminalScope(
-                    terminal: terminal, usage: context.accountObserver.environment,
-                    pinsSharedHome: context.accountObserver.pinsClaudeSharedHome)
+                    terminal: terminal,
+                    usage: context.accountObserver.environment,
+                    pinsSharedHome: context.accountObserver.pinsClaudeSharedHome
+                )
             {
                 return unknown("terminal_config_scope_mismatch")
             }
@@ -116,7 +126,11 @@ public struct UsageReader {
             return unknown("unsupported_window")
         }
         let loaded = await load(
-            context: context, matchedIDs: [id], force: false, preflight: (id, window, settings.thresholdPercent))
+            context: context,
+            matchedIDs: [id],
+            force: false,
+            preflight: (id, window, settings.thresholdPercent)
+        )
         let verified: Bool
         // 조회 중 로그인 전환 가능. 캐시의 계정 식별자가 없으면 이번 호출에서 직접 조회한 카드만 허용.
         if let stamped = loaded.verifiedIdentity {
@@ -136,7 +150,10 @@ public struct UsageReader {
         guard
             let observation = SoftLimitObservation.project(
                 snapshot: loaded.cache.applyingQuotaInvalidation(snapshot),
-                descriptors: descriptors, window: current.window, now: now)
+                descriptors: descriptors,
+                window: current.window,
+                now: now
+            )
         else { return unknown("no_current_measurement") }
         switch observation.quotaState(thresholdPercent: current.thresholdPercent, at: now) {
         case .reached: return .reached
@@ -153,7 +170,10 @@ public struct UsageReader {
 
     /// CLI 프로세스가 상속한 홈과 한도를 조회할 홈이 같은지 확인.
     static func matchesTerminalHome(
-        boundHome: String, defaultDirectory: String, override: String?, homeDirectory: URL
+        boundHome: String,
+        defaultDirectory: String,
+        override: String?,
+        homeDirectory: URL
     ) -> Bool {
         let terminalHome = override?.nilIfEmpty ?? homeDirectory.appendingPathComponent(defaultDirectory).path
         let expanded =
@@ -165,7 +185,9 @@ public struct UsageReader {
 
     /// Claude Keychain은 정규화된 경로가 아닌 `CLAUDE_CONFIG_DIR` 설정값으로 스코프 결정.
     static func matchesClaudeTerminalScope(
-        terminal: any EnvironmentReading, usage: any EnvironmentReading, pinsSharedHome: Bool
+        terminal: any EnvironmentReading,
+        usage: any EnvironmentReading,
+        pinsSharedHome: Bool
     ) -> Bool {
         let key = "CLAUDE_CONFIG_DIR"
         let usageOverride = pinsSharedHome ? nil : usage.value(for: key)?.nilIfEmpty
@@ -212,7 +234,9 @@ public struct UsageReader {
     }
 
     private func makeContext(
-        prepare: Bool = true, resolveAccounts: Bool = true, preflightCardID: String? = nil
+        prepare: Bool = true,
+        resolveAccounts: Bool = true,
+        preflightCardID: String? = nil
     ) async throws -> ReadContext {
         // 계정 확인과 사용량 조회가 같은 CLI 홈을 읽도록 로그인 셸 환경을 먼저 준비.
         if providersOverride == nil && prepare {
@@ -237,22 +261,29 @@ public struct UsageReader {
                 claudeManagedSwitchActive: accountAssembly.claudeManagedSwitchActive,
                 allowsClaudeDesktopFallback: preflightCardID != "claude",
                 kimiTerminalEnvironment: preflightCardID == "kimi" ? InheritedTerminalEnvironment() : nil,
-                openCodeEnvironment: InheritedTerminalEnvironment().openCodeScope(preflight: preflightCardID == "opencode")
+                openCodeEnvironment: InheritedTerminalEnvironment().openCodeScope(
+                    preflight: preflightCardID == "opencode"
+                )
             )
         let observer = DefaultAccountObserver(
             pinsClaudeSharedHome: accountAssembly.claudeManagedSwitchActive,
             pinsCodexSharedHome: accountAssembly.codexSharedAuthHome != nil
         )
         return ReadContext(
-            providers: providers, registry: .from(providers), identityKeys: accountAssembly.identityKeysByCard,
+            providers: providers,
+            registry: .from(providers),
+            identityKeys: accountAssembly.identityKeysByCard,
             defaultHomes: accountAssembly.defaultHomePathsByFamily,
             claudeCacheMayUseDesktopLogin: !accountAssembly.claudeManagedSwitchActive
                 && !accountAssembly.hasUnregisteredClaudeLogins,
-            accountObserver: observer)
+            accountObserver: observer
+        )
     }
 
     private func load(
-        context: ReadContext, matchedIDs: Set<String>?, force: Bool,
+        context: ReadContext,
+        matchedIDs: Set<String>?,
+        force: Bool,
         preflight: (cardID: String, window: SoftLimitWindowSelection, threshold: Int)? = nil
     ) async -> (
         state: LocalUsageAPI.State, warnings: [String], cache: ProviderSnapshotCache,
@@ -277,18 +308,27 @@ public struct UsageReader {
             } ?? true
         // 사전 검사에서 계정 확인 전 조회된 결과와 무효화는 현재 검사 메모리에만 유지.
         var cache = ProviderSnapshotCache(
-            userDefaults: defaults, allowsPersistedFreshness: trustsPersistedFreshness,
-            persistsWrites: preflightCardID == nil, ignoresPersistedSnapshotsFor: ["opencode"])
+            userDefaults: defaults,
+            allowsPersistedFreshness: trustsPersistedFreshness,
+            persistsWrites: preflightCardID == nil,
+            ignoresPersistedSnapshotsFor: ["opencode"]
+        )
         if let preflight, let snapshot = cache.snapshot(providerID: preflight.cardID) {
             let now = Date()
             let observation = SoftLimitObservation.project(
-                snapshot: snapshot, descriptors: registry.descriptors(for: preflight.cardID),
-                window: preflight.window, now: now)
+                snapshot: snapshot,
+                descriptors: registry.descriptors(for: preflight.cardID),
+                window: preflight.window,
+                now: now
+            )
             let state = observation?.quotaState(thresholdPercent: preflight.threshold, at: now) ?? .unknown
             if state == .unknown {
                 cache = ProviderSnapshotCache(
-                    userDefaults: defaults, allowsPersistedFreshness: false, persistsWrites: false,
-                    ignoresPersistedSnapshotsFor: ["opencode"])
+                    userDefaults: defaults,
+                    allowsPersistedFreshness: false,
+                    persistsWrites: false,
+                    ignoresPersistedSnapshotsFor: ["opencode"]
+                )
             }
         }
         let allProviderIDs = registry.providers.map(\.id)
@@ -297,19 +337,23 @@ public struct UsageReader {
             allProviderIDs.filter {
                 (ProviderAccountID.family(of: $0) == "claude" && identityKeys[$0] == nil)
                     || cache.hasStaleAccountStamp(providerID: $0, currentIdentityKey: identityKeys[$0])
-            })
+            }
+        )
         let cachedSnapshots = cache.loadSnapshots(providerIDs: allProviderIDs, identityKeys: identityKeys)
             .filter { providerID, _ in !staleAccountStampIDs.contains(providerID) }
-        let savedOrder = LayoutPersistence(
-            defaults: defaults,
-            storageKey: "openusage.layout.v1"
-        ).loadProviderOrder() ?? []
+        let savedOrder =
+            LayoutPersistence(
+                defaults: defaults,
+                storageKey: "openusage.layout.v1"
+            ).loadProviderOrder() ?? []
         let orderedIDs = registry.orderedProviderIDs(savedOrder: savedOrder)
         let enabledOrderedIDs = orderedIDs.filter(includesProvider)
-        let needsRefresh = force || enabledOrderedIDs.contains {
+        let needsRefresh =
+            force
+            || enabledOrderedIDs.contains {
                 cache.snapshot(providerID: $0, currentIdentityKey: identityKeys[$0]) == nil
                     || staleAccountStampIDs.contains($0)
-        }
+            }
         var snapshots = cachedSnapshots
         var warnings: [String] = []
         var errors: [String: String] = [:]
@@ -349,7 +393,8 @@ public struct UsageReader {
             }
             snapshots = dataStore.snapshots
             errors = dataStore.providerErrors
-            warnings = orderedIDs
+            warnings =
+                orderedIDs
                 .compactMap { id in errors[id].map { "\(id): \($0)" } }
         }
 

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -16,16 +17,20 @@ final class CodexResetClaimBindingTests: XCTestCase {
     }
 
     private nonisolated static func state(
-        subject: String = "user-A", account: String = "account-A", version: Int = 1,
+        subject: String = "user-A",
+        account: String = "account-A",
+        version: Int = 1,
         source: CodexAuthState.Source = source
     ) throws -> CodexAuthState {
         CodexAuthState(
-            auth: CodexAuth(tokens: CodexTokens(
-                accessToken: try token(subject: subject, account: account, version: version),
-                refreshToken: "refresh-\(version)",
-                idToken: try token(subject: subject, account: account, version: version),
-                accountID: account
-            )),
+            auth: CodexAuth(
+                tokens: CodexTokens(
+                    accessToken: try token(subject: subject, account: account, version: version),
+                    refreshToken: "refresh-\(version)",
+                    idToken: try token(subject: subject, account: account, version: version),
+                    accountID: account
+                )
+            ),
             source: source
         )
     }
@@ -50,7 +55,7 @@ final class CodexResetClaimBindingTests: XCTestCase {
     func testIdentityCannotMoveBetweenFilesKeychainAndAccountSnapshots() throws {
         let sources: [CodexAuthState.Source] = [
             Self.source, .file(path: "/other/auth.json"), .keychain,
-            .accountSnapshot(profileID: "profile-A"), .accountSnapshot(profileID: "profile-B")
+            .accountSnapshot(profileID: "profile-A"), .accountSnapshot(profileID: "profile-B"),
         ]
         for source in sources {
             let binding = try XCTUnwrap(CodexResetClaimBinding(authState: Self.state(source: source)))
@@ -82,7 +87,8 @@ final class CodexResetClaimBindingTests: XCTestCase {
 
     func testOpaqueCredentialWithoutAccountHeaderRemainsBoundToThatAbsence() throws {
         let original = CodexAuthState(
-            auth: CodexAuth(tokens: CodexTokens(accessToken: "opaque-A")), source: .keychain
+            auth: CodexAuth(tokens: CodexTokens(accessToken: "opaque-A")),
+            source: .keychain
         )
         let binding = try XCTUnwrap(CodexResetClaimBinding(authState: original))
         XCTAssertTrue(binding.matches(original))
@@ -95,19 +101,25 @@ final class CodexResetClaimBindingTests: XCTestCase {
     func testUnchangedIDTokenCannotAuthorizeAccessTokensWithoutTheirOwnSubject() throws {
         let accessTokens = [
             ("opaque-A", "opaque-B"),
-            (try Self.token(subject: nil, account: "account-A"),
-             try Self.token(subject: nil, account: "account-A", version: 2)),
-            (try Self.token(subject: nil, account: nil),
-             try Self.token(subject: nil, account: nil, version: 2))
+            (
+                try Self.token(subject: nil, account: "account-A"),
+                try Self.token(subject: nil, account: "account-A", version: 2)
+            ),
+            (
+                try Self.token(subject: nil, account: nil),
+                try Self.token(subject: nil, account: nil, version: 2)
+            ),
         ]
         for accountID in [nil, "account-A"] as [String?] {
             for (originalAccessToken, replacementAccessToken) in accessTokens {
                 let original = CodexAuthState(
-                    auth: CodexAuth(tokens: CodexTokens(
-                        accessToken: originalAccessToken,
-                        idToken: try Self.token(subject: "user-A", account: "account-A"),
-                        accountID: accountID
-                    )),
+                    auth: CodexAuth(
+                        tokens: CodexTokens(
+                            accessToken: originalAccessToken,
+                            idToken: try Self.token(subject: "user-A", account: "account-A"),
+                            accountID: accountID
+                        )
+                    ),
                     source: Self.source
                 )
                 let binding = try XCTUnwrap(CodexResetClaimBinding(authState: original))
@@ -122,10 +134,12 @@ final class CodexResetClaimBindingTests: XCTestCase {
 
     func testUnchangedIDTokenCannotSupplyTheOnlyAccountForAccessTokenRotation() throws {
         let original = CodexAuthState(
-            auth: CodexAuth(tokens: CodexTokens(
-                accessToken: try Self.token(subject: "user-A", account: nil),
-                idToken: try Self.token(subject: "user-A", account: "account-A")
-            )),
+            auth: CodexAuth(
+                tokens: CodexTokens(
+                    accessToken: try Self.token(subject: "user-A", account: nil),
+                    idToken: try Self.token(subject: "user-A", account: "account-A")
+                )
+            ),
             source: Self.source
         )
         let binding = try XCTUnwrap(CodexResetClaimBinding(authState: original))
@@ -158,9 +172,10 @@ final class CodexResetClaimBindingTests: XCTestCase {
                 accountID: "account-A"
             ),
             CodexTokens(
-                accessToken: "opaque-A", idToken: try Self.token(subject: nil, account: "account-B"),
+                accessToken: "opaque-A",
+                idToken: try Self.token(subject: nil, account: "account-B"),
                 accountID: "account-A"
-            )
+            ),
         ]
         for tokens in conflicts {
             XCTAssertNil(CodexResetClaimBinding(authState: .init(auth: CodexAuth(tokens: tokens), source: Self.source)))
@@ -177,8 +192,11 @@ final class CodexResetClaimBindingTests: XCTestCase {
         let observedAt = Date(timeIntervalSince1970: 1_800_000_000)
         let retryAfter = observedAt.addingTimeInterval(900)
         var snapshot = ProviderSnapshot(
-            providerID: "codex", displayName: "Codex", lines: [],
-            quotaObservedAt: observedAt, usageRetryAfter: retryAfter
+            providerID: "codex",
+            displayName: "Codex",
+            lines: [],
+            quotaObservedAt: observedAt,
+            usageRetryAfter: retryAfter
         )
         snapshot.codexResetClaimBinding = try XCTUnwrap(CodexResetClaimBinding(authState: Self.state()))
         snapshot.liveQuotaAccountKey = try XCTUnwrap(snapshot.codexResetClaimBinding?.verifiedAccountKey)
@@ -204,9 +222,13 @@ final class CodexResetClaimBindingTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             if request.method == "GET" {
                 XCTAssertEqual(request.headers["Authorization"], "Bearer \(original.auth.tokens!.accessToken!)")
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"credits":[{"id":"credit-A","expires_at":1800000000,"status":"available"}]}"#.utf8
-                ))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        #"{"credits":[{"id":"credit-A","expires_at":1800000000,"status":"available"}]}"#.utf8
+                    )
+                )
             }
             XCTAssertEqual(request.headers["Authorization"], "Bearer \(rotated.auth.tokens!.accessToken!)")
             XCTAssertEqual(request.headers["ChatGPT-Account-Id"], "account-A")
@@ -214,7 +236,8 @@ final class CodexResetClaimBindingTests: XCTestCase {
         }
         var loads = 0
         let service = CodexResetClaimService(
-            usageClient: CodexUsageClient(http: http), credentialLoader: { source, _ in
+            usageClient: CodexUsageClient(http: http),
+            credentialLoader: { source, _ in
                 XCTAssertEqual(source, original.source)
                 loads += 1
                 return loads == 1 ? original : rotated
@@ -230,11 +253,13 @@ final class CodexResetClaimBindingTests: XCTestCase {
     func testOpaqueAccessTokenChangeDuringCreditFetchNeverConsumesWithAnUnchangedIDToken() async throws {
         for accountID in [nil, "account-A"] as [String?] {
             let original = CodexAuthState(
-                auth: CodexAuth(tokens: CodexTokens(
-                    accessToken: "opaque-A",
-                    idToken: try Self.token(subject: "user-A", account: "account-A"),
-                    accountID: accountID
-                )),
+                auth: CodexAuth(
+                    tokens: CodexTokens(
+                        accessToken: "opaque-A",
+                        idToken: try Self.token(subject: "user-A", account: "account-A"),
+                        accountID: accountID
+                    )
+                ),
                 source: Self.source
             )
             var changed = original
@@ -243,15 +268,20 @@ final class CodexResetClaimBindingTests: XCTestCase {
             let http = RoutingHTTPClient { request in
                 if request.method == "GET" {
                     XCTAssertEqual(request.headers["Authorization"], "Bearer opaque-A")
-                    return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                        #"{"credits":[{"id":"credit-A","expires_at":1800000000,"status":"available"}]}"#.utf8
-                    ))
+                    return HTTPResponse(
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data(
+                            #"{"credits":[{"id":"credit-A","expires_at":1800000000,"status":"available"}]}"#.utf8
+                        )
+                    )
                 }
                 return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"code":"reset"}"#.utf8))
             }
             var loads = 0
             let service = CodexResetClaimService(
-                usageClient: CodexUsageClient(http: http), credentialLoader: { source, _ in
+                usageClient: CodexUsageClient(http: http),
+                credentialLoader: { source, _ in
                     XCTAssertEqual(source, original.source)
                     loads += 1
                     return loads == 1 ? original : changed
@@ -260,7 +290,8 @@ final class CodexResetClaimBindingTests: XCTestCase {
 
             let outcome = await service.claim(
                 creditExpiringAt: Date(timeIntervalSince1970: 1_800_000_000),
-                redeemRequestID: "opaque-change", binding: binding
+                redeemRequestID: "opaque-change",
+                binding: binding
             )
 
             XCTAssertEqual(outcome, .failed)

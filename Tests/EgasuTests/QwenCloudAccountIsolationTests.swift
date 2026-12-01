@@ -55,7 +55,8 @@ final class QwenCloudAccountIsolationTests: XCTestCase {
         try fixture.signIn(as: "second")
         try FileManager.default.moveItem(
             at: fixture.folder.appendingPathComponent("credentials"),
-            to: fixture.folder.appendingPathComponent("next-login"))
+            to: fixture.folder.appendingPathComponent("next-login")
+        )
         try fixture.signIn(as: "first")
         let interrupted = await fixture.provider.refresh()
         XCTAssertNotNil(interrupted.refreshFailure)
@@ -116,14 +117,17 @@ final class QwenCloudAccountIsolationTests: XCTestCase {
             environment: {
                 [
                     "HOME": folder.path, "PATH": folder.path + ":/usr/bin:/bin",
-                    "QWENCLOUD_CONFIG_DIR": folder.path, "QWENCLOUD_KEYRING": keychain ? "on" : "off"
+                    "QWENCLOUD_CONFIG_DIR": folder.path, "QWENCLOUD_KEYRING": keychain ? "on" : "off",
                 ]
             },
             hasKeychainItem: { keychain }
         )
         let provider = QwenCloudProvider(cli: cli)
         let store = WidgetDataStore(
-            registry: .from([provider]), providers: [provider], cache: .init(userDefaults: defaults), defaults: defaults
+            registry: .from([provider]),
+            providers: [provider],
+            cache: .init(userDefaults: defaults),
+            defaults: defaults
         )
         return Fixture(folder: folder, defaults: defaults, provider: provider, store: store)
     }

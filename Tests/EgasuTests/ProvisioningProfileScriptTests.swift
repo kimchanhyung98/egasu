@@ -9,10 +9,12 @@ final class ProvisioningProfileScriptTests: XCTestCase {
 
     func testProfileMatcherRejectsWrongTeamBundleAndContainerIdentifiers() throws {
         XCTAssertFalse(try matches(containerID: "OTHERTEAM.iCloud.com.kimchanhyung98.openusage.dev"))
-        XCTAssertFalse(try matches(
-            applicationID: "TEAM123.com.kimchanhyung98.some-other-app",
-            containerID: "TEAM123.iCloud.com.kimchanhyung98.openusage.dev"
-        ))
+        XCTAssertFalse(
+            try matches(
+                applicationID: "TEAM123.com.kimchanhyung98.some-other-app",
+                containerID: "TEAM123.iCloud.com.kimchanhyung98.openusage.dev"
+            )
+        )
         XCTAssertFalse(try matches(containerID: "TEAM123.iCloud.com.kimchanhyung98.openusage"))
     }
 
@@ -36,7 +38,7 @@ final class ProvisioningProfileScriptTests: XCTestCase {
             applicationID,
             containerID,
             "com.kimchanhyung98.openusage.dev",
-            "iCloud.com.kimchanhyung98.openusage.dev"
+            "iCloud.com.kimchanhyung98.openusage.dev",
         ]
         try process.run()
         process.waitUntilExit()

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -14,11 +15,14 @@ final class ClaudePinnedUsageVerificationTests: XCTestCase {
         XCTAssertThrowsError(try reconciliation.get())
         let files = FakeFiles([
             sharedPath(".claude.json"): state("a"),
-            sharedPath(".claude/.claude.json"): state("b")
+            sharedPath(".claude/.claude.json"): state("b"),
         ])
         let auth = ClaudeAuthStore(
-            environment: FakeEnvironment(), files: files, keychain: fixture.keychain,
-            allowsDesktopFallback: false, pinsSharedHome: true
+            environment: FakeEnvironment(),
+            files: files,
+            keychain: fixture.keychain,
+            allowsDesktopFallback: false,
+            pinsSharedHome: true
         )
         let http = PinnedUsageHTTP { request in
             request.url.path.hasSuffix("/profile") ? Self.profile("b") : Self.usage()
@@ -50,7 +54,8 @@ final class ClaudePinnedUsageVerificationTests: XCTestCase {
             let saved = try await store.acquire(accountKey: "acct-a|org-a", usageURL: auth.oauthConfig().usageURL)
                 .read()
             XCTAssertEqual(
-                result.liveQuotaAccountKey, UsageTimerObservation.accountKey(family: "claude", identity: "acct-a|org-a")
+                result.liveQuotaAccountKey,
+                UsageTimerObservation.accountKey(family: "claude", identity: "acct-a|org-a")
             )
             var expectedPersisted = result
             expectedPersisted.liveQuotaAccountKey = nil
@@ -259,11 +264,16 @@ final class ClaudePinnedUsageVerificationTests: XCTestCase {
             files.files[home + "/.credentials.json"] = credential
         } else if source == "snapshot" {
             let profile = AccountProfile(
-                id: "saved", family: "claude", label: "Saved", identityKey: "acct-\(account)|org-\(account)",
+                id: "saved",
+                family: "claude",
+                label: "Saved",
+                identityKey: "acct-\(account)|org-\(account)",
                 createdAt: .distantPast
             )
             try AccountCredentialVault(keychain: keychain).save(
-                AccountSwitchRecoveryFixture.entry(account), profile: profile)
+                AccountSwitchRecoveryFixture.entry(account),
+                profile: profile
+            )
             scope = .accountSnapshot(profileID: profile.id)
         } else {
             scope = .standard
@@ -275,29 +285,44 @@ final class ClaudePinnedUsageVerificationTests: XCTestCase {
             }
         }
         return ClaudeAuthStore(
-            environment: FakeEnvironment(), files: files, keychain: keychain, scope: scope,
-            allowsDesktopFallback: false, pinsSharedHome: source != "standard"
+            environment: FakeEnvironment(),
+            files: files,
+            keychain: keychain,
+            scope: scope,
+            allowsDesktopFallback: false,
+            pinsSharedHome: source != "standard"
         )
     }
 
     private func fetch(
-        auth: ClaudeAuthStore, http: HTTPClient, store: ClaudeUsageStateStore,
-        requestedAt: Date = Date(), now: @escaping @Sendable () -> Date = Date.init
+        auth: ClaudeAuthStore,
+        http: HTTPClient,
+        store: ClaudeUsageStateStore,
+        requestedAt: Date = Date(),
+        now: @escaping @Sendable () -> Date = Date.init
     ) async throws -> ClaudeMappedUsage {
         let load = auth.loadCredentialSet()
         var credential = try XCTUnwrap(load.candidates.first)
         var generation = ClaudeCredentialGeneration(load.candidates)
         let provider = ClaudeProvider(
-            authStore: auth, usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: store, now: now
+            authStore: auth,
+            usageClient: ClaudeUsageClient(httpClient: http),
+            usageStateStore: store,
+            now: now
         )
         var rejectedGrant: ClaudeUsageStateStore.AuthenticationFailure?
         return try await provider.fetchLiveUsage(
-            state: &credential, credentialGeneration: &generation,
-            rejectedGrant: &rejectedGrant, requestedAt: requestedAt)
+            state: &credential,
+            credentialGeneration: &generation,
+            rejectedGrant: &rejectedGrant,
+            requestedAt: requestedAt
+        )
     }
 
     private func seedCooldown(
-        _ store: ClaudeUsageStateStore, auth: ClaudeAuthStore, at now: Date
+        _ store: ClaudeUsageStateStore,
+        auth: ClaudeAuthStore,
+        at now: Date
     ) async throws -> ClaudeUsageStateStore.Record {
         let lease = try await store.acquire(accountKey: "acct-a|org-a", usageURL: auth.oauthConfig().usageURL)
         var record = ClaudeUsageStateStore.Record()
@@ -317,11 +342,13 @@ final class ClaudePinnedUsageVerificationTests: XCTestCase {
 
     nonisolated private static func profile(_ account: String, organization: String? = nil) -> HTTPResponse {
         HTTPResponse(
-            statusCode: 200, headers: [:],
+            statusCode: 200,
+            headers: [:],
             body: Data(
                 #"{"account":{"uuid":"acct-\#(account)"},"organization":{"uuid":"org-\#(organization ?? account)"}}"#
                     .utf8
-            ))
+            )
+        )
     }
 
     nonisolated private static func usage() -> HTTPResponse {

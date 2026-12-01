@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -14,12 +15,18 @@ final class AllUsageDisplaySettingsTests: XCTestCase {
         let data = WidgetData(title: "Weekly", icon: provider.icon, kind: .percent, used: 40, limit: 100)
         let descriptor = WidgetDescriptor(id: "codex.weekly", providerID: "codex", metricLabel: "Weekly", sample: data)
         let family = DashboardFamily(
-            id: "codex", provider: provider, displayName: "Codex",
+            id: "codex",
+            provider: provider,
+            displayName: "Codex",
             accounts: [
                 DashboardAccount(
-                    provider: provider, providerName: "Codex", name: "Work",
-                    lines: [.init(descriptor: descriptor, data: data)])
-            ])
+                    provider: provider,
+                    providerName: "Codex",
+                    name: "Work",
+                    lines: [.init(descriptor: descriptor, data: data)]
+                )
+            ]
+        )
         let host = NSHostingView(rootView: LayoutPreview(display: display, family: family))
         host.frame = NSRect(x: 0, y: 0, width: PanelMetrics.width, height: 300)
         let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)

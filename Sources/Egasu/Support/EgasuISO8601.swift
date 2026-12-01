@@ -9,8 +9,8 @@ enum EgasuISO8601 {
 
     static func date(from value: String) -> Date? {
         let normalized = normalizeTimestamp(value)
-        return formatter(fractionalSeconds: true).date(from: normalized) ??
-        formatter(fractionalSeconds: false).date(from: normalized)
+        return formatter(fractionalSeconds: true).date(from: normalized)
+            ?? formatter(fractionalSeconds: false).date(from: normalized)
     }
 
     /// 공백 구분·UTC 접미사·긴 소수 초를 지원하는 날짜 문자열 정규화.
@@ -19,14 +19,18 @@ enum EgasuISO8601 {
         guard !s.isEmpty else { return s }
 
         if s.contains(" "),
-           let range = s.range(of: #"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"#, options: .regularExpression) {
+            let range = s.range(of: #"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"#, options: .regularExpression)
+        {
             s.replaceSubrange(range, with: s[range].replacingOccurrences(of: " ", with: "T"))
         }
         if s.hasSuffix(" UTC") {
             s = String(s.dropLast(4)) + "Z"
         }
 
-        if let match = s.range(of: #"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$"#, options: .regularExpression) {
+        if let match = s.range(
+            of: #"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$"#,
+            options: .regularExpression
+        ) {
             let matched = String(s[match])
             return normalizeFractionalISO(matched, assumeUTC: false)
         }
@@ -41,9 +45,9 @@ enum EgasuISO8601 {
     private static func normalizeFractionalISO(_ value: String, assumeUTC: Bool) -> String {
         let pattern = #"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})?$"#
         guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
-              match.numberOfRanges >= 2,
-              let headRange = Range(match.range(at: 1), in: value)
+            let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
+            match.numberOfRanges >= 2,
+            let headRange = Range(match.range(at: 1), in: value)
         else {
             return assumeUTC && !value.hasSuffix("Z") ? value + "Z" : value
         }
@@ -51,7 +55,8 @@ enum EgasuISO8601 {
         let head = String(value[headRange])
         var frac = ""
         if match.numberOfRanges > 2, match.range(at: 2).location != NSNotFound,
-           let fracRange = Range(match.range(at: 2), in: value) {
+            let fracRange = Range(match.range(at: 2), in: value)
+        {
             var digits = String(value[fracRange]).dropFirst()
             if digits.count > 3 {
                 digits = digits.prefix(3)
@@ -64,7 +69,8 @@ enum EgasuISO8601 {
 
         var tz = "Z"
         if !assumeUTC, match.numberOfRanges > 3, match.range(at: 3).location != NSNotFound,
-           let tzRange = Range(match.range(at: 3), in: value) {
+            let tzRange = Range(match.range(at: 3), in: value)
+        {
             tz = String(value[tzRange])
         }
 
@@ -81,7 +87,8 @@ enum EgasuISO8601 {
 
     private static func makeFormatter(fractionalSeconds: Bool) -> ISO8601DateFormatter {
         let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = fractionalSeconds
+        formatter.formatOptions =
+            fractionalSeconds
             ? [.withInternetDateTime, .withFractionalSeconds]
             : [.withInternetDateTime]
         return formatter

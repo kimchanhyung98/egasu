@@ -25,23 +25,32 @@ enum GeminiSessionParser {
             if let set = object["$set"] as? [String: Any] { try consume(set) }
             guard object["type"] as? String == "gemini", let usage = object["tokens"] as? [String: Any] else { return }
             var record = UsageRecord(
-                sourceID: "gemini", formatID: "gemini-chat", filePath: path, sessionID: session,
-                id: UsageJSON.string(object["id"]), kind: "message", timestamp: UsageJSON.date(object["timestamp"]),
+                sourceID: "gemini",
+                formatID: "gemini-chat",
+                filePath: path,
+                sessionID: session,
+                id: UsageJSON.string(object["id"]),
+                kind: "message",
+                timestamp: UsageJSON.date(object["timestamp"]),
                 model: UsageJSON.string(object["model"])
             )
             if record.timestamp == nil { record.issues.insert(.invalidMetadata) }
             if let input = UsageLogNumbers.count(usage["input"], missing: 0),
-               let output = UsageLogNumbers.count(usage["output"], missing: 0),
-               let cache = UsageLogNumbers.count(usage["cached"], missing: 0), cache <= input,
-               let reasoning = UsageLogNumbers.count(usage["thoughts"], missing: 0),
-               let tool = UsageLogNumbers.count(usage["tool"], missing: 0),
-               let combinedOutput = UsageLogNumbers.sum(output, reasoning),
-               let inputWithTool = UsageLogNumbers.sum(input, tool),
-               let baseTotal = UsageLogNumbers.sum(input, output, reasoning, tool),
-               let total = UsageLogNumbers.count(usage["total"], missing: baseTotal) {
+                let output = UsageLogNumbers.count(usage["output"], missing: 0),
+                let cache = UsageLogNumbers.count(usage["cached"], missing: 0), cache <= input,
+                let reasoning = UsageLogNumbers.count(usage["thoughts"], missing: 0),
+                let tool = UsageLogNumbers.count(usage["tool"], missing: 0),
+                let combinedOutput = UsageLogNumbers.sum(output, reasoning),
+                let inputWithTool = UsageLogNumbers.sum(input, tool),
+                let baseTotal = UsageLogNumbers.sum(input, output, reasoning, tool),
+                let total = UsageLogNumbers.count(usage["total"], missing: baseTotal)
+            {
                 UsageJSON.tokens(
-                    into: &record, input: inputWithTool - cache, output: combinedOutput,
-                    cacheRead: cache, total: total
+                    into: &record,
+                    input: inputWithTool - cache,
+                    output: combinedOutput,
+                    cacheRead: cache,
+                    total: total
                 )
                 record.reasoningTokens = reasoning
             } else {
@@ -69,10 +78,16 @@ enum GeminiSessionParser {
                 } catch let error as CancellationError {
                     throw error
                 } catch {
-                    records.append(UsageRecord(
-                        sourceID: "gemini", formatID: "gemini-chat", filePath: path, sessionID: session,
-                        kind: "invalid-line", issues: [.invalidMetadata]
-                    ))
+                    records.append(
+                        UsageRecord(
+                            sourceID: "gemini",
+                            formatID: "gemini-chat",
+                            filePath: path,
+                            sessionID: session,
+                            kind: "invalid-line",
+                            issues: [.invalidMetadata]
+                        )
+                    )
                 }
             }
         }

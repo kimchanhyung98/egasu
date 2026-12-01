@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -29,7 +30,9 @@ final class OpenRouterTotalSpendTests: XCTestCase {
         XCTAssertTrue(layout.hasSpendCapableProvider)
         XCTAssertEqual(layout.spendCapableProviders.map(\.id), ["openrouter"])
         let total = TotalSpendAggregator.total(
-            for: .today, providers: layout.spendCapableProviders, snapshots: ["openrouter": snapshot]
+            for: .today,
+            providers: layout.spendCapableProviders,
+            snapshots: ["openrouter": snapshot]
         )
         XCTAssertEqual(total.totalUSD, 2)
         XCTAssertEqual(total.totalTokens, 500_000)
@@ -39,9 +42,13 @@ final class OpenRouterTotalSpendTests: XCTestCase {
 
         XCTAssertFalse(layout.hasSpendCapableProvider)
         XCTAssertTrue(layout.spendCapableProviders.isEmpty)
-        XCTAssertTrue(TotalSpendAggregator.total(
-            for: .today, providers: layout.spendCapableProviders, snapshots: ["openrouter": snapshot]
-        ).isEmpty)
+        XCTAssertTrue(
+            TotalSpendAggregator.total(
+                for: .today,
+                providers: layout.spendCapableProviders,
+                snapshots: ["openrouter": snapshot]
+            ).isEmpty
+        )
     }
 
     func testDedicatedAndExistingProviderTotalsUseTheirOwnSources() {
@@ -50,7 +57,9 @@ final class OpenRouterTotalSpendTests: XCTestCase {
         let (defaults, suite) = makeDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
         let layout = LayoutStore(
-            registry: .from([claude, openRouter]), defaults: defaults, storageKey: "layout"
+            registry: .from([claude, openRouter]),
+            defaults: defaults,
+            storageKey: "layout"
         )
         let snapshots = [
             "openrouter": snapshot(
@@ -62,13 +71,15 @@ final class OpenRouterTotalSpendTests: XCTestCase {
                 claude.provider,
                 lines: [line("Today", dollars: 6, tokens: 1_500_000, estimated: true)],
                 totals: [line("Today", dollars: 88, tokens: 8_000_000)]
-            )
+            ),
         ]
 
         XCTAssertFalse(claude.provider.usesDedicatedSpendLines)
         XCTAssertEqual(layout.spendCapableProviders.map(\.id), ["claude", "openrouter"])
         let total = TotalSpendAggregator.total(
-            for: .today, providers: layout.spendCapableProviders, snapshots: snapshots
+            for: .today,
+            providers: layout.spendCapableProviders,
+            snapshots: snapshots
         )
 
         XCTAssertEqual(total.totalUSD, 10)
@@ -82,11 +93,15 @@ final class OpenRouterTotalSpendTests: XCTestCase {
         let provider = OpenRouterProvider().provider
         for totals: [MetricLine]? in [nil, []] {
             let snapshot = snapshot(
-                provider, lines: [line("Today", dollars: 50, tokens: 1_000_000)], totals: totals
+                provider,
+                lines: [line("Today", dollars: 50, tokens: 1_000_000)],
+                totals: totals
             )
 
             let total = TotalSpendAggregator.total(
-                for: .today, providers: [provider], snapshots: [provider.id: snapshot]
+                for: .today,
+                providers: [provider],
+                snapshots: [provider.id: snapshot]
             )
 
             XCTAssertTrue(total.isEmpty)
@@ -103,17 +118,27 @@ final class OpenRouterTotalSpendTests: XCTestCase {
             totals: [line("Yesterday", dollars: 3, tokens: 600_000)]
         )
 
-        XCTAssertTrue(TotalSpendAggregator.total(
-            for: .today, providers: [provider], snapshots: [provider.id: snapshot]
-        ).isEmpty)
+        XCTAssertTrue(
+            TotalSpendAggregator.total(
+                for: .today,
+                providers: [provider],
+                snapshots: [provider.id: snapshot]
+            ).isEmpty
+        )
         let yesterday = TotalSpendAggregator.total(
-            for: .yesterday, providers: [provider], snapshots: [provider.id: snapshot]
+            for: .yesterday,
+            providers: [provider],
+            snapshots: [provider.id: snapshot]
         )
         XCTAssertEqual(yesterday.totalUSD, 3)
         XCTAssertEqual(yesterday.totalTokens, 600_000)
-        XCTAssertTrue(TotalSpendAggregator.total(
-            for: .last30, providers: [provider], snapshots: [provider.id: snapshot]
-        ).isEmpty)
+        XCTAssertTrue(
+            TotalSpendAggregator.total(
+                for: .last30,
+                providers: [provider],
+                snapshots: [provider.id: snapshot]
+            ).isEmpty
+        )
     }
 
     func testCostOnlyDedicatedTotalsDoNotBorrowTokensFromCardRows() {
@@ -125,7 +150,9 @@ final class OpenRouterTotalSpendTests: XCTestCase {
         )
 
         let total = TotalSpendAggregator.total(
-            for: .today, providers: [provider], snapshots: [provider.id: snapshot]
+            for: .today,
+            providers: [provider],
+            snapshots: [provider.id: snapshot]
         )
 
         XCTAssertEqual(total.projection(for: .cost).centerValue, 4)
@@ -143,7 +170,9 @@ final class OpenRouterTotalSpendTests: XCTestCase {
         )
 
         let total = TotalSpendAggregator.total(
-            for: .today, providers: [provider], snapshots: [provider.id: snapshot]
+            for: .today,
+            providers: [provider],
+            snapshots: [provider.id: snapshot]
         )
 
         XCTAssertEqual(total.projection(for: .tokens).centerValue, 500_000)
@@ -164,14 +193,19 @@ final class OpenRouterTotalSpendTests: XCTestCase {
         legacy.removeValue(forKey: "totalSpendLines")
 
         let decoded = try JSONDecoder().decode(
-            ProviderSnapshot.self, from: JSONSerialization.data(withJSONObject: legacy)
+            ProviderSnapshot.self,
+            from: JSONSerialization.data(withJSONObject: legacy)
         )
 
         XCTAssertEqual(decoded.lines, original.lines)
         XCTAssertNil(decoded.totalSpendLines)
-        XCTAssertTrue(TotalSpendAggregator.total(
-            for: .today, providers: [provider], snapshots: [provider.id: decoded]
-        ).isEmpty)
+        XCTAssertTrue(
+            TotalSpendAggregator.total(
+                for: .today,
+                providers: [provider],
+                snapshots: [provider.id: decoded]
+            ).isEmpty
+        )
     }
 
     func testDedicatedPeriodsSurviveSnapshotCacheReload() throws {
@@ -185,7 +219,7 @@ final class OpenRouterTotalSpendTests: XCTestCase {
             totals: [
                 line("Today", dollars: 0, tokens: 0),
                 line("Yesterday", dollars: 2, tokens: 500_000),
-                line("Last 30 Days", dollars: 9, tokens: 1_500_000)
+                line("Last 30 Days", dollars: 9, tokens: 1_500_000),
             ]
         )
         ProviderSnapshotCache(userDefaults: defaults, storageKey: "cache", now: { now }).store(original)
@@ -196,14 +230,20 @@ final class OpenRouterTotalSpendTests: XCTestCase {
         XCTAssertEqual(cached.totalSpendLines, original.totalSpendLines)
         XCTAssertEqual(cached.lines, original.lines)
         XCTAssertNil(cached.usageHistory)
-        XCTAssertTrue(TotalSpendAggregator.total(
-            for: .today, providers: [provider], snapshots: [provider.id: cached]
-        ).isEmpty)
+        XCTAssertTrue(
+            TotalSpendAggregator.total(
+                for: .today,
+                providers: [provider],
+                snapshots: [provider.id: cached]
+            ).isEmpty
+        )
         for (period, cost, tokens): (TotalSpendPeriod, Double, Double) in [
-            (.yesterday, 2, 500_000), (.last30, 9, 1_500_000)
+            (.yesterday, 2, 500_000), (.last30, 9, 1_500_000),
         ] {
             let total = TotalSpendAggregator.total(
-                for: period, providers: [provider], snapshots: [provider.id: cached]
+                for: period,
+                providers: [provider],
+                snapshots: [provider.id: cached]
             )
             XCTAssertEqual(total.totalUSD, cost)
             XCTAssertEqual(total.totalTokens, tokens)
@@ -216,7 +256,11 @@ final class OpenRouterTotalSpendTests: XCTestCase {
         totals: [MetricLine]? = nil
     ) -> ProviderSnapshot {
         ProviderSnapshot.make(
-            provider: provider, plan: nil, lines: lines, totalSpendLines: totals, refreshedAt: now
+            provider: provider,
+            plan: nil,
+            lines: lines,
+            totalSpendLines: totals,
+            refreshedAt: now
         )
     }
 

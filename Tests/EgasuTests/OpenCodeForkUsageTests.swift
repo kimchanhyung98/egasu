@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class OpenCodeForkUsageTests: XCTestCase {
@@ -48,10 +49,13 @@ final class OpenCodeForkUsageTests: XCTestCase {
         try db.session("fork", secondsAgo: 600)
         try db.message("source", session: "original")
         try db.message("copy", session: "fork", completed: false)
-        try db.sqlite.execute(path: db.path, sql: """
-            UPDATE message SET data = json_set(data, '$.finish', 'error',
-                '$.error', json('{"message":"stream failed"}')) WHERE id = 'source';
-            """)
+        try db.sqlite.execute(
+            path: db.path,
+            sql: """
+                UPDATE message SET data = json_set(data, '$.finish', 'error',
+                    '$.error', json('{"message":"stream failed"}')) WHERE id = 'source';
+                """
+        )
         assertTotals(try await db.scan(), cost: 1.5, tokens: 1200)
     }
 
@@ -72,10 +76,13 @@ final class OpenCodeForkUsageTests: XCTestCase {
         try db.message("source", session: "original")
         try db.message("before-copy", session: "before")
         try db.message("after-copy", session: "after")
-        try db.sqlite.execute(path: db.path, sql: """
-            UPDATE message SET data = json_set(data, '$.structured', json('{"answer":"ok"}'))
-            WHERE id IN ('source', 'after-copy');
-            """)
+        try db.sqlite.execute(
+            path: db.path,
+            sql: """
+                UPDATE message SET data = json_set(data, '$.structured', json('{"answer":"ok"}'))
+                WHERE id IN ('source', 'after-copy');
+                """
+        )
         assertTotals(try await db.scan(), cost: 1.5, tokens: 1200)
 
         try db.sqlite.execute(path: db.path, sql: "DELETE FROM message WHERE session_id = 'original';")
@@ -153,11 +160,19 @@ final class OpenCodeForkUsageTests: XCTestCase {
     }
 
     private func assertTotals(
-        _ scan: OpenCodeUsageScan, cost: Double, tokens: Int,
-        file: StaticString = #filePath, line: UInt = #line
+        _ scan: OpenCodeUsageScan,
+        cost: Double,
+        tokens: Int,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) {
-        XCTAssertEqual(scan.logScan.series.daily.compactMap(\.costUSD).reduce(0, +), cost,
-                       accuracy: 0.0001, file: file, line: line)
+        XCTAssertEqual(
+            scan.logScan.series.daily.compactMap(\.costUSD).reduce(0, +),
+            cost,
+            accuracy: 0.0001,
+            file: file,
+            line: line
+        )
         XCTAssertEqual(scan.logScan.series.daily.reduce(0) { $0 + $1.totalTokens }, tokens, file: file, line: line)
     }
 }
@@ -173,35 +188,53 @@ private final class ForkDatabase {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         path = directory.appendingPathComponent("opencode.db").path
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try sqlite.execute(path: path, sql: """
-            CREATE TABLE session (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, time_created INTEGER NOT NULL);
-            CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, time_created INTEGER NOT NULL, data TEXT NOT NULL);
-            """)
+        try sqlite.execute(
+            path: path,
+            sql: """
+                CREATE TABLE session (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, time_created INTEGER NOT NULL);
+                CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, time_created INTEGER NOT NULL, data TEXT NOT NULL);
+                """
+        )
     }
 
     deinit { try? FileManager.default.removeItem(at: directory) }
 
     func session(_ id: String, secondsAgo: Double, project: String = "project") throws {
-        try sqlite.execute(path: path, sql: "INSERT INTO session VALUES (?, ?, ?);", bindings: [
-            id, project, String(milliseconds(secondsAgo: secondsAgo))
-        ])
+        try sqlite.execute(
+            path: path,
+            sql: "INSERT INTO session VALUES (?, ?, ?);",
+            bindings: [
+                id, project, String(milliseconds(secondsAgo: secondsAgo)),
+            ]
+        )
     }
 
     func message(
-        _ id: String, session: String, secondsAgo: Double = 3600,
-        provider: String = "opencode-go", tokens: Int = 1200, completed: Bool = true
+        _ id: String,
+        session: String,
+        secondsAgo: Double = 3600,
+        provider: String = "opencode-go",
+        tokens: Int = 1200,
+        completed: Bool = true
     ) throws {
         let timestamp = milliseconds(secondsAgo: secondsAgo)
         var time = ["created": timestamp]
         if completed { time["completed"] = timestamp + 100 }
-        let data = try JSONSerialization.data(withJSONObject: [
-            "role": "assistant", "parentID": "parent-" + id,
-            "time": time, "finish": "stop",
-            "cost": 1.5, "tokens": ["total": tokens], "modelID": "glm-5.2", "providerID": provider
-        ], options: [.sortedKeys])
-        try sqlite.execute(path: path, sql: "INSERT INTO message VALUES (?, ?, ?, ?);", bindings: [
-            id, session, String(timestamp), String(decoding: data, as: UTF8.self)
-        ])
+        let data = try JSONSerialization.data(
+            withJSONObject: [
+                "role": "assistant", "parentID": "parent-" + id,
+                "time": time, "finish": "stop",
+                "cost": 1.5, "tokens": ["total": tokens], "modelID": "glm-5.2", "providerID": provider,
+            ],
+            options: [.sortedKeys]
+        )
+        try sqlite.execute(
+            path: path,
+            sql: "INSERT INTO message VALUES (?, ?, ?, ?);",
+            bindings: [
+                id, session, String(timestamp), String(decoding: data, as: UTF8.self),
+            ]
+        )
     }
 
     func scan() async throws -> OpenCodeUsageScan {

@@ -29,8 +29,11 @@ final class LocalUsageServer {
         do {
             listener = try NWListener(using: parameters)
         } catch {
-            AppDiagnostics.failure(.localAPIListen, error: error,
-                                   localContext: "Local API listener could not be created; disabled for this session")
+            AppDiagnostics.failure(
+                .localAPIListen,
+                error: error,
+                localContext: "Local API listener could not be created; disabled for this session"
+            )
             return
         }
 
@@ -38,8 +41,11 @@ final class LocalUsageServer {
             if case .ready = state { AppDiagnostics.record(.localAPIListen, result: .success) }
             if case .failed(let error) = state {
                 // 대부분 port 선점 — 이번 세션 동안 비활성.
-                AppDiagnostics.failure(.localAPIListen, error: error,
-                                       localContext: "Local API listener failed; disabled for this session")
+                AppDiagnostics.failure(
+                    .localAPIListen,
+                    error: error,
+                    localContext: "Local API listener failed; disabled for this session"
+                )
             }
         }
         listener.newConnectionHandler = { [weak self] connection in
@@ -101,6 +107,7 @@ final class LocalUsageServer {
         }
     }
 
+    /// 로컬 Host와 Origin 부재를 확인한 뒤 계정명을 제거한 조회 상태만 응답.
     func route(head: String) -> LocalUsageAPI.Response {
         guard let request = Self.parseRequestHead(head), Self.isAllowedHost(request.headers["host"]) else {
             AppDiagnostics.record(.localAPIRequest, result: .failure, category: .http4xx)
@@ -126,7 +133,8 @@ final class LocalUsageServer {
     }
 
     private nonisolated static func logRoute(_ path: String) -> String {
-        let route = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
+        let route =
+            path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
         for base in ["/v1/limits", "/v1/usage"] {
             if route == base { return base }
             if route.hasPrefix(base + "/") { return base + "/provider" }
@@ -152,6 +160,7 @@ final class LocalUsageServer {
         var headers: [String: [String]]
     }
 
+    /// 중복 헤더를 보존해 Host 검증에서 여러 값을 거부할 수 있도록 파싱.
     nonisolated static func parseRequestHead(_ head: String) -> RequestHead? {
         let lines = head.components(separatedBy: "\r\n")
         guard let first = lines.first, !first.isEmpty else { return nil }
@@ -190,16 +199,17 @@ final class LocalUsageServer {
     }
 
     nonisolated static func serializedResponse(_ response: LocalUsageAPI.Response) -> Data {
-        let reason: String = switch response.status {
-        case 200: "OK"
-        case 204: "No Content"
-        case 400: "Bad Request"
-        case 403: "Forbidden"
-        case 404: "Not Found"
-        case 405: "Method Not Allowed"
-        case 503: "Service Unavailable"
-        default: "OK"
-        }
+        let reason: String =
+            switch response.status {
+            case 200: "OK"
+            case 204: "No Content"
+            case 400: "Bad Request"
+            case 403: "Forbidden"
+            case 404: "Not Found"
+            case 405: "Method Not Allowed"
+            case 503: "Service Unavailable"
+            default: "OK"
+            }
         var head = "HTTP/1.1 \(response.status) \(reason)\r\n"
         head += "Connection: close\r\n"
         if let body = response.body {
@@ -213,9 +223,12 @@ final class LocalUsageServer {
     }
 
     private nonisolated static func send(_ response: LocalUsageAPI.Response, over connection: NWConnection) {
-        connection.send(content: serializedResponse(response), completion: .contentProcessed { error in
-            if let error { Self.recordTransportFailure(error) }
-            connection.cancel()
-        })
+        connection.send(
+            content: serializedResponse(response),
+            completion: .contentProcessed { error in
+                if let error { Self.recordTransportFailure(error) }
+                connection.cancel()
+            }
+        )
     }
 }

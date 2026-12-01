@@ -62,11 +62,13 @@ struct SecurityFrameworkGenericPasswordWriter: GenericPasswordWriting {
         case errSecSuccess:
             return
         case errSecDuplicateItem:
-            guard let racedItem = try singleExistingItem(
-                service: service,
-                account: account,
-                keychains: [keychain]
-            ) else {
+            guard
+                let racedItem = try singleExistingItem(
+                    service: service,
+                    account: account,
+                    keychains: [keychain]
+                )
+            else {
                 throw GenericPasswordWriteError.securityStatus(errSecDuplicateItem)
             }
             try update(racedItem, value: value)

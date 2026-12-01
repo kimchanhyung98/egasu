@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class StorageNamespaceTests: XCTestCase {
@@ -9,8 +10,10 @@ final class StorageNamespaceTests: XCTestCase {
         XCTAssertEqual(StorageNamespace(bundleIdentifier: Self.production + ".dev").name, "egasu.dev")
         XCTAssertEqual(
             AccountCredentialVault.service(
-                family: "claude", profileID: "p1",
-                namespace: StorageNamespace(bundleIdentifier: Self.production + ".dev")),
+                family: "claude",
+                profileID: "p1",
+                namespace: StorageNamespace(bundleIdentifier: Self.production + ".dev")
+            ),
             "egasu.dev Account Authentication v1 claude p1"
         )
     }
@@ -41,7 +44,7 @@ final class StorageNamespaceTests: XCTestCase {
         let configRoot = URL(fileURLWithPath: "/namespace-fixture/.config", isDirectory: true)
         for identifier in [
             "../../../../../outside", "/../../outside", "x/../egasu", "..", "a/b", "한글",
-            String(repeating: "x", count: 1_024)
+            String(repeating: "x", count: 1_024),
         ] {
             let namespace = StorageNamespace(bundleIdentifier: identifier)
             let support = namespace.applicationSupportDirectory(fileManager: files).standardizedFileURL
@@ -63,7 +66,9 @@ final class StorageNamespaceTests: XCTestCase {
             let secondNamespace = StorageNamespace(bundleIdentifier: second)
 
             XCTAssertNotEqual(
-                firstNamespace.configPath("openrouter.json"), secondNamespace.configPath("openrouter.json"))
+                firstNamespace.configPath("openrouter.json"),
+                secondNamespace.configPath("openrouter.json")
+            )
             XCTAssertNotEqual(
                 AccountCredentialVault.service(family: "claude", profileID: "same-profile", namespace: firstNamespace),
                 AccountCredentialVault.service(family: "claude", profileID: "same-profile", namespace: secondNamespace)
@@ -96,13 +101,16 @@ final class StorageNamespaceTests: XCTestCase {
             ("dev", production + ".dev"),
             ("com.example", production + ".com.example"),
             ("com.example", "com.example "),
-            ("Dev", "dev")
+            ("Dev", "dev"),
         ]
     }
 }
 
 private final class NamespaceFixtureFileManager: FileManager, @unchecked Sendable {
-    override func urls(for directory: FileManager.SearchPathDirectory, in domainMask: FileManager.SearchPathDomainMask)
+    override func urls(
+        for directory: FileManager.SearchPathDirectory,
+        in domainMask: FileManager.SearchPathDomainMask
+    )
         -> [URL]
     {
         [URL(fileURLWithPath: "/namespace-fixture/Application Support", isDirectory: true)]

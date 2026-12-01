@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -15,7 +16,8 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
-        root = FileManager.default.temporaryDirectory
+        root =
+            FileManager.default.temporaryDirectory
             .appendingPathComponent("AccountExternalLoginPreservationTests-\(UUID().uuidString)")
             .resolvingSymlinksInPath().standardizedFileURL
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -28,17 +30,26 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
         keychain = ServiceKeychain()
         workspace = AccountSignInWorkspace(baseDirectory: root.appendingPathComponent("AccountSignIn"))
         switcher = AccountCredentialSwitcher(
-            keychain: keychain, environment: FakeEnvironment(), homeDirectory: root, workspace: workspace
+            keychain: keychain,
+            environment: FakeEnvironment(),
+            homeDirectory: root,
+            workspace: workspace
         )
         http = ClaudeReconciliationHTTPClient()
         http.identities = ["rotated-b": "acct-b|org-b", "base-b": "acct-b|org-b", "external-c": "acct-c|org-c"]
         importer = AccountCredentialImporter(
-            keychain: keychain, environment: FakeEnvironment(), homeDirectory: root, workspace: workspace,
+            keychain: keychain,
+            environment: FakeEnvironment(),
+            homeDirectory: root,
+            workspace: workspace,
             httpClient: http
         )
         store = AccountProfilesStore(defaults: defaults)
         profile = try store.add(
-            family: "claude", label: "Work", identityKey: "acct-b|org-b", id: "profile-b"
+            family: "claude",
+            label: "Work",
+            identityKey: "acct-b|org-b",
+            id: "profile-b"
         )
         let saved = entry(token: "saved-b", account: "b")
         try switcher.saveSnapshot(saved, for: profile)
@@ -49,7 +60,8 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
         let rotated = entry(token: "rotated-b", account: "b", refreshToken: "rotated-refresh-b")
         try seedShared(base: rotated, baseTime: 300, scoped: entry(token: "scoped-b", account: "b"), scopedTime: 100)
         try FileManager.default.setAttributes(
-            [.modificationDate: Date(timeIntervalSince1970: 100)], ofItemAtPath: rootState.path
+            [.modificationDate: Date(timeIntervalSince1970: 100)],
+            ofItemAtPath: rootState.path
         )
         let before = try captureArtifacts()
 
@@ -68,7 +80,11 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
         for scopedTime in [50.0, 100.0, 200.0] {
             let base = entry(token: "base-b", account: "b")
             try seedShared(
-                base: base, baseTime: 100, scoped: entry(token: "scoped-c", account: "c"), scopedTime: scopedTime)
+                base: base,
+                baseTime: 100,
+                scoped: entry(token: "scoped-c", account: "c"),
+                scopedTime: scopedTime
+            )
             let before = try captureArtifacts()
 
             _ = try await importer.reconcileSelectedClaudeSharedAuthenticationAfterStartup(in: store)
@@ -104,8 +120,11 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
 
     func testDefaultLogoutDoesNotRestoreStaleScopedAuthentication() async throws {
         try seedShared(
-            base: entry(token: "rotated-b", account: "b"), baseTime: 300,
-            scoped: entry(token: "scoped-b", account: "b"), scopedTime: 100)
+            base: entry(token: "rotated-b", account: "b"),
+            baseTime: 300,
+            scoped: entry(token: "scoped-b", account: "b"),
+            scopedTime: 100
+        )
         keychain.currentUserValues.removeValue(forKey: baseService)
         try FileManager.default.removeItem(at: sharedHome.appendingPathComponent(".credentials.json"))
         let before = try captureArtifacts()
@@ -132,8 +151,11 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
 
     func testTokenForAnotherAccountCannotReplaceSnapshotUsingOldLocalMetadata() async throws {
         try seedShared(
-            base: entry(token: "external-c", account: "b"), baseTime: 300,
-            scoped: entry(token: "scoped-b", account: "b"), scopedTime: 100)
+            base: entry(token: "external-c", account: "b"),
+            baseTime: 300,
+            scoped: entry(token: "scoped-b", account: "b"),
+            scopedTime: 100
+        )
         let before = try captureArtifacts()
 
         let result = await claudeReconciliationResult(importer, in: store)
@@ -144,8 +166,11 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
 
     func testTokenForAnotherOrganizationCannotReplaceSnapshot() async throws {
         try seedShared(
-            base: entry(token: "rotated-b", account: "b"), baseTime: 300,
-            scoped: entry(token: "scoped-b", account: "b"), scopedTime: 100)
+            base: entry(token: "rotated-b", account: "b"),
+            baseTime: 300,
+            scoped: entry(token: "scoped-b", account: "b"),
+            scopedTime: 100
+        )
         http.identities["rotated-b"] = "acct-b|other-org"
         let before = try captureArtifacts()
 
@@ -157,8 +182,11 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
 
     func testLoginChangedDuringProfileRequestIsPreservedForNextObservation() async throws {
         try seedShared(
-            base: entry(token: "rotated-b", account: "b"), baseTime: 300,
-            scoped: entry(token: "scoped-b", account: "b"), scopedTime: 100)
+            base: entry(token: "rotated-b", account: "b"),
+            baseTime: 300,
+            scoped: entry(token: "scoped-b", account: "b"),
+            scopedTime: 100
+        )
         let before = try captureArtifacts()
         let external = entry(token: "external-c", account: "c")
         http.beforeResponse = { [keychain = keychain!, baseService, rootState] in
@@ -170,7 +198,9 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
 
         XCTAssertThrowsError(try result.get())
         XCTAssertEqual(
-            try switcher.loadSnapshot(for: profile)?.credential, entry(token: "saved-b", account: "b").credential)
+            try switcher.loadSnapshot(for: profile)?.credential,
+            entry(token: "saved-b", account: "b").credential
+        )
         XCTAssertEqual(keychain.currentUserValues[baseService], external.credential)
         XCTAssertEqual(keychain.currentUserValues[scopedService], before.currentUserValues[scopedService])
         XCTAssertEqual(try switcher.readSharedClaudeAuthenticationForReadiness(), external)
@@ -205,7 +235,8 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
         let before = try fixture.switcher.readClaudeSwitchState()
 
         let result = try await fixture.importer.reconcileSelectedClaudeSharedAuthenticationAfterStartup(
-            in: fixture.store)
+            in: fixture.store
+        )
 
         XCTAssertEqual(result, .updated(profileID: fixture.b.id))
         XCTAssertEqual(try fixture.freshStore().preferredProfileID(family: "claude"), fixture.b.id)
@@ -225,8 +256,11 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
             let http = ClaudeReconciliationHTTPClient()
             http.identities[external == fixture.entryB ? "token-b" : "new-b"] = "acct-b|org-b"
             let importer = AccountCredentialImporter(
-                keychain: fixture.keychain, environment: FakeEnvironment(),
-                homeDirectory: fixture.root, workspace: fixture.workspace, httpClient: http
+                keychain: fixture.keychain,
+                environment: FakeEnvironment(),
+                homeDirectory: fixture.root,
+                workspace: fixture.workspace,
+                httpClient: http
             )
 
             let result = await claudeReconciliationResult(importer, in: fixture.store)
@@ -261,8 +295,11 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
     func testCurrentAccountWinsWhenMultipleRecordsHaveTheSameIdentity() async throws {
         _ = try store.add(family: "claude", label: "Duplicate", identityKey: profile.identityKey, id: "duplicate")
         try seedShared(
-            base: entry(token: "rotated-b", account: "b"), baseTime: 300,
-            scoped: entry(token: "scoped-b", account: "b"), scopedTime: 100)
+            base: entry(token: "rotated-b", account: "b"),
+            baseTime: 300,
+            scoped: entry(token: "scoped-b", account: "b"),
+            scopedTime: 100
+        )
 
         let result = try await importer.reconcileSelectedClaudeSharedAuthenticationAfterStartup(in: store)
 
@@ -293,7 +330,8 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
         store.setPreferred(family: "claude", profileID: other.id)
         let bare = AccountCredentialVault.Entry(
             credential: entry(token: "rotated-b", account: "b").credential,
-            claudeOAuthAccount: #"{"accountUuid":"acct-b"}"#)
+            claudeOAuthAccount: #"{"accountUuid":"acct-b"}"#
+        )
         try seedShared(base: bare, baseTime: 300, scoped: entry(token: "scoped-b", account: "b"), scopedTime: 100)
         let rootBefore = try Data(contentsOf: rootState)
         let credentialBefore = keychain.currentUserValues[baseService]
@@ -313,7 +351,8 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
     func testUnchangedAccountOnlySnapshotStillRequiresOrganizationVerification() async throws {
         let bare = AccountCredentialVault.Entry(
             credential: entry(token: "rotated-b", account: "b").credential,
-            claudeOAuthAccount: #"{"accountUuid":"acct-b"}"#)
+            claudeOAuthAccount: #"{"accountUuid":"acct-b"}"#
+        )
         try switcher.saveSnapshot(bare, for: profile)
         try switcher.writeWorkspaceAuthentication(bare, for: profile)
         try seedShared(base: bare, baseTime: 300, scoped: entry(token: "scoped-b", account: "b"), scopedTime: 100)
@@ -329,7 +368,8 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
     func testAccountOnlyMetadataChangingDuringVerificationPreservesSnapshots() async throws {
         let bare = AccountCredentialVault.Entry(
             credential: entry(token: "rotated-b", account: "b").credential,
-            claudeOAuthAccount: #"{"accountUuid":"acct-b"}"#)
+            claudeOAuthAccount: #"{"accountUuid":"acct-b"}"#
+        )
         try seedShared(base: bare, baseTime: 300, scoped: entry(token: "scoped-b", account: "b"), scopedTime: 100)
         let previous = try switcher.loadSnapshot(for: profile)
         let newer = entry(token: "external-c", account: "c")
@@ -347,8 +387,11 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
     func testSelectionChangedDuringProfileRequestDiscardsTheObservation() async throws {
         let other = try store.add(family: "claude", label: "Other", identityKey: "acct-c|org-c", id: "profile-c")
         try seedShared(
-            base: entry(token: "rotated-b", account: "b"), baseTime: 300,
-            scoped: entry(token: "scoped-b", account: "b"), scopedTime: 100)
+            base: entry(token: "rotated-b", account: "b"),
+            baseTime: 300,
+            scoped: entry(token: "scoped-b", account: "b"),
+            scopedTime: 100
+        )
         let previous = try switcher.loadSnapshot(for: profile)
         let started = expectation(description: "profile request started")
         let gate = SwitchRecoveryReadGate(started: started)
@@ -384,8 +427,11 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
         let http = ClaudeReconciliationHTTPClient()
         http.identities["new-b"] = "acct-b|org-b"
         let importer = AccountCredentialImporter(
-            keychain: fixture.keychain, environment: FakeEnvironment(),
-            homeDirectory: fixture.root, workspace: fixture.workspace, httpClient: http
+            keychain: fixture.keychain,
+            environment: FakeEnvironment(),
+            homeDirectory: fixture.root,
+            workspace: fixture.workspace,
+            httpClient: http
         )
 
         let result = await claudeReconciliationResult(importer, in: fixture.store)
@@ -400,8 +446,11 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
 
     func testMalformedProfileAndNetworkFailurePreserveAuthentication() async throws {
         try seedShared(
-            base: entry(token: "rotated-b", account: "b"), baseTime: 300,
-            scoped: entry(token: "scoped-b", account: "b"), scopedTime: 100)
+            base: entry(token: "rotated-b", account: "b"),
+            baseTime: 300,
+            scoped: entry(token: "scoped-b", account: "b"),
+            scopedTime: 100
+        )
         let before = try captureArtifacts()
         http.response = HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"account":{}}"#.utf8))
         let malformed = await claudeReconciliationResult(importer, in: store)
@@ -416,10 +465,17 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
     private func assertCLIUnchanged(_ before: Artifacts, file: StaticString = #filePath, line: UInt = #line) throws {
         for service in [baseService, scopedService] {
             XCTAssertEqual(
-                keychain.currentUserValues[service], before.currentUserValues[service], file: file, line: line)
+                keychain.currentUserValues[service],
+                before.currentUserValues[service],
+                file: file,
+                line: line
+            )
             XCTAssertEqual(
-                keychain.currentUserModificationDates[service], before.currentUserModificationDates[service],
-                file: file, line: line)
+                keychain.currentUserModificationDates[service],
+                before.currentUserModificationDates[service],
+                file: file,
+                line: line
+            )
         }
         for url in [rootState, localState, sharedHome.appendingPathComponent(".credentials.json")] {
             XCTAssertEqual(try Data(contentsOf: url), before.files[url.path], file: file, line: line)
@@ -432,7 +488,8 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
     private var baseService: String { ClaudeAuthStore.baseKeychainServiceName(environment: FakeEnvironment()) }
     private var scopedService: String {
         ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: sharedHome.path, environment: FakeEnvironment()
+            forConfigDirLiteral: sharedHome.path,
+            environment: FakeEnvironment()
         )
     }
 
@@ -445,8 +502,10 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
     }
 
     private func seedShared(
-        base: AccountCredentialVault.Entry, baseTime: TimeInterval,
-        scoped: AccountCredentialVault.Entry, scopedTime: TimeInterval
+        base: AccountCredentialVault.Entry,
+        baseTime: TimeInterval,
+        scoped: AccountCredentialVault.Entry,
+        scopedTime: TimeInterval
     ) throws {
         try FileManager.default.createDirectory(at: sharedHome, withIntermediateDirectories: true)
         keychain.currentUserValues[scopedService] = scoped.credential
@@ -458,17 +517,22 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
         let credentialFile = sharedHome.appendingPathComponent(".credentials.json")
         try Data(scoped.credential.utf8).write(to: credentialFile)
         try FileManager.default.setAttributes(
-            [.modificationDate: Date(timeIntervalSince1970: scopedTime)], ofItemAtPath: credentialFile.path
+            [.modificationDate: Date(timeIntervalSince1970: scopedTime)],
+            ofItemAtPath: credentialFile.path
         )
     }
 
     private func writeState(
-        _ credential: AccountCredentialVault.Entry, at url: URL, time: TimeInterval, marker: String
+        _ credential: AccountCredentialVault.Entry,
+        at url: URL,
+        time: TimeInterval,
+        marker: String
     ) throws {
         let account = try XCTUnwrap(credential.claudeOAuthAccount)
         try Data(#"{"keep":"\#(marker)","oauthAccount":\#(account)}"#.utf8).write(to: url)
         try FileManager.default.setAttributes(
-            [.modificationDate: Date(timeIntervalSince1970: time)], ofItemAtPath: url.path
+            [.modificationDate: Date(timeIntervalSince1970: time)],
+            ofItemAtPath: url.path
         )
     }
 
@@ -486,17 +550,19 @@ final class AccountExternalLoginPreservationTests: XCTestCase {
         let urls = [
             rootState, localState, sharedHome.appendingPathComponent(".credentials.json"),
             workspaceHome.appendingPathComponent(".claude.json"),
-            workspaceHome.appendingPathComponent(".credentials.json")
+            workspaceHome.appendingPathComponent(".credentials.json"),
         ]
         var files: [String: Data] = [:]
         for url in urls where FileManager.default.fileExists(atPath: url.path) {
             files[url.path] = try Data(contentsOf: url)
         }
         return Artifacts(
-            values: keychain.values, currentUserValues: keychain.currentUserValues,
+            values: keychain.values,
+            currentUserValues: keychain.currentUserValues,
             modificationDates: keychain.modificationDates,
             currentUserModificationDates: keychain.currentUserModificationDates,
-            files: files, registry: defaults.data(forKey: AccountProfilesStore.storageKey)
+            files: files,
+            registry: defaults.data(forKey: AccountProfilesStore.storageKey)
         )
     }
 

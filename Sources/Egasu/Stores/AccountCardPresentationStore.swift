@@ -69,7 +69,10 @@ final class AccountCardPresentationStore {
                 errorMessage = L10n.errors(
                     "egasu couldn't read the saved account display settings. They were left unchanged. Restart egasu and check the log before trying again."
                 )
-                AppLog.error(.config, "account-card presentation was unreadable; preserving it and blocking writes: \(error.localizedDescription)")
+                AppLog.error(
+                    .config,
+                    "account-card presentation was unreadable; preserving it and blocking writes: \(error.localizedDescription)"
+                )
             }
         }
     }
@@ -112,7 +115,9 @@ final class AccountCardPresentationStore {
             errorMessage = nil
             return true
         } catch {
-            errorMessage = L10n.errors("egasu couldn't save the account display settings. Try again and check the app log.")
+            errorMessage = L10n.errors(
+                "egasu couldn't save the account display settings. Try again and check the app log."
+            )
             AppLog.error(.config, "failed to encode account-card presentation: \(error.localizedDescription)")
             return false
         }

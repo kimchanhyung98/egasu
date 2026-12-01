@@ -13,11 +13,17 @@ enum PiSessionParser {
             do {
                 object = try UsageJSON.object(line)
             } catch {
-                records.append(UsageRecord(
-                    sourceID: sourceID == "pi-omp" ? "pi" : sourceID, formatID: "pi-session", filePath: path,
-                    sessionID: sessionID, parentSession: parent, kind: "invalid",
-                    issues: [.invalidMetadata]
-                ))
+                records.append(
+                    UsageRecord(
+                        sourceID: sourceID == "pi-omp" ? "pi" : sourceID,
+                        formatID: "pi-session",
+                        filePath: path,
+                        sessionID: sessionID,
+                        parentSession: parent,
+                        kind: "invalid",
+                        issues: [.invalidMetadata]
+                    )
+                )
                 continue
             }
             if object["type"] as? String == "session" {
@@ -40,7 +46,8 @@ enum PiSessionParser {
         switch type {
         case "message":
             guard let message = object["message"] as? [String: Any],
-                  ["assistant", "toolResult"].contains(message["role"] as? String ?? "") else { return nil }
+                ["assistant", "toolResult"].contains(message["role"] as? String ?? "")
+            else { return nil }
             payload = message
         case "usage", "model_usage", "compaction", "branch_summary":
             payload = object
@@ -65,13 +72,19 @@ enum PiSessionParser {
         }
         let priorityDisabled = isOMP && (payload["disabledFeatures"] as? [String])?.contains("priority") == true
         var record = UsageRecord(
-            sourceID: effectiveSource, formatID: "pi-session", id: UsageJSON.string(object["id"]),
-            responseID: UsageJSON.string(payload["responseId"]), kind: type,
+            sourceID: effectiveSource,
+            formatID: "pi-session",
+            id: UsageJSON.string(object["id"]),
+            responseID: UsageJSON.string(payload["responseId"]),
+            kind: type,
             timestamp: timestamp,
-            providerID: UsageJSON.string(payload["provider"]), model: UsageJSON.string(payload["model"]),
+            providerID: UsageJSON.string(payload["provider"]),
+            model: UsageJSON.string(payload["model"]),
             responseModel: UsageJSON.string(payload["responseModel"]) ?? UsageJSON.string(payload["upstreamModel"]),
             upstreamProvider: UsageJSON.string(payload["upstreamProvider"]),
-            serviceTier: priorityDisabled ? nil : UsageJSON.string(payload["serviceTier"]), costOrigin: .estimated, zeroCostIsUnknown: true
+            serviceTier: priorityDisabled ? nil : UsageJSON.string(payload["serviceTier"]),
+            costOrigin: .estimated,
+            zeroCostIsUnknown: true
         )
         if record.timestamp == nil || record.providerID == nil || record.effectiveModel == nil {
             record.issues.insert(.invalidMetadata)
@@ -84,15 +97,21 @@ enum PiSessionParser {
             ompTokens(usage, into: &record)
         } else {
             UsageJSON.tokens(
-                into: &record, input: usage["input"], output: usage["output"], cacheRead: usage["cacheRead"],
-                cacheWrite: usage["cacheWrite"], cacheWrite1h: usage["cacheWrite1h"], total: usage["totalTokens"]
+                into: &record,
+                input: usage["input"],
+                output: usage["output"],
+                cacheRead: usage["cacheRead"],
+                cacheWrite: usage["cacheWrite"],
+                cacheWrite1h: usage["cacheWrite1h"],
+                total: usage["totalTokens"]
             )
         }
         if let reasoning = usage[isOMP ? "reasoningTokens" : "reasoning"] {
             record.reasoningTokens = UsageLogNumbers.count(reasoning)
             if record.reasoningTokens == nil { record.issues.insert(.invalidNumbers) }
             if isOMP, let reasoning = record.reasoningTokens,
-               let output = UsageLogNumbers.count(usage["output"], missing: 0), reasoning > output {
+                let output = UsageLogNumbers.count(usage["output"], missing: 0), reasoning > output
+            {
                 record.issues.insert(.invalidNumbers)
             }
         }
@@ -112,20 +131,25 @@ enum PiSessionParser {
 
     private static func ompTokens(_ usage: [String: Any], into record: inout UsageRecord) {
         UsageJSON.tokens(
-            into: &record, input: usage["input"], output: usage["output"], cacheRead: usage["cacheRead"],
-            cacheWrite: usage["cacheWrite"], total: usage["totalTokens"]
+            into: &record,
+            input: usage["input"],
+            output: usage["output"],
+            cacheRead: usage["cacheRead"],
+            cacheWrite: usage["cacheWrite"],
+            total: usage["totalTokens"]
         )
         guard var tokens = record.tokens else { return }
         var completeBuckets = true
         if let value = usage["orchestration"] {
             if let orchestration = value as? [String: Any],
-               let input = UsageLogNumbers.count(orchestration["input"], missing: 0),
-               let output = UsageLogNumbers.count(orchestration["output"], missing: 0),
-               let read = UsageLogNumbers.count(orchestration["cacheRead"], missing: 0),
-               let billedInput = UsageLogNumbers.sum(tokens.input, input),
-               let billedOutput = UsageLogNumbers.sum(tokens.output, output),
-               let billedRead = UsageLogNumbers.sum(tokens.cacheRead, read),
-               let sum = UsageLogNumbers.sum(billedInput, billedOutput, billedRead, tokens.cacheWrite5m) {
+                let input = UsageLogNumbers.count(orchestration["input"], missing: 0),
+                let output = UsageLogNumbers.count(orchestration["output"], missing: 0),
+                let read = UsageLogNumbers.count(orchestration["cacheRead"], missing: 0),
+                let billedInput = UsageLogNumbers.sum(tokens.input, input),
+                let billedOutput = UsageLogNumbers.sum(tokens.output, output),
+                let billedRead = UsageLogNumbers.sum(tokens.cacheRead, read),
+                let sum = UsageLogNumbers.sum(billedInput, billedOutput, billedRead, tokens.cacheWrite5m)
+            {
                 tokens.input = billedInput
                 tokens.output = billedOutput
                 tokens.cacheRead = billedRead
@@ -137,9 +161,10 @@ enum PiSessionParser {
         }
         if let value = usage["cttl"] {
             if let ttl = value as? [String: Any],
-               let fiveMinute = UsageLogNumbers.count(ttl["ephemeral5m"], missing: 0),
-               let oneHour = UsageLogNumbers.count(ttl["ephemeral1h"], missing: 0),
-               let sum = UsageLogNumbers.sum(fiveMinute, oneHour), sum == tokens.cacheWrite5m {
+                let fiveMinute = UsageLogNumbers.count(ttl["ephemeral5m"], missing: 0),
+                let oneHour = UsageLogNumbers.count(ttl["ephemeral1h"], missing: 0),
+                let sum = UsageLogNumbers.sum(fiveMinute, oneHour), sum == tokens.cacheWrite5m
+            {
                 tokens.cacheWrite5m = fiveMinute
                 tokens.cacheWrite1h = oneHour
             } else {

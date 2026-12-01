@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 extension XCTestCase {
@@ -12,7 +13,10 @@ extension XCTestCase {
 }
 
 func claudeUsageTestIdentity(_ account: String = "account-a") -> String {
-    String(data: try! JSONSerialization.data(withJSONObject: [
-        "oauthAccount": ["accountUuid": account, "organizationUuid": "test-org"]
-    ]), encoding: .utf8)!
+    String(
+        data: try! JSONSerialization.data(withJSONObject: [
+            "oauthAccount": ["accountUuid": account, "organizationUuid": "test-org"]
+        ]),
+        encoding: .utf8
+    )!
 }

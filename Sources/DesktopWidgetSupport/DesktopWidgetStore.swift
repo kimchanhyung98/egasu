@@ -43,6 +43,7 @@ public struct DesktopWidgetStore: Sendable {
         let schemaVersion: Int
     }
 
+    /// 위젯 안내를 위해 아직 저장하지 않은 상태와 손상·미지원 형식 구분.
     public func read() -> DesktopWidgetRead {
         guard let fileURL else { return .unreadable }
         do {
@@ -60,7 +61,8 @@ public struct DesktopWidgetStore: Sendable {
         }
     }
 
-    /// 같은 내용이면 기존 생성 시각 유지. 쓰기와 재조회 요청은 호스트에서 직렬 실행.
+    /// 내용이 달라 파일을 교체한 경우에만 `true` 반환 — 같은 내용은 생성 시각 유지.
+    /// 쓰기와 재조회 요청은 호스트에서 직렬 실행.
     @discardableResult
     public func write(_ content: DesktopWidgetContent, at date: Date = Date()) throws -> Bool {
         guard let fileURL else { throw DesktopWidgetStoreError.missingAppGroup }

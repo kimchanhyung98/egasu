@@ -65,16 +65,25 @@ actor KiroUsageScanner {
             let periods: [(String, [Day])] = [
                 ("Today", daily.filter { $0.date == today }),
                 ("Yesterday", daily.filter { $0.date == yesterday }),
-                ("Last 30 Days", daily)
+                ("Last 30 Days", daily),
             ]
             return periods.compactMap { label, days in
                 let cost = days.reduce(0) { $0 + $1.costUSD }
                 let tokens = days.reduce(0) { $0 + $1.tokens }
                 guard cost > 0 || tokens > 0 else { return nil }
                 var values: [MetricValue] = []
-                if !days.contains(where: \.missingCost) { values.append(MetricValue(number: cost, kind: .dollars, estimated: true)) }
+                if !days.contains(where: \.missingCost) {
+                    values.append(MetricValue(number: cost, kind: .dollars, estimated: true))
+                }
                 if !days.contains(where: \.missingTokens) {
-                    values.append(MetricValue(number: Double(tokens), kind: .count, label: "tokens", estimated: days.contains(where: \.tokensEstimated)))
+                    values.append(
+                        MetricValue(
+                            number: Double(tokens),
+                            kind: .count,
+                            label: "tokens",
+                            estimated: days.contains(where: \.tokensEstimated)
+                        )
+                    )
                 }
                 return .values(label: label, values: values)
             }
@@ -103,8 +112,9 @@ actor KiroUsageScanner {
         let resolvedRoot = root.resolvingSymlinksInPath().standardizedFileURL
         let resolvedHome = home.resolvingSymlinksInPath().standardizedFileURL
         guard root.path != "/", root.path != home.path, !home.path.hasPrefix(root.path + "/"),
-              resolvedRoot.path != "/", resolvedRoot.path != resolvedHome.path,
-              !resolvedHome.path.hasPrefix(resolvedRoot.path + "/") else { return fallback }
+            resolvedRoot.path != "/", resolvedRoot.path != resolvedHome.path,
+            !resolvedHome.path.hasPrefix(resolvedRoot.path + "/")
+        else { return fallback }
         return root.appendingPathComponent("sessions", isDirectory: true)
     }
 
@@ -138,7 +148,9 @@ actor KiroUsageScanner {
                     for session in try Self.entries(in: workspace) {
                         try Task.checkCancellation()
                         do {
-                            guard try session.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { continue }
+                            guard try session.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else {
+                                continue
+                            }
                             let log = session.appendingPathComponent("messages.jsonl").resolvingSymlinksInPath()
                             guard try Self.exists(log), scanned.insert(log.path).inserted else { continue }
                             let file = try Self.parse(try Data(contentsOf: log))
@@ -157,22 +169,33 @@ actor KiroUsageScanner {
                 }
             }
             for collector in legacyCollectors {
-                guard let collection = await collector.collect(since: .distantPast), !Task.isCancelled else { throw CancellationError() }
+                guard let collection = await collector.collect(since: .distantPast), !Task.isCancelled else {
+                    throw CancellationError()
+                }
                 found = found || collection.sources.contains { $0.status != .absent }
                 readFailures += collection.readFailureCount
                 for record in UsageRecordDeduplicator.records(collection.records) {
-                    guard record.issues.isEmpty, let date = record.timestamp else { parsed.invalidRows += 1; continue }
-                    parsed.records.append(Record(
-                        id: "v2:" + (record.sessionID ?? record.filePath ?? "") + ":" + (record.id ?? ""),
-                        timestamp: date, costUSD: record.recordedCostUSD,
-                        tokens: record.tokens == nil ? nil : record.totalTokens, tokensEstimated: false
-                    ))
+                    guard record.issues.isEmpty, let date = record.timestamp else {
+                        parsed.invalidRows += 1
+                        continue
+                    }
+                    parsed.records.append(
+                        Record(
+                            id: "v2:" + (record.sessionID ?? record.filePath ?? "") + ":" + (record.id ?? ""),
+                            timestamp: date,
+                            costUSD: record.recordedCostUSD,
+                            tokens: record.tokens == nil ? nil : record.totalTokens,
+                            tokensEstimated: false
+                        )
+                    )
                 }
             }
             var result = Self.aggregate(parsed, now: now)
             result.readFailureCount = readFailures
             if missingPreviousStore {
-                guard result.daily.contains(where: { $0.tokens > 0 || $0.costUSD > 0 }) else { throw KiroHistoryError.unreadable }
+                guard result.daily.contains(where: { $0.tokens > 0 || $0.costUSD > 0 }) else {
+                    throw KiroHistoryError.unreadable
+                }
                 result.readFailureCount += 1
             }
             guard found else { return nil }
@@ -198,8 +221,8 @@ actor KiroUsageScanner {
         for line in JSONLScanning.lines(in: complete) {
             try Task.checkCancellation()
             guard let object = ProviderParse.jsonObject(line), let id = (object["id"] as? String)?.nilIfEmpty,
-                  let payload = object["payload"] as? [String: Any], payload["type"] is String,
-                  let rawDate = object["timestamp"] as? String, let date = EgasuISO8601.date(from: rawDate)
+                let payload = object["payload"] as? [String: Any], payload["type"] is String,
+                let rawDate = object["timestamp"] as? String, let date = EgasuISO8601.date(from: rawDate)
             else {
                 parsed.invalidRows += 1
                 continue
@@ -254,12 +277,14 @@ actor KiroUsageScanner {
                 // 적용된 모델 전환만 같은 턴의 새 요청 시작. 거절 안내에는 전환 대상 없음.
                 if value["to"] is String { needsResponse = true }
             case "tombstone":
-                guard let kind = payload["kind"] as? String, ["checkpoint_revert", "summarization"].contains(kind) else {
+                guard let kind = payload["kind"] as? String, ["checkpoint_revert", "summarization"].contains(kind)
+                else {
                     parsed.invalidRows += 1
                     continue
                 }
                 if let target = payload["effectiveFromMessageId"] as? String,
-                   let index = context.firstIndex(where: { $0.id == target }) {
+                    let index = context.firstIndex(where: { $0.id == target })
+                {
                     contextChars -= context[index...].reduce(0) { $0 + $1.chars }
                     context.removeSubrange(index...)
                 }
@@ -295,8 +320,11 @@ actor KiroUsageScanner {
                     continue
                 }
                 beginResponse(turnID)
-                chars = String(decoding: try JSONSerialization.data(withJSONObject: args, options: [.sortedKeys]),
-                               as: UTF8.self).utf16.count
+                chars =
+                    String(
+                        decoding: try JSONSerialization.data(withJSONObject: args, options: [.sortedKeys]),
+                        as: UTF8.self
+                    ).utf16.count
             case "sub_agent_start":
                 beginResponse((payload["parentExecutionId"] as? String)?.nilIfEmpty ?? execution)
                 chars = (payload["prompt"] as? String)?.utf16.count ?? 0
@@ -310,15 +338,22 @@ actor KiroUsageScanner {
                 }
                 let credits = entries.isEmpty ? nil : Self.credits(in: entries)
                 guard entries.isEmpty || credits != nil,
-                      credits.map({ ($0 * dollarsPerCredit).isFinite }) ?? true else {
+                    credits.map({ ($0 * dollarsPerCredit).isFinite }) ?? true
+                else {
                     parsed.invalidRows += 1
                     continue
                 }
                 let turn = turnID.flatMap { turns[$0] }
                 let tokens = turn.flatMap { $0.requests > 0 ? UsageLogNumbers.sum($0.input, $0.output) : nil }
                 if (credits ?? 0) > 0 || (tokens ?? 0) > 0 {
-                    parsed.records.append(Record(id: turnID ?? message.id, timestamp: message.date,
-                                                 costUSD: credits.map { $0 * dollarsPerCredit }, tokens: tokens))
+                    parsed.records.append(
+                        Record(
+                            id: turnID ?? message.id,
+                            timestamp: message.date,
+                            costUSD: credits.map { $0 * dollarsPerCredit },
+                            tokens: tokens
+                        )
+                    )
                 }
             default:
                 break
@@ -334,10 +369,13 @@ actor KiroUsageScanner {
         for record in parsed.records where record.timestamp <= now {
             if let old = records[record.id] {
                 // 복사된 실행이나 부분 저장이 겹치면 가장 완전한 값 하나만 사용.
-                records[record.id] = Record(id: record.id, timestamp: max(old.timestamp, record.timestamp),
-                                           costUSD: [old.costUSD, record.costUSD].compactMap { $0 }.max(),
-                                           tokens: [old.tokens, record.tokens].compactMap { $0 }.max(),
-                                           tokensEstimated: old.tokensEstimated || record.tokensEstimated)
+                records[record.id] = Record(
+                    id: record.id,
+                    timestamp: max(old.timestamp, record.timestamp),
+                    costUSD: [old.costUSD, record.costUSD].compactMap { $0 }.max(),
+                    tokens: [old.tokens, record.tokens].compactMap { $0 }.max(),
+                    tokensEstimated: old.tokensEstimated || record.tokensEstimated
+                )
             } else {
                 records[record.id] = record
             }
@@ -352,7 +390,8 @@ actor KiroUsageScanner {
             guard record.timestamp <= now, days.contains(day) else { continue }
             guard record.costUSD != nil || (record.tokens ?? 0) > 0 else { continue }
             guard let nextTokens = UsageLogNumbers.sum(totalTokens, record.tokens ?? 0),
-                  record.costUSD.map({ $0.isFinite && $0 >= 0 }) ?? true, (totalCost + (record.costUSD ?? 0)).isFinite else {
+                record.costUSD.map({ $0.isFinite && $0 >= 0 }) ?? true, (totalCost + (record.costUSD ?? 0)).isFinite
+            else {
                 invalidRows += 1
                 continue
             }
@@ -380,17 +419,21 @@ actor KiroUsageScanner {
         for entry in entries {
             let unit = ((entry["unit"] ?? entry["unitPlural"]) as? String)?.lowercased()
             guard unit == "credit" || unit == "credits", let usage = entry["usage"] as? NSNumber,
-                  CFGetTypeID(usage) != CFBooleanGetTypeID(), usage.doubleValue.isFinite, usage.doubleValue >= 0,
-                  (total + usage.doubleValue).isFinite else { return nil }
+                CFGetTypeID(usage) != CFBooleanGetTypeID(), usage.doubleValue.isFinite, usage.doubleValue >= 0,
+                (total + usage.doubleValue).isFinite
+            else { return nil }
             total += usage.doubleValue
         }
         return total
     }
 
     private static func entries(in directory: URL) throws -> [URL] {
-        try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isDirectoryKey],
-                                                    options: [.skipsHiddenFiles])
-            .sorted { $0.path < $1.path }
+        try FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        )
+        .sorted { $0.path < $1.path }
     }
 
     private static func exists(_ url: URL) throws -> Bool {

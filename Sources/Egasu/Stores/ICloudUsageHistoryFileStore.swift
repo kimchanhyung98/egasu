@@ -43,7 +43,8 @@ actor ICloudUsageHistoryFileStore: UsageHistoryFileStoring {
                 let issue = error as NSError
                 AppLog.warn(
                     .config,
-                    "iCloud history couldn't read \(directory.lastPathComponent): \(issue.domain) (\(issue.code))")
+                    "iCloud history couldn't read \(directory.lastPathComponent): \(issue.domain) (\(issue.code))"
+                )
                 continue
             }
 
@@ -59,7 +60,10 @@ actor ICloudUsageHistoryFileStore: UsageHistoryFileStoring {
                     }
                 } catch {
                     result.appendFailure(error, fileName: url.lastPathComponent)
-                    AppLog.warn(.config, "iCloud history ignored \(url.lastPathComponent): \(error.localizedDescription)")
+                    AppLog.warn(
+                        .config,
+                        "iCloud history ignored \(url.lastPathComponent): \(error.localizedDescription)"
+                    )
                 }
             }
         }
@@ -67,6 +71,7 @@ actor ICloudUsageHistoryFileStore: UsageHistoryFileStoring {
         return result
     }
 
+    /// 파일 조정 안에서 이전 문서를 다시 대조한 뒤 교체. 읽은 뒤 바뀐 문서는 덮어쓰지 않음.
     func write(_ document: UsageHistoryDocument, replacing previous: UsageHistoryDocument?) async throws {
         try document.validate()
         let directories = try historyDirectories()
@@ -77,8 +82,11 @@ actor ICloudUsageHistoryFileStore: UsageHistoryFileStoring {
         var result: Result<Void, Error>?
         // 이동용 조정은 피어 파일에 삭제 승인을 요청하지 않고 하위 파일의 조정 쓰기를 대기.
         NSFileCoordinator().coordinate(
-            writingItemAt: directories.current, options: .forMoving,
-            writingItemAt: directories.legacy, options: .forMoving, error: &coordinationError
+            writingItemAt: directories.current,
+            options: .forMoving,
+            writingItemAt: directories.legacy,
+            options: .forMoving,
+            error: &coordinationError
         ) { current, legacy in
             result = Result {
                 let stored = readDocuments(in: [current, legacy]) { try Data(contentsOf: $0) }
@@ -86,8 +94,9 @@ actor ICloudUsageHistoryFileStore: UsageHistoryFileStoring {
                     stored.documents.first(where: { $0.isFromDevice(document.deviceID) }) == previous
                 else { throw ICloudHistoryChangedDuringWrite() }
                 try data.write(to: current.appendingPathComponent(name), options: .atomic)
-                do { try FileManager.default.removeItem(at: legacy.appendingPathComponent(name)) }
-                catch { if !isMissingFile(error) { throw error } }
+                do { try FileManager.default.removeItem(at: legacy.appendingPathComponent(name)) } catch {
+                    if !isMissingFile(error) { throw error }
+                }
             }
         }
         if let coordinationError { throw coordinationError }
@@ -103,8 +112,11 @@ actor ICloudUsageHistoryFileStore: UsageHistoryFileStoring {
         var coordinationError: NSError?
         var result: Result<Void, Error>?
         NSFileCoordinator().coordinate(
-            writingItemAt: directories.current, options: .forMoving,
-            writingItemAt: directories.legacy, options: .forMoving, error: &coordinationError
+            writingItemAt: directories.current,
+            options: .forMoving,
+            writingItemAt: directories.legacy,
+            options: .forMoving,
+            error: &coordinationError
         ) { current, legacy in
             result = Result { try deleteDocuments(deviceID: deviceID, in: [current, legacy]) }
         }
@@ -141,13 +153,17 @@ actor ICloudUsageHistoryFileStore: UsageHistoryFileStoring {
             guard !isMissingFile(error) else { return }
             if firstError == nil { firstError = error }
             AppLog.warn(
-                .config, "iCloud history couldn't delete \(url.lastPathComponent): \(error.localizedDescription)")
+                .config,
+                "iCloud history couldn't delete \(url.lastPathComponent): \(error.localizedDescription)"
+            )
         }
         for directory in directories {
             let urls: [URL]
             do {
                 urls = try FileManager.default.contentsOfDirectory(
-                    at: directory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
+                    at: directory,
+                    includingPropertiesForKeys: nil,
+                    options: [.skipsHiddenFiles]
                 ).filter { $0.pathExtension == "json" }
             } catch {
                 recordFailure(error, at: directory)

@@ -21,18 +21,27 @@ extension ClaudeDesktopAuthStore {
     ) -> Selection {
         let normalizedOrg = activeOrganization.lowercased()
         guard let v2Entries = normalizedCache(v2, activeAccountUUID: activeAccountUUID),
-              let v1Entries = normalizedCache(v1, activeAccountUUID: activeAccountUUID) else {
-            AppLog.error(LogTag.auth("claude"), "Claude Desktop cache has malformed account ownership; refusing cached credentials")
+            let v1Entries = normalizedCache(v1, activeAccountUUID: activeAccountUUID)
+        else {
+            AppLog.error(
+                LogTag.auth("claude"),
+                "Claude Desktop cache has malformed account ownership; refusing cached credentials"
+            )
             return .invalid
         }
         // 계정 소유권이 버전보다 우선. V2 삭제 마커는 이전 버전의 모든 사본을 계속 억제.
-        let scopedV1Keys = Set(v1Entries.compactMap { key, entry -> CacheKey? in
-            guard entry.isScoped, let newer = v2Entries[key],
-                  !newer.isScoped, !(newer.value is NSNull) else { return nil }
-            return key
-        })
+        let scopedV1Keys = Set(
+            v1Entries.compactMap { key, entry -> CacheKey? in
+                guard entry.isScoped, let newer = v2Entries[key],
+                    !newer.isScoped, !(newer.value is NSNull)
+                else { return nil }
+                return key
+            }
+        )
         let v2Candidates = candidates(
-            in: v2Entries.filter { !scopedV1Keys.contains($0.key) }, organization: normalizedOrg, now: now
+            in: v2Entries.filter { !scopedV1Keys.contains($0.key) },
+            organization: normalizedOrg,
+            now: now
         )
         let v1Candidates = candidates(
             in: v1Entries.filter { v2Entries[$0.key] == nil || scopedV1Keys.contains($0.key) },
@@ -67,7 +76,8 @@ extension ClaudeDesktopAuthStore {
         /// Desktop 자체 해석과 동일한 선택 순서 — 프로덕션 client + full scope 우선, 만료는 최종 tiebreak.
         /// TTL 긴 stale 토큰이 현재 로그인을 앞서면 안 됨.
         var rank: (Int, Int, Int, Double) {
-            let hasFullScope = scopes.contains(ClaudeDesktopAuthStore.usageScope)
+            let hasFullScope =
+                scopes.contains(ClaudeDesktopAuthStore.usageScope)
                 && scopes.contains(ClaudeDesktopAuthStore.inferenceScope)
             let isProductionClient = clientID == ClaudeDesktopAuthStore.productionClientID
             return (
@@ -90,17 +100,17 @@ extension ClaudeDesktopAuthStore {
         for (parsedKey, cached) in cache {
             let rawEntry = cached.value
             guard parsedKey.organization == organization,
-                  parsedKey.apiHost == apiHost,
-                  parsedKey.scopes.contains(usageScope)
+                parsedKey.apiHost == apiHost,
+                parsedKey.scopes.contains(usageScope)
             else {
                 continue
             }
             guard !(rawEntry is NSNull) else { continue }
             guard let entry = rawEntry as? [String: Any],
-                  let token = entry["token"] as? String,
-                  !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  let expiresAt = number(entry["expiresAt"]),
-                  expiresAt.isFinite
+                let token = entry["token"] as? String,
+                !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                let expiresAt = number(entry["expiresAt"]),
+                expiresAt.isFinite
             else {
                 sawInvalid = true
                 continue
@@ -117,13 +127,15 @@ extension ClaudeDesktopAuthStore {
                 rateLimitTier: entry["rateLimitTier"] as? String,
                 scopes: parsedKey.scopes
             )
-            available.append(Candidate(
-                oauth: oauth,
-                isScoped: cached.isScoped,
-                clientID: parsedKey.clientID,
-                scopes: parsedKey.scopes,
-                expiresAt: expiresAt
-            ))
+            available.append(
+                Candidate(
+                    oauth: oauth,
+                    isScoped: cached.isScoped,
+                    clientID: parsedKey.clientID,
+                    scopes: parsedKey.scopes,
+                    expiresAt: expiresAt
+                )
+            )
         }
         return (available, sawStale, sawInvalid)
     }
@@ -142,7 +154,8 @@ extension ClaudeDesktopAuthStore {
 
     /// 현재 계정의 scoped 항목은 삭제 마커까지 legacy alias보다 우선. 다른 계정은 V1 대체 경로도 억제하지 않음.
     private static func normalizedCache(
-        _ cache: [String: Any]?, activeAccountUUID: String?
+        _ cache: [String: Any]?,
+        activeAccountUUID: String?
     ) -> [CacheKey: CacheEntry]? {
         guard let cache else { return [:] }
         let activeAccount = activeAccountUUID.flatMap(UUID.init(uuidString:))
@@ -176,9 +189,10 @@ extension ClaudeDesktopAuthStore {
         guard !(existing is NSNull), !(candidate is NSNull) else { return NSNull() }
         func usableExpiry(_ value: Any) -> Double {
             guard let entry = value as? [String: Any],
-                  let token = entry["token"] as? String,
-                  !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  let expiry = number(entry["expiresAt"]), expiry.isFinite else { return -.infinity }
+                let token = entry["token"] as? String,
+                !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                let expiry = number(entry["expiresAt"]), expiry.isFinite
+            else { return -.infinity }
             return expiry
         }
         let existingExpiry = usableExpiry(existing)
@@ -196,9 +210,11 @@ extension ClaudeDesktopAuthStore {
         guard UUID(uuidString: clientID) != nil, UUID(uuidString: organization) != nil else {
             return nil
         }
-        let scopes = Set(value[markerRange.upperBound...]
-            .split(whereSeparator: \.isWhitespace)
-            .map(String.init)).sorted()
+        let scopes = Set(
+            value[markerRange.upperBound...]
+                .split(whereSeparator: \.isWhitespace)
+                .map(String.init)
+        ).sorted()
         return CacheKey(clientID: clientID, organization: organization, apiHost: apiHost, scopes: scopes)
     }
 

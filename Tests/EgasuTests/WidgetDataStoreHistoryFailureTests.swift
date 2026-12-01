@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -10,7 +11,8 @@ final class WidgetDataStoreHistoryFailureTests: XCTestCase {
         var exported: [ProviderUsageHistory] = []
         fixture.store.onLocalHistoryChanged = { [weak store = fixture.store] in
             if let history = store?.localHistoryDocument(deviceID: "local", deviceName: "Local Mac")
-                .providers["copilot"] {
+                .providers["copilot"]
+            {
                 exported.append(history)
             }
         }
@@ -21,8 +23,10 @@ final class WidgetDataStoreHistoryFailureTests: XCTestCase {
 
         XCTAssertEqual(exported, [updated])
         XCTAssertNotNil(fixture.store.providerErrors["copilot"])
-        XCTAssertEqual(fixture.store.localSnapshots["copilot"]?.line(label: "Credits"),
-                       fixture.previous.line(label: "Credits"))
+        XCTAssertEqual(
+            fixture.store.localSnapshots["copilot"]?.line(label: "Credits"),
+            fixture.previous.line(label: "Credits")
+        )
 
         await fixture.store.refreshAll(force: true)
         XCTAssertEqual(exported, [updated])
@@ -58,7 +62,9 @@ final class WidgetDataStoreHistoryFailureTests: XCTestCase {
         let fixture = makeFixture(providerID: "codex", currentIdentity: "current", cachedIdentity: "current")
         let id = fixture.runtime.provider.id
         let earlierReader = ProviderSnapshotCache(
-            userDefaults: fixture.defaults, storageKey: "snapshots", allowsPersistedFreshness: true,
+            userDefaults: fixture.defaults,
+            storageKey: "snapshots",
+            allowsPersistedFreshness: true,
             now: { [now] in now }
         )
         XCTAssertEqual(earlierReader.snapshot(providerID: id)?.liveQuotaObservedAt, now)
@@ -71,7 +77,9 @@ final class WidgetDataStoreHistoryFailureTests: XCTestCase {
         XCTAssertEqual(earlierReader.producedByIdentityKey(providerID: id), "current")
         earlierReader.store(fixture.previous, producedByIdentityKey: "current")
         let newReader = ProviderSnapshotCache(
-            userDefaults: fixture.defaults, storageKey: "snapshots", allowsPersistedFreshness: true,
+            userDefaults: fixture.defaults,
+            storageKey: "snapshots",
+            allowsPersistedFreshness: true,
             now: { [now] in now }
         )
         XCTAssertEqual(newReader.loadSnapshots(providerIDs: [id])[id], fixture.previous)
@@ -84,7 +92,9 @@ final class WidgetDataStoreHistoryFailureTests: XCTestCase {
         XCTAssertEqual(fixture.cache.snapshot(providerID: id)?.liveQuotaObservedAt, fresh.liveQuotaObservedAt)
         let afterRecovery = ProviderSnapshotCache(userDefaults: fixture.defaults, storageKey: "snapshots")
         XCTAssertEqual(
-            afterRecovery.loadSnapshots(providerIDs: [id])[id]?.liveQuotaObservedAt, fresh.liveQuotaObservedAt)
+            afterRecovery.loadSnapshots(providerIDs: [id])[id]?.liveQuotaObservedAt,
+            fresh.liveQuotaObservedAt
+        )
     }
 
     func testFailureNoticeUsesCurrentWarningsWithoutRepeatingOrIncludingStaleWarnings() async throws {
@@ -111,7 +121,9 @@ final class WidgetDataStoreHistoryFailureTests: XCTestCase {
     }
 
     private func makeFixture(
-        providerID: String = "copilot", currentIdentity: String? = nil, cachedIdentity: String? = nil
+        providerID: String = "copilot",
+        currentIdentity: String? = nil,
+        cachedIdentity: String? = nil
     ) -> Fixture {
         let suite = "WidgetDataStoreHistoryFailureTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
@@ -120,25 +132,35 @@ final class WidgetDataStoreHistoryFailureTests: XCTestCase {
         let descriptor = WidgetDescriptor.percent(id: "\(providerID).quota", provider: provider, title: "Credits")
             .exportingHistory(scope: .machineLocal, estimatedCost: false, sourceNote: "Fixture history")
         let previous = ProviderSnapshot.make(
-            provider: provider, plan: "Pro",
+            provider: provider,
+            plan: "Pro",
             lines: [.progress(label: "Credits", used: 25, limit: 100, format: .percent)],
-            refreshedAt: now, usageHistory: history(tokens: 100), liveQuotaObservedAt: now, quotaObservedAt: now
+            refreshedAt: now,
+            usageHistory: history(tokens: 100),
+            liveQuotaObservedAt: now,
+            quotaObservedAt: now
         )
         let runtime = HistoryFailureRuntime(provider: provider, descriptors: [descriptor], snapshot: previous)
         let now = now
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", now: { now })
         cache.store(previous, producedByIdentityKey: cachedIdentity)
         let store = WidgetDataStore(
-            registry: .from([runtime]), providers: [runtime], cache: cache, defaults: defaults, now: { now },
+            registry: .from([runtime]),
+            providers: [runtime],
+            cache: cache,
+            defaults: defaults,
+            now: { now },
             providerIdentityKeys: currentIdentity.map { [providerID: $0] } ?? [:]
         )
         return Fixture(runtime: runtime, store: store, cache: cache, previous: previous, defaults: defaults)
     }
 
     private func history(tokens: Int) -> ProviderUsageHistory {
-        ProviderUsageHistory(series: DailyUsageSeries(daily: [
-            DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: now), totalTokens: tokens, costUSD: 1)
-        ]))
+        ProviderUsageHistory(
+            series: DailyUsageSeries(daily: [
+                DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: now), totalTokens: tokens, costUSD: 1)
+            ])
+        )
     }
 
     private func failure(provider: Provider, history: ProviderUsageHistory?) -> ProviderSnapshot {

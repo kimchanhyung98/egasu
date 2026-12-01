@@ -1,15 +1,23 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
 final class DevinUsageScannerTests: XCTestCase {
     private let now = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 2, hour: 12))!
-    private let rates = ModelRates(inputPerMillion: 2, outputPerMillion: 10,
-                                   cacheWritePerMillion: 2.5, cacheReadPerMillion: 0.2)
+    private let rates = ModelRates(
+        inputPerMillion: 2,
+        outputPerMillion: 10,
+        cacheWritePerMillion: 2.5,
+        cacheReadPerMillion: 0.2
+    )
 
     private var pricing: ModelPricing {
-        ModelPricing(supplement: PricingSupplement(pricing: ["test-model": rates]),
-                     primary: PricingCatalog(), secondary: PricingCatalog())
+        ModelPricing(
+            supplement: PricingSupplement(pricing: ["test-model": rates]),
+            primary: PricingCatalog(),
+            secondary: PricingCatalog()
+        )
     }
 
     func testOfficialFileShapeAddsBucketsWithoutContextSize() throws {
@@ -36,9 +44,13 @@ final class DevinUsageScannerTests: XCTestCase {
 
     func testPartialRecordsAcrossNodesKeepLargestRequest() throws {
         for outputs in [[10, 50], [50, 10]] {
-            let data = try node(request: "shared", id: 1, output: outputs[0]) + node(request: "shared", id: 2, output: outputs[1])
+            let data =
+                try node(request: "shared", id: 1, output: outputs[0])
+                + node(request: "shared", id: 2, output: outputs[1])
             let result = DevinUsageScanner.aggregate(
-                try DevinUsageScanner.parseLog(data, sessionID: "session"), now: now, pricing: pricing
+                try DevinUsageScanner.parseLog(data, sessionID: "session"),
+                now: now,
+                pricing: pricing
             )
             XCTAssertEqual(result.series.daily.first?.totalTokens, 185)
         }
@@ -51,7 +63,9 @@ final class DevinUsageScannerTests: XCTestCase {
         second["message_id"] = "message-two"
         let data = try line(first, id: 1) + line(first, id: 2) + line(second, id: 3)
         let result = DevinUsageScanner.aggregate(
-            try DevinUsageScanner.parseLog(data, sessionID: "session"), now: now, pricing: pricing
+            try DevinUsageScanner.parseLog(data, sessionID: "session"),
+            now: now,
+            pricing: pricing
         )
         XCTAssertEqual(result.series.daily.first?.totalTokens, 370)
     }
@@ -96,11 +110,15 @@ final class DevinUsageScannerTests: XCTestCase {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 9 * 3600)!
         let midnight = calendar.startOfDay(for: now)
-        let dates = [midnight.addingTimeInterval(-1), midnight, now.addingTimeInterval(1),
-                     calendar.date(byAdding: .day, value: -31, to: midnight)!]
-        let parsed = DevinUsageScanner.Parsed(records: dates.enumerated().map { index, date in
-            .init(id: String(index), timestamp: date, model: "test-model", tokens: TokenBreakdown(input: 10))
-        })
+        let dates = [
+            midnight.addingTimeInterval(-1), midnight, now.addingTimeInterval(1),
+            calendar.date(byAdding: .day, value: -31, to: midnight)!,
+        ]
+        let parsed = DevinUsageScanner.Parsed(
+            records: dates.enumerated().map { index, date in
+                .init(id: String(index), timestamp: date, model: "test-model", tokens: TokenBreakdown(input: 10))
+            }
+        )
         let result = DevinUsageScanner.aggregate(parsed, now: now, pricing: pricing, calendar: calendar)
 
         XCTAssertEqual(result.series.daily.count, 2)
@@ -124,7 +142,10 @@ final class DevinUsageScannerTests: XCTestCase {
 
     func testMissingAndEmptyStoresDoNotInventZeroUsage() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let scanner = DevinUsageScanner(environment: FakeEnvironment(["DEVIN_SESSIONS_DIR": root.path]), homeDirectory: root)
+        let scanner = DevinUsageScanner(
+            environment: FakeEnvironment(["DEVIN_SESSIONS_DIR": root.path]),
+            homeDirectory: root
+        )
         let missing = try await scanner.scan(now: now, pricing: pricing)
         XCTAssertNil(missing)
         let fixture = try DevinHistoryFixture()
@@ -150,7 +171,9 @@ final class DevinUsageScannerTests: XCTestCase {
         let fixture = try DevinHistoryFixture()
         defer { fixture.remove() }
         try fixture.insert(message(request: "database"), at: now)
-        try Data("not a directory".utf8).write(to: fixture.database.deletingLastPathComponent().appendingPathComponent("sessions"))
+        try Data("not a directory".utf8).write(
+            to: fixture.database.deletingLastPathComponent().appendingPathComponent("sessions")
+        )
 
         let result = try await fixture.scanner().scan(now: now, pricing: pricing)
 
@@ -167,7 +190,9 @@ final class DevinUsageScannerTests: XCTestCase {
             try fixture.writeLog(node(request: "file"))
             let restrictedFile = fixture.log.deletingLastPathComponent().appendingPathComponent(fileName)
             try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: restrictedFile.path)
-            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: restrictedFile.path) }
+            defer {
+                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: restrictedFile.path)
+            }
             XCTAssertThrowsError(try Data(contentsOf: restrictedFile)) { error in
                 XCTAssertEqual((error as? CocoaError)?.code, .fileReadNoPermission)
             }
@@ -178,19 +203,31 @@ final class DevinUsageScannerTests: XCTestCase {
             XCTAssertEqual(result?.series.daily.first?.totalTokens, 185)
             XCTAssertEqual(result?.invalidRows, 0)
             XCTAssertEqual(result?.unreadableStores, 1)
-            XCTAssertEqual(result?.warnings, ["Some Devin CLI usage history could not be read. Totals may be incomplete."])
-            XCTAssertEqual(diagnostics.events, [
-                DiagnosticEvent(.historyScan, result: .degraded, category: .permission, providerID: "devin")
-            ])
+            XCTAssertEqual(
+                result?.warnings,
+                ["Some Devin CLI usage history could not be read. Totals may be incomplete."]
+            )
+            XCTAssertEqual(
+                diagnostics.events,
+                [
+                    DiagnosticEvent(.historyScan, result: .degraded, category: .permission, providerID: "devin")
+                ]
+            )
         }
     }
 
     func testConfiguredPathsFollowCLIStorageRoot() async {
         let home = URL(fileURLWithPath: "/fixture-home", isDirectory: true)
-        let xdg = DevinUsageScanner(environment: FakeEnvironment(["XDG_DATA_HOME": "/fixture-data"]), homeDirectory: home)
-        let override = DevinUsageScanner(environment: FakeEnvironment([
-            "DEVIN_SESSIONS_DIR": "~/history", "XDG_DATA_HOME": "/ignored"
-        ]), homeDirectory: home)
+        let xdg = DevinUsageScanner(
+            environment: FakeEnvironment(["XDG_DATA_HOME": "/fixture-data"]),
+            homeDirectory: home
+        )
+        let override = DevinUsageScanner(
+            environment: FakeEnvironment([
+                "DEVIN_SESSIONS_DIR": "~/history", "XDG_DATA_HOME": "/ignored",
+            ]),
+            homeDirectory: home
+        )
         let xdgPath = await xdg.directory.path
         let overridePath = await override.directory.path
         XCTAssertEqual(xdgPath, "/fixture-data/devin/cli")
@@ -201,11 +238,15 @@ final class DevinUsageScannerTests: XCTestCase {
         let fixture = try DevinHistoryFixture()
         defer { fixture.remove() }
         try fixture.insert(message(request: "one"), at: now)
-        let runner = DevinHistoryShellRunner(stdout: [
-            "__EGASU_ENV_BEGIN__", "DEVIN_SESSIONS_DIR=\(fixture.root.path)", "__EGASU_ENV_END__"
-        ].joined(separator: "\0"))
+        let runner = DevinHistoryShellRunner(
+            stdout: [
+                "__EGASU_ENV_BEGIN__", "DEVIN_SESSIONS_DIR=\(fixture.root.path)", "__EGASU_ENV_END__",
+            ].joined(separator: "\0")
+        )
         let environment = ProcessEnvironmentReader(
-            processEnvironment: [:], shellEnvironment: LoginShellEnvironment(runner: runner), launchSnapshot: { nil }
+            processEnvironment: [:],
+            shellEnvironment: LoginShellEnvironment(runner: runner),
+            launchSnapshot: { nil }
         )
         let scanner = DevinUsageScanner(environment: environment, homeDirectory: fixture.root)
         let result = try await scanner.scan(now: now, pricing: pricing)
@@ -231,7 +272,7 @@ final class DevinUsageScannerTests: XCTestCase {
             ["role": "assistant", "metadata": [:]],
             ["role": "assistant", "metadata": ["metrics": NSNull()]],
             ["role": "assistant", "metadata": "invalid"],
-            ["role": "assistant", "metadata": ["metrics": "invalid"]]
+            ["role": "assistant", "metadata": ["metrics": "invalid"]],
         ]
         var data = try node(request: "valid")
         for (index, item) in items.enumerated() { data += try line(item, id: index + 2) }
@@ -261,7 +302,9 @@ final class DevinUsageScannerTests: XCTestCase {
         try fixture.writeLog(node(request: "file"))
         let metadata: [String?] = [nil, "not-json", #"{"v":2,"id":"old"}"#, #"{"v":1,"id":"directory-log"}"#]
         for (index, meta) in metadata.enumerated() {
-            let session = fixture.log.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("bad-\(index)")
+            let session = fixture.log.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(
+                "bad-\(index)"
+            )
             try FileManager.default.createDirectory(at: session, withIntermediateDirectories: true)
             if let meta { try Data(meta.utf8).write(to: session.appendingPathComponent("meta.json")) }
             let log = session.appendingPathComponent("log.jsonl")
@@ -275,10 +318,13 @@ final class DevinUsageScannerTests: XCTestCase {
         XCTAssertEqual(result?.series.daily.first?.totalTokens, 370)
         XCTAssertEqual(result?.invalidRows, 2)
         XCTAssertEqual(result?.unreadableStores, 2)
-        XCTAssertEqual(result?.warnings, [
-            "Some Devin CLI usage history could not be read. Totals may be incomplete.",
-            "Some Devin CLI usage records are invalid. Totals may be incomplete."
-        ])
+        XCTAssertEqual(
+            result?.warnings,
+            [
+                "Some Devin CLI usage history could not be read. Totals may be incomplete.",
+                "Some Devin CLI usage records are invalid. Totals may be incomplete.",
+            ]
+        )
     }
 
     func testProviderFeedsDashboardWithoutChangingQuotaRows() async throws {
@@ -288,15 +334,33 @@ final class DevinUsageScannerTests: XCTestCase {
         let frozenNow = now
         let frozenPricing = pricing
         let provider = DevinProvider(
-            authStore: DevinAuthStore(files: FakeFiles([DevinAuthStore.credentialsPath: "windsurf_api_key = 'fixture'"]),
-                                      sqlite: DevinHistoryAuthSQLite(), environment: FakeEnvironment()),
-            usageClient: DevinUsageClient(http: FakeHTTPClient(response: HTTPResponse(
-                statusCode: 200, headers: [:], body: Data(#"{"userStatus":{"planStatus":{"planInfo":{"planName":"Max"},"dailyQuotaRemainingPercent":80,"weeklyQuotaRemainingPercent":60,"overageBalanceMicros":"9000000"}}}"#.utf8)
-            ))),
-            usageScanner: fixture.scanner(), now: { frozenNow }, pricing: { frozenPricing }
+            authStore: DevinAuthStore(
+                files: FakeFiles([DevinAuthStore.credentialsPath: "windsurf_api_key = 'fixture'"]),
+                sqlite: DevinHistoryAuthSQLite(),
+                environment: FakeEnvironment()
+            ),
+            usageClient: DevinUsageClient(
+                http: FakeHTTPClient(
+                    response: HTTPResponse(
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data(
+                            #"{"userStatus":{"planStatus":{"planInfo":{"planName":"Max"},"dailyQuotaRemainingPercent":80,"weeklyQuotaRemainingPercent":60,"overageBalanceMicros":"9000000"}}}"#
+                                .utf8
+                        )
+                    )
+                )
+            ),
+            usageScanner: fixture.scanner(),
+            now: { frozenNow },
+            pricing: { frozenPricing }
         )
         let snapshot = await provider.refresh()
-        let total = TotalSpendAggregator.total(for: .today, providers: [provider.provider], snapshots: ["devin": snapshot])
+        let total = TotalSpendAggregator.total(
+            for: .today,
+            providers: [provider.provider],
+            snapshots: ["devin": snapshot]
+        )
 
         XCTAssertEqual(snapshot.lines.count, 3)
         XCTAssertNil(snapshot.lines.first(where: { $0.label == "Today" }))
@@ -313,10 +377,15 @@ final class DevinUsageScannerTests: XCTestCase {
         let frozenPricing = pricing
         let http = FakeHTTPClient(response: HTTPResponse(statusCode: 500, headers: [:], body: Data()))
         let provider = DevinProvider(
-            authStore: DevinAuthStore(files: FakeFiles([DevinAuthStore.credentialsPath: "windsurf_api_key = 'fixture'"]),
-                                      sqlite: DevinHistoryAuthSQLite(), environment: FakeEnvironment()),
-            usageClient: DevinUsageClient(http: http), usageScanner: fixture.scanner(),
-            now: { frozenNow }, pricing: { frozenPricing }
+            authStore: DevinAuthStore(
+                files: FakeFiles([DevinAuthStore.credentialsPath: "windsurf_api_key = 'fixture'"]),
+                sqlite: DevinHistoryAuthSQLite(),
+                environment: FakeEnvironment()
+            ),
+            usageClient: DevinUsageClient(http: http),
+            usageScanner: fixture.scanner(),
+            now: { frozenNow },
+            pricing: { frozenPricing }
         )
         let snapshot = await provider.refresh()
         XCTAssertEqual(http.requests.count, 1)
@@ -331,12 +400,23 @@ final class DevinUsageScannerTests: XCTestCase {
         try Data("not-sqlite".utf8).write(to: fixture.database)
         let frozenNow = now
         let provider = DevinProvider(
-            authStore: DevinAuthStore(files: FakeFiles([DevinAuthStore.credentialsPath: "windsurf_api_key = 'fixture'"]),
-                                      sqlite: DevinHistoryAuthSQLite(), environment: FakeEnvironment()),
-            usageClient: DevinUsageClient(http: FakeHTTPClient(response: HTTPResponse(
-                statusCode: 200, headers: [:], body: Data(#"{"userStatus":{"planStatus":{"dailyQuotaRemainingPercent":80}}}"#.utf8)
-            ))),
-            usageScanner: fixture.scanner(), now: { frozenNow }, pricing: { .empty }
+            authStore: DevinAuthStore(
+                files: FakeFiles([DevinAuthStore.credentialsPath: "windsurf_api_key = 'fixture'"]),
+                sqlite: DevinHistoryAuthSQLite(),
+                environment: FakeEnvironment()
+            ),
+            usageClient: DevinUsageClient(
+                http: FakeHTTPClient(
+                    response: HTTPResponse(
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data(#"{"userStatus":{"planStatus":{"dailyQuotaRemainingPercent":80}}}"#.utf8)
+                    )
+                )
+            ),
+            usageScanner: fixture.scanner(),
+            now: { frozenNow },
+            pricing: { .empty }
         )
         let snapshot = await provider.refresh()
         XCTAssertNil(snapshot.errorCategory)
@@ -344,8 +424,10 @@ final class DevinUsageScannerTests: XCTestCase {
         XCTAssertEqual(snapshot.partialRefreshErrorCategory, .storage)
         XCTAssertEqual(snapshot.warningPresentation?.count, 1)
         XCTAssertEqual(snapshot.warning, "Some Devin CLI usage history could not be read. Totals may be incomplete.")
-        XCTAssertEqual(L10n.withLanguage(.english) { snapshot.localizedWarning },
-                       "Some Devin CLI usage history could not be read. Totals may be incomplete.")
+        XCTAssertEqual(
+            L10n.withLanguage(.english) { snapshot.localizedWarning },
+            "Some Devin CLI usage history could not be read. Totals may be incomplete."
+        )
         XCTAssertNil(snapshot.totalSpendLines)
         XCTAssertFalse(snapshot.lines.isEmpty)
         XCTAssertEqual(diagnostics.events.last?.category, .storage)
@@ -362,20 +444,33 @@ final class DevinUsageScannerTests: XCTestCase {
             let provider = DevinProvider(
                 authStore: DevinAuthStore(
                     files: FakeFiles([DevinAuthStore.credentialsPath: "windsurf_api_key = 'fixture'"]),
-                    sqlite: DevinHistoryAuthSQLite(), environment: FakeEnvironment()
+                    sqlite: DevinHistoryAuthSQLite(),
+                    environment: FakeEnvironment()
                 ),
-                usageClient: DevinUsageClient(http: FakeHTTPClient(response: HTTPResponse(
-                    statusCode: 200, headers: [:],
-                    body: Data(#"{"userStatus":{"planStatus":{"dailyQuotaRemainingPercent":80}}}"#.utf8)
-                ))),
-                usageScanner: fixture.scanner(), now: { frozenNow }, pricing: { frozenPricing }
+                usageClient: DevinUsageClient(
+                    http: FakeHTTPClient(
+                        response: HTTPResponse(
+                            statusCode: 200,
+                            headers: [:],
+                            body: Data(#"{"userStatus":{"planStatus":{"dailyQuotaRemainingPercent":80}}}"#.utf8)
+                        )
+                    )
+                ),
+                usageScanner: fixture.scanner(),
+                now: { frozenNow },
+                pricing: { frozenPricing }
             )
             let suite = "DevinUsageScannerTests.\(UUID().uuidString)"
             let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", now: { frozenNow })
-            let store = WidgetDataStore(registry: .from([provider]), providers: [provider], cache: cache,
-                                        defaults: defaults, now: { frozenNow })
+            let store = WidgetDataStore(
+                registry: .from([provider]),
+                providers: [provider],
+                cache: cache,
+                defaults: defaults,
+                now: { frozenNow }
+            )
             await store.refreshAll(force: true)
             let previous = try XCTUnwrap(store.localSnapshots["devin"]?.totalSpendLines)
             XCTAssertEqual(value(previous, "Today", .count), 185)
@@ -385,7 +480,9 @@ final class DevinUsageScannerTests: XCTestCase {
             } else {
                 try FileManager.default.removeItem(at: fixture.database)
                 try fixture.writeLog(node(request: "one"))
-                try Data("not-json".utf8).write(to: fixture.log.deletingLastPathComponent().appendingPathComponent("meta.json"))
+                try Data("not-json".utf8).write(
+                    to: fixture.log.deletingLastPathComponent().appendingPathComponent("meta.json")
+                )
             }
             await store.refreshAll(force: true)
             let retained = store.localSnapshots["devin"]
@@ -397,7 +494,9 @@ final class DevinUsageScannerTests: XCTestCase {
             let directory = fixture.database.deletingLastPathComponent()
             try FileManager.default.removeItem(at: directory)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try fixture.execute("CREATE TABLE message_nodes(session_id TEXT, node_id INTEGER, created_at INTEGER, chat_message TEXT);")
+            try fixture.execute(
+                "CREATE TABLE message_nodes(session_id TEXT, node_id INTEGER, created_at INTEGER, chat_message TEXT);"
+            )
             await store.refreshAll(force: true)
             XCTAssertEqual(store.localSnapshots["devin"]?.totalSpendLines, [])
             XCTAssertNil(store.localSnapshots["devin"]?.warning)
@@ -408,11 +507,18 @@ final class DevinUsageScannerTests: XCTestCase {
         try line(message(request: request, output: output, context: context), id: id)
     }
 
-    private func message(request: String?, model: String = "test-model", output: Int = 50, context: Int = 135) -> [String: Any] {
+    private func message(
+        request: String?,
+        model: String = "test-model",
+        output: Int = 50,
+        context: Int = 135
+    ) -> [String: Any] {
         var metadata: [String: Any] = [
             "created_at": EgasuISO8601.string(from: now.addingTimeInterval(-1)), "generation_model": model,
-            "metrics": ["input_tokens": 100, "output_tokens": output, "cache_read_tokens": 25,
-                        "cache_creation_tokens": 10, "context_input_tokens": context, "total_time_ms": 20]
+            "metrics": [
+                "input_tokens": 100, "output_tokens": output, "cache_read_tokens": 25,
+                "cache_creation_tokens": 10, "context_input_tokens": context, "total_time_ms": 20,
+            ],
         ]
         metadata["request_id"] = request
         return ["role": "assistant", "metadata": metadata]
@@ -421,7 +527,7 @@ final class DevinUsageScannerTests: XCTestCase {
     private func line(_ message: [String: Any], id: Int = 1) throws -> Data {
         try JSONSerialization.data(withJSONObject: [
             "kind": "node", "at": Int(now.timeIntervalSince1970),
-            "node": ["id": id, "message": message]
+            "node": ["id": id, "message": message],
         ]) + Data([0x0A])
     }
 
@@ -437,8 +543,13 @@ private struct DevinHistoryFixture {
     var log: URL { root.appendingPathComponent("cli/sessions/fixture/log.jsonl") }
 
     init() throws {
-        try FileManager.default.createDirectory(at: root.appendingPathComponent("cli"), withIntermediateDirectories: true)
-        try execute("CREATE TABLE message_nodes(session_id TEXT, node_id INTEGER, created_at INTEGER, chat_message TEXT);")
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("cli"),
+            withIntermediateDirectories: true
+        )
+        try execute(
+            "CREATE TABLE message_nodes(session_id TEXT, node_id INTEGER, created_at INTEGER, chat_message TEXT);"
+        )
     }
 
     func scanner() -> DevinUsageScanner {
@@ -453,7 +564,9 @@ private struct DevinHistoryFixture {
 
     func writeLog(_ data: Data) throws {
         try FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(#"{"v":1,"id":"fixture"}"#.utf8).write(to: log.deletingLastPathComponent().appendingPathComponent("meta.json"))
+        try Data(#"{"v":1,"id":"fixture"}"#.utf8).write(
+            to: log.deletingLastPathComponent().appendingPathComponent("meta.json")
+        )
         try data.write(to: log)
     }
 
@@ -472,7 +585,12 @@ private struct DevinHistoryFixture {
 private struct DevinHistoryShellRunner: ProcessRunning {
     let stdout: String
 
-    func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) throws -> ProcessResult {
+    func run(
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
+    ) throws -> ProcessResult {
         ProcessResult(exitCode: 0, stdout: stdout, stderr: "")
     }
 }

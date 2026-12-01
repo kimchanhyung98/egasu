@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -43,13 +44,14 @@ final class ProviderEnablementEnforcementTests: XCTestCase {
             estimatedCost: true,
             sourceNote: "From test logs"
         )
-        let descriptors = [
-            WidgetDescriptor.usageTrend(provider: provider).exportingHistory(
-                scope: historyDescriptor.scope,
-                estimatedCost: historyDescriptor.estimatedCost,
-                sourceNote: historyDescriptor.sourceNote
-            )
-        ] + WidgetDescriptor.spendTiles(provider: provider)
+        let descriptors =
+            [
+                WidgetDescriptor.usageTrend(provider: provider).exportingHistory(
+                    scope: historyDescriptor.scope,
+                    estimatedCost: historyDescriptor.estimatedCost,
+                    sourceNote: historyDescriptor.sourceNote
+                )
+            ] + WidgetDescriptor.spendTiles(provider: provider)
         let now = Calendar.current.date(from: DateComponents(year: 2026, month: 7, day: 13, hour: 12))!
         let localHistory = history(tokens: 100, cost: 1, now: now)
         let localSnapshot = UsageHistorySnapshotRenderer.render(
@@ -81,14 +83,17 @@ final class ProviderEnablementEnforcementTests: XCTestCase {
         enablement.onChange = { store.providerEnablementDidChange() }
 
         await store.refreshAll(force: true)
-        store.setPeerHistoryDocuments([
-            UsageHistoryDocument(
-                deviceID: "peer",
-                deviceName: "Peer Mac",
-                updatedAt: now,
-                providers: [provider.id: history(tokens: 200, cost: 2, now: now)]
-            )
-        ], ownDeviceID: "this-mac")
+        store.setPeerHistoryDocuments(
+            [
+                UsageHistoryDocument(
+                    deviceID: "peer",
+                    deviceName: "Peer Mac",
+                    updatedAt: now,
+                    providers: [provider.id: history(tokens: 200, cost: 2, now: now)]
+                )
+            ],
+            ownDeviceID: "this-mac"
+        )
         XCTAssertEqual(try spendTokens(store.snapshots[provider.id], label: "Today"), 300)
 
         enablement.setEnabled(false, for: provider.id)
@@ -166,13 +171,15 @@ final class ProviderEnablementEnforcementTests: XCTestCase {
     }
 
     private func history(tokens: Int, cost: Double, now: Date) -> ProviderUsageHistory {
-        ProviderUsageHistory(series: DailyUsageSeries(daily: [
-            DailyUsageEntry(
-                date: DailyUsageAccumulator.dayKey(from: now),
-                totalTokens: tokens,
-                costUSD: cost
-            )
-        ]))
+        ProviderUsageHistory(
+            series: DailyUsageSeries(daily: [
+                DailyUsageEntry(
+                    date: DailyUsageAccumulator.dayKey(from: now),
+                    totalTokens: tokens,
+                    costUSD: cost
+                )
+            ])
+        )
     }
 
     private func spendTokens(_ snapshot: ProviderSnapshot?, label: String) throws -> Double {

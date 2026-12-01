@@ -1,5 +1,6 @@
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -46,7 +47,7 @@ final class AccountSwitchRecommendationTests: XCTestCase {
         var quotas = [
             current.id: AccountSwitchQuota(windows: [.monthly: window(95, in: nil)], codexAccountKey: "current"),
             first.id: AccountSwitchQuota(windows: [.session: window(30, in: 7200)], codexAccountKey: "first"),
-            second.id: AccountSwitchQuota(windows: [.session: window(0, in: 18000)], codexAccountKey: "second")
+            second.id: AccountSwitchQuota(windows: [.session: window(0, in: 18000)], codexAccountKey: "second"),
         ]
         func choice() -> AccountProfile? {
             AccountSwitchRecommendation.choose(current: current, profiles: profiles, at: now) { quotas[$0.id] }?.target
@@ -74,16 +75,23 @@ final class AccountSwitchRecommendationTests: XCTestCase {
             XCTAssertNil(
                 AccountSwitchRecommendation.choose(current: current, profiles: profiles, at: now) { account in
                     AccountSwitchQuota(
-                        windows: [.weekly: window(account == current ? 99 : 12, in: 100)], codexAccountKey: account.id)
-                })
+                        windows: [.weekly: window(account == current ? 99 : 12, in: 100)],
+                        codexAccountKey: account.id
+                    )
+                }
+            )
         }
     }
 
     func testClaudeOnlyUsesSessionAndWeekly() {
         let lines: [MetricLine] = ["Session", "Weekly", "Sonnet", "Fable"].map { label in
             .progress(
-                label: label, used: ["Session", "Weekly"].contains(label) ? 15 : 100, limit: 100,
-                format: .percent, resetsAt: now.addingTimeInterval(30))
+                label: label,
+                used: ["Session", "Weekly"].contains(label) ? 15 : 100,
+                limit: 100,
+                format: .percent,
+                resetsAt: now.addingTimeInterval(30)
+            )
         }
         let quota = AccountSwitchQuota.claude(lines: lines)
         XCTAssertFalse(quota.needsSwitch(at: now))
@@ -93,8 +101,12 @@ final class AccountSwitchRecommendationTests: XCTestCase {
     func testClaudeUsageAboveOneHundredStillTriggersAndCannotSupplyCandidate() {
         let quota = AccountSwitchQuota.claude(lines: [
             .progress(
-                label: "Session", used: 105.5, limit: 100, format: .percent,
-                resetsAt: now.addingTimeInterval(100))
+                label: "Session",
+                used: 105.5,
+                limit: 100,
+                format: .percent,
+                resetsAt: now.addingTimeInterval(100)
+            )
         ])
         XCTAssertTrue(quota.needsSwitch(at: now))
         XCTAssertNil(quota.nextCandidateReset(at: now))
@@ -108,10 +120,13 @@ final class AccountSwitchRecommendationTests: XCTestCase {
             base["secondary_window"] = secondary
             let json: [String: Any] = [
                 "rate_limit": base,
-                "additional_rate_limits": [["limit_name": "Spark", "rate_limit": ["primary_window": monthly]]]
+                "additional_rate_limits": [["limit_name": "Spark", "rate_limit": ["primary_window": monthly]]],
             ]
             let response = HTTPResponse(
-                statusCode: 200, headers: headers, body: try JSONSerialization.data(withJSONObject: json))
+                statusCode: 200,
+                headers: headers,
+                body: try JSONSerialization.data(withJSONObject: json)
+            )
             return try CodexUsageMapper.mapUsageResponse(response, now: now).switchQuota
         }
         XCTAssertFalse(try quota(nil).needsSwitch(at: now))
@@ -132,21 +147,32 @@ final class AccountSwitchRecommendationTests: XCTestCase {
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots")
         var quota = AccountSwitchQuota(windows: [.session: window(95, in: 1000)])
         var snapshot = ProviderSnapshot(
-            providerID: provider.id, displayName: provider.displayName, lines: [],
-            refreshedAt: now, liveQuotaObservedAt: now, liveQuotaAccountKey: "verified")
+            providerID: provider.id,
+            displayName: provider.displayName,
+            lines: [],
+            refreshedAt: now,
+            liveQuotaObservedAt: now,
+            liveQuotaAccountKey: "verified"
+        )
         snapshot.codexSwitchIdentity = account.identityKey
         snapshot.codexSwitchQuota = quota
         snapshot.codexResetClaimBinding = recommendationCodexBinding(
             account: account.identityKey,
-            source: .file(path: AccountCredentialSwitcher().sharedHomePath(family: "codex") + "/auth.json"))
+            source: .file(path: AccountCredentialSwitcher().sharedHomePath(family: "codex") + "/auth.json")
+        )
         snapshot.liveQuotaAccountKey = snapshot.codexResetClaimBinding?.verifiedAccountKey
         quota.codexAccountKey = snapshot.liveQuotaAccountKey
         snapshot.codexSwitchQuota = quota
         let runtime = TestProviderRuntime(provider: provider, descriptors: [], snapshot: snapshot)
         func store(for identity: String) -> WidgetDataStore {
             WidgetDataStore(
-                registry: WidgetRegistry.from([runtime]), providers: [runtime], cache: cache,
-                defaults: defaults, now: { self.now }, providerIdentityKeys: [provider.id: identity])
+                registry: WidgetRegistry.from([runtime]),
+                providers: [runtime],
+                cache: cache,
+                defaults: defaults,
+                now: { self.now },
+                providerIdentityKeys: [provider.id: identity]
+            )
         }
         let storeA = store(for: account.identityKey)
         await storeA.refresh(providerID: provider.id, force: true)
@@ -174,14 +200,21 @@ final class AccountSwitchRecommendationTests: XCTestCase {
         let weeklyReset = now.addingTimeInterval(915)
         let lines: [MetricLine] = [
             .progress(label: "Session", used: 96, limit: 100, format: .percent, resetsAt: sessionReset),
-            .progress(label: "Weekly", used: 10, limit: 100, format: .percent, resetsAt: weeklyReset)
+            .progress(label: "Weekly", used: 10, limit: 100, format: .percent, resetsAt: weeklyReset),
         ]
         var snapshot = ProviderSnapshot(
-            providerID: "claude@profile-a", displayName: "Claude", lines: lines, refreshedAt: now,
-            liveQuotaObservedAt: now, liveQuotaAccountKey: "a")
+            providerID: "claude@profile-a",
+            displayName: "Claude",
+            lines: lines,
+            refreshedAt: now,
+            liveQuotaObservedAt: now,
+            liveQuotaAccountKey: "a"
+        )
         let expiry = now.addingTimeInterval(900)
         XCTAssertEqual(
-            snapshot.recommendationDeadlines(after: now.addingTimeInterval(-1)).sorted(), [now, sessionReset, expiry])
+            snapshot.recommendationDeadlines(after: now.addingTimeInterval(-1)).sorted(),
+            [now, sessionReset, expiry]
+        )
         XCTAssertEqual(snapshot.recommendationDeadlines(after: now).sorted(), [sessionReset, expiry])
         XCTAssertEqual(snapshot.recommendationDeadlines(after: sessionReset), [expiry])
         XCTAssertTrue(snapshot.recommendationDeadlines(after: expiry).isEmpty)
@@ -197,16 +230,19 @@ final class AccountSwitchRecommendationTests: XCTestCase {
             let payload = Data(#"{"sub":"\#(id)"}"#.utf8).base64EncodedString()
             return .init(
                 credential: #"{"tokens":{"access_token":"header.\#(payload).signature","account_id":"\#(id)"}}"#,
-                claudeOAuthAccount: nil)
+                claudeOAuthAccount: nil
+            )
         }
         try fixture.switcher.saveSnapshot(entry("current"), for: current)
         try fixture.switcher.saveSnapshot(entry("target"), for: target)
         try fixture.switcher.applySharedAuthentication(entry("current"), family: "codex")
 
         let pending = AccountSwitchRecommendation(
-            current: current, target: target,
+            current: current,
+            target: target,
             codexCurrentAccountKey: CodexResetClaimBinding.verifiedAccountKey(for: entry("current").credential),
-            codexTargetAccountKey: CodexResetClaimBinding.verifiedAccountKey(for: entry("target").credential))
+            codexTargetAccountKey: CodexResetClaimBinding.verifiedAccountKey(for: entry("target").credential)
+        )
         let path = fixture.root.appendingPathComponent(".codex/auth.json")
         let external = entry("external")
         let service = AccountCredentialVault.service(family: "codex", profileID: target.id)
@@ -242,9 +278,13 @@ final class AccountSwitchRecommendationTests: XCTestCase {
             try await fixture.selectionSwitcher.switchAuthentication(to: fixture.b, in: fixture.store) { identity in
                 XCTAssertEqual(identity, fixture.a.identityKey)
                 XCTAssertGreaterThan(
-                    fixture.keychain.nativeReads.filter { $0.service == targetService }.count, readsBefore)
+                    fixture.keychain.nativeReads.filter { $0.service == targetService }.count,
+                    readsBefore
+                )
                 try pending.validate(
-                    departure: identity, latest: quota.needsSwitch(at: self.now.addingTimeInterval(1)) ? pending : nil)
+                    departure: identity,
+                    latest: quota.needsSwitch(at: self.now.addingTimeInterval(1)) ? pending : nil
+                )
             }
             XCTFail("Expired usage must cancel the switch")
         } catch is AccountSwitchRecommendation.NoLongerAvailable {}

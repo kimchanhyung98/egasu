@@ -1,5 +1,6 @@
 import Darwin
 import XCTest
+
 @testable import Egasu
 @testable import EgasuCLI
 
@@ -86,10 +87,13 @@ final class AccountCommandRunnerTests: XCTestCase {
 
         XCTAssertEqual(result.code, 0)
         let rows = try JSONDecoder().decode([Row].self, from: Data(result.output.utf8))
-        XCTAssertEqual(rows, [
-            Row(id: personal.id, family: "codex", label: "default", selected: false),
-            Row(id: work.id, family: "codex", label: "Work", selected: true),
-        ])
+        XCTAssertEqual(
+            rows,
+            [
+                Row(id: personal.id, family: "codex", label: "default", selected: false),
+                Row(id: work.id, family: "codex", label: "Work", selected: true),
+            ]
+        )
         let raw = try JSONSerialization.jsonObject(with: Data(result.output.utf8)) as? [[String: Any]]
         XCTAssertEqual(
             Set(raw?.first.map { Array($0.keys) } ?? []),

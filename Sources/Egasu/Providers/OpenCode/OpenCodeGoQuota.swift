@@ -9,9 +9,12 @@ struct OpenCodeGoQuota {
     static func fetch(key: String, http: any HTTPClient, now: @Sendable () -> Date) async throws -> Self {
         let response = try await http.send(
             HTTPRequest(
-                method: "GET", url: URL(string: "https://opencode.ai/zen/go/v1/usage")!,
+                method: "GET",
+                url: URL(string: "https://opencode.ai/zen/go/v1/usage")!,
                 headers: ["Authorization": "Bearer \(key)", "Accept": "application/json"],
-                logEndpoint: "opencode.go_usage"))
+                logEndpoint: "opencode.go_usage"
+            )
+        )
         guard (200..<300).contains(response.statusCode) else {
             throw OpenCodeUsageError.requestFailed(response.statusCode)
         }
@@ -23,7 +26,7 @@ struct OpenCodeGoQuota {
         for (key, label, duration, window) in [
             ("rolling", "Session", MetricPeriod.sessionMs, nil as SoftLimitWindow?),
             ("weekly", "Weekly", MetricPeriod.weekMs, .weekly),
-            ("monthly", "Monthly", MetricPeriod.monthMs, .monthly)
+            ("monthly", "Monthly", MetricPeriod.monthMs, .monthly),
         ] {
             guard let value = usage[key] as? [String: Any],
                 let percent = ProviderParse.number(value["percent"]), (0...100).contains(percent),
@@ -38,8 +41,14 @@ struct OpenCodeGoQuota {
                 window == nil && percent == 0 && abs(reset.timeIntervalSince(captured) - Double(duration) / 1_000) <= 2
             quota.lines.append(
                 .progress(
-                    label: label, used: percent, limit: 100, format: .percent,
-                    resetsAt: placeholder ? nil : reset, periodDurationMs: duration))
+                    label: label,
+                    used: percent,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: placeholder ? nil : reset,
+                    periodDurationMs: duration
+                )
+            )
         }
         guard !quota.lines.isEmpty else { throw OpenCodeUsageError.invalidResponse }
         return quota

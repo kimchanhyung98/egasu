@@ -1,5 +1,6 @@
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 /// All Usage의 행·계정·언어·표시 방식 렌더 검증.
@@ -29,14 +30,19 @@ final class DashboardSnapshotTests: XCTestCase {
         let fixedNow = Date(timeIntervalSince1970: 1_794_470_400)
         let samples: [(Double, TimeInterval)] = [
             (65, 22 * 3_600 + 29 * 60), (72, 23 * 3_600 + 29 * 60), (100, 32 * 3_600),
-            (65, 29 * 86_400 + 23 * 3_600), (65, 364 * 86_400), (65, 395 * 86_400), (65, 700 * 86_400)
+            (65, 29 * 86_400 + 23 * 3_600), (65, 364 * 86_400), (65, 395 * 86_400), (65, 700 * 86_400),
         ]
         for language in LanguageSetting.allCases {
             try L10n.withLanguage(language) {
                 var models: [DashboardRowModel] = []
                 for (used, interval) in samples {
                     var data = WidgetData(
-                        title: "Weekly", icon: .providerMark("codex"), kind: .percent, used: used, limit: 100)
+                        title: "Weekly",
+                        icon: .providerMark("codex"),
+                        kind: .percent,
+                        used: used,
+                        limit: 100
+                    )
                     data.resetsAt = fixedNow.addingTimeInterval(interval)
                     data.resetDisplayMode = .relative
                     models.append(data.dashboardRow(now: fixedNow))
@@ -46,9 +52,14 @@ final class DashboardSnapshotTests: XCTestCase {
                         DashboardRowModel(
                             label: L10n.metrics("Weekly"),
                             mark: .bar(
-                                fill: 0.65, severity: .normal, value: "65%", reset: format.weekdayTime(fixedNow)),
+                                fill: 0.65,
+                                severity: .normal,
+                                value: "65%",
+                                reset: format.weekdayTime(fixedNow)
+                            ),
                             showsClockTimes: true
-                        ))
+                        )
+                    )
                 }
                 for model in models {
                     guard case .bar(_, _, _, let reset?, _) = model.mark else {
@@ -70,7 +81,10 @@ final class DashboardSnapshotTests: XCTestCase {
                     }
                     .padding(.horizontal, DashboardGrid.cardPadding)
                     let image = try render(
-                        rows, appearance: appearance, name: "countdown-columns-\(language.rawValue)-\(appearance)")
+                        rows,
+                        appearance: appearance,
+                        name: "countdown-columns-\(language.rawValue)-\(appearance)"
+                    )
                     XCTAssertEqual(image.size.width, PanelMetrics.width - PanelMetrics.margin * 2)
                     XCTAssertEqual(image.size.height, DashboardGrid.rowHeight * CGFloat(models.count))
                 }
@@ -115,7 +129,7 @@ final class DashboardSnapshotTests: XCTestCase {
         var today = WidgetData(title: "Today", icon: provider.icon, kind: .dollars, used: 0, limit: nil)
         today.isUsagePeriod = true
         today.values = [
-            MetricValue(number: 4.08, kind: .dollars), MetricValue(number: 1_200_000, kind: .count, label: "tokens")
+            MetricValue(number: 4.08, kind: .dollars), MetricValue(number: 1_200_000, kind: .count, label: "tokens"),
         ]
         var yesterday = WidgetData(title: "Yesterday", icon: provider.icon, kind: .dollars, used: 0, limit: nil)
         yesterday.isUsagePeriod = true
@@ -126,27 +140,32 @@ final class DashboardSnapshotTests: XCTestCase {
         var weekly = meter("Weekly", used: 91, resetIn: 2 * 86_400)
         weekly.softLimitUsedFraction = 0.8
         let first = DashboardAccount(
-            provider: provider, providerName: "Codex", name: "Account 1", isInUse: true,
+            provider: provider,
+            providerName: "Codex",
+            name: "Account 1",
+            isInUse: true,
             lines: [
                 line("codex.session", session),
                 line("codex.weekly", weekly),
                 line("codex.trend", trend),
                 line("codex.today", today),
                 line("codex.yesterday", yesterday),
-                line("codex.resetWatch", watch)
-            ])
+                line("codex.resetWatch", watch),
+            ]
+        )
         let secondAccount = DashboardAccount(
-            provider: second, providerName: "Codex", name: "Account 2",
+            provider: second,
+            providerName: "Codex",
+            name: "Account 2",
             lines: [
                 line("codex@ab12cd34.session", meter("Session", used: 100, resetIn: 1_800, period: 5 * 3_600_000)),
-                line("codex@ab12cd34.weekly", meter("Weekly", used: 20, resetIn: 20 * 3_600))
+                line("codex@ab12cd34.weekly", meter("Weekly", used: 20, resetIn: 20 * 3_600)),
             ]
         )
         return DashboardFamily(id: "codex", provider: provider, displayName: "Codex", accounts: [first, secondAccount])
     }
 
-    func meter(_ title: String, used: Double, resetIn: TimeInterval, period: Int = 7 * 86_400_000) -> WidgetData
-    {
+    func meter(_ title: String, used: Double, resetIn: TimeInterval, period: Int = 7 * 86_400_000) -> WidgetData {
         var data = WidgetData(title: title, icon: .providerMark("codex"), kind: .percent, used: used, limit: 100)
         data.resetsAt = now.addingTimeInterval(resetIn)
         data.periodDurationMs = period
@@ -156,7 +175,11 @@ final class DashboardSnapshotTests: XCTestCase {
     func line(_ id: String, _ data: WidgetData) -> DashboardLine {
         DashboardLine(
             descriptor: WidgetDescriptor(
-                id: id, providerID: ProviderAccountID.providerID(ofMetric: id), metricLabel: data.title, sample: data),
+                id: id,
+                providerID: ProviderAccountID.providerID(ofMetric: id),
+                metricLabel: data.title,
+                sample: data
+            ),
             data: data
         )
     }
@@ -207,7 +230,9 @@ final class DashboardSnapshotTests: XCTestCase {
             for appearance in [ColorScheme.light, .dark] {
                 _ = try render(
                     Image(nsImage: image).renderingMode(.template).frame(height: 30),
-                    appearance: appearance, name: "menubar-bars-\(count)-\(appearance)")
+                    appearance: appearance,
+                    name: "menubar-bars-\(count)-\(appearance)"
+                )
             }
         }
     }
@@ -253,7 +278,10 @@ final class DashboardSnapshotTests: XCTestCase {
 
         for appearance in [ColorScheme.light, .dark] {
             let image = try render(
-                PriorityBoardList(board: board, now: now), appearance: appearance, name: "priority-\(appearance)")
+                PriorityBoardList(board: board, now: now),
+                appearance: appearance,
+                name: "priority-\(appearance)"
+            )
             for section in Section.allCases {
                 let reduced = try render(PriorityBoardList(board: without(section), now: now), appearance: appearance)
                 XCTAssertGreaterThanOrEqual(image.size.height - reduced.size.height, 28, "\(appearance): \(section)")
@@ -264,13 +292,30 @@ final class DashboardSnapshotTests: XCTestCase {
     func testPinnedRowsKeepTheirHeightThroughWarningSpentAndReset() throws {
         let provider = MockData.codex
         let balanceProvider = Provider(id: "openrouter", displayName: "OpenRouter", icon: .providerMark("openrouter"))
-        let balance = WidgetData(title: "Balance", icon: balanceProvider.icon, kind: .dollars, used: 0, limit: nil,
-                                 unboundedValueWord: "left", values: [MetricValue(number: 0, kind: .dollars)])
+        let balance = WidgetData(
+            title: "Balance",
+            icon: balanceProvider.icon,
+            kind: .dollars,
+            used: 0,
+            limit: nil,
+            unboundedValueWord: "left",
+            values: [MetricValue(number: 0, kind: .dollars)]
+        )
         let balanceLine = line("openrouter.balance", balance)
-        let balanceDescriptor = balanceLine.descriptor.exportingLimit("balance", kind: .balance, unit: "usd", source: .value(kind: .dollars))
-        let balanceAccount = DashboardAccount(provider: balanceProvider, providerName: "OpenRouter", name: nil, lines: [
-            DashboardLine(descriptor: balanceDescriptor, data: balance)
-        ])
+        let balanceDescriptor = balanceLine.descriptor.exportingLimit(
+            "balance",
+            kind: .balance,
+            unit: "usd",
+            source: .value(kind: .dollars)
+        )
+        let balanceAccount = DashboardAccount(
+            provider: balanceProvider,
+            providerName: "OpenRouter",
+            name: nil,
+            lines: [
+                DashboardLine(descriptor: balanceDescriptor, data: balance)
+            ]
+        )
         for appearance in [ColorScheme.light, .dark] {
             for language in [LanguageSetting.english, .korean, .japanese] {
                 try L10n.withLanguage(language) {
@@ -278,19 +323,35 @@ final class DashboardSnapshotTests: XCTestCase {
                     for used in [20.0, 95, 100, 0] {
                         let lines = [
                             line("codex.weekly", meter("Weekly", used: used, resetIn: 3 * 86_400)),
-                            line("codex.session", meter("Session", used: 60, resetIn: 2.5 * 3_600, period: 5 * 3_600_000)),
+                            line(
+                                "codex.session",
+                                meter("Session", used: 60, resetIn: 2.5 * 3_600, period: 5 * 3_600_000)
+                            ),
                             line("codex.credits", meter("Credits", used: 10, resetIn: 20 * 3_600)),
                         ]
-                        let account = DashboardAccount(provider: provider, providerName: "Codex", name: "Account 1", lines: lines)
+                        let account = DashboardAccount(
+                            provider: provider,
+                            providerName: "Codex",
+                            name: "Account 1",
+                            lines: lines
+                        )
                         let pins = lines.map(\.id) + [balanceLine.id]
-                        let board = PriorityBoard.make(accounts: [account, balanceAccount], pinned: Set(pins),
-                                                       burningFast: BurningFast(), useItOrLoseIt: true, now: now)
+                        let board = PriorityBoard.make(
+                            accounts: [account, balanceAccount],
+                            pinned: Set(pins),
+                            burningFast: BurningFast(),
+                            useItOrLoseIt: true,
+                            now: now
+                        )
                         XCTAssertEqual(board.pinned.map(\.id), pins)
                         XCTAssertTrue(board.attention.isEmpty)
                         XCTAssertTrue(board.usedUp.isEmpty)
                         XCTAssertTrue(board.useItOrLoseIt.isEmpty)
-                        let image = try render(PriorityBoardList(board: board, now: now), appearance: appearance,
-                                               name: "priority-pinned-\(Int(used))-\(language.rawValue)-\(appearance)")
+                        let image = try render(
+                            PriorityBoardList(board: board, now: now),
+                            appearance: appearance,
+                            name: "priority-pinned-\(Int(used))-\(language.rawValue)-\(appearance)"
+                        )
                         if let expectedHeight {
                             XCTAssertEqual(image.size.height, expectedHeight, "상태가 바뀌어도 고정 행 높이 유지")
                         } else {
@@ -308,15 +369,35 @@ final class DashboardSnapshotTests: XCTestCase {
             let content = MenuBarContent(
                 items: [
                     MenuBarContent.Item(
-                        id: "codex.weekly", icon: .providerMark("codex"), providerName: "Codex — Account 1",
-                        badge: firstBadge, label: "Weekly", shortLabel: "Weekly", value: "9%"),
+                        id: "codex.weekly",
+                        icon: .providerMark("codex"),
+                        providerName: "Codex — Account 1",
+                        badge: firstBadge,
+                        label: "Weekly",
+                        shortLabel: "Weekly",
+                        value: "9%"
+                    ),
                     MenuBarContent.Item(
-                        id: "codex@ab12cd34.session", icon: .providerMark("codex"), providerName: "Codex — Account 2",
-                        badge: secondBadge, label: "Session", shortLabel: "Session", value: "14%"),
+                        id: "codex@ab12cd34.session",
+                        icon: .providerMark("codex"),
+                        providerName: "Codex — Account 2",
+                        badge: secondBadge,
+                        label: "Session",
+                        shortLabel: "Session",
+                        value: "14%"
+                    ),
                     MenuBarContent.Item(
-                        id: "cursor.usage", icon: .providerMark("cursor"), providerName: "Cursor", badge: nil,
-                        label: "Premium Usage", shortLabel: "Premium", value: "$12")
-                ], overflow: overflow)
+                        id: "cursor.usage",
+                        icon: .providerMark("cursor"),
+                        providerName: "Cursor",
+                        badge: nil,
+                        label: "Premium Usage",
+                        shortLabel: "Premium",
+                        value: "$12"
+                    ),
+                ],
+                overflow: overflow
+            )
             return try XCTUnwrap(MenuBarStripRenderer.textImage(for: content))
         }
         let plain = try strip(firstBadge: nil, secondBadge: nil)
@@ -341,7 +422,10 @@ final class DashboardSnapshotTests: XCTestCase {
         XCTAssertEqual(plain.items, original.items)
         XCTAssertEqual(plain.nextInvalidation, original.nextInvalidation)
         XCTAssertEqual(original.showingExtraIndicators(true), original)
-        XCTAssertEqual(plain.accessibilityText, plain.items.map { "\($0.providerName) \($0.label) \($0.value)" }.joined(separator: "; "))
+        XCTAssertEqual(
+            plain.accessibilityText,
+            plain.items.map { "\($0.providerName) \($0.label) \($0.value)" }.joined(separator: "; ")
+        )
         for style in MenuBarStyle.allCases {
             let fullImage = try XCTUnwrap(MenuBarStripRenderer.image(for: original, style: style))
             let plainImage = try XCTUnwrap(MenuBarStripRenderer.image(for: plain, style: style))
@@ -364,29 +448,55 @@ final class DashboardSnapshotTests: XCTestCase {
     }
 
     private func menuBarSample(limit: MenuBarLimit) -> MenuBarContent {
-        MenuBarContent(items: (0..<limit.count).map { index in
-            MenuBarContent.Item(
-                id: "codex.meter\(index)", icon: .providerMark("codex"), providerName: "Codex",
-                badge: "A\(index + 1)", label: "Weekly", shortLabel: "Weekly", value: "42%",
-                fraction: Double(index + 1) / 6)
-        }, overflow: 2)
+        MenuBarContent(
+            items: (0..<limit.count).map { index in
+                MenuBarContent.Item(
+                    id: "codex.meter\(index)",
+                    icon: .providerMark("codex"),
+                    providerName: "Codex",
+                    badge: "A\(index + 1)",
+                    label: "Weekly",
+                    shortLabel: "Weekly",
+                    value: "42%",
+                    fraction: Double(index + 1) / 6
+                )
+            },
+            overflow: 2
+        )
     }
 
     func testClickableSpendValuesKeepTheSharedRingLayout() throws {
-        let total = TotalSpend(period: .today, slices: [
-            TotalSpendSlice(provider: MockData.claude, title: "Claude", amountUSD: 14, tokenCount: 14_000_000, estimated: false),
-            TotalSpendSlice(provider: MockData.codex, title: "Codex", amountUSD: 9, tokenCount: 6_000_000, estimated: false),
-        ])
+        let total = TotalSpend(
+            period: .today,
+            slices: [
+                TotalSpendSlice(
+                    provider: MockData.claude,
+                    title: "Claude",
+                    amountUSD: 14,
+                    tokenCount: 14_000_000,
+                    estimated: false
+                ),
+                TotalSpendSlice(
+                    provider: MockData.codex,
+                    title: "Codex",
+                    amountUSD: 9,
+                    tokenCount: 6_000_000,
+                    estimated: false
+                ),
+            ]
+        )
         for appearance in [ColorScheme.light, .dark] {
             for metric in TotalSpendMetric.allCases {
                 let projection = total.projection(for: metric)
                 let staticImage = try render(
                     TotalSpendRingContent(projection: projection),
-                    appearance: appearance, name: "spend-static-\(metric.rawValue)-\(appearance)"
+                    appearance: appearance,
+                    name: "spend-static-\(metric.rawValue)-\(appearance)"
                 )
                 let interactiveImage = try render(
                     TotalSpendRingContent(projection: projection, onCycleMetric: {}),
-                    appearance: appearance, name: "spend-clickable-\(metric.rawValue)-\(appearance)"
+                    appearance: appearance,
+                    name: "spend-clickable-\(metric.rawValue)-\(appearance)"
                 )
                 XCTAssertEqual(interactiveImage.size, staticImage.size)
                 XCTAssertEqual(interactiveImage.size.height, 104)
@@ -398,10 +508,14 @@ final class DashboardSnapshotTests: XCTestCase {
         let card = ShareCardView(family: codexFamily(), plans: ["codex": "Pro"], appearance: .light)
         let image = try XCTUnwrap(ShareCardRenderer.image(for: card))
         let bodyOnly = DashboardProviderSection(
-            family: card.family.forSharing, layoutStyle: card.layoutStyle
+            family: card.family.forSharing,
+            layoutStyle: card.layoutStyle
         ) { account in
             DashboardAccountRows(
-                account: account, plan: card.plans[account.id], layoutStyle: card.layoutStyle, showsEmptyMessage: true
+                account: account,
+                plan: card.plans[account.id],
+                layoutStyle: card.layoutStyle,
+                showsEmptyMessage: true
             )
         }
         .padding(ShareCardView.inset)
@@ -423,50 +537,88 @@ final class DashboardSnapshotTests: XCTestCase {
             ModelUsageEntry(model: "claude-opus-4.1", totalTokens: 200_000, costUSD: 0.80),
             ModelUsageEntry(model: "claude-haiku-4.5", totalTokens: 100_000, costUSD: 0.18),
         ]
-        let usage = UsageBreakdown(title: "Today", breakdown: ModelUsageBreakdown(
-            totalTokens: 1_200_000, totalCostUSD: 4.08, models: models, sourceNote: "Estimated from local logs on this Mac."
-        ))
+        let usage = UsageBreakdown(
+            title: "Today",
+            breakdown: ModelUsageBreakdown(
+                totalTokens: 1_200_000,
+                totalCostUSD: 4.08,
+                models: models,
+                sourceNote: "Estimated from local logs on this Mac."
+            )
+        )
         for appearance in [ColorScheme.light, .dark] {
             let detail = UsageBreakdownContent(
-                usage: usage, providerName: "Claude", icon: .providerMark("claude"), figure: .cost,
+                usage: usage,
+                providerName: "Claude",
+                icon: .providerMark("claude"),
+                figure: .cost,
                 figureSelection: .constant(.cost)
             )
-                .padding(UsageBreakdownDetail.padding)
-                .frame(width: UsageBreakdownDetail.width, alignment: .leading)
-                .background(Theme.panelBody)
-                .environment(\.colorScheme, appearance)
-                .environment(\.hoverTooltipsDisabled, true)
+            .padding(UsageBreakdownDetail.padding)
+            .frame(width: UsageBreakdownDetail.width, alignment: .leading)
+            .background(Theme.panelBody)
+            .environment(\.colorScheme, appearance)
+            .environment(\.hoverTooltipsDisabled, true)
             let image = try XCTUnwrap(ShareCardRenderer.image(for: detail))
             XCTAssertGreaterThan(image.size.height, 120)
             try export(image, name: "usage-breakdown-\(appearance)")
         }
-        let empty = UsageBreakdownContent(usage: UsageBreakdown(title: "Yesterday", breakdown: .empty), providerName: "Codex", icon: .providerMark("codex"), figure: .cost)
-            .padding(UsageBreakdownDetail.padding)
-            .frame(width: UsageBreakdownDetail.width, alignment: .leading)
-            .background(Theme.panelBody)
+        let empty = UsageBreakdownContent(
+            usage: UsageBreakdown(title: "Yesterday", breakdown: .empty),
+            providerName: "Codex",
+            icon: .providerMark("codex"),
+            figure: .cost
+        )
+        .padding(UsageBreakdownDetail.padding)
+        .frame(width: UsageBreakdownDetail.width, alignment: .leading)
+        .background(Theme.panelBody)
         try export(try XCTUnwrap(ShareCardRenderer.image(for: empty)), name: "usage-breakdown-empty")
-        let card = UsageBreakdownShareCard(usage: usage, providerName: "Claude", icon: .providerMark("claude"), figure: .tokens, appearance: .light)
+        let card = UsageBreakdownShareCard(
+            usage: usage,
+            providerName: "Claude",
+            icon: .providerMark("claude"),
+            figure: .tokens,
+            appearance: .light
+        )
         try export(try XCTUnwrap(ShareCardRenderer.image(for: card)), name: "usage-breakdown-share")
         var archived = usage.breakdown
-        archived.period = ModelUsagePeriod(window: .last30, asOf: Calendar.current.startOfDay(for: now).addingTimeInterval(-1), calendar: .current)
+        archived.period = ModelUsagePeriod(
+            window: .last30,
+            asOf: Calendar.current.startOfDay(for: now).addingTimeInterval(-1),
+            calendar: .current
+        )
         for appearance in [ColorScheme.light, .dark] {
             let archivedCard = UsageBreakdownShareCard(
                 usage: UsageBreakdown(title: "Last 30 Days", breakdown: archived),
-                providerName: "Claude", icon: .providerMark("claude"), figure: .cost, appearance: appearance
+                providerName: "Claude",
+                icon: .providerMark("claude"),
+                figure: .cost,
+                appearance: appearance
             )
-            try export(try XCTUnwrap(ShareCardRenderer.image(for: archivedCard)), name: "usage-breakdown-archived-share-\(appearance)")
+            try export(
+                try XCTUnwrap(ShareCardRenderer.image(for: archivedCard)),
+                name: "usage-breakdown-archived-share-\(appearance)"
+            )
         }
     }
 
     func testUsageTrendDetailRendersInTheSharedPopoverFrame() throws {
         let firstDay = Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 11))!
         let points = (0..<31).map {
-            MetricChartPoint(value: Double(($0 * 37) % 11) * 100_000, label: "", date: Calendar.current.date(byAdding: .day, value: $0, to: firstDay))
+            MetricChartPoint(
+                value: Double(($0 * 37) % 11) * 100_000,
+                label: "",
+                date: Calendar.current.date(byAdding: .day, value: $0, to: firstDay)
+            )
         }
         for appearance in [ColorScheme.light, .dark] {
-            let detail = UsageTrendDetail(title: "Usage Trend", points: points, note: "From your Codex logs (estimated)") { _ in }
-                .background(Theme.panelBody)
-                .environment(\.colorScheme, appearance)
+            let detail = UsageTrendDetail(
+                title: "Usage Trend",
+                points: points,
+                note: "From your Codex logs (estimated)"
+            ) { _ in }
+            .background(Theme.panelBody)
+            .environment(\.colorScheme, appearance)
             let image = try XCTUnwrap(ShareCardRenderer.image(for: detail))
             XCTAssertEqual(image.size.width, 288)
             XCTAssertGreaterThan(image.size.height, 110)
@@ -476,8 +628,11 @@ final class DashboardSnapshotTests: XCTestCase {
 
     func testSavedBreakdownAndZeroPeriodRowRender() throws {
         let saved = UsageBreakdownSavedDetail(
-            title: "Today", figures: ["$4.08", "1.2M tokens"], savedAt: Date(timeIntervalSinceReferenceDate: 800_000_000),
-            status: DashboardAccountStatus(), onHoverChange: { _ in }
+            title: "Today",
+            figures: ["$4.08", "1.2M tokens"],
+            savedAt: Date(timeIntervalSinceReferenceDate: 800_000_000),
+            status: DashboardAccountStatus(),
+            onHoverChange: { _ in }
         )
         .background(Theme.panelBody)
         let savedImage = try XCTUnwrap(ShareCardRenderer.image(for: saved))
@@ -490,8 +645,17 @@ final class DashboardSnapshotTests: XCTestCase {
         let registry = WidgetRegistry.from(ProviderCatalog.make())
         let store = WidgetDataStore(registry: registry, providers: [], defaults: defaults)
         store.snapshots["claude"] = .init(
-            providerID: "claude", displayName: "Claude",
-            lines: [.progress(label: "Weekly", used: 30, limit: 100, format: .percent, periodDurationMs: MetricPeriod.weekMs)],
+            providerID: "claude",
+            displayName: "Claude",
+            lines: [
+                .progress(
+                    label: "Weekly",
+                    used: 30,
+                    limit: 100,
+                    format: .percent,
+                    periodDurationMs: MetricPeriod.weekMs
+                )
+            ],
             usageHistory: .init(series: .init(daily: []))
         )
         let today = store.data(for: try XCTUnwrap(registry.descriptor(id: "claude.today")))

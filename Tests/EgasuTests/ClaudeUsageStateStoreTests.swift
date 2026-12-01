@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -43,7 +44,11 @@ final class ClaudeUsageStateStoreTests: XCTestCase {
         let now = Date()
         let lease = try await store.acquire(accountKey: "account", usageURL: usageURL)
         for (savedPlan, expectedPlan) in [("Max 5x", "Max"), ("Max 20x", "Ultra"), ("Ultra", "Ultra"), ("Pro", "Pro")] {
-            let saved = ClaudeMappedUsage(plan: savedPlan, lines: [.text(label: "Note", value: "Saved")], quotaObservedAt: now)
+            let saved = ClaudeMappedUsage(
+                plan: savedPlan,
+                lines: [.text(label: "Note", value: "Saved")],
+                quotaObservedAt: now
+            )
             var record = ClaudeUsageStateStore.Record()
             record.succeeded(saved, at: now)
             record.rateLimited(now: now, retryAfterSeconds: nil)
@@ -90,9 +95,14 @@ final class ClaudeUsageStateStoreTests: XCTestCase {
         let waiting = Task { try await store.acquire(accountKey: "account", usageURL: usageURL) }
         await fulfillment(of: [cancelledWaitStarted], timeout: 2)
         waiting.cancel()
-        do { _ = try await waiting.value; XCTFail("Expected cancellation") }
-        catch is CancellationError {} catch { XCTFail("Unexpected error: \(error)") }
-        let contendingStore = ClaudeUsageStateStore(directory: store.directory, onContention: { successfulWaitStarted.fulfill() })
+        do {
+            _ = try await waiting.value
+            XCTFail("Expected cancellation")
+        } catch is CancellationError {} catch { XCTFail("Unexpected error: \(error)") }
+        let contendingStore = ClaudeUsageStateStore(
+            directory: store.directory,
+            onContention: { successfulWaitStarted.fulfill() }
+        )
         let second = Task { try await contendingStore.acquire(accountKey: "account", usageURL: usageURL) }
         await fulfillment(of: [successfulWaitStarted], timeout: 2)
         var record = ClaudeUsageStateStore.Record()
@@ -109,14 +119,19 @@ final class ClaudeUsageStateStoreTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: store.directory) }
         let lease = try await store.acquire(accountKey: "account", usageURL: usageURL)
         try lease.save(.init())
-        let file = try XCTUnwrap(FileManager.default.contentsOfDirectory(
-            at: store.directory, includingPropertiesForKeys: nil
-        ).first { $0.pathExtension == "json" })
+        let file = try XCTUnwrap(
+            FileManager.default.contentsOfDirectory(
+                at: store.directory,
+                includingPropertiesForKeys: nil
+            ).first { $0.pathExtension == "json" }
+        )
         try Data("broken".utf8).write(to: file)
         XCTAssertThrowsError(try lease.read())
         let unavailable = ClaudeUsageStateStore(directory: file)
-        do { _ = try await unavailable.acquire(accountKey: "account", usageURL: usageURL); XCTFail("Expected storage error") }
-        catch let error as ClaudeUsageStateStore.StoreError {
+        do {
+            _ = try await unavailable.acquire(accountKey: "account", usageURL: usageURL)
+            XCTFail("Expected storage error")
+        } catch let error as ClaudeUsageStateStore.StoreError {
             guard case .storageUnavailable = error else { return XCTFail("Unexpected error") }
         }
         try FileManager.default.removeItem(at: store.directory)

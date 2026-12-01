@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -99,7 +100,9 @@ final class CodexRotationShutdownTests: XCTestCase {
             _ = await makeProvider(keychain, http).refresh()
 
             XCTAssertEqual(
-                http.requests.map(\.url), Array(repeating: CodexUsageClient.usageURL, count: expectedRequests))
+                http.requests.map(\.url),
+                Array(repeating: CodexUsageClient.usageURL, count: expectedRequests)
+            )
             XCTAssertEqual(keychain.values[service], credential)
             XCTAssertTrue(TokenRotationShutdownGuard.isIdle)
         }
@@ -131,7 +134,10 @@ final class CodexRotationShutdownTests: XCTestCase {
 
     private nonisolated static var rotated: HTTPResponse {
         HTTPResponse(
-            statusCode: 200, headers: [:], body: Data(#"{"access_token":"new","refresh_token":"rotated"}"#.utf8))
+            statusCode: 200,
+            headers: [:],
+            body: Data(#"{"access_token":"new","refresh_token":"rotated"}"#.utf8)
+        )
     }
 
     private func makeProvider(_ keychain: SwitchRecoveryKeychain, _ http: RoutingHTTPClient) -> CodexProvider {
@@ -140,8 +146,11 @@ final class CodexRotationShutdownTests: XCTestCase {
             usageClient: CodexUsageClient(http: http),
             logUsageScanner: CodexLogUsageScanner(
                 incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>(),
-                cacheIdentityOverride: UUID().uuidString, rootsOverride: []),
-            includeSharedUsage: false, pricing: { .empty }
+                cacheIdentityOverride: UUID().uuidString,
+                rootsOverride: []
+            ),
+            includeSharedUsage: false,
+            pricing: { .empty }
         )
     }
 }

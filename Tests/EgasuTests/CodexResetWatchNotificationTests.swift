@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -70,7 +71,9 @@ final class CodexResetWatchNotificationTests: XCTestCase {
         isEnabled: @escaping @MainActor () -> Bool = { true }
     ) -> CodexResetWatchNotificationEvaluator {
         CodexResetWatchNotificationEvaluator(
-            defaults: defaults, isEnabled: isEnabled, now: { clock.date },
+            defaults: defaults,
+            isEnabled: isEnabled,
+            now: { clock.date },
             post: { id, title, subtitle, _, isCurrent in
                 guard isCurrent() else { return false }
                 XCTAssertEqual(id, "codex.resetWatch")
@@ -115,7 +118,9 @@ final class CodexResetWatchNotificationTests: XCTestCase {
         let settings = NotificationSettingsStore(defaults: defaults)
         let recorder = Recorder()
         let evaluator = makeEvaluator(
-            defaults: defaults, clock: Clock(base), recorder: recorder,
+            defaults: defaults,
+            clock: Clock(base),
+            recorder: recorder,
             isEnabled: { settings.codexResetWatch }
         )
         let result = CodexResetWatchResult(watch: watch())
@@ -142,10 +147,16 @@ final class CodexResetWatchNotificationTests: XCTestCase {
         await evaluator.receive(CodexResetWatchResult(watch: revised)).value
         await evaluator.receive(CodexResetWatchResult(watch: watch(chance: 90))).value
         await evaluator.receive(CodexResetWatchResult(watch: scheduled)).value
-        await evaluator.receive(CodexResetWatchResult(watch: watch(
-            "scheduled:first", chance: 99, scheduled: true,
-            deadline: base.addingTimeInterval(7200)
-        ))).value
+        await evaluator.receive(
+            CodexResetWatchResult(
+                watch: watch(
+                    "scheduled:first",
+                    chance: 99,
+                    scheduled: true,
+                    deadline: base.addingTimeInterval(7200)
+                )
+            )
+        ).value
 
         let restarted = makeEvaluator(defaults: defaults, clock: clock, recorder: recorder)
         await restarted.receive(CodexResetWatchResult(watch: forecast)).value
@@ -160,7 +171,10 @@ final class CodexResetWatchNotificationTests: XCTestCase {
         let recorder = Recorder()
         let evaluator = makeEvaluator(defaults: makeDefaults(), clock: Clock(base), recorder: recorder)
         let scheduled = CodexResetWatch(
-            chancePercent: 99, deadline: nil, isScheduled: true, eventID: "scheduled:unknown-time"
+            chancePercent: 99,
+            deadline: nil,
+            isScheduled: true,
+            eventID: "scheduled:unknown-time"
         )
 
         await evaluator.receive(CodexResetWatchResult(watch: scheduled)).value
@@ -210,7 +224,9 @@ final class CodexResetWatchNotificationTests: XCTestCase {
         var attempts = 0
         var delivered = 0
         let evaluator = CodexResetWatchNotificationEvaluator(
-            defaults: makeDefaults(), isEnabled: { true }, now: { self.base },
+            defaults: makeDefaults(),
+            isEnabled: { true },
+            now: { self.base },
             post: { _, _, _, _, isCurrent in
                 XCTAssertTrue(isCurrent())
                 attempts += 1
@@ -241,15 +257,29 @@ final class CodexResetWatchNotificationTests: XCTestCase {
             ("absent", CodexResetWatchResult(watch: valid, isAbsent: true)),
             ("expired", CodexResetWatchResult(watch: watch(deadline: base))),
             ("past", CodexResetWatchResult(watch: watch(deadline: base.addingTimeInterval(-1)))),
-            ("past scheduled", CodexResetWatchResult(watch: watch(
-                "scheduled:past", scheduled: true, deadline: base.addingTimeInterval(-1)
-            ))),
-            ("scheduled now", CodexResetWatchResult(watch: watch(
-                "scheduled:now", scheduled: true, deadline: base
-            ))),
+            (
+                "past scheduled",
+                CodexResetWatchResult(
+                    watch: watch(
+                        "scheduled:past",
+                        scheduled: true,
+                        deadline: base.addingTimeInterval(-1)
+                    )
+                )
+            ),
+            (
+                "scheduled now",
+                CodexResetWatchResult(
+                    watch: watch(
+                        "scheduled:now",
+                        scheduled: true,
+                        deadline: base
+                    )
+                )
+            ),
             ("zero chance", CodexResetWatchResult(watch: watch(chance: 0))),
             ("missing identity", CodexResetWatchResult(watch: watch(nil))),
-            ("empty identity", CodexResetWatchResult(watch: watch("")))
+            ("empty identity", CodexResetWatchResult(watch: watch(""))),
         ]
 
         for (name, result) in cases {
@@ -267,7 +297,9 @@ final class CodexResetWatchNotificationTests: XCTestCase {
         var currentAfterWait: [Bool] = []
         var delivered: [String] = []
         let evaluator = CodexResetWatchNotificationEvaluator(
-            defaults: makeDefaults(), isEnabled: { true }, now: { self.base },
+            defaults: makeDefaults(),
+            isEnabled: { true },
+            now: { self.base },
             post: { _, _, subtitle, _, isCurrent in
                 attempts += 1
                 if attempts == 1 {
@@ -302,7 +334,9 @@ final class CodexResetWatchNotificationTests: XCTestCase {
         var attempts = 0
         var currentAfterWait: [Bool] = []
         let evaluator = CodexResetWatchNotificationEvaluator(
-            defaults: defaults, isEnabled: { settings.codexResetWatch }, now: { self.base },
+            defaults: defaults,
+            isEnabled: { settings.codexResetWatch },
+            now: { self.base },
             post: { _, _, _, _, isCurrent in
                 attempts += 1
                 if attempts == 1 {
@@ -341,7 +375,9 @@ final class CodexResetWatchNotificationTests: XCTestCase {
         var attempts = 0
         var delivered = 0
         let evaluator = CodexResetWatchNotificationEvaluator(
-            defaults: makeDefaults(), isEnabled: { provider.isEnabled }, now: { self.base },
+            defaults: makeDefaults(),
+            isEnabled: { provider.isEnabled },
+            now: { self.base },
             post: { _, _, _, _, isCurrent in
                 attempts += 1
                 if attempts == 1 {
@@ -379,7 +415,9 @@ final class CodexResetWatchNotificationTests: XCTestCase {
         let deadline = base.addingTimeInterval(10)
         var submitted = false
         let evaluator = CodexResetWatchNotificationEvaluator(
-            defaults: makeDefaults(), isEnabled: { true }, now: { clock.date },
+            defaults: makeDefaults(),
+            isEnabled: { true },
+            now: { clock.date },
             post: { _, _, _, _, isCurrent in
                 XCTAssertTrue(isCurrent())
                 clock.date = deadline
@@ -400,7 +438,9 @@ final class CodexResetWatchNotificationTests: XCTestCase {
         let recorder = Recorder()
         let loader = LoadProbe(CodexResetWatchResult(watch: watch()))
         let evaluator = makeEvaluator(
-            defaults: defaults, clock: Clock(base), recorder: recorder,
+            defaults: defaults,
+            clock: Clock(base),
+            recorder: recorder,
             isEnabled: { settings.codexResetWatch && enablement.isEnabled("codex") }
         )
         let coordinator = CodexResetWatchCoordinator(
@@ -449,20 +489,28 @@ final class CodexResetWatchNotificationTests: XCTestCase {
 
     func testNotificationTextFollowsLanguageForForecastAndScheduledReset() async {
         let cases: [(LanguageSetting, String, String, String, String, String)] = [
-            (.english, "Codex Reset Watch", "Reset Forecast", "Scheduled Reset",
-             "A new community forecast for a Codex reset is available.",
-             "A community report lists an upcoming Codex reset."),
-            (.korean, "Codex 초기화 예측", "초기화 예측", "초기화 예정",
-             "Codex 초기화에 대한 새로운 커뮤니티 예측이 있습니다.",
-             "커뮤니티에 Codex 초기화 예정 정보가 있습니다."),
-            (.japanese, "Codexリセット予測", "リセット予測", "リセット予定",
-             "Codexのリセットについて、コミュニティの新しい予測が公開されています。",
-             "コミュニティからCodexのリセット予定が報告されています。")
+            (
+                .english, "Codex Reset Watch", "Reset Forecast", "Scheduled Reset",
+                "A new community forecast for a Codex reset is available.",
+                "A community report lists an upcoming Codex reset."
+            ),
+            (
+                .korean, "Codex 초기화 예측", "초기화 예측", "초기화 예정",
+                "Codex 초기화에 대한 새로운 커뮤니티 예측이 있습니다.",
+                "커뮤니티에 Codex 초기화 예정 정보가 있습니다."
+            ),
+            (
+                .japanese, "Codexリセット予測", "リセット予測", "リセット予定",
+                "Codexのリセットについて、コミュニティの新しい予測が公開されています。",
+                "コミュニティからCodexのリセット予定が報告されています。"
+            ),
         ]
         for (language, title, forecastSubtitle, scheduledSubtitle, forecastBody, scheduledBody) in cases {
             var messages: [[String]] = []
             let evaluator = CodexResetWatchNotificationEvaluator(
-                defaults: makeDefaults(), isEnabled: { true }, now: { self.base },
+                defaults: makeDefaults(),
+                isEnabled: { true },
+                now: { self.base },
                 post: { id, title, subtitle, body, isCurrent in
                     guard isCurrent() else { return false }
                     messages.append([id, title, subtitle, body])
@@ -472,16 +520,24 @@ final class CodexResetWatchNotificationTests: XCTestCase {
             XCTAssertEqual(L10n.withLanguage(language) { CodexResetWatchNotificationEvaluator.settingLabel }, title)
             for scheduled in [false, true] {
                 let delivery = L10n.withLanguage(language) {
-                    evaluator.receive(CodexResetWatchResult(watch: watch(
-                        scheduled ? "scheduled:localized" : "watch:localized", scheduled: scheduled
-                    )))
+                    evaluator.receive(
+                        CodexResetWatchResult(
+                            watch: watch(
+                                scheduled ? "scheduled:localized" : "watch:localized",
+                                scheduled: scheduled
+                            )
+                        )
+                    )
                 }
                 await delivery.value
             }
-            XCTAssertEqual(messages, [
-                ["codex.resetWatch", title, forecastSubtitle, forecastBody],
-                ["codex.resetWatch", title, scheduledSubtitle, scheduledBody]
-            ])
+            XCTAssertEqual(
+                messages,
+                [
+                    ["codex.resetWatch", title, forecastSubtitle, forecastBody],
+                    ["codex.resetWatch", title, scheduledSubtitle, scheduledBody],
+                ]
+            )
         }
     }
 

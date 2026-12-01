@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -10,7 +11,9 @@ final class QuotaRecoveryStoreTests: XCTestCase {
 
         init(estimated: Bool, mixed: Bool) {
             var descriptor = WidgetDescriptor(
-                id: "claude.weekly", providerID: provider.id, metricLabel: "Weekly",
+                id: "claude.weekly",
+                providerID: provider.id,
+                metricLabel: "Weekly",
                 sample: WidgetData(title: "Weekly", icon: provider.icon, kind: .percent, used: 0, limit: 100)
             ).exportingLimit("weekly", unit: "percent", estimated: estimated)
             if mixed { descriptor = descriptor.exportingLimit("weeklySpend", unit: "usd", estimated: true) }
@@ -25,7 +28,9 @@ final class QuotaRecoveryStoreTests: XCTestCase {
     private var posts: [String] = []
 
     private func fixture(
-        estimated: Bool = false, mixed: Bool = false, post: QuotaNotificationEvaluator.Post? = nil
+        estimated: Bool = false,
+        mixed: Bool = false,
+        post: QuotaNotificationEvaluator.Post? = nil
     ) -> (WidgetDataStore, Runtime) {
         let suite = "QuotaRecoveryStoreTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
@@ -35,12 +40,16 @@ final class QuotaRecoveryStoreTests: XCTestCase {
         let settings = NotificationSettingsStore(defaults: defaults)
         settings.quotaRecovered = true
         let store = WidgetDataStore(
-            registry: registry, providers: [runtime],
+            registry: registry,
+            providers: [runtime],
             cache: ProviderSnapshotCache(userDefaults: defaults, now: { self.now }),
-            defaults: defaults, orderedDescriptors: { runtime.widgetDescriptors }, now: { self.now },
+            defaults: defaults,
+            orderedDescriptors: { runtime.widgetDescriptors },
+            now: { self.now },
             notificationSettings: { settings },
             postNotification: post ?? { id, _, _, _, _ in
-                self.posts.append(id); return true
+                self.posts.append(id)
+                return true
             }
         )
         store.replaceProviderCatalog(registry: registry, providers: [runtime], identityKeys: ["claude": "catalog-A"])
@@ -49,13 +58,21 @@ final class QuotaRecoveryStoreTests: XCTestCase {
 
     private func set(_ runtime: Runtime, used: Double, account: String?, observed: Date?, reset: Date? = nil) {
         runtime.snapshot = ProviderSnapshot(
-            providerID: runtime.provider.id, displayName: runtime.provider.displayName,
+            providerID: runtime.provider.id,
+            displayName: runtime.provider.displayName,
             lines: [
                 .progress(
-                    label: "Weekly", used: used, limit: 100, format: .percent,
-                    resetsAt: reset ?? now.addingTimeInterval(86_400), periodDurationMs: MetricPeriod.weekMs)
+                    label: "Weekly",
+                    used: used,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: reset ?? now.addingTimeInterval(86_400),
+                    periodDurationMs: MetricPeriod.weekMs
+                )
             ],
-            refreshedAt: now, liveQuotaObservedAt: observed, liveQuotaAccountKey: account
+            refreshedAt: now,
+            liveQuotaObservedAt: observed,
+            liveQuotaAccountKey: account
         )
     }
 
@@ -80,7 +97,7 @@ final class QuotaRecoveryStoreTests: XCTestCase {
         set(runtime, used: 100, account: "A", observed: now)
         await store.refreshAll(force: true, trigger: .manual)
         for (account, observed, reset): (String?, Date?, Date?) in [
-            (nil, now, nil), ("A", nil, nil), ("A", now.addingTimeInterval(-86_400), nil), ("A", now, now)
+            (nil, now, nil), ("A", nil, nil), ("A", now.addingTimeInterval(-86_400), nil), ("A", now, now),
         ] {
             set(runtime, used: 0, account: account, observed: observed, reset: reset)
             await store.refreshAll(force: true)

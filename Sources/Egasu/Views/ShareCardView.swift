@@ -22,7 +22,10 @@ struct ShareCardView: View {
         ShareCardFrame(appearance: appearance, blursAccountNames: blursAccountNames) {
             DashboardProviderSection(family: family.forSharing, layoutStyle: layoutStyle) { account in
                 DashboardAccountRows(
-                    account: account, plan: plans[account.id], layoutStyle: layoutStyle, showsEmptyMessage: true
+                    account: account,
+                    plan: plans[account.id],
+                    layoutStyle: layoutStyle,
+                    showsEmptyMessage: true
                 )
             }
         }

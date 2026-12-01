@@ -1,5 +1,6 @@
 import XCTest
 import os
+
 @testable import Egasu
 
 @MainActor
@@ -31,8 +32,11 @@ final class AccountSelectionDepartureTests: XCTestCase {
         fixture.keychain.currentUserValues[fixture.baseService] = AccountSwitchRecoveryFixture.entry("c").credential
         fixture.http.identities["token-c"] = "acct-c|org-c"
         let importer = AccountCredentialImporter(
-            keychain: fixture.keychain, environment: FakeEnvironment([:]), homeDirectory: fixture.root,
-            workspace: fixture.workspace, httpClient: fixture.http
+            keychain: fixture.keychain,
+            environment: FakeEnvironment([:]),
+            homeDirectory: fixture.root,
+            workspace: fixture.workspace,
+            httpClient: fixture.http
         )
         let reconciliation = await claudeReconciliationResult(importer, in: fixture.store)
         XCTAssertThrowsError(try reconciliation.get())
@@ -143,7 +147,8 @@ final class AccountSelectionDepartureTests: XCTestCase {
         let fixture = try AccountSwitchRecoveryFixture(test: self)
         let legacy = try fixture.store.add(family: "claude", label: "Legacy", identityKey: "acct-a", id: "legacy")
         let old = AccountCredentialVault.Entry(
-            credential: fixture.entryA.credential, claudeOAuthAccount: #"{"accountUuid":"acct-a"}"#
+            credential: fixture.entryA.credential,
+            claudeOAuthAccount: #"{"accountUuid":"acct-a"}"#
         )
         let rotated = AccountCredentialVault.Entry(
             credential: AccountSwitchRecoveryFixture.entry("a", token: "rotated-access-a").credential,
@@ -229,12 +234,15 @@ final class AccountSelectionDepartureTests: XCTestCase {
                 fixture.store.setPreferred(family: "claude", profileID: fixture.b.id)
             case "revision":
                 let transaction = try fixture.store.beginIdentityReplacement(
-                    profileID: fixture.a.id, with: fixture.a.identityKey, replacesSharedAuthentication: false
+                    profileID: fixture.a.id,
+                    with: fixture.a.identityKey,
+                    replacesSharedAuthentication: false
                 )
                 _ = try fixture.store.commitIdentityReplacement(transaction)
             case "snapshot":
                 try fixture.switcher.saveSnapshot(
-                    AccountSwitchRecoveryFixture.entry("a", token: "newer-saved-token"), for: fixture.a
+                    AccountSwitchRecoveryFixture.entry("a", token: "newer-saved-token"),
+                    for: fixture.a
                 )
             default:
                 task.cancel()
@@ -307,7 +315,7 @@ final class AccountSelectionDepartureTests: XCTestCase {
 
     func testChangesDuringDepartureSnapshotRecheckStopBeforeWriting() async throws {
         for mutation in [
-            "profile", "preferred", "revision", "pending", "journal", "snapshot", "shared", "state", "cancel"
+            "profile", "preferred", "revision", "pending", "journal", "snapshot", "shared", "state", "cancel",
         ] {
             let fixture = try AccountSwitchRecoveryFixture(test: self)
             let service = AccountCredentialVault.service(family: "claude", profileID: fixture.a.id)
@@ -337,21 +345,25 @@ final class AccountSelectionDepartureTests: XCTestCase {
                 fixture.store.setPreferred(family: "claude", profileID: fixture.b.id)
             case "revision", "pending":
                 let transaction = try fixture.store.beginIdentityReplacement(
-                    profileID: fixture.a.id, with: fixture.a.identityKey, replacesSharedAuthentication: false
+                    profileID: fixture.a.id,
+                    with: fixture.a.identityKey,
+                    replacesSharedAuthentication: false
                 )
                 if mutation == "revision" { _ = try fixture.store.commitIdentityReplacement(transaction) }
             case "journal":
                 _ = try fixture.stageIntent()
             case "snapshot":
                 try fixture.switcher.saveSnapshot(
-                    AccountSwitchRecoveryFixture.entry("a", token: "newer-snapshot"), for: fixture.a
+                    AccountSwitchRecoveryFixture.entry("a", token: "newer-snapshot"),
+                    for: fixture.a
                 )
             case "shared":
                 fixture.keychain.currentUserValues[fixture.baseService] = fixture.entryB.credential
             case "state":
                 let account = try XCTUnwrap(fixture.entryB.claudeOAuthAccount)
                 try Data(#"{"oauthAccount":\#(account)}"#.utf8).write(
-                    to: fixture.root.appendingPathComponent(".claude.json"))
+                    to: fixture.root.appendingPathComponent(".claude.json")
+                )
             default:
                 operation.cancel()
             }
@@ -382,7 +394,9 @@ final class AccountSelectionDepartureTests: XCTestCase {
         let fixture = try AccountSwitchRecoveryFixture(test: self)
         _ = try fixture.rotateDefaultCredentials()
         let verification = try await fixture.switcher.readSharedClaudeExternalAuthentication(
-            comparedTo: fixture.entryA, allowInteraction: true)
+            comparedTo: fixture.entryA,
+            allowInteraction: true
+        )
         let verified = try XCTUnwrap(verification)
         fixture.keychain.currentUserValues[fixture.baseService] = AccountSwitchRecoveryFixture.entry("c").credential
         let state = try fixture.switcher.readClaudeSwitchState()
@@ -390,7 +404,9 @@ final class AccountSelectionDepartureTests: XCTestCase {
 
         XCTAssertThrowsError(
             try fixture.switcher.switchAuthentication(
-                to: fixture.b, from: fixture.a, verifiedClaudeDeparture: verified
+                to: fixture.b,
+                from: fixture.a,
+                verifiedClaudeDeparture: verified
             )
         ) { error in
             XCTAssertEqual(error as? ClaudeAuthError, .credentialsChanged)

@@ -20,7 +20,10 @@ struct OpenAICostsClient: Sendable {
     }
 
     func totals(
-        key: String, projects: [String], start: Int, end: Int,
+        key: String,
+        projects: [String],
+        start: Int,
+        end: Int,
         isCurrentConnection: @MainActor @Sendable () async -> Bool
     ) async throws -> [String: Decimal] {
         var components = URLComponents()
@@ -32,7 +35,7 @@ struct OpenAICostsClient: Sendable {
                 URLQueryItem(name: "start_time", value: String(start)),
                 URLQueryItem(name: "end_time", value: String(end)),
                 URLQueryItem(name: "bucket_width", value: "1d"),
-                URLQueryItem(name: "limit", value: "30")
+                URLQueryItem(name: "limit", value: "30"),
             ] + projects.map { URLQueryItem(name: "project_ids[]", value: $0) }
 
         var totals: [String: Decimal] = [:]
@@ -51,9 +54,12 @@ struct OpenAICostsClient: Sendable {
             do {
                 response = try await http.send(
                     HTTPRequest(
-                        method: "GET", url: url,
+                        method: "GET",
+                        url: url,
                         headers: ["Authorization": "Bearer \(key)", "Accept": "application/json"],
-                        logEndpoint: "OpenAI organization costs"))
+                        logEndpoint: "OpenAI organization costs"
+                    )
+                )
             } catch {
                 try Task.checkCancellation()
                 throw OpenAICostsError.connectionFailed

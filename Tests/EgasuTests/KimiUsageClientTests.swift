@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class KimiUsageClientTests: XCTestCase {
@@ -28,7 +29,10 @@ final class KimiUsageClientTests: XCTestCase {
             HTTPResponse(
                 statusCode: 200,
                 headers: [:],
-                body: Data(#"{"access_token":"new-access","refresh_token":"new-refresh","expires_in":"3600","scope":"openid profile","token_type":"Bearer"}"#.utf8)
+                body: Data(
+                    #"{"access_token":"new-access","refresh_token":"new-refresh","expires_in":"3600","scope":"openid profile","token_type":"Bearer"}"#
+                        .utf8
+                )
             )
         }
         let client = KimiUsageClient(http: http, now: { now })
@@ -48,9 +52,8 @@ final class KimiUsageClientTests: XCTestCase {
         XCTAssertEqual(request.headers["Content-Type"], "application/x-www-form-urlencoded")
         XCTAssertEqual(
             String(data: try XCTUnwrap(request.body), encoding: .utf8),
-            "client_id=17e5f671-d194-4dfb-9706-5516cb48c098" +
-                "&grant_type=refresh_token" +
-                "&refresh_token=refresh%20token%26%3D%2B%2F%3F%25"
+            "client_id=17e5f671-d194-4dfb-9706-5516cb48c098" + "&grant_type=refresh_token"
+                + "&refresh_token=refresh%20token%26%3D%2B%2F%3F%25"
         )
         XCTAssertEqual(request.timeout, 15)
     }
@@ -59,13 +62,15 @@ final class KimiUsageClientTests: XCTestCase {
         let cases: [(Int, String)] = [
             (400, #"{"error":"invalid_grant"}"#),
             (401, ""),
-            (403, "")
+            (403, ""),
         ]
 
         for (status, body) in cases {
-            let client = KimiUsageClient(http: RoutingHTTPClient { _ in
-                HTTPResponse(statusCode: status, headers: [:], body: Data(body.utf8))
-            })
+            let client = KimiUsageClient(
+                http: RoutingHTTPClient { _ in
+                    HTTPResponse(statusCode: status, headers: [:], body: Data(body.utf8))
+                }
+            )
 
             do {
                 _ = try await client.refreshToken(refreshToken: "fake-refresh-token")
@@ -78,9 +83,11 @@ final class KimiUsageClientTests: XCTestCase {
 
     func testNonAuthRefreshFailuresPreserveHTTPStatus() async {
         for status in [400, 429, 503] {
-            let client = KimiUsageClient(http: RoutingHTTPClient { _ in
-                HTTPResponse(statusCode: status, headers: [:], body: Data(#"{"error":"server_error"}"#.utf8))
-            })
+            let client = KimiUsageClient(
+                http: RoutingHTTPClient { _ in
+                    HTTPResponse(statusCode: status, headers: [:], body: Data(#"{"error":"server_error"}"#.utf8))
+                }
+            )
 
             do {
                 _ = try await client.refreshToken(refreshToken: "fake-refresh-token")
@@ -97,13 +104,15 @@ final class KimiUsageClientTests: XCTestCase {
             #"{"access_token":"new","refresh_token":"rotated"}"#,
             #"{"access_token":"new","refresh_token":"","expires_in":3600}"#,
             #"{"access_token":"new","refresh_token":"rotated","expires_in":0}"#,
-            #"{"access_token":"","refresh_token":"rotated","expires_in":3600}"#
+            #"{"access_token":"","refresh_token":"rotated","expires_in":3600}"#,
         ]
 
         for body in bodies {
-            let client = KimiUsageClient(http: RoutingHTTPClient { _ in
-                HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
-            })
+            let client = KimiUsageClient(
+                http: RoutingHTTPClient { _ in
+                    HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+                }
+            )
 
             do {
                 _ = try await client.refreshToken(refreshToken: "fake-refresh-token")
@@ -115,9 +124,11 @@ final class KimiUsageClientTests: XCTestCase {
     }
 
     func testTransportErrorsPropagateFromClientBoundary() async {
-        let client = KimiUsageClient(http: RoutingHTTPClient { _ in
-            throw KimiClientTestError.offline
-        })
+        let client = KimiUsageClient(
+            http: RoutingHTTPClient { _ in
+                throw KimiClientTestError.offline
+            }
+        )
 
         do {
             _ = try await client.fetchUsage(accessToken: "fake-access-token")
@@ -136,9 +147,11 @@ final class KimiUsageClientTests: XCTestCase {
 
     func testErrorsNeverEchoCredentialValues() async {
         let secret = "fake-secret-refresh-token"
-        let client = KimiUsageClient(http: RoutingHTTPClient { _ in
-            HTTPResponse(statusCode: 401, headers: [:], body: Data())
-        })
+        let client = KimiUsageClient(
+            http: RoutingHTTPClient { _ in
+                HTTPResponse(statusCode: 401, headers: [:], body: Data())
+            }
+        )
 
         do {
             _ = try await client.refreshToken(refreshToken: secret)

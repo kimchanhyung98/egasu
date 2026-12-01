@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -13,21 +14,34 @@ final class BurningFastStoreTests: XCTestCase {
             var clock = start.addingTimeInterval(period * 0.50)
             let provider = Provider(id: "test", displayName: "Test", icon: .providerMark("codex"))
             let descriptor = WidgetDescriptor(
-                id: "test.session", providerID: "test", metricLabel: "Session",
-                sample: WidgetData(title: "Session", icon: provider.icon, kind: .percent, used: 0, limit: 100))
+                id: "test.session",
+                providerID: "test",
+                metricLabel: "Session",
+                sample: WidgetData(title: "Session", icon: provider.icon, kind: .percent, used: 0, limit: 100)
+            )
             let store = WidgetDataStore(
-                registry: WidgetRegistry(providers: [provider], descriptors: [descriptor]), providers: [],
+                registry: WidgetRegistry(providers: [provider], descriptors: [descriptor]),
+                providers: [],
                 cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
-                defaults: defaults, now: { clock })
+                defaults: defaults,
+                now: { clock }
+            )
             func report(_ used: Double) {
                 store.snapshots[provider.id] = ProviderSnapshot(
-                    providerID: provider.id, displayName: provider.displayName,
+                    providerID: provider.id,
+                    displayName: provider.displayName,
                     lines: [
                         .progress(
-                            label: "Session", used: used, limit: 100, format: .percent,
-                            resetsAt: start.addingTimeInterval(period), periodDurationMs: Int(period * 1000))
+                            label: "Session",
+                            used: used,
+                            limit: 100,
+                            format: .percent,
+                            resetsAt: start.addingTimeInterval(period),
+                            periodDurationMs: Int(period * 1000)
+                        )
                     ],
-                    refreshedAt: clock)
+                    refreshedAt: clock
+                )
             }
 
             report(60)

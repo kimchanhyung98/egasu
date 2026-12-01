@@ -12,14 +12,23 @@ final class OpenAIPricingReviewTests: XCTestCase {
                     let model = prefix + "gpt-4.1" + separator + "fast" + date
                     XCTAssertEqual(
                         try XCTUnwrap(pricing.estimatedCostDollars(model: model, tokens: .init(input: 1_000))),
-                        0.0035, accuracy: 1e-9, model)
+                        0.0035,
+                        accuracy: 1e-9,
+                        model
+                    )
                     for fast in [false, true] {
                         XCTAssertEqual(
                             try XCTUnwrap(
                                 CodexUsagePricing.estimate(
-                                    model: model, tokens: .init(input: 1_000, isFast: fast), pricing: pricing
-                                )),
-                            0.0035, accuracy: 1e-9, model)
+                                    model: model,
+                                    tokens: .init(input: 1_000, isFast: fast),
+                                    pricing: pricing
+                                )
+                            ),
+                            0.0035,
+                            accuracy: 1e-9,
+                            model
+                        )
                     }
                 }
             }
@@ -33,14 +42,23 @@ final class OpenAIPricingReviewTests: XCTestCase {
                     let model = prefix + "gpt-5.4-mini-high" + separator + "fast" + date
                     XCTAssertEqual(
                         try XCTUnwrap(pricing.estimatedCostDollars(model: model, tokens: .init(input: 1_000))),
-                        0.0015, accuracy: 1e-9, model)
+                        0.0015,
+                        accuracy: 1e-9,
+                        model
+                    )
                     for fast in [false, true] {
                         XCTAssertEqual(
                             try XCTUnwrap(
                                 CodexUsagePricing.estimate(
-                                    model: model, tokens: .init(input: 1_000, isFast: fast), pricing: pricing
-                                )),
-                            0.0015, accuracy: 1e-9, model)
+                                    model: model,
+                                    tokens: .init(input: 1_000, isFast: fast),
+                                    pricing: pricing
+                                )
+                            ),
+                            0.0015,
+                            accuracy: 1e-9,
+                            model
+                        )
                     }
                 }
             }
@@ -82,23 +100,35 @@ final class OpenAIPricingReviewTests: XCTestCase {
 
     func testUnpublishedUltrafastSegmentsNeverInheritStandardRates() {
         let rates = ModelRates(
-            inputPerMillion: 4, outputPerMillion: 20, cacheWritePerMillion: 5, cacheReadPerMillion: 0.4,
-            fastMultiplier: 2)
+            inputPerMillion: 4,
+            outputPerMillion: 20,
+            cacheWritePerMillion: 5,
+            cacheReadPerMillion: 0.4,
+            fastMultiplier: 2
+        )
         let snapshot = ModelPricing(
             supplement: pricing.supplement,
-            primary: PricingCatalog(entries: ["gpt-5.6-sol": rates]), secondary: PricingCatalog())
+            primary: PricingCatalog(entries: ["gpt-5.6-sol": rates]),
+            secondary: PricingCatalog()
+        )
 
         for suffix in ["-ultrafast-high", ".ultrafast-high", "@ultrafast-high", "-ULTRAFAST", "-ultrafast-high-fast"] {
             let model = "gpt-5.6-sol" + suffix
             XCTAssertNil(snapshot.resolve(model: model), model)
             XCTAssertNil(
-                CodexUsagePricing.estimate(model: model, tokens: .init(input: 1_000), pricing: snapshot), model)
+                CodexUsagePricing.estimate(model: model, tokens: .init(input: 1_000), pricing: snapshot),
+                model
+            )
         }
     }
 
     func testExplicitUltrafastEntriesRemainAvailableAcrossCatalogs() {
         let rates = ModelRates(
-            inputPerMillion: 7, outputPerMillion: 21, cacheWritePerMillion: 7, cacheReadPerMillion: 1)
+            inputPerMillion: 7,
+            outputPerMillion: 21,
+            cacheWritePerMillion: 7,
+            cacheReadPerMillion: 1
+        )
 
         for suffix in ["-ultrafast-high", "-ULTRAFAST", "-ultrafast-high-fast"] {
             let model = "custom" + suffix
@@ -107,7 +137,8 @@ final class OpenAIPricingReviewTests: XCTestCase {
                 let snapshot = ModelPricing(
                     supplement: PricingSupplement(),
                     primary: secondary ? PricingCatalog() : catalog,
-                    secondary: secondary ? catalog : PricingCatalog())
+                    secondary: secondary ? catalog : PricingCatalog()
+                )
                 XCTAssertEqual(snapshot.resolve(model: model), rates, model)
             }
         }
@@ -115,7 +146,11 @@ final class OpenAIPricingReviewTests: XCTestCase {
 
     func testDatedUltrafastSeparatorsResolveExplicitCatalogEntriesWithoutAliases() throws {
         let rates = ModelRates(
-            inputPerMillion: 7, outputPerMillion: 21, cacheWritePerMillion: 7, cacheReadPerMillion: 1)
+            inputPerMillion: 7,
+            outputPerMillion: 21,
+            cacheWritePerMillion: 7,
+            cacheReadPerMillion: 1
+        )
 
         for date in ["-20260929", "-2026-09-29"] {
             let catalog = PricingCatalog(entries: ["openai/custom-ultrafast" + date: rates])
@@ -123,13 +158,17 @@ final class OpenAIPricingReviewTests: XCTestCase {
                 let snapshot = ModelPricing(
                     supplement: PricingSupplement(),
                     primary: secondary ? PricingCatalog() : catalog,
-                    secondary: secondary ? catalog : PricingCatalog())
+                    secondary: secondary ? catalog : PricingCatalog()
+                )
                 for separator in [".", "@"] {
                     let model = "openai/custom" + separator + "ultrafast" + date
                     XCTAssertEqual(snapshot.resolve(model: model), rates, model)
                     XCTAssertEqual(
                         try XCTUnwrap(snapshot.estimatedCostDollars(model: model, tokens: .init(input: 1_000))),
-                        0.007, accuracy: 1e-9, model)
+                        0.007,
+                        accuracy: 1e-9,
+                        model
+                    )
                 }
             }
         }
@@ -137,7 +176,11 @@ final class OpenAIPricingReviewTests: XCTestCase {
 
     func testDatedSpeedOnlyCatalogEntriesDoNotApplyFastMultiplierTwice() throws {
         let rates = ModelRates(
-            inputPerMillion: 7, outputPerMillion: 21, cacheWritePerMillion: 7, cacheReadPerMillion: 1)
+            inputPerMillion: 7,
+            outputPerMillion: 21,
+            cacheWritePerMillion: 7,
+            cacheReadPerMillion: 1
+        )
 
         for speed in ["fast", "ultrafast"] {
             for date in ["-20260929", "-2026-09-29"] {
@@ -146,16 +189,23 @@ final class OpenAIPricingReviewTests: XCTestCase {
                     let snapshot = ModelPricing(
                         supplement: PricingSupplement(),
                         primary: secondary ? PricingCatalog() : catalog,
-                        secondary: secondary ? catalog : PricingCatalog())
+                        secondary: secondary ? catalog : PricingCatalog()
+                    )
                     for separator in ["-", ".", "@"] {
                         let model = "custom" + separator + speed + date
                         for fast in [false, true] {
                             XCTAssertEqual(
                                 try XCTUnwrap(
                                     CodexUsagePricing.estimate(
-                                        model: model, tokens: .init(input: 1_000, isFast: fast), pricing: snapshot
-                                    )),
-                                0.007, accuracy: 1e-9, model)
+                                        model: model,
+                                        tokens: .init(input: 1_000, isFast: fast),
+                                        pricing: snapshot
+                                    )
+                                ),
+                                0.007,
+                                accuracy: 1e-9,
+                                model
+                            )
                         }
                     }
                 }
@@ -165,14 +215,19 @@ final class OpenAIPricingReviewTests: XCTestCase {
 
     func testDatedUltrafastAliasesFallBackToUndatedCatalogRates() throws {
         let rates = ModelRates(
-            inputPerMillion: 7, outputPerMillion: 21, cacheWritePerMillion: 7, cacheReadPerMillion: 1)
+            inputPerMillion: 7,
+            outputPerMillion: 21,
+            cacheWritePerMillion: 7,
+            cacheReadPerMillion: 1
+        )
         let catalog = PricingCatalog(entries: ["custom-ultrafast": rates])
 
         for secondary in [false, true] {
             let snapshot = ModelPricing(
                 supplement: PricingSupplement(),
                 primary: secondary ? PricingCatalog() : catalog,
-                secondary: secondary ? catalog : PricingCatalog())
+                secondary: secondary ? catalog : PricingCatalog()
+            )
             for date in ["-20260929", "-2026-09-29"] {
                 for separator in ["-", ".", "@"] {
                     let model = "custom" + separator + "ultrafast" + date
@@ -180,9 +235,15 @@ final class OpenAIPricingReviewTests: XCTestCase {
                         XCTAssertEqual(
                             try XCTUnwrap(
                                 CodexUsagePricing.estimate(
-                                    model: model, tokens: .init(input: 1_000, isFast: fast), pricing: snapshot
-                                )),
-                            0.007, accuracy: 1e-9, model)
+                                    model: model,
+                                    tokens: .init(input: 1_000, isFast: fast),
+                                    pricing: snapshot
+                                )
+                            ),
+                            0.007,
+                            accuracy: 1e-9,
+                            model
+                        )
                     }
                 }
             }
@@ -191,14 +252,21 @@ final class OpenAIPricingReviewTests: XCTestCase {
 
     func testMixedCaseSpeedCatalogEntriesCannotSupplyStandardFuzzyRates() {
         let rates = ModelRates(
-            inputPerMillion: 7, outputPerMillion: 21, cacheWritePerMillion: 7, cacheReadPerMillion: 1)
+            inputPerMillion: 7,
+            outputPerMillion: 21,
+            cacheWritePerMillion: 7,
+            cacheReadPerMillion: 1
+        )
 
         for speed in ["FAST", "Fast", "ULTRAFAST", "Ultrafast"] {
             for separator in ["-", ".", "@"] {
                 let model = "custom" + separator + speed
                 let catalog = PricingCatalog(entries: [model: rates])
                 let snapshot = ModelPricing(
-                    supplement: PricingSupplement(), primary: catalog, secondary: PricingCatalog())
+                    supplement: PricingSupplement(),
+                    primary: catalog,
+                    secondary: PricingCatalog()
+                )
                 XCTAssertNil(catalog.findFuzzy("custom", excludingFastVariants: true), model)
                 XCTAssertNil(snapshot.resolve(model: "custom"), model)
                 XCTAssertEqual(snapshot.resolve(model: model), rates, model)
@@ -208,7 +276,11 @@ final class OpenAIPricingReviewTests: XCTestCase {
 
     func testMixedCaseFastNamedModelsRetainProviderFuzzyRates() {
         let rates = ModelRates(
-            inputPerMillion: 7, outputPerMillion: 21, cacheWritePerMillion: 7, cacheReadPerMillion: 1)
+            inputPerMillion: 7,
+            outputPerMillion: 21,
+            cacheWritePerMillion: 7,
+            cacheReadPerMillion: 1
+        )
 
         for model in [
             "custom-FAST-non-reasoning", "custom.Fast-non-reasoning", "custom@Fast-non-reasoning",
@@ -228,7 +300,12 @@ final class OpenAIPricingReviewTests: XCTestCase {
                     for fast in [false, true] {
                         XCTAssertNil(
                             CodexUsagePricing.estimate(
-                                model: model, tokens: .init(input: 1_000, isFast: fast), pricing: pricing), model)
+                                model: model,
+                                tokens: .init(input: 1_000, isFast: fast),
+                                pricing: pricing
+                            ),
+                            model
+                        )
                     }
                 }
             }
@@ -244,7 +321,10 @@ final class OpenAIPricingReviewTests: XCTestCase {
                         let model = prefix + "gpt-6-astra" + suffix + date
                         XCTAssertEqual(
                             try XCTUnwrap(CodexUsagePricing.estimate(model: model, tokens: tokens, pricing: pricing)),
-                            expected, accuracy: 1e-9, model)
+                            expected,
+                            accuracy: 1e-9,
+                            model
+                        )
                     }
                 }
             }
@@ -259,13 +339,23 @@ final class OpenAIPricingReviewTests: XCTestCase {
                         let model = prefix + "gpt-4.1" + separator + speed + date
                         XCTAssertEqual(
                             try XCTUnwrap(pricing.estimatedCostDollars(model: model, tokens: .init(input: 1_000))),
-                            0.0035, accuracy: 1e-9, model)
+                            0.0035,
+                            accuracy: 1e-9,
+                            model
+                        )
                         for fast in [false, true] {
                             XCTAssertEqual(
                                 try XCTUnwrap(
                                     CodexUsagePricing.estimate(
-                                        model: model, tokens: .init(input: 1_000, isFast: fast), pricing: pricing)),
-                                0.0035, accuracy: 1e-9, model)
+                                        model: model,
+                                        tokens: .init(input: 1_000, isFast: fast),
+                                        pricing: pricing
+                                    )
+                                ),
+                                0.0035,
+                                accuracy: 1e-9,
+                                model
+                            )
                         }
                     }
                 }
@@ -290,31 +380,50 @@ final class OpenAIPricingReviewTests: XCTestCase {
 
     func testExactMultiplierRestrictionsPreserveLegacyAndNativeDatedRates() throws {
         let rates = ModelRates(
-            inputPerMillion: 2, outputPerMillion: 10, cacheWritePerMillion: 2, cacheReadPerMillion: 0.2)
+            inputPerMillion: 2,
+            outputPerMillion: 10,
+            cacheWritePerMillion: 2,
+            cacheReadPerMillion: 0.2
+        )
         var nativeRates = rates
         nativeRates.fastMultiplier = 3
         let supplement = PricingSupplement(
-            fastMultipliers: ["gpt-5": 2], exactFastMultipliers: ["gpt-5-mini": 1.8])
+            fastMultipliers: ["gpt-5": 2],
+            exactFastMultipliers: ["gpt-5-mini": 1.8]
+        )
 
         for (entry, expected) in [(rates, 0.004), (nativeRates, 0.006)] {
             let snapshot = ModelPricing(
-                supplement: supplement, primary: PricingCatalog(entries: ["gpt-5": entry]),
-                secondary: PricingCatalog())
+                supplement: supplement,
+                primary: PricingCatalog(entries: ["gpt-5": entry]),
+                secondary: PricingCatalog()
+            )
             XCTAssertEqual(
                 try XCTUnwrap(
-                    snapshot.estimatedCostDollars(model: "gpt-5-20260929-fast", tokens: .init(input: 1_000))),
-                expected, accuracy: 1e-9)
+                    snapshot.estimatedCostDollars(model: "gpt-5-20260929-fast", tokens: .init(input: 1_000))
+                ),
+                expected,
+                accuracy: 1e-9
+            )
         }
         for (entry, expected) in [(rates, 0.0036), (nativeRates, 0.006)] {
             let snapshot = ModelPricing(
-                supplement: supplement, primary: PricingCatalog(entries: ["gpt-5-mini": entry]),
-                secondary: PricingCatalog())
+                supplement: supplement,
+                primary: PricingCatalog(entries: ["gpt-5-mini": entry]),
+                secondary: PricingCatalog()
+            )
             for prefix in ["", "openai/"] {
                 for date in ["20260929", "2026-09-29"] {
                     XCTAssertEqual(
-                        try XCTUnwrap(snapshot.estimatedCostDollars(
-                            model: prefix + "gpt-5-mini-" + date + "-fast", tokens: .init(input: 1_000))),
-                        expected, accuracy: 1e-9)
+                        try XCTUnwrap(
+                            snapshot.estimatedCostDollars(
+                                model: prefix + "gpt-5-mini-" + date + "-fast",
+                                tokens: .init(input: 1_000)
+                            )
+                        ),
+                        expected,
+                        accuracy: 1e-9
+                    )
                 }
             }
         }
@@ -364,6 +473,12 @@ final class OpenAIPricingReviewTests: XCTestCase {
     private func event(model: String) throws -> CodexLogUsageScanner.Event {
         CodexLogUsageScanner.Event(
             timestamp: try XCTUnwrap(EgasuISO8601.date(from: "2026-09-30T00:00:00Z")),
-            model: model, input: 1_000, cached: 0, output: 100, reasoning: 0, total: 1_100)
+            model: model,
+            input: 1_000,
+            cached: 0,
+            output: 100,
+            reasoning: 0,
+            total: 1_100
+        )
     }
 }

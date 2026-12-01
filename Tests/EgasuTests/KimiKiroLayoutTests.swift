@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -12,15 +13,21 @@ final class KimiKiroLayoutTests: XCTestCase {
         let registry = WidgetRegistry.from([KimiProvider(), KiroProvider()])
         let store = LayoutStore(registry: registry, defaults: defaults, storageKey: "layout")
 
-        XCTAssertEqual(store.placed.map(\.descriptorID), [
-            "kimi.session", "kimi.weekly", "kimi.total", "kimi.extra", "kimi.extraBalance", "kiro.credits"
-        ])
+        XCTAssertEqual(
+            store.placed.map(\.descriptorID),
+            [
+                "kimi.session", "kimi.weekly", "kimi.total", "kimi.extra", "kimi.extraBalance", "kiro.credits",
+            ]
+        )
         XCTAssertTrue(store.priorityPinIDs.isEmpty, "새 설치는 고정 없이 시작")
 
         let kimi = store.customizeGroups.first { $0.provider.id == "kimi" }
-        XCTAssertEqual(kimi?.metrics.map(\.id), [
-            "kimi.session", "kimi.weekly", "kimi.total", "kimi.extra", "kimi.extraBalance"
-        ])
+        XCTAssertEqual(
+            kimi?.metrics.map(\.id),
+            [
+                "kimi.session", "kimi.weekly", "kimi.total", "kimi.extra", "kimi.extraBalance",
+            ]
+        )
 
         let kiro = store.customizeGroups.first { $0.provider.id == "kiro" }
         XCTAssertEqual(kiro?.metrics.map(\.id), ["kiro.credits"])
@@ -57,8 +64,13 @@ final class KimiKiroLayoutTests: XCTestCase {
         let registry = WidgetRegistry.from([provider])
         var oldDescriptors = registry.descriptors.filter { $0.id != "kimi.monthlyCode" }
         oldDescriptors.insert(
-            .values(id: "kimi.monthlyCode", provider: provider.provider, title: "Monthly Code", selection: .kind(.percent))
-                .exportingLimit("monthlyCode", unit: "percent", source: .value(kind: .percent)),
+            .values(
+                id: "kimi.monthlyCode",
+                provider: provider.provider,
+                title: "Monthly Code",
+                selection: .kind(.percent)
+            )
+            .exportingLimit("monthlyCode", unit: "percent", source: .value(kind: .percent)),
             at: 3
         )
         let oldRegistry = WidgetRegistry(providers: registry.providers, descriptors: oldDescriptors)

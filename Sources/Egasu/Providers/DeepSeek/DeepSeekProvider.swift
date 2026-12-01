@@ -4,10 +4,12 @@ import Foundation
 @MainActor
 final class DeepSeekProvider: APIKeyManaging, CredentialBoundSnapshotProvider {
     let provider = Provider(
-        id: "deepseek", displayName: "DeepSeek", icon: .providerMark("deepseek"),
+        id: "deepseek",
+        displayName: "DeepSeek",
+        icon: .providerMark("deepseek"),
         links: [
             ProviderLink(label: "Dashboard", url: "https://platform.deepseek.com/usage"),
-            ProviderLink(label: "API Keys", url: "https://platform.deepseek.com/api_keys")
+            ProviderLink(label: "API Keys", url: "https://platform.deepseek.com/api_keys"),
         ]
     )
 
@@ -20,8 +22,11 @@ final class DeepSeekProvider: APIKeyManaging, CredentialBoundSnapshotProvider {
         usageClient: DeepSeekUsageClient = DeepSeekUsageClient()
     ) {
         authStore = UserAPIKeyStore(
-            providerID: "deepseek", configPaths: [StorageNamespace.current.configPath("deepseek.json")],
-            environmentNames: ["DEEPSEEK_API_KEY"], files: files, environment: environment,
+            providerID: "deepseek",
+            configPaths: [StorageNamespace.current.configPath("deepseek.json")],
+            environmentNames: ["DEEPSEEK_API_KEY"],
+            files: files,
+            environment: environment,
             makeError: { DeepSeekError.keyStorage($0) }
         )
         self.usageClient = usageClient
@@ -30,10 +35,14 @@ final class DeepSeekProvider: APIKeyManaging, CredentialBoundSnapshotProvider {
     var widgetDescriptors: [WidgetDescriptor] {
         DeepSeekCurrency.allCases.map { currency in
             var descriptor = WidgetDescriptor.values(
-                id: "deepseek.\(currency.resourceKey)", provider: provider, title: currency.balanceLabel,
+                id: "deepseek.\(currency.resourceKey)",
+                provider: provider,
+                title: currency.balanceLabel,
                 selection: .kind(currency.valueKind)
             ).exportingLimit(
-                currency.resourceKey, kind: .balance, unit: currency.rawValue.lowercased(),
+                currency.resourceKey,
+                kind: .balance,
+                unit: currency.rawValue.lowercased(),
                 source: .value(kind: currency.valueKind, label: currency.rawValue)
             )
             descriptor.detailLabels = [currency.toppedUpLabel, currency.grantedLabel]
@@ -78,7 +87,9 @@ final class DeepSeekProvider: APIKeyManaging, CredentialBoundSnapshotProvider {
             let current = await currentIdentityKey(allowKeychainInteraction: false)
             let changed = current != requestedIdentity
             var failure = ProviderSnapshot.error(
-                provider: provider, error: changed ? DeepSeekError.credentialsChanged : error)
+                provider: provider,
+                error: changed ? DeepSeekError.credentialsChanged : error
+            )
             failure.producedByIdentityKey = current
             return failure
         }

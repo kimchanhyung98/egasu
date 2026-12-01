@@ -24,14 +24,18 @@ extension AccountCredentialImporter {
         defer { withExtendedLifetime(loginLock) {} }
         if loginLock != nil {
             try store.checkPendingPeerClaudeLoginChanges(
-                home: switcher.homeDirectory, ownJournal: switcher.switchJournal)
+                home: switcher.homeDirectory,
+                ownJournal: switcher.switchJournal
+            )
         }
         AccountCredentialMutationLock.acquire(family: profile.family)
         defer { AccountCredentialMutationLock.release(family: profile.family) }
         if profile.family == "claude" { try AccountCredentialMutationLock.requireIdleClaudeRotation() }
         guard
             let credential = try readWorkspaceCredential(
-                family: profile.family, profileID: profile.id, attemptID: signInAttemptID
+                family: profile.family,
+                profileID: profile.id,
+                attemptID: signInAttemptID
             )
         else {
             throw ImportError.noSignIn(family: profile.family)
@@ -66,17 +70,23 @@ extension AccountCredentialImporter {
             isActive && profile.family == "codex" ? try readSharedCodexReplacementState() : nil
         let generation = try claudeState.map {
             try AccountIdentityReplacement.ClaudeGeneration(
-                state: $0, previousSnapshot: previousSnapshot, replacement: credential.entry
+                state: $0,
+                previousSnapshot: previousSnapshot,
+                replacement: credential.entry
             )
         }
         let transaction = try store.beginIdentityReplacement(
             profileID: profile.id,
             with: credential.identityKey,
-            replacesSharedAuthentication: isActive, claudeGeneration: generation,
+            replacesSharedAuthentication: isActive,
+            claudeGeneration: generation,
             codexGeneration: isActive && profile.family == "codex"
                 ? .init(
-                    sharedHome: switcher.sharedHomePath(family: "codex"), previousShared: previousShared,
-                    previousSnapshot: previousSnapshot, replacement: credential.entry) : nil
+                    sharedHome: switcher.sharedHomePath(family: "codex"),
+                    previousShared: previousShared,
+                    previousSnapshot: previousSnapshot,
+                    replacement: credential.entry
+                ) : nil
         )
         do {
             try switcher.saveSnapshot(credential.entry, for: profile)
@@ -85,7 +95,10 @@ extension AccountCredentialImporter {
             }
             if isActive {
                 try applySharedSignIn(
-                    credential.entry, for: profile, transaction: transaction, expectedClaudeState: claudeState
+                    credential.entry,
+                    for: profile,
+                    transaction: transaction,
+                    expectedClaudeState: claudeState
                 )
             }
             let updated = try store.commitIdentityReplacement(transaction)
@@ -98,7 +111,8 @@ extension AccountCredentialImporter {
             let restored = rollbackCredentialTransaction(
                 profile: profile,
                 previousSnapshot: previousSnapshot,
-                previousShared: previousShared, previousClaudeLogin: previousClaudeLogin,
+                previousShared: previousShared,
+                previousClaudeLogin: previousClaudeLogin,
                 transaction: transaction,
                 isolatedCodexAttempt: isolatedCodexAttempt,
                 context: "account re-sign-in"
@@ -160,7 +174,8 @@ extension AccountCredentialImporter {
     /// 중단된 identity 교체 journal을 snapshot 기준으로 완결하거나 쓰기 전 상태로 폐기.
     @discardableResult
     func recoverInterruptedIdentityReplacement(
-        in store: AccountProfilesStore, allowInteraction: Bool = false
+        in store: AccountProfilesStore,
+        allowInteraction: Bool = false
     ) throws -> Bool {
         guard let transaction = try store.pendingIdentityReplacement() else { return false }
         guard let profile = store.profile(id: transaction.profileID) else {
@@ -173,21 +188,29 @@ extension AccountCredentialImporter {
         defer { withExtendedLifetime(loginLock) {} }
         if loginLock != nil {
             try store.checkPendingPeerClaudeLoginChanges(
-                home: switcher.homeDirectory, ownJournal: switcher.switchJournal)
+                home: switcher.homeDirectory,
+                ownJournal: switcher.switchJournal
+            )
         }
         AccountCredentialMutationLock.acquire(family: profile.family)
         defer { AccountCredentialMutationLock.release(family: profile.family) }
         if profile.family == "claude" { try AccountCredentialMutationLock.requireIdleClaudeRotation() }
         let savedSnapshot = try switcher.loadSnapshot(for: profile, allowInteraction: allowInteraction)
         return try finishInterruptedIdentityReplacement(
-            transaction, profile: profile, savedSnapshot: savedSnapshot, in: store, allowInteraction: allowInteraction
+            transaction,
+            profile: profile,
+            savedSnapshot: savedSnapshot,
+            in: store,
+            allowInteraction: allowInteraction
         )
     }
 
     /// 승인 가능한 Keychain 작업은 백그라운드에서 수행하고 같은 세대에서만 복구 기록 확정.
     func recoverStartupIdentityReplacement(
-        _ transaction: AccountIdentityReplacement, for profile: AccountProfile,
-        in store: AccountProfilesStore, allowInteraction: Bool
+        _ transaction: AccountIdentityReplacement,
+        for profile: AccountProfile,
+        in store: AccountProfilesStore,
+        allowInteraction: Bool
     ) async throws -> Bool {
         let revision = store.authenticationRevision
         let preferred = store.preferredProfileID(family: profile.family)
@@ -209,8 +232,12 @@ extension AccountCredentialImporter {
         if profile.family == "codex" {
             return try AccountCredentialMutationLock.withUnchangedRevision(familyRevision) {
                 _ = try finishInterruptedIdentityReplacement(
-                    transaction, profile: profile, savedSnapshot: savedSnapshot, in: store,
-                    allowInteraction: allowInteraction)
+                    transaction,
+                    profile: profile,
+                    savedSnapshot: savedSnapshot,
+                    in: store,
+                    allowInteraction: allowInteraction
+                )
             }
         }
         let validatesShared = transaction.replacesSharedAuthentication
@@ -219,7 +246,9 @@ extension AccountCredentialImporter {
         defer { withExtendedLifetime(loginLock) {} }
         if loginLock != nil {
             try store.checkPendingPeerClaudeLoginChanges(
-                home: switcher.homeDirectory, ownJournal: switcher.switchJournal)
+                home: switcher.homeDirectory,
+                ownJournal: switcher.switchJournal
+            )
         }
         try AccountCredentialMutationLock.beginClaudeSwitch()
         defer { AccountCredentialMutationLock.endClaudeSwitch() }
@@ -228,7 +257,11 @@ extension AccountCredentialImporter {
             var result: Recovery?
             _ = try AccountCredentialMutationLock.withUnchangedRevision(familyRevision, family: profile.family) {
                 let hasReplacement = try applyInterruptedCredentialFiles(
-                    transaction, profile: profile, savedSnapshot: savedSnapshot, allowInteraction: allowInteraction)
+                    transaction,
+                    profile: profile,
+                    savedSnapshot: savedSnapshot,
+                    allowInteraction: allowInteraction
+                )
                 let shared =
                     validatesShared && hasReplacement
                     ? try switcher.readClaudeSwitchState(allowInteraction: allowInteraction) : nil
@@ -251,27 +284,42 @@ extension AccountCredentialImporter {
         guard try registryMatches() else { return false }
         guard
             try AccountCredentialMutationLock.withUnchangedRevision(
-                recovery.revision, family: profile.family,
+                recovery.revision,
+                family: profile.family,
                 {
                     try finishIdentityReplacementRecord(
-                        transaction, profile: profile, hasReplacement: recovery.hasReplacement, in: store)
-                })
+                        transaction,
+                        profile: profile,
+                        hasReplacement: recovery.hasReplacement,
+                        in: store
+                    )
+                }
+            )
         else { return false }
         return true
     }
 
     func finishInterruptedIdentityReplacement(
-        _ transaction: AccountIdentityReplacement, profile: AccountProfile,
-        savedSnapshot: AccountCredentialVault.Entry?, in store: AccountProfilesStore, allowInteraction: Bool
+        _ transaction: AccountIdentityReplacement,
+        profile: AccountProfile,
+        savedSnapshot: AccountCredentialVault.Entry?,
+        in store: AccountProfilesStore,
+        allowInteraction: Bool
     ) throws -> Bool {
         let hasReplacement = try applyInterruptedCredentialFiles(
-            transaction, profile: profile, savedSnapshot: savedSnapshot, allowInteraction: allowInteraction)
+            transaction,
+            profile: profile,
+            savedSnapshot: savedSnapshot,
+            allowInteraction: allowInteraction
+        )
         try finishIdentityReplacementRecord(transaction, profile: profile, hasReplacement: hasReplacement, in: store)
         return hasReplacement
     }
 
     func finishIdentityReplacementRecord(
-        _ transaction: AccountIdentityReplacement, profile: AccountProfile, hasReplacement: Bool,
+        _ transaction: AccountIdentityReplacement,
+        profile: AccountProfile,
+        hasReplacement: Bool,
         in store: AccountProfilesStore
     ) throws {
         if hasReplacement {
@@ -286,8 +334,10 @@ extension AccountCredentialImporter {
     }
 
     nonisolated func applyInterruptedCredentialFiles(
-        _ transaction: AccountIdentityReplacement, profile: AccountProfile,
-        savedSnapshot: AccountCredentialVault.Entry?, allowInteraction: Bool
+        _ transaction: AccountIdentityReplacement,
+        profile: AccountProfile,
+        savedSnapshot: AccountCredentialVault.Entry?,
+        allowInteraction: Bool
     ) throws -> Bool {
         let activeClaude = transaction.replacesSharedAuthentication && profile.family == "claude"
         let state = activeClaude ? try switcher.readClaudeSwitchState(allowInteraction: allowInteraction) : nil
@@ -302,7 +352,9 @@ extension AccountCredentialImporter {
             let savedFingerprint = try savedSnapshot.map(AccountIdentityReplacement.ClaudeGeneration.fingerprint)
             if let savedFingerprint, let savedIdentity {
                 sharedMatchesSnapshot = state.matches(
-                    credentialFingerprint: savedFingerprint, identity: savedIdentity, requiresAllSources: true
+                    credentialFingerprint: savedFingerprint,
+                    identity: savedIdentity,
+                    requiresAllSources: true
                 )
             }
             if let generation = transaction.claudeGeneration {
@@ -349,7 +401,10 @@ extension AccountCredentialImporter {
                     try switcher.applySharedAuthentication(savedSnapshot, family: profile.family)
                 }
                 try switcher.writeWorkspaceAuthentication(
-                    savedSnapshot, for: profile, allowInteraction: allowInteraction)
+                    savedSnapshot,
+                    for: profile,
+                    allowInteraction: allowInteraction
+                )
             }
             return false
         }
@@ -357,8 +412,12 @@ extension AccountCredentialImporter {
         try switcher.writeWorkspaceAuthentication(snapshot, for: profile, allowInteraction: allowInteraction)
         if transaction.replacesSharedAuthentication, !sharedMatchesSnapshot {
             try applySharedSignIn(
-                snapshot, for: profile, transaction: transaction, expectedClaudeState: state,
-                allowInteraction: allowInteraction)
+                snapshot,
+                for: profile,
+                transaction: transaction,
+                expectedClaudeState: state,
+                allowInteraction: allowInteraction
+            )
         } else if let state, try switcher.readClaudeSwitchState(allowInteraction: allowInteraction) != state {
             throw ClaudeAuthError.credentialsChanged
         }
@@ -366,19 +425,25 @@ extension AccountCredentialImporter {
     }
 
     nonisolated private func applySharedSignIn(
-        _ entry: AccountCredentialVault.Entry, for profile: AccountProfile,
-        transaction: AccountIdentityReplacement, expectedClaudeState: AccountSwitchJournal.SharedState?,
+        _ entry: AccountCredentialVault.Entry,
+        for profile: AccountProfile,
+        transaction: AccountIdentityReplacement,
+        expectedClaudeState: AccountSwitchJournal.SharedState?,
         allowInteraction: Bool = true
     ) throws {
         if let generation = transaction.codexGeneration {
             try validateSharedCodexReplacement(generation, replacement: entry)
         }
         try switcher.applySharedAuthentication(
-            entry, family: profile.family, expectedClaudeState: expectedClaudeState, allowInteraction: allowInteraction
+            entry,
+            family: profile.family,
+            expectedClaudeState: expectedClaudeState,
+            allowInteraction: allowInteraction
         )
         if transaction.codexGeneration != nil {
-            guard try readSharedCodexReplacementState().map(AccountIdentityReplacement.CodexGeneration.fingerprint)
-                == AccountIdentityReplacement.CodexGeneration.fingerprint(entry)
+            guard
+                try readSharedCodexReplacementState().map(AccountIdentityReplacement.CodexGeneration.fingerprint)
+                    == AccountIdentityReplacement.CodexGeneration.fingerprint(entry)
             else { throw CodexAuthError.credentialsChanged }
         } else if let generation = transaction.claudeGeneration {
             guard
@@ -401,7 +466,8 @@ extension AccountCredentialImporter {
         previousSnapshot: AccountCredentialVault.Entry?,
         previousShared: AccountCredentialVault.Entry? = nil,
         previousClaudeLogin: AccountCredentialSwitcher.SharedClaudeLogin? = nil,
-        transaction: AccountIdentityReplacement? = nil, allowInteraction: Bool = true,
+        transaction: AccountIdentityReplacement? = nil,
+        allowInteraction: Bool = true,
         isolatedCodexAttempt: (id: String, previousWorkspaceAuth: String?)? = nil,
         context: String
     ) -> Bool {
@@ -425,8 +491,11 @@ extension AccountCredentialImporter {
                 }
             } catch {
                 AppDiagnostics.failure(
-                    .accountRollback, error: error, providerID: profile.family,
-                    localContext: "\(context): restore shared login")
+                    .accountRollback,
+                    error: error,
+                    providerID: profile.family,
+                    localContext: "\(context): restore shared login"
+                )
                 // 다른 CLI 세대가 관찰되면 다시 시도할 수 있도록 교체 저장본과 기록 보존.
                 if transaction.claudeGeneration != nil || transaction.codexGeneration != nil { return false }
                 restored = false
@@ -436,15 +505,21 @@ extension AccountCredentialImporter {
             do {
                 if isolatedCodexAttempt == nil {
                     try switcher.writeWorkspaceAuthentication(
-                        previousSnapshot, for: profile, allowInteraction: allowInteraction)
+                        previousSnapshot,
+                        for: profile,
+                        allowInteraction: allowInteraction
+                    )
                 }
                 // 복구 기록은 보관함으로 적용 여부를 판단. 작업 공간까지 복구한 뒤 보관함을 되돌림.
                 try switcher.saveSnapshot(previousSnapshot, for: profile)
             } catch {
                 restored = false
                 AppDiagnostics.failure(
-                    .accountRollback, error: error, providerID: profile.family,
-                    localContext: "\(context): restore saved login")
+                    .accountRollback,
+                    error: error,
+                    providerID: profile.family,
+                    localContext: "\(context): restore saved login"
+                )
             }
         } else {
             do {
@@ -455,20 +530,28 @@ extension AccountCredentialImporter {
             } catch {
                 restored = false
                 AppDiagnostics.failure(
-                    .accountRollback, error: error, providerID: profile.family,
-                    localContext: "\(context): remove staged login")
+                    .accountRollback,
+                    error: error,
+                    providerID: profile.family,
+                    localContext: "\(context): remove staged login"
+                )
             }
         }
         if let isolatedCodexAttempt {
             do {
                 try restoreCodexWorkspace(
-                    profileID: profile.id, attemptID: isolatedCodexAttempt.id,
-                    previousAuthentication: isolatedCodexAttempt.previousWorkspaceAuth)
+                    profileID: profile.id,
+                    attemptID: isolatedCodexAttempt.id,
+                    previousAuthentication: isolatedCodexAttempt.previousWorkspaceAuth
+                )
             } catch {
                 restored = false
                 AppDiagnostics.failure(
-                    .accountRollback, error: error, providerID: profile.family,
-                    localContext: "\(context): restore Codex sign-in workspace")
+                    .accountRollback,
+                    error: error,
+                    providerID: profile.family,
+                    localContext: "\(context): restore Codex sign-in workspace"
+                )
             }
         }
         return restored

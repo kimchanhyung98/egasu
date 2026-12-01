@@ -70,7 +70,10 @@ actor ClaudeLogUsageScanner {
     /// 최근 `daysBack`일 로그 스캔. 발견 오류 없이 로그가 없으면 `nil`.
     /// 발견·읽기 실패는 결과에 포함하며 정상 수집에서 사용량이 없으면 빈 이력 반환.
     func scan(
-        daysBack: Int = 30, now: Date = Date(), pricing: ModelPricing, sharedRoute: ClaudeSharedLoginRoute? = nil
+        daysBack: Int = 30,
+        now: Date = Date(),
+        pricing: ModelPricing,
+        sharedRoute: ClaudeSharedLoginRoute? = nil
     ) async -> LogUsageScan? {
         let since = JSONLScanning.sinceDate(daysBack: daysBack, now: now)
         let configuredRoots = configuredRoots(sharedRoute: sharedRoute)
@@ -82,19 +85,26 @@ actor ClaudeLogUsageScanner {
         let discoveryFailures = roots.failures + discovery.failures
         if discoveryFailures > 0 {
             AppDiagnostics.record(
-                .historyScan, result: .degraded, category: .storage, providerID: "claude",
+                .historyScan,
+                result: .degraded,
+                category: .storage,
+                providerID: "claude",
                 localContext: "source=claude; discovery_failures=\(discoveryFailures)"
             )
         }
 
         // entry는 경로 정렬 파일 순서로 연결 — dedup keep-first의 결정성 보장.
-        guard let result = await scanner.scan(
-            from: discovery.files,
-            since: since,
-            cacheIdentity: cacheIdentity,
-            onDiskCacheHit: { UsageLogNumbers.reportRejectedRows($0.filter(\.invalidNumericValues).count, source: "claude") },
-            parse: { data, _ in Self.parseFile(data) }
-        ), !Task.isCancelled else { return nil }
+        guard
+            let result = await scanner.scan(
+                from: discovery.files,
+                since: since,
+                cacheIdentity: cacheIdentity,
+                onDiskCacheHit: {
+                    UsageLogNumbers.reportRejectedRows($0.filter(\.invalidNumericValues).count, source: "claude")
+                },
+                parse: { data, _ in Self.parseFile(data) }
+            ), !Task.isCancelled
+        else { return nil }
         let failures = discoveryFailures + result.failedPaths.count
         guard !discovery.files.isEmpty || failures > 0 else { return nil }
         let entries = result.items.filter { $0.timestamp <= now }
@@ -162,18 +172,23 @@ actor ClaudeLogUsageScanner {
     /// Cowork(desktop agent mode)가 세션마다 만드는 `.claude` dir — `~/.claude`와 같은 세션 로그 보유.
     /// walk는 알려진 level로 한정 — 세션 dir 내부의 전체 sandbox home 재귀 금지.
     private static func coworkClaudeDirs(home: URL) -> (urls: [URL], failures: Int) {
-        let base = home
+        let base =
+            home
             .appendingPathComponent("Library/Application Support/Claude/local-agent-mode-sessions")
 
         var failures = 0
         func subdirectories(of url: URL) -> [URL] {
             do {
                 let contents = try FileManager.default.contentsOfDirectory(
-                    at: url, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
+                    at: url,
+                    includingPropertiesForKeys: [.isDirectoryKey],
+                    options: [.skipsHiddenFiles]
                 )
                 return contents.filter {
-                    do { return try $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true }
-                    catch { failures += 1; return false }
+                    do { return try $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true } catch {
+                        failures += 1
+                        return false
+                    }
                 }
             } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
                 return []
@@ -218,9 +233,11 @@ actor ClaudeLogUsageScanner {
                 continue
             }
             let key = ExactKey(messageID: messageID, requestID: entry.requestID)
-            let collision = exactIndex[key] ?? messageIndex[messageID]?.first(where: { index in
-                entry.isSidechain || deduped[index].isSidechain
-            })
+            let collision =
+                exactIndex[key]
+                ?? messageIndex[messageID]?.first(where: { index in
+                    entry.isSidechain || deduped[index].isSidechain
+                })
 
             if let index = collision {
                 if shouldReplace(candidate: entry, existing: deduped[index]) {
@@ -280,7 +297,9 @@ actor ClaudeLogUsageScanner {
             let cost: Double?
             if let carried = entry.costUSD {
                 cost = carried
-            } else if let model = trimmedModel, let estimated = pricing.estimatedCostDollars(model: model, tokens: entry.tokens) {
+            } else if let model = trimmedModel,
+                let estimated = pricing.estimatedCostDollars(model: model, tokens: entry.tokens)
+            {
                 cost = estimated
             } else {
                 if let model = trimmedModel, entry.tokens.totalTokens > 0 {
@@ -294,11 +313,18 @@ actor ClaudeLogUsageScanner {
         }
 
         if unsupportedPricingRows > 0 {
-            AppDiagnostics.record(.historyScan, result: .degraded, category: .other, providerID: "claude",
-                                  localContext: "Claude usage costs are unavailable because model pricing is unresolved")
+            AppDiagnostics.record(
+                .historyScan,
+                result: .degraded,
+                category: .other,
+                providerID: "claude",
+                localContext: "Claude usage costs are unavailable because model pricing is unresolved"
+            )
         }
         return accumulator.build(
-            rejectedNumericRows: rejectedNumericRows, source: "claude", unsupportedPricingRows: unsupportedPricingRows
+            rejectedNumericRows: rejectedNumericRows,
+            source: "claude",
+            unsupportedPricingRows: unsupportedPricingRows
         )
     }
 }

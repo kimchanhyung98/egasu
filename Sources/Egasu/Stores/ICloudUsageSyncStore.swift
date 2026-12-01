@@ -9,6 +9,7 @@ struct UsageHistoryLoadResult: Sendable {
     private var unreadableFileNames: Set<String> = []
     private var directoryReadFailed = false
 
+    /// 읽기 실패를 문서 부재로 오인하여 기존 이력을 덮어쓰지 않도록 교체 가능 여부 확인.
     func canReplaceDocument(for deviceID: String) -> Bool {
         !directoryReadFailed && !unreadableFileNames.contains(deviceID.lowercased() + ".json")
     }
@@ -175,7 +176,8 @@ final class ICloudUsageSyncStore {
 
     private func persistCurrentDeletionRequestForDisable() {
         if let pendingDeviceID = Self.normalizedDeviceID(pendingDeletionDeviceID),
-           pendingDeviceID != deviceID {
+            pendingDeviceID != deviceID
+        {
             return
         }
         defaults.set(deviceID, forKey: Self.pendingDeletionDeviceIDKey)
@@ -203,7 +205,8 @@ final class ICloudUsageSyncStore {
                 guard deleted == true else { return }
                 AppDiagnostics.record(.iCloudDelete, result: .success)
                 guard isCurrent(expectedEnabled: expectedEnabled, generation: generation),
-                      pendingDeletionDeviceID == persistedDeviceID else {
+                    pendingDeletionDeviceID == persistedDeviceID
+                else {
                     if enabled {
                         await writeNow(generation: enablementGeneration)
                     }
@@ -280,6 +283,7 @@ final class ICloudUsageSyncStore {
         }
     }
 
+    /// 현재 활성화 세대의 로컬 이력 저장. 동시 변경이 감지되면 다시 읽고 한 번만 재시도.
     private func writeNow(generation: Int, retryOnChange: Bool = true) async {
         guard isCurrent(expectedEnabled: true, generation: generation) else { return }
         await withSyncActivity {
@@ -291,7 +295,10 @@ final class ICloudUsageSyncStore {
                     }
                     let previous = documents.first { $0.isFromDevice(deviceID) }
                     let document = dataStore.localHistoryDocument(
-                        deviceID: deviceID, deviceName: deviceName, preserving: previous)
+                        deviceID: deviceID,
+                        deviceName: deviceName,
+                        preserving: previous
+                    )
                     try await fileStore.write(document, replacing: previous)
                     return true
                 }
@@ -340,10 +347,12 @@ final class ICloudUsageSyncStore {
             do {
                 let result = try await fileStore.loadDocuments()
                 guard isCurrent(expectedEnabled: true, generation: generation) else { return }
-                let excludedDeviceIDs = Set([
-                    pendingAtStart,
-                    Self.normalizedDeviceID(pendingDeletionDeviceID)
-                ].compactMap { $0 })
+                let excludedDeviceIDs = Set(
+                    [
+                        pendingAtStart,
+                        Self.normalizedDeviceID(pendingDeletionDeviceID),
+                    ].compactMap { $0 }
+                )
                 let visibleDocuments = result.documents.filter { document in
                     !excludedDeviceIDs.contains(document.deviceID.lowercased())
                 }
@@ -358,7 +367,8 @@ final class ICloudUsageSyncStore {
                     }
                 }
                 dataStore.setPeerHistoryDocuments(visibleDocuments, ownDeviceID: deviceID)
-                operationError = result.invalidFileMessages.isEmpty
+                operationError =
+                    result.invalidFileMessages.isEmpty
                     ? nil
                     : L10n.errors("Some synced usage data couldn’t be read. Check the log for details.")
             } catch {
@@ -384,14 +394,18 @@ final class ICloudUsageSyncStore {
     }
 
     private func reportDeletion(_ error: Error) {
-        deletionError = L10n.errors("egasu couldn’t remove this Mac’s synced usage history from iCloud. It will try again automatically.")
+        deletionError = L10n.errors(
+            "egasu couldn’t remove this Mac’s synced usage history from iCloud. It will try again automatically."
+        )
         AppDiagnostics.failure(.iCloudDelete, error: error)
     }
 
     private func reportInvalidDeletionRequest() {
         deletionError = L10n.errors("egasu couldn’t read the saved iCloud history deletion request.")
         AppDiagnostics.record(
-            .iCloudDelete, result: .failure, category: .decoding,
+            .iCloudDelete,
+            result: .failure,
+            category: .decoding,
             localContext: "iCloud history deletion request has an invalid device identifier"
         )
     }
@@ -418,7 +432,9 @@ final class ICloudUsageSyncStore {
         } catch {
             let id = saved ?? UUID().uuidString.lowercased()
             defaults.set(id, forKey: deviceIDKey)
-            let message = L10n.errors("egasu couldn’t save this Mac’s sync identity in Keychain. Sync may create a duplicate device if app preferences are reset.")
+            let message = L10n.errors(
+                "egasu couldn’t save this Mac’s sync identity in Keychain. Sync may create a duplicate device if app preferences are reset."
+            )
             AppDiagnostics.failure(.iCloudIdentity, error: error)
             return (id, message)
         }
@@ -437,7 +453,8 @@ final class ICloudUsageSyncStore {
         query.predicate = NSPredicate(format: "%K LIKE '*.json'", NSMetadataItemFSNameKey)
         let center = NotificationCenter.default
         notificationTokens = [
-            center.addObserver(forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main) { [weak self] _ in
+            center.addObserver(forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main) {
+                [weak self] _ in
                 Task { @MainActor in
                     guard let self else { return }
                     self.metadataQuery?.enableUpdates()
@@ -449,7 +466,7 @@ final class ICloudUsageSyncStore {
                     guard let self else { return }
                     await self.reload(generation: self.enablementGeneration)
                 }
-            }
+            },
         ]
         metadataQuery = query
         query.start()

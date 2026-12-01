@@ -37,8 +37,10 @@ final class ProviderRefreshCoordinator {
     var lastRefreshAt: Date?
     nonisolated static let refreshScheduleDidChange = ProviderRefreshSchedule.didChange
 
-    @ObservationIgnored var onRefreshOutcome: (@MainActor (String, RefreshOutcome, ErrorCategory?, RefreshTrigger, Bool) -> Void)?
-    @ObservationIgnored var onFreshSnapshot: (@MainActor (ProviderSnapshot, [WidgetDescriptor], RefreshTrigger) -> Void)?
+    @ObservationIgnored var onRefreshOutcome:
+        (@MainActor (String, RefreshOutcome, ErrorCategory?, RefreshTrigger, Bool) -> Void)?
+    @ObservationIgnored var onFreshSnapshot:
+        (@MainActor (ProviderSnapshot, [WidgetDescriptor], RefreshTrigger) -> Void)?
     @ObservationIgnored var isRefreshSuspended: (@MainActor (String) -> Bool)?
     @ObservationIgnored var onQuotaInvalidated: (@MainActor (Set<String>?) -> Void)?
     @ObservationIgnored var onLocalHistoryChanged: (@MainActor () -> Void)?
@@ -46,11 +48,17 @@ final class ProviderRefreshCoordinator {
     @ObservationIgnored var onCatalogInvalidated: (@MainActor (Set<String>) -> Void)?
 
     init(
-        registry: WidgetRegistry, providers: [ProviderRuntime], cache: ProviderSnapshotCache,
-        isProviderEnabled: @escaping @MainActor (String) -> Bool, now: @escaping () -> Date,
-        monotonicNow: @escaping () -> TimeInterval, slowProviderRefreshThreshold: TimeInterval,
-        providerRefreshTimeout: TimeInterval, providerIdentityKeys: [String: String],
-        familyTotalHistoryCardIDs: Set<String>, workQueue: BackgroundWorkQueue
+        registry: WidgetRegistry,
+        providers: [ProviderRuntime],
+        cache: ProviderSnapshotCache,
+        isProviderEnabled: @escaping @MainActor (String) -> Bool,
+        now: @escaping () -> Date,
+        monotonicNow: @escaping () -> TimeInterval,
+        slowProviderRefreshThreshold: TimeInterval,
+        providerRefreshTimeout: TimeInterval,
+        providerIdentityKeys: [String: String],
+        familyTotalHistoryCardIDs: Set<String>,
+        workQueue: BackgroundWorkQueue
     ) {
         self.registry = registry
         providersByID = Dictionary(uniqueKeysWithValues: providers.map { ($0.provider.id, $0) })
@@ -59,8 +67,12 @@ final class ProviderRefreshCoordinator {
         self.monotonicNow = monotonicNow
         self.slowProviderRefreshThreshold = slowProviderRefreshThreshold
         snapshotStore = ProviderSnapshotStore(
-            registry: registry, cache: cache, identityKeys: providerIdentityKeys,
-            familyTotalHistoryCardIDs: familyTotalHistoryCardIDs, isProviderEnabled: isProviderEnabled, now: now
+            registry: registry,
+            cache: cache,
+            identityKeys: providerIdentityKeys,
+            familyTotalHistoryCardIDs: familyTotalHistoryCardIDs,
+            isProviderEnabled: isProviderEnabled,
+            now: now
         )
         refreshWork = ProviderRefreshWork(queue: workQueue, timeout: providerRefreshTimeout)
         refreshSchedule = ProviderRefreshSchedule(now: now, monotonicNow: monotonicNow)
@@ -74,7 +86,8 @@ final class ProviderRefreshCoordinator {
     var providerNames: [String: String] { providersByID.mapValues { $0.provider.displayName } }
 
     func refreshAll(
-        force: Bool = false, trigger: RefreshTrigger = .scheduled,
+        force: Bool = false,
+        trigger: RefreshTrigger = .scheduled,
         cadence: RefreshSetting.Cadence? = nil
     ) async {
         guard !Task.isCancelled else { return }
@@ -93,7 +106,9 @@ final class ProviderRefreshCoordinator {
         var outcomes: [RefreshOutcome] = []
         for providerID in providerIDs {
             guard !Task.isCancelled else { break }
-            outcomes.append(await refresh(providerID: providerID, force: force, trigger: trigger, notifyHistoryChange: false))
+            outcomes.append(
+                await refresh(providerID: providerID, force: force, trigger: trigger, notifyHistoryChange: false)
+            )
             queuedRefreshBatches[batchID]?.providerIDs.remove(providerID)
         }
         guard !Task.isCancelled else {
@@ -125,7 +140,8 @@ final class ProviderRefreshCoordinator {
 
     func isRefreshQueued(for providerID: String) -> Bool {
         guard isProviderEnabled(providerID), isRefreshSuspended?(providerID) != true,
-              let provider = providersByID[providerID] else { return false }
+            let provider = providersByID[providerID]
+        else { return false }
         if refreshingProviderIDs.contains(providerID) {
             return refreshWork.isWaiting(providerID)
         }
@@ -136,8 +152,11 @@ final class ProviderRefreshCoordinator {
         return queuedRefreshBatches.values.contains { batch in
             batch.providerIDs.contains(providerID)
                 && refreshCacheHit(
-                    providerID: providerID, force: batch.force, trigger: batch.trigger,
-                    currentIdentityKey: lastKnownIdentity) == nil
+                    providerID: providerID,
+                    force: batch.force,
+                    trigger: batch.trigger,
+                    currentIdentityKey: lastKnownIdentity
+                ) == nil
                 && !refreshSchedule.isBackedOff(providerID, force: batch.force)
         }
     }
@@ -157,7 +176,8 @@ final class ProviderRefreshCoordinator {
     func rebaseRefreshSchedule(for cadence: RefreshSetting.Cadence, at date: Date, clockChangedAt: TimeInterval) {
         refreshSchedule.rebase(
             providerIDs: registry.providers.map(\.id).filter { RefreshSetting.cadence(for: $0) == cadence },
-            at: date, clockChangedAt: clockChangedAt
+            at: date,
+            clockChangedAt: clockChangedAt
         )
     }
 
@@ -165,6 +185,7 @@ final class ProviderRefreshCoordinator {
         await refreshWork.waitUntilIdle(providerIDs: providerIDs)
     }
 
+    /// 자격 증명 교체로 기존 한도·재시도 상태를 무효화하고 후속 조회가 확인할 세대 반환.
     @discardableResult
     func credentialsDidChange(for providerID: String) -> Int {
         let generation = credentialGenerations[providerID, default: 0] + 1
@@ -209,14 +230,17 @@ final class ProviderRefreshCoordinator {
                 !keepsState(cardID)
                     || (identityKeys[cardID] == nil
                         && ProviderAccountID.families.contains(ProviderAccountID.family(of: cardID)))
-            })
+            }
+        )
         onCatalogInvalidated?(invalidatedAccounts)
         catalogGeneration += 1
         onQuotaInvalidated?(invalidatedAccounts)
         self.registry = registry
         self.providersByID = Dictionary(uniqueKeysWithValues: providers.map { ($0.provider.id, $0) })
         let discardedSnapshotIDs = snapshotStore.replaceCatalog(
-            registry: registry, identityKeys: identityKeys, familyTotalHistoryCardIDs: familyTotalHistoryCardIDs
+            registry: registry,
+            identityKeys: identityKeys,
+            familyTotalHistoryCardIDs: familyTotalHistoryCardIDs
         )
         refreshResults = refreshResults.filter { keepsState($0.key) }
         accountReconciliationFailures = accountReconciliationFailures.filter { keepsState($0.key) }
@@ -229,7 +253,9 @@ final class ProviderRefreshCoordinator {
     }
 
     func setExternalProviderError(
-        _ message: String, for providerID: String, presentation: LocalizedMessage? = nil
+        _ message: String,
+        for providerID: String,
+        presentation: LocalizedMessage? = nil
     ) {
         guard providersByID[providerID] != nil else {
             AppLog.error(.refresh, "external provider error targeted an unknown provider")
@@ -255,15 +281,19 @@ final class ProviderRefreshCoordinator {
     }
 
     private func refreshCacheHit(
-        providerID: String, force: Bool, trigger: RefreshTrigger, currentIdentityKey: String?
+        providerID: String,
+        force: Bool,
+        trigger: RefreshTrigger,
+        currentIdentityKey: String?
     ) -> ProviderSnapshot? {
         guard !force, !refreshSchedule.requiresScheduledRefresh(providerID, trigger: trigger),
-              !invalidatedAuthentication.contains(providerID),
+            !invalidatedAuthentication.contains(providerID),
             !providersNeedingCredentialRefresh.contains(providerID)
         else { return nil }
         return snapshotStore.cachedSnapshot(for: providerID, currentIdentityKey: currentIdentityKey)
     }
 
+    /// 조회 시작 시점의 카탈로그·인증·자격 증명 세대가 유지된 결과만 반영.
     @discardableResult
     func refresh(
         providerID: String,
@@ -295,8 +325,11 @@ final class ProviderRefreshCoordinator {
             }
         }
         if let cached = refreshCacheHit(
-            providerID: providerID, force: force, trigger: trigger, currentIdentityKey: cacheIdentity)
-        {
+            providerID: providerID,
+            force: force,
+            trigger: trigger,
+            currentIdentityKey: cacheIdentity
+        ) {
             // 값이 같으면 재할당 생략 — Observable의 불필요한 메뉴 막대 재렌더링 방지.
             AppLog.debug(.refresh, "cache hit \(family)")
             if snapshotStore.useCachedSnapshot(cached) { rebuildRenderedSnapshots() }
@@ -309,7 +342,8 @@ final class ProviderRefreshCoordinator {
         if refreshSchedule.isBackedOff(providerID, force: force) {
             AppLog.debug(
                 .refresh,
-                "backoff skip \(family) (failed <\(Int(ProviderRefreshSchedule.failureRetryBackoff))s ago)")
+                "backoff skip \(family) (failed <\(Int(ProviderRefreshSchedule.failureRetryBackoff))s ago)"
+            )
             return .backedOff
         }
 
@@ -326,17 +360,22 @@ final class ProviderRefreshCoordinator {
         var start: TimeInterval = 0
         guard
             let result = await refreshWork.run(
-                lease, provider: provider, trigger: trigger, isCurrent: isCurrent,
+                lease,
+                provider: provider,
+                trigger: trigger,
+                isCurrent: isCurrent,
                 prepare: {
                     guard self.isProviderEnabled(providerID), self.isRefreshSuspended?(providerID) != true,
                         self.providersByID[providerID] === provider
                     else { return false }
+                    // 큐 대기 중 계정이 바뀔 수 있으므로 세대는 실제 조회 시작 직전에 확정.
                     boundGeneration = self.catalogGeneration
                     authenticationGeneration = self.authenticationGenerations[providerID, default: 0]
                     boundCredentialGeneration = self.credentialGenerations[providerID, default: 0]
                     start = self.monotonicNow()
                     return true
-                })
+                }
+            )
         else { return .skipped }
         var snapshot: ProviderSnapshot
         switch result {
@@ -376,10 +415,13 @@ final class ProviderRefreshCoordinator {
         // 조회 중 카탈로그가 바뀌면 결과 폐기 — 같은 카드 ID가 다른 계정을 가리킬 수 있음.
         // 이전 계정 결과를 새 인증에 귀속하지 않으며 전환 경로에서 선택 카드를 강제 재조회.
         guard isProviderEnabled(providerID), catalogGeneration == boundGeneration,
-              authenticationGenerations[providerID, default: 0] == authenticationGeneration else {
+            authenticationGenerations[providerID, default: 0] == authenticationGeneration
+        else {
             needsScheduleWake = true
             AppLog.info(
-                .refresh, "\(family) discarding result: the provider catalog or authentication changed mid-fetch")
+                .refresh,
+                "\(family) discarding result: the provider catalog or authentication changed mid-fetch"
+            )
             AppDiagnostics.record(.accountBinding, result: .bindingChanged, providerID: providerID)
             return .skipped
         }
@@ -389,12 +431,16 @@ final class ProviderRefreshCoordinator {
             return .skipped
         }
         if let codexBinding, snapshot.refreshFailure == nil,
-           snapshot.codexResetClaimBinding != codexBinding {
+            snapshot.codexResetClaimBinding != codexBinding
+        {
             snapshot = .error(
                 provider: provider.provider,
-                message: "The refreshed account no longer matches the reset confirmation. Refresh usage before trying again.",
+                message:
+                    "The refreshed account no longer matches the reset confirmation. Refresh usage before trying again.",
                 category: .authInvalid,
-                presentation: .init("The refreshed account no longer matches the reset confirmation. Refresh usage before trying again.")
+                presentation: .init(
+                    "The refreshed account no longer matches the reset confirmation. Refresh usage before trying again."
+                )
             )
         }
         refreshSchedule.attempted(providerID, trigger: trigger)
@@ -429,7 +475,10 @@ final class ProviderRefreshCoordinator {
             invalidatedAuthentication.remove(providerID)
             providersNeedingCredentialRefresh.remove(providerID)
             refreshSchedule.succeeded(
-                accepted, trigger: trigger, unresolvedIdentity: snapshotStore.isUnresolvedClaude(providerID))
+                accepted,
+                trigger: trigger,
+                unresolvedIdentity: snapshotStore.isUnresolvedClaude(providerID)
+            )
             rebuildRenderedSnapshots()
             if notifyHistoryChange { onLocalHistoryChanged?() }
             let category = accepted.partialRefreshErrorCategory
@@ -470,11 +519,17 @@ final class ProviderRefreshCoordinator {
     }
 
     func localHistoryDocument(
-        deviceID: String, deviceName: String, updatedAt: Date = Date(),
+        deviceID: String,
+        deviceName: String,
+        updatedAt: Date = Date(),
         preserving previous: UsageHistoryDocument? = nil
     ) -> UsageHistoryDocument {
         snapshotStore.localHistoryDocument(
-            deviceID: deviceID, deviceName: deviceName, updatedAt: updatedAt, preserving: previous)
+            deviceID: deviceID,
+            deviceName: deviceName,
+            updatedAt: updatedAt,
+            preserving: previous
+        )
     }
 
     private func rebuildRenderedSnapshots() {

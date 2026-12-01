@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -74,17 +75,24 @@ final class ICloudUncollectedHistoryTests: XCTestCase {
         let now = Date()
         let day = String(ISO8601DateFormatter().string(from: now).prefix(10))
         let oldHistory = ProviderUsageHistory(
-            series: DailyUsageSeries(daily: [.init(date: day, totalTokens: 100, costUSD: 1.25)]))
+            series: DailyUsageSeries(daily: [.init(date: day, totalTokens: 100, costUSD: 1.25)])
+        )
         let refreshedHistory = ProviderUsageHistory(
-            series: DailyUsageSeries(daily: [.init(date: day, totalTokens: 300, costUSD: 3.75)]))
+            series: DailyUsageSeries(daily: [.init(date: day, totalTokens: 300, costUSD: 3.75)])
+        )
         let emptyHistory = ProviderUsageHistory(series: DailyUsageSeries(daily: []))
         let previous = UsageHistoryDocument(
-            deviceID: deviceID, deviceName: "Synthetic Mac", updatedAt: now.addingTimeInterval(-3600),
+            deviceID: deviceID,
+            deviceName: "Synthetic Mac",
+            updatedAt: now.addingTimeInterval(-3600),
             providers: ["claude": oldHistory, "codex": oldHistory],
-            identities: input == .activeWithFamilyTotal ? nil : ["claude": "claude", "codex": "codex"])
+            identities: input == .activeWithFamilyTotal ? nil : ["claude": "claude", "codex": "codex"]
+        )
         let legacy = root.appendingPathComponent("OpenUsage/History/v1/" + deviceID + ".json")
         try FileManager.default.createDirectory(
-            at: legacy.deletingLastPathComponent(), withIntermediateDirectories: true)
+            at: legacy.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         let previousBytes = try encoder.encode(previous)
@@ -108,8 +116,12 @@ final class ICloudUncollectedHistoryTests: XCTestCase {
             let descriptor = WidgetDescriptor.usageTrend(provider: provider)
                 .exportingHistory(scope: .machineLocal, estimatedCost: true, sourceNote: "fixture")
             var snapshot = ProviderSnapshot.make(
-                provider: provider, plan: nil, lines: [], refreshedAt: now,
-                usageHistory: provider.id == "codex" ? refreshedHistory : emptyHistory)
+                provider: provider,
+                plan: nil,
+                lines: [],
+                refreshedAt: now,
+                usageHistory: provider.id == "codex" ? refreshedHistory : emptyHistory
+            )
             if provider.id == "claude", input == .activeWithFailedCollection {
                 snapshot = .error(provider: provider, message: "Fixture collection failed", category: .network)
             }
@@ -120,16 +132,21 @@ final class ICloudUncollectedHistoryTests: XCTestCase {
         }
         let registry = WidgetRegistry.from(runtimes)
         let data = WidgetDataStore(
-            registry: registry, providers: runtimes, cache: cache, defaults: defaults,
+            registry: registry,
+            providers: runtimes,
+            cache: cache,
+            defaults: defaults,
             isProviderEnabled: { enablement.isEnabled($0) },
             providerIdentityKeys: ["claude": "claude", "codex": "codex"],
-            familyTotalHistoryCardIDs: input == .activeWithFamilyTotal ? ["claude", "codex"] : [])
+            familyTotalHistoryCardIDs: input == .activeWithFamilyTotal ? ["claude", "codex"] : []
+        )
         XCTAssertEqual(registry.historyDescriptorsByProvider["claude"]?.scope, .machineLocal)
         XCTAssertEqual(enablement.isEnabled("claude"), input != .disabled)
         XCTAssertEqual(data.localSnapshots["codex"]?.usageHistory, refreshedHistory)
         XCTAssertEqual(
             data.localSnapshots["claude"]?.usageHistory,
-            input == .activeWithAuthoritativeEmptyHistory ? emptyHistory : nil)
+            input == .activeWithAuthoritativeEmptyHistory ? emptyHistory : nil
+        )
         if input == .activeWithFailedCollection {
             let result = await data.refresh(providerID: "claude", force: true)
             XCTAssertEqual(result, .failed)
@@ -143,8 +160,13 @@ final class ICloudUncollectedHistoryTests: XCTestCase {
 
         defaults.set(true, forKey: "openusage.icloudSync.enabled.v1")
         let sync = ICloudUsageSyncStore(
-            dataStore: data, defaults: defaults, fileStore: files, deviceIDStore: FixedDeviceID(id: deviceID),
-            writeDebounce: .milliseconds(10), observesMetadataChanges: false)
+            dataStore: data,
+            defaults: defaults,
+            fileStore: files,
+            deviceIDStore: FixedDeviceID(id: deviceID),
+            writeDebounce: .milliseconds(10),
+            observesMetadataChanges: false
+        )
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: .seconds(8))
         if input == .unreadableOwn {
@@ -189,7 +211,8 @@ final class ICloudUncollectedHistoryTests: XCTestCase {
         case .unreadableOwn, .unreadablePeer, .activeWithMissingCache, .activeWithFamilyTotal,
             .activeWithFailedCollection, .activeThenEmptyCollection, .deliveryAfterLoad:
             XCTAssertEqual(
-                own.providers["claude"], oldHistory,
+                own.providers["claude"],
+                oldHistory,
                 "활성 Claude 첫 수집 전 마지막 정상 기록 100토큰·1.25달러 보존. 기존 경로 파일 존재 = \(FileManager.default.fileExists(atPath: legacy.path))"
             )
         case .disabled:

@@ -9,9 +9,11 @@ struct DeepSeekUsageClient: Sendable {
         do {
             response = try await http.send(
                 HTTPRequest(
-                    method: "GET", url: Self.url,
+                    method: "GET",
+                    url: Self.url,
                     headers: ["Authorization": "Bearer \(apiKey)", "Accept": "application/json"]
-                ))
+                )
+            )
         } catch is CancellationError { throw CancellationError() } catch let error as URLError
             where error.code == .cancelled
         { throw error } catch { throw DeepSeekError.connection }

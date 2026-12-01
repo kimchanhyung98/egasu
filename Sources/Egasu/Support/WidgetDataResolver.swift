@@ -28,8 +28,9 @@ enum WidgetDataResolver {
                 isScheduled: codexResetWatch.watch?.isScheduled ?? false
             )
         } else if let snapshot,
-           let line = snapshot.line(label: descriptor.metricLabel),
-           let data = resolve(line, descriptor: descriptor) {
+            let line = snapshot.line(label: descriptor.metricLabel),
+            let data = resolve(line, descriptor: descriptor)
+        {
             result = data
             if let message = snapshot.metricPresentations?[descriptor.metricLabel] {
                 result.valueTextOverride = message.localized
@@ -113,7 +114,8 @@ enum WidgetDataResolver {
             // 선택한 값이 없으면 "No data" 표시 — 0으로 오인할 수 있는 값 생성 금지.
             data.hasData = !data.selectedValues.isEmpty
             // 선택한 값에 로컬 추정이 있으면 추정 안내 — 그 외에는 설명자의 기본 안내 사용.
-            data.infoNote = data.selectedValues.contains(where: \.estimated)
+            data.infoNote =
+                data.selectedValues.contains(where: \.estimated)
                 ? WidgetData.localEstimateNote
                 : descriptor.sample.infoNote
             return data

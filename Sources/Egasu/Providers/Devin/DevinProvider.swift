@@ -40,8 +40,14 @@ final class DevinProvider: ProviderRuntime {
             .percent(id: "devin.weekly", provider: provider, title: "Weekly", metricLabel: "Weekly quota")
                 .supportingSoftLimit(.weekly)
                 .exportingLimit("weekly", unit: "percent"),
-            .dollarBalance(id: "devin.extra", provider: provider, title: "Extra Balance", metricLabel: "Extra usage balance", valueWord: "left")
-                .exportingLimit("extraUsageBalance", kind: .balance, unit: "usd", source: .value(kind: .dollars))
+            .dollarBalance(
+                id: "devin.extra",
+                provider: provider,
+                title: "Extra Balance",
+                metricLabel: "Extra usage balance",
+                valueWord: "left"
+            )
+            .exportingLimit("extraUsageBalance", kind: .balance, unit: "usd", source: .value(kind: .dollars)),
         ]
     }
 
@@ -73,8 +79,11 @@ final class DevinProvider: ProviderRuntime {
                     }
                     snapshot.reportedPartialFailure = category
                     AppDiagnostics.record(
-                        .historyScan, result: .degraded,
-                        category: category, providerID: provider.id, localContext: scan.warnings.joined(separator: " ")
+                        .historyScan,
+                        result: .degraded,
+                        category: category,
+                        providerID: provider.id,
+                        localContext: scan.warnings.joined(separator: " ")
                     )
                 }
             }
@@ -113,7 +122,8 @@ final class DevinProvider: ProviderRuntime {
 
         let appAuth = await loadOffMainActor({ [authStore] in authStore.loadAppAuth() })
         if let appAuth,
-           credentials == nil || shouldAttemptAppAuth(appAuth, after: credentials) {
+            credentials == nil || shouldAttemptAppAuth(appAuth, after: credentials)
+        {
             sawAPIKey = true
             switch await attempt(auth: appAuth) {
             case .success(let mapped):
@@ -152,14 +162,17 @@ final class DevinProvider: ProviderRuntime {
 
     private func shouldAttemptAppAuth(_ appAuth: DevinAuth, after credentials: DevinAuth?) -> Bool {
         guard let credentials else { return true }
-        return appAuth.apiKey != credentials.apiKey ||
-            authStore.effectiveAPIServerURL(appAuth) != authStore.effectiveAPIServerURL(credentials)
+        return appAuth.apiKey != credentials.apiKey
+            || authStore.effectiveAPIServerURL(appAuth) != authStore.effectiveAPIServerURL(credentials)
     }
 
     private func snapshot(from mapped: DevinMappedUsage) -> ProviderSnapshot {
         let observedAt = now()
         return ProviderSnapshot.make(
-            provider: provider, plan: mapped.plan, lines: mapped.lines, refreshedAt: observedAt,
+            provider: provider,
+            plan: mapped.plan,
+            lines: mapped.lines,
+            refreshedAt: observedAt,
             liveQuotaObservedAt: hasSoftLimitQuota(in: mapped.lines) ? observedAt : nil
         )
     }

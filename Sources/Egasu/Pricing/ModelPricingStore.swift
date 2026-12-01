@@ -1,13 +1,13 @@
 import Foundation
 
-/// 앱 model pricing 데이터의 소유자 — bundled snapshot, Application Support disk cache, live feed(LiteLLM·models.dev·supplement) 시간별 refresh.
-/// `current()`는 network 비대기 — 보유한 최신 데이터 제공 후 background 재검증 (stale-while-revalidate).
+/// 번들·디스크 캐시·원격 피드의 모델 가격표 관리.
+/// `current()`는 보유한 가격표를 즉시 반환하고 갱신 기한이 지난 출처를 백그라운드에서 재검증.
 actor ModelPricingStore {
     static let shared = ModelPricingStore(workQueue: .shared)
 
-    /// 마지막 성공 후 이 간격 경과 시 재fetch.
+    /// 마지막 성공 후 재검증까지의 간격.
     private static let refreshInterval: TimeInterval = 60 * 60
-    /// 실패 source의 재시도 간격 — provider pass마다 실패 log 반복 방지.
+    /// 실패한 출처의 재시도 간격 — 사용량 조회마다 같은 실패 로그 반복 방지.
     private static let failureRetryInterval: TimeInterval = 30 * 60
 
     enum SourceID: String, CaseIterable, Codable, Sendable {
@@ -23,7 +23,7 @@ actor ModelPricingStore {
         var failedAt: Date?
     }
 
-    /// 출처와 본문을 한 파일에 원자적으로 저장 — state 저장 전 중단되어도 다른 피드의 캐시 수용 금지.
+    /// 출처와 본문을 한 파일에 원자적으로 저장 — 갱신 상태 저장 전 중단되어도 다른 피드의 캐시 수용 금지.
     private struct CachedSupplement: Codable {
         var sourceURL: URL
         var body: Data
@@ -58,9 +58,11 @@ actor ModelPricingStore {
     }
 
     static let defaultSourceURLs: [SourceID: URL] = [
-        .litellm: URL(string: "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json")!,
+        .litellm: URL(
+            string: "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
+        )!,
         .modelsDev: URL(string: "https://models.dev/api.json")!,
-        .supplement: URL(string: "https://egasu.chanhyung.kim/pricing_supplement.json")!
+        .supplement: URL(string: "https://egasu.chanhyung.kim/pricing_supplement.json")!,
     ]
 
     private static var defaultCacheDirectory: URL {
@@ -75,7 +77,7 @@ actor ModelPricingStore {
         return try? Data(contentsOf: url)
     }
 
-    /// scan/parse pass에 사용할 pricing snapshot — 기한 도래 source는 background refresh 시작, 결과는 다음 호출에 반영.
+    /// 한 번의 수집·파싱에 사용할 불변 가격표 반환 — 진행 중인 갱신 결과는 다음 호출에 반영.
     func current() -> ModelPricing {
         loadIfNeeded()
         if refreshTask == nil, SourceID.allCases.contains(where: isDue) {
@@ -84,7 +86,7 @@ actor ModelPricingStore {
         return pricing
     }
 
-    /// 기한 도래 fetch를 완료까지 수행 — test·결정적 refresh 지점용.
+    /// 갱신 기한이 지난 출처의 재검증 완료까지 대기 — 이미 진행 중인 갱신이 있으면 함께 대기.
     func refreshNow() async {
         loadIfNeeded()
         if refreshTask == nil {
@@ -171,7 +173,7 @@ actor ModelPricingStore {
         }
     }
 
-    /// catalog = bundled snapshot 위에 fetch cache merge — cache entry 우선, live feed가 지운 snapshot 전용 model은 생존.
+    /// 번들 가격표에 캐시 병합 — 같은 모델은 캐시 우선, 원격 피드에서 빠진 번들 모델은 유지.
     private func loadCatalog(_ source: SourceID) -> PricingCatalog {
         var catalog = PricingCatalog()
         let resourceName = source == .litellm ? "pricing_litellm_snapshot" : "pricing_models_dev_snapshot"
@@ -189,6 +191,7 @@ actor ModelPricingStore {
         }
         sourceStates[source]?.etag = nil
         sourceStates[source]?.fetchedAt = nil
+        // 디스크 캐시가 손상되어도 이미 읽은 정상 가격표는 유지하고 다음 요청에서 본문 재조회.
         let previous = source == .litellm ? pricing.primary : pricing.secondary
         return previous.entries.isEmpty ? catalog : previous
     }
@@ -230,19 +233,23 @@ actor ModelPricingStore {
         }
         if changed {
             rebuildPricing()
-            AppLog.info("pricing", "pricing refreshed (\(pricing.primary.entries.count) LiteLLM, \(pricing.secondary.entries.count) models.dev, \(pricing.supplement.pricing.count) supplement models)")
+            AppLog.info(
+                "pricing",
+                "pricing refreshed (\(pricing.primary.entries.count) LiteLLM, \(pricing.secondary.entries.count) models.dev, \(pricing.supplement.pricing.count) supplement models)"
+            )
         }
         writeSourceStates()
     }
 
-    /// source 1개 fetch 및 cache 파일 갱신 — 새 데이터 저장 시 true.
+    /// 출처 하나를 재검증하고 캐시 갱신 — 새 본문을 저장한 경우에만 true 반환.
     private func fetch(_ source: SourceID) async -> Bool {
         guard let url = sourceURLs[source] else { return false }
-        let operation: DiagnosticOperation = switch source {
-        case .litellm: .pricingLiteLLM
-        case .modelsDev: .pricingModelsDev
-        case .supplement: .pricingSupplement
-        }
+        let operation: DiagnosticOperation =
+            switch source {
+            case .litellm: .pricingLiteLLM
+            case .modelsDev: .pricingModelsDev
+            case .supplement: .pricingSupplement
+            }
         var state = sourceStates[source] ?? SourceState()
         var request = HTTPRequest(method: "GET", url: url, timeout: 30)
         if let etag = state.etag {
@@ -253,7 +260,8 @@ actor ModelPricingStore {
             switch response.statusCode {
             case 200:
                 let validated = try validatedCacheData(source, body: response.body)
-                let cacheData = source == .supplement
+                let cacheData =
+                    source == .supplement
                     ? try JSONEncoder().encode(CachedSupplement(sourceURL: url, body: validated))
                     : validated
                 try writeCache(source, data: cacheData)
@@ -266,6 +274,7 @@ actor ModelPricingStore {
             case 304:
                 let hasCache =
                     source == .supplement ? decodedCachedSupplement() != nil : decodedCachedCatalog(source) != nil
+                // 304에는 가격표가 없으므로 요청 이후에도 읽을 수 있는 캐시 본문이 필요.
                 guard request.headers["If-None-Match"] != nil, hasCache else {
                     state.etag = nil
                     state.fetchedAt = nil
@@ -282,13 +291,17 @@ actor ModelPricingStore {
         } catch {
             state.failedAt = now()
             sourceStates[source] = state
-            AppDiagnostics.failure(operation, error: error,
-                                   localContext: "Pricing refresh failed; keeping cached data")
+            AppDiagnostics.failure(
+                operation,
+                error: error,
+                localContext: "Pricing refresh failed; keeping cached data"
+            )
             return false
         }
     }
 
-    /// fetch body 파싱(불량이면 throw — 정상 cache 보호) 후 저장할 바이트 반환 — 대형 catalog은 compact, supplement는 원본 유지.
+    /// 응답을 검증한 뒤 저장할 본문 반환 — 공개 가격표는 축약하고 보충표는 원본 유지.
+    /// 해석 실패 시 오류를 던져 기존 정상 캐시 보존.
     private func validatedCacheData(_ source: SourceID, body: Data) throws -> Data {
         switch source {
         case .litellm:
@@ -322,7 +335,8 @@ actor ModelPricingStore {
 
     private func readSourceStates() -> [SourceID: SourceState] {
         guard let data = try? Data(contentsOf: stateFile),
-              let states = try? JSONDecoder().decode([SourceID: SourceState].self, from: data) else {
+            let states = try? JSONDecoder().decode([SourceID: SourceState].self, from: data)
+        else {
             return [:]
         }
         return states

@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -16,7 +17,10 @@ final class CodexWeeklyTimerRevalidationStoreTests: XCTestCase {
             XCTAssertGreaterThan(oldReset, second.observedAt)
             XCTAssertFalse(try store.canAttempt(accountKey: "a", now: second.observedAt))
             XCTAssertNil(try store.begin(accountKey: "a", resetBefore: second.rawResetAt, now: second.observedAt))
-            XCTAssertEqual(try store.revalidationState(accountKey: "a", now: second.observedAt)?.confirmedReset, oldReset)
+            XCTAssertEqual(
+                try store.revalidationState(accountKey: "a", now: second.observedAt)?.confirmedReset,
+                oldReset
+            )
         }
     }
 
@@ -35,9 +39,14 @@ final class CodexWeeklyTimerRevalidationStoreTests: XCTestCase {
             XCTAssertFalse(try store.canAttempt(accountKey: "a", now: second.observedAt))
             XCTAssertEqual(try Data(contentsOf: store.fileURL), before)
 
-            let attempt = try XCTUnwrap(store.beginAfterRevalidation(
-                first: first, second: second, expectedState: state, now: second.observedAt
-            ))
+            let attempt = try XCTUnwrap(
+                store.beginAfterRevalidation(
+                    first: first,
+                    second: second,
+                    expectedState: state,
+                    now: second.observedAt
+                )
+            )
             XCTAssertNotEqual(attempt.id, previous.id)
             XCTAssertEqual(attempt.execution, .pending)
             XCTAssertEqual(attempt.attemptedAt, second.observedAt)
@@ -65,9 +74,14 @@ final class CodexWeeklyTimerRevalidationStoreTests: XCTestCase {
             let state = try XCTUnwrap(store.revalidationState(accountKey: "a", now: first.observedAt))
             XCTAssertNil(state.confirmedReset)
 
-            XCTAssertNotNil(try store.beginAfterRevalidation(
-                first: first, second: second, expectedState: state, now: second.observedAt
-            ))
+            XCTAssertNotNil(
+                try store.beginAfterRevalidation(
+                    first: first,
+                    second: second,
+                    expectedState: state,
+                    now: second.observedAt
+                )
+            )
             XCTAssertTrue(try store.isLatest(second))
         }
     }
@@ -77,19 +91,30 @@ final class CodexWeeklyTimerRevalidationStoreTests: XCTestCase {
             _ = try seedConfirmedWindow(store)
             let (first, second) = observations()
             _ = try store.observe(
-                accountKey: "a", rawResetAt: first.rawResetAt?.addingTimeInterval(-1),
+                accountKey: "a",
+                rawResetAt: first.rawResetAt?.addingTimeInterval(-1),
                 observedAt: first.observedAt.addingTimeInterval(-1)
             )
-            XCTAssertEqual(try store.observe(
-                accountKey: "a", rawResetAt: first.rawResetAt, observedAt: first.observedAt
-            ), .incomparable)
+            XCTAssertEqual(
+                try store.observe(
+                    accountKey: "a",
+                    rawResetAt: first.rawResetAt,
+                    observedAt: first.observedAt
+                ),
+                .incomparable
+            )
             XCTAssertFalse(try store.isLatest(first))
             XCTAssertTrue(try store.isLatestReceived(first))
             let state = try XCTUnwrap(store.revalidationState(accountKey: "a", now: first.observedAt))
 
-            XCTAssertNotNil(try store.beginAfterRevalidation(
-                first: first, second: second, expectedState: state, now: second.observedAt
-            ))
+            XCTAssertNotNil(
+                try store.beginAfterRevalidation(
+                    first: first,
+                    second: second,
+                    expectedState: state,
+                    now: second.observedAt
+                )
+            )
             XCTAssertTrue(try store.isLatest(second))
         }
     }
@@ -101,9 +126,14 @@ final class CodexWeeklyTimerRevalidationStoreTests: XCTestCase {
             try observe(first, in: store)
             let state = try XCTUnwrap(store.revalidationState(accountKey: "a", now: first.observedAt))
             let other = UsageTimerAttemptStore(fileURL: store.fileURL)
-            let attempt = try XCTUnwrap(other.beginAfterRevalidation(
-                first: first, second: second, expectedState: state, now: second.observedAt
-            ))
+            let attempt = try XCTUnwrap(
+                other.beginAfterRevalidation(
+                    first: first,
+                    second: second,
+                    expectedState: state,
+                    now: second.observedAt
+                )
+            )
 
             try assertRejected(store, first: first, second: second, state: state)
             XCTAssertEqual(try store.attempt(for: "a"), attempt)
@@ -118,17 +148,30 @@ final class CodexWeeklyTimerRevalidationStoreTests: XCTestCase {
             try observe(first, in: store)
             let before = try Data(contentsOf: store.fileURL)
 
-            XCTAssertNil(try store.revalidationState(
-                accountKey: "a", now: previous.notBefore.addingTimeInterval(-0.001)
-            ))
+            XCTAssertNil(
+                try store.revalidationState(
+                    accountKey: "a",
+                    now: previous.notBefore.addingTimeInterval(-0.001)
+                )
+            )
             let state = try XCTUnwrap(store.revalidationState(accountKey: "a", now: previous.notBefore))
-            XCTAssertNil(try store.beginAfterRevalidation(
-                first: first, second: second, expectedState: state, now: previous.notBefore.addingTimeInterval(-0.001)
-            ))
+            XCTAssertNil(
+                try store.beginAfterRevalidation(
+                    first: first,
+                    second: second,
+                    expectedState: state,
+                    now: previous.notBefore.addingTimeInterval(-0.001)
+                )
+            )
             XCTAssertEqual(try Data(contentsOf: store.fileURL), before)
-            let attempt = try XCTUnwrap(store.beginAfterRevalidation(
-                first: first, second: second, expectedState: state, now: previous.notBefore
-            ))
+            let attempt = try XCTUnwrap(
+                store.beginAfterRevalidation(
+                    first: first,
+                    second: second,
+                    expectedState: state,
+                    now: previous.notBefore
+                )
+            )
             XCTAssertEqual(attempt.notBefore, previous.notBefore.addingTimeInterval(300))
         }
     }
@@ -143,9 +186,14 @@ final class CodexWeeklyTimerRevalidationStoreTests: XCTestCase {
             let state = try XCTUnwrap(store.revalidationState(accountKey: "a", now: first.observedAt))
             let before = try Data(contentsOf: store.fileURL)
 
-            XCTAssertNil(try store.beginAfterRevalidation(
-                first: first, second: second, expectedState: state, now: try XCTUnwrap(second.rawResetAt)
-            ))
+            XCTAssertNil(
+                try store.beginAfterRevalidation(
+                    first: first,
+                    second: second,
+                    expectedState: state,
+                    now: try XCTUnwrap(second.rawResetAt)
+                )
+            )
             XCTAssertEqual(try Data(contentsOf: store.fileURL), before)
         }
     }
@@ -153,17 +201,29 @@ final class CodexWeeklyTimerRevalidationStoreTests: XCTestCase {
     func testInvalidScheduledEvidenceDoesNotClearTheHoldOrReplaceTheAttempt() throws {
         let cases: [(String, (inout UsageTimerObservation, inout UsageTimerObservation) -> Void)] = [
             ("fixed reset", { first, second in second.rawResetAt = first.rawResetAt }),
-            ("positive tolerance boundary", { first, second in second.rawResetAt = first.rawResetAt?.addingTimeInterval(60) }),
-            ("negative tolerance boundary", { first, second in second.rawResetAt = first.rawResetAt?.addingTimeInterval(-60) }),
+            (
+                "positive tolerance boundary",
+                { first, second in second.rawResetAt = first.rawResetAt?.addingTimeInterval(60) }
+            ),
+            (
+                "negative tolerance boundary",
+                { first, second in second.rawResetAt = first.rawResetAt?.addingTimeInterval(-60) }
+            ),
             ("fractional first usage", { first, _ in first.usedPercent = 0.1 }),
             ("fractional second usage", { _, second in second.usedPercent = 0.1 }),
             ("relative-only first reset", { first, _ in first.rawResetAt = nil }),
             ("relative-only second reset", { _, second in second.rawResetAt = nil }),
             ("expired first reset", { first, _ in first.rawResetAt = first.observedAt.addingTimeInterval(-1) }),
             ("expired second reset", { _, second in second.rawResetAt = second.observedAt.addingTimeInterval(-1) }),
-            ("short observation interval", { first, second in second.observedAt = first.observedAt.addingTimeInterval(64.999) }),
+            (
+                "short observation interval",
+                { first, second in second.observedAt = first.observedAt.addingTimeInterval(64.999) }
+            ),
             ("duplicate observation timestamp", { first, second in second.observedAt = first.observedAt }),
-            ("older second observation", { first, second in second.observedAt = first.observedAt.addingTimeInterval(-1) }),
+            (
+                "older second observation",
+                { first, second in second.observedAt = first.observedAt.addingTimeInterval(-1) }
+            ),
             ("different second account", { _, second in second.accountKey = "b" }),
         ]
         for (name, mutate) in cases {
@@ -199,8 +259,10 @@ final class CodexWeeklyTimerRevalidationStoreTests: XCTestCase {
                 try observe(first, in: store)
                 let state = try XCTUnwrap(store.revalidationState(accountKey: "a", now: first.observedAt))
                 _ = try store.observe(
-                    accountKey: "a", rawResetAt: used == nil ? nil : first.rawResetAt?.addingTimeInterval(61),
-                    observedAt: first.observedAt.addingTimeInterval(61), usedPercent: used ?? 0
+                    accountKey: "a",
+                    rawResetAt: used == nil ? nil : first.rawResetAt?.addingTimeInterval(61),
+                    observedAt: first.observedAt.addingTimeInterval(61),
+                    usedPercent: used ?? 0
                 )
 
                 try assertRejected(store, first: first, second: second, state: state)
@@ -216,10 +278,14 @@ final class CodexWeeklyTimerRevalidationStoreTests: XCTestCase {
             let state = try XCTUnwrap(store.revalidationState(accountKey: "a", now: first.observedAt))
             let anchor = try store.latestObservationAt(accountKey: "a")
 
-            XCTAssertEqual(try store.observe(
-                accountKey: "a", rawResetAt: first.rawResetAt,
-                observedAt: first.observedAt.addingTimeInterval(1)
-            ), .incomparable)
+            XCTAssertEqual(
+                try store.observe(
+                    accountKey: "a",
+                    rawResetAt: first.rawResetAt,
+                    observedAt: first.observedAt.addingTimeInterval(1)
+                ),
+                .incomparable
+            )
             XCTAssertEqual(try store.latestObservationAt(accountKey: "a"), anchor)
             XCTAssertFalse(try store.isLatestReceived(first))
             try assertRejected(store, first: first, second: second, state: state)
@@ -252,15 +318,19 @@ final class CodexWeeklyTimerRevalidationStoreTests: XCTestCase {
             let (first, second) = observations()
             try observe(first, in: store)
             let state = try XCTUnwrap(store.revalidationState(accountKey: "a", now: first.observedAt))
-            var document = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: store.fileURL)) as? [String: Any])
+            var document = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: Data(contentsOf: store.fileURL)) as? [String: Any]
+            )
             var saved = try XCTUnwrap(document["observations"] as? [String: [String: Any]])
             let key = try XCTUnwrap(saved.keys.first)
             saved[key]?["confirmedResetAt"] = oldReset.addingTimeInterval(600).timeIntervalSinceReferenceDate
             document["observations"] = saved
             try JSONSerialization.data(withJSONObject: document).write(to: store.fileURL)
 
-            XCTAssertEqual(try store.revalidationState(accountKey: "a", now: first.observedAt)?.confirmedReset,
-                           oldReset.addingTimeInterval(600))
+            XCTAssertEqual(
+                try store.revalidationState(accountKey: "a", now: first.observedAt)?.confirmedReset,
+                oldReset.addingTimeInterval(600)
+            )
             try assertRejected(store, first: first, second: second, state: state)
         }
     }
@@ -284,13 +354,25 @@ final class CodexWeeklyTimerRevalidationStoreTests: XCTestCase {
             let (first, second) = observations()
             try observe(first, in: store)
             let state = try XCTUnwrap(store.revalidationState(accountKey: "a", now: first.observedAt))
-            _ = try store.observe(accountKey: "b", rawResetAt: oldReset,
-                                  observedAt: first.observedAt.addingTimeInterval(61), usedPercent: 3)
+            _ = try store.observe(
+                accountKey: "b",
+                rawResetAt: oldReset,
+                observedAt: first.observedAt.addingTimeInterval(61),
+                usedPercent: 3
+            )
 
-            XCTAssertNotNil(try store.beginAfterRevalidation(
-                first: first, second: second, expectedState: state, now: second.observedAt
-            ))
-            XCTAssertEqual(try store.revalidationState(accountKey: "b", now: second.observedAt)?.confirmedReset, oldReset)
+            XCTAssertNotNil(
+                try store.beginAfterRevalidation(
+                    first: first,
+                    second: second,
+                    expectedState: state,
+                    now: second.observedAt
+                )
+            )
+            XCTAssertEqual(
+                try store.revalidationState(accountKey: "b", now: second.observedAt)?.confirmedReset,
+                oldReset
+            )
         }
     }
 
@@ -304,9 +386,14 @@ final class CodexWeeklyTimerRevalidationStoreTests: XCTestCase {
             try corrupted.write(to: store.fileURL)
 
             XCTAssertThrowsError(try store.revalidationState(accountKey: "a", now: second.observedAt))
-            XCTAssertThrowsError(try store.beginAfterRevalidation(
-                first: first, second: second, expectedState: state, now: second.observedAt
-            ))
+            XCTAssertThrowsError(
+                try store.beginAfterRevalidation(
+                    first: first,
+                    second: second,
+                    expectedState: state,
+                    now: second.observedAt
+                )
+            )
             XCTAssertEqual(try Data(contentsOf: store.fileURL), corrupted)
         }
     }
@@ -316,8 +403,13 @@ final class CodexWeeklyTimerRevalidationStoreTests: XCTestCase {
         let reset = start.addingTimeInterval(604_800)
         return (
             .init(accountKey: accountKey, usedPercent: 0, resetsAt: reset, observedAt: observedAt, rawResetAt: reset),
-            .init(accountKey: accountKey, usedPercent: 0, resetsAt: reset.addingTimeInterval(65),
-                  observedAt: observedAt.addingTimeInterval(65), rawResetAt: reset.addingTimeInterval(65))
+            .init(
+                accountKey: accountKey,
+                usedPercent: 0,
+                resetsAt: reset.addingTimeInterval(65),
+                observedAt: observedAt.addingTimeInterval(65),
+                rawResetAt: reset.addingTimeInterval(65)
+            )
         )
     }
 
@@ -329,19 +421,35 @@ final class CodexWeeklyTimerRevalidationStoreTests: XCTestCase {
     }
 
     private func observe(_ observation: UsageTimerObservation, in store: UsageTimerAttemptStore) throws {
-        _ = try store.observe(accountKey: observation.accountKey, rawResetAt: observation.rawResetAt,
-                              observedAt: observation.observedAt, usedPercent: observation.usedPercent)
+        _ = try store.observe(
+            accountKey: observation.accountKey,
+            rawResetAt: observation.rawResetAt,
+            observedAt: observation.observedAt,
+            usedPercent: observation.usedPercent
+        )
     }
 
     private func assertRejected(
-        _ store: UsageTimerAttemptStore, first: UsageTimerObservation, second: UsageTimerObservation,
-        state: UsageTimerAttemptStore.RevalidationState, message: String = "",
-        file: StaticString = #filePath, line: UInt = #line
+        _ store: UsageTimerAttemptStore,
+        first: UsageTimerObservation,
+        second: UsageTimerObservation,
+        state: UsageTimerAttemptStore.RevalidationState,
+        message: String = "",
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) throws {
         let before = try Data(contentsOf: store.fileURL)
-        XCTAssertNil(try store.beginAfterRevalidation(
-            first: first, second: second, expectedState: state, now: max(first.observedAt, second.observedAt)
-        ), message, file: file, line: line)
+        XCTAssertNil(
+            try store.beginAfterRevalidation(
+                first: first,
+                second: second,
+                expectedState: state,
+                now: max(first.observedAt, second.observedAt)
+            ),
+            message,
+            file: file,
+            line: line
+        )
         XCTAssertEqual(try Data(contentsOf: store.fileURL), before, message, file: file, line: line)
     }
 

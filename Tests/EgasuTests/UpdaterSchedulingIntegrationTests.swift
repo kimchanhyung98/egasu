@@ -2,6 +2,7 @@ import Foundation
 import Network
 import Sparkle
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -30,7 +31,7 @@ final class UpdaterSchedulingIntegrationTests: XCTestCase {
             try? FileManager.default.removeItem(at: root)
         }
         server.start()
-        try await waitUntil("loopback listener", state: { server.description }) { server.feedURL != nil }
+        try await waitUntil("loopback listener", state: { server.description }, { server.feedURL != nil })
         let feedURL = try XCTUnwrap(server.feedURL)
         let bundle = try makeBundle(root: root, identifier: identifier, feedURL: feedURL)
         defaults.set(true, forKey: "SUEnableAutomaticChecks")
@@ -38,7 +39,9 @@ final class UpdaterSchedulingIntegrationTests: XCTestCase {
         updater = SPUUpdater(hostBundle: bundle, applicationBundle: bundle, userDriver: driver, delegate: observer)
         XCTAssertTrue(observer.responds(to: NSSelectorFromString("updater:willScheduleUpdateCheckAfterDelay:")))
         XCTAssertTrue(
-            updater!.automaticallyChecksForUpdates, "Sparkle must read this fixture's automatic-check preference")
+            updater!.automaticallyChecksForUpdates,
+            "Sparkle must read this fixture's automatic-check preference"
+        )
         try updater!.start()
 
         func state() -> String {
@@ -94,7 +97,7 @@ final class UpdaterSchedulingIntegrationTests: XCTestCase {
                 try? FileManager.default.removeItem(at: root)
             }
             server.start()
-            try await waitUntil("listener", state: { server.description }) { server.feedURL != nil }
+            try await waitUntil("listener", state: { server.description }, { server.feedURL != nil })
             let bundle = try makeBundle(root: root, identifier: identifier, feedURL: XCTUnwrap(server.feedURL))
             defaults.set(initiallyAutomatic, forKey: "SUEnableAutomaticChecks")
             defaults.set(Date(), forKey: "SULastCheckTime")
@@ -103,23 +106,37 @@ final class UpdaterSchedulingIntegrationTests: XCTestCase {
             standard.allowsManualCheck = true
             let observer = SchedulingObserver()
             let driver = BannerUpdateUserDriver(
-                standardDriver: standard, isBetaChannelEnabled: { observer.betaEnabled })
+                standardDriver: standard,
+                isBetaChannelEnabled: { observer.betaEnabled }
+            )
             observer.betaEnabled = false
             observer.channelDelegate = UpdaterChannelDelegate(defaults: defaults)
             let updater = SPUUpdater(
-                hostBundle: bundle, applicationBundle: bundle, userDriver: driver, delegate: observer)
+                hostBundle: bundle,
+                applicationBundle: bundle,
+                userDriver: driver,
+                delegate: observer
+            )
             try updater.start()
             let controller = UpdaterController(defaults: defaults)
             controller.attachStartedUpdater(updater, userDriver: driver)
             controller.onBetaChannelChange = { observer.betaEnabled = $0 }
-            try await waitUntil("startup schedule", state: { server.description }) {
-                !updater.sessionInProgress && observer.scheduledSessions.count + observer.skippedSchedules == 1
-            }
+            try await waitUntil(
+                "startup schedule",
+                state: { server.description },
+                {
+                    !updater.sessionInProgress && observer.scheduledSessions.count + observer.skippedSchedules == 1
+                }
+            )
             updater.checkForUpdates()
-            try await waitUntil("manual check and schedule", state: { server.description }) {
-                !updater.sessionInProgress && observer.finishedSessions.count == 1
-                    && observer.scheduledSessions.count + observer.skippedSchedules >= 2
-            }
+            try await waitUntil(
+                "manual check and schedule",
+                state: { server.description },
+                {
+                    !updater.sessionInProgress && observer.finishedSessions.count == 1
+                        && observer.scheduledSessions.count + observer.skippedSchedules >= 2
+                }
+            )
             XCTAssertEqual(server.requests, ["/appcast.xml"])
 
             let previousSkipped = observer.skippedSchedules
@@ -132,25 +149,41 @@ final class UpdaterSchedulingIntegrationTests: XCTestCase {
 
             XCTAssertEqual(updater.sessionInProgress, preference == .on, "\(preference)")
             if preference == .turnOffBeforeChannelChange || preference == .turnOnThenOffAfterChannelChange {
-                try await waitUntil("Sparkle preference reschedule", state: { server.description }) {
-                    observer.skippedSchedules > previousSkipped || server.requests.count > 1
-                }
+                try await waitUntil(
+                    "Sparkle preference reschedule",
+                    state: { server.description },
+                    {
+                        observer.skippedSchedules > previousSkipped || server.requests.count > 1
+                    }
+                )
                 XCTAssertEqual(server.requests.count, 1)
                 guard server.requests.count == 1 else { continue }
             }
             if preference == .on {
-                try await waitUntil("automatic beta check", state: { server.description }) {
-                    observer.finishedSessions.count == 2
-                }
+                try await waitUntil(
+                    "automatic beta check",
+                    state: { server.description },
+                    {
+                        observer.finishedSessions.count == 2
+                    }
+                )
             } else {
                 XCTAssertEqual(server.requests, ["/appcast.xml"])
                 standard.dismissOffers = false
                 updater.checkForUpdates()
-                try await waitUntil("manual beta offer", state: { server.description }) { standard.foundVersion == "3" }
+                try await waitUntil(
+                    "manual beta offer",
+                    state: { server.description },
+                    { standard.foundVersion == "3" }
+                )
                 controller.betaChannelEnabled = false
-                try await waitUntil("withdrawn beta offer", state: { server.description }) {
-                    observer.finishedSessions.count == 2
-                }
+                try await waitUntil(
+                    "withdrawn beta offer",
+                    state: { server.description },
+                    {
+                        observer.finishedSessions.count == 2
+                    }
+                )
                 XCTAssertTrue(driver.requiresFreshUpdater)
                 XCTAssertEqual(server.requests.count, 2)
             }
@@ -191,9 +224,12 @@ final class UpdaterSchedulingIntegrationTests: XCTestCase {
             try? FileManager.default.removeItem(at: root)
         }
         server.start()
-        try await waitUntil("informational beta listener", state: { server.description }) { server.feedURL != nil }
+        try await waitUntil("informational beta listener", state: { server.description }, { server.feedURL != nil })
         let bundle = try makeBundle(
-            root: root, identifier: identifier, feedURL: XCTUnwrap(server.feedURL), automaticallyDownloadsUpdates: true
+            root: root,
+            identifier: identifier,
+            feedURL: XCTUnwrap(server.feedURL),
+            automaticallyDownloadsUpdates: true
         )
         defaults.set(true, forKey: "SUEnableAutomaticChecks")
         defaults.set(Date(), forKey: "SULastCheckTime")
@@ -290,7 +326,7 @@ final class UpdaterSchedulingIntegrationTests: XCTestCase {
             try? FileManager.default.removeItem(at: root)
         }
         server.start()
-        try await waitUntil("beta fixture listener", state: { server.description }) { server.feedURL != nil }
+        try await waitUntil("beta fixture listener", state: { server.description }, { server.feedURL != nil })
         let bundle = try makeBundle(root: root, identifier: identifier, feedURL: XCTUnwrap(server.feedURL))
         defaults.set(true, forKey: "SUEnableAutomaticChecks")
         defaults.set(Date(), forKey: "SULastCheckTime")
@@ -346,7 +382,10 @@ final class UpdaterSchedulingIntegrationTests: XCTestCase {
     }
 
     private func makeBundle(
-        root: URL, identifier: String, feedURL: URL, automaticallyDownloadsUpdates: Bool = false
+        root: URL,
+        identifier: String,
+        feedURL: URL,
+        automaticallyDownloadsUpdates: Bool = false
     ) throws -> Bundle {
         let bundleURL = root.appendingPathComponent("Fixture.app")
         let contents = bundleURL.appendingPathComponent("Contents")
@@ -363,7 +402,7 @@ final class UpdaterSchedulingIntegrationTests: XCTestCase {
             "SUAutomaticallyUpdate": automaticallyDownloadsUpdates,
             "SURequireSignedFeed": false,
             "SUScheduledCheckInterval": 3600,
-            "SUPublicEDKey": Data(repeating: 1, count: 32).base64EncodedString()
+            "SUPublicEDKey": Data(repeating: 1, count: 32).base64EncodedString(),
         ]
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
             .write(to: contents.appendingPathComponent("Info.plist"))
@@ -371,7 +410,10 @@ final class UpdaterSchedulingIntegrationTests: XCTestCase {
     }
 
     private func waitUntil(
-        _ phase: String, state: () -> String, file: StaticString = #filePath, line: UInt = #line,
+        _ phase: String,
+        state: () -> String,
+        file: StaticString = #filePath,
+        line: UInt = #line,
         _ condition: () -> Bool
     ) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(20))
@@ -458,7 +500,10 @@ private final class SchedulingAppcastServer: @unchecked Sendable {
             }
         }
         listener.newConnectionHandler = { [weak self] connection in
-            guard let self else { connection.cancel(); return }
+            guard let self else {
+                connection.cancel()
+                return
+            }
             lock.withLock { connections.append(connection) }
             connection.start(queue: queue)
             receive(connection, data: Data())
@@ -469,14 +514,21 @@ private final class SchedulingAppcastServer: @unchecked Sendable {
     func stop() {
         listener.cancel()
         let active = lock.withLock {
-            let active = connections; connections = []; return active
+            let active = connections
+            connections = []
+            return active
         }
-        active.forEach { $0.cancel() }
+        for connection in active {
+            connection.cancel()
+        }
     }
 
     private func receive(_ connection: NWConnection, data: Data) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] chunk, _, complete, error in
-            guard let self else { connection.cancel(); return }
+            guard let self else {
+                connection.cancel()
+                return
+            }
             let received = data + (chunk ?? Data())
             guard let text = String(data: received, encoding: .utf8), text.contains("\r\n\r\n") else {
                 if complete || error != nil { connection.cancel() } else { receive(connection, data: received) }
@@ -494,7 +546,9 @@ private final class SchedulingAppcastServer: @unchecked Sendable {
             let header =
                 "HTTP/1.1 200 OK\r\nContent-Type: application/xml\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
             connection.send(
-                content: Data(header.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
+                content: Data(header.utf8) + body,
+                completion: .contentProcessed { _ in connection.cancel() }
+            )
         }
     }
 
@@ -543,7 +597,8 @@ private final class SchedulingUserDriver: NSObject, SPUUserDriver {
     var allowsManualCheck = false
 
     func showUpdateFound(
-        with appcastItem: SUAppcastItem, state: SPUUserUpdateState,
+        with appcastItem: SUAppcastItem,
+        state: SPUUserUpdateState,
         reply: @escaping (SPUUserUpdateChoice) -> Void
     ) {
         foundState = state
@@ -558,30 +613,39 @@ private final class SchedulingUserDriver: NSObject, SPUUserDriver {
         XCTFail("The isolated bundle already enables automatic checks")
     }
     func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {
-        if !allowsManualCheck { XCTFail("The fixture uses a scheduled check"); cancellation() }
+        if !allowsManualCheck {
+            XCTFail("The fixture uses a scheduled check")
+            cancellation()
+        }
     }
     func showUpdateReleaseNotes(with downloadData: SPUDownloadData) { XCTFail("No release notes in fixture") }
     func showUpdateReleaseNotesFailedToDownloadWithError(_ error: Error) { XCTFail("Unexpected release notes request") }
     func showUpdateNotFoundWithError(_ error: Error, acknowledgement: @escaping () -> Void) {
-        XCTFail("Fixture update not found: \(error)"); acknowledgement()
+        XCTFail("Fixture update not found: \(error)")
+        acknowledgement()
     }
     func showUpdaterError(_ error: Error, acknowledgement: @escaping () -> Void) {
-        XCTFail("Unexpected updater error: \(error)"); acknowledgement()
+        XCTFail("Unexpected updater error: \(error)")
+        acknowledgement()
     }
     func showDownloadInitiated(cancellation: @escaping () -> Void) {
-        XCTFail("Update archive downloads are forbidden"); cancellation()
+        XCTFail("Update archive downloads are forbidden")
+        cancellation()
     }
     func showDownloadDidReceiveExpectedContentLength(_ expectedContentLength: UInt64) { XCTFail("Unexpected download") }
     func showDownloadDidReceiveData(ofLength length: UInt64) { XCTFail("Unexpected download") }
     func showDownloadDidStartExtractingUpdate() { XCTFail("Update extraction is forbidden") }
     func showExtractionReceivedProgress(_ progress: Double) { XCTFail("Update extraction is forbidden") }
     func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
-        XCTFail("Update installation is forbidden"); reply(.dismiss)
+        XCTFail("Update installation is forbidden")
+        reply(.dismiss)
     }
     func showInstallingUpdate(
-        withApplicationTerminated applicationTerminated: Bool, retryTerminatingApplication: @escaping () -> Void
+        withApplicationTerminated applicationTerminated: Bool,
+        retryTerminatingApplication: @escaping () -> Void
     ) { XCTFail("Update installation is forbidden") }
     func showUpdateInstalledAndRelaunched(_ relaunched: Bool, acknowledgement: @escaping () -> Void) {
-        XCTFail("Update installation is forbidden"); acknowledgement()
+        XCTFail("Update installation is forbidden")
+        acknowledgement()
     }
 }

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class NumericUsageSafetyTests: XCTestCase {
@@ -7,7 +8,7 @@ final class NumericUsageSafetyTests: XCTestCase {
             (0, 0), (Int.max, Int.max), ("9223372036854775807", Int.max),
             ("9.223372036854775807e18", Int.max), (" 42 ", 42), ("1e3", 1_000),
             ("1000e-3", 1), ("1.000000000000000000000000000000000000000000", 1),
-            (1.0, 1), ("-0", 0), ("0e999999", 0)
+            (1.0, 1), ("-0", 0), ("0e999999", 0),
         ]
         for (value, expected) in valid {
             XCTAssertEqual(UsageLogNumbers.count(value), expected, "\(value)")
@@ -17,7 +18,7 @@ final class NumericUsageSafetyTests: XCTestCase {
             1e300, Double(Int.max), UInt64.max, "9223372036854775808", "1e999999",
             "-0.00001", "NaN", "Infinity", "true", "", "1.2.3", "12garbage", "0x10",
             "1.0000000000000001", "9007199254740991.1", "9007199254740990.5",
-            "1.00000000000000000000000000000000000000000001", "1e-9223372036854775808"
+            "1.00000000000000000000000000000000000000000001", "1e-9223372036854775808",
         ]
         for value in invalid {
             XCTAssertNil(UsageLogNumbers.count(value), "\(value)")
@@ -47,7 +48,7 @@ final class NumericUsageSafetyTests: XCTestCase {
     func testGrokRejectsRowBucketOverflowBeforePricing() {
         for usage in [
             ["prompt_tokens": "1", "completion_tokens": String(Int.max)],
-            ["prompt_tokens": "0", "completion_tokens": String(Int.max), "reasoning_tokens": "1"]
+            ["prompt_tokens": "0", "completion_tokens": String(Int.max), "reasoning_tokens": "1"],
         ] {
             let scan = grokScan(grokUsage(usage))
             XCTAssertEqual(scan.series.daily.first?.totalTokens, 150)
@@ -56,10 +57,13 @@ final class NumericUsageSafetyTests: XCTestCase {
     }
 
     func testGrokKeepsReasoningAdditiveAndClampsCacheToPrompt() {
-        let scan = grokScan(grokUsage([
-            "prompt_tokens": "100", "completion_tokens": "50", "reasoning_tokens": "25",
-            "cached_prompt_tokens": "999"
-        ]), includeValid: false)
+        let scan = grokScan(
+            grokUsage([
+                "prompt_tokens": "100", "completion_tokens": "50", "reasoning_tokens": "25",
+                "cached_prompt_tokens": "999",
+            ]),
+            includeValid: false
+        )
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 175)
         XCTAssertEqual(scan.rejectedNumericRows, 0)
         XCTAssertNil(scan.numericWarning)
@@ -69,17 +73,19 @@ final class NumericUsageSafetyTests: XCTestCase {
         let largeA = "9007199254740992"
         let largeB = "9007199254740993"
         let log = """
-        {"pid":\(largeA),"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        {"pid":"\(largeB)","msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
-        \(grokUsage(["prompt_tokens": "100"], pid: largeA))
-        \(grokUsage(["prompt_tokens": "200"], pid: "\"\(largeB)\""))
-        {"ts":"2026-09-12T10:00:00Z","pid":1e300,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"PRIVATE_MODEL"}}
-        \(grokUsage(["prompt_tokens": "300"], pid: "1e300"))
-        \(grokUsage(["prompt_tokens": "300"], pid: "0"))
-        \(grokUsage(["prompt_tokens": "300"], pid: "true"))
-        """
+            {"pid":\(largeA),"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"pid":"\(largeB)","msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-composer-2.5-fast"}}
+            \(grokUsage(["prompt_tokens": "100"], pid: largeA))
+            \(grokUsage(["prompt_tokens": "200"], pid: "\"\(largeB)\""))
+            {"ts":"2026-09-12T10:00:00Z","pid":1e300,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"PRIVATE_MODEL"}}
+            \(grokUsage(["prompt_tokens": "300"], pid: "1e300"))
+            \(grokUsage(["prompt_tokens": "300"], pid: "0"))
+            \(grokUsage(["prompt_tokens": "300"], pid: "true"))
+            """
         let scan = GrokLogUsageScanner.parse(log, since: .distantPast, pricing: TestPricing.bundled)
-        let models = Dictionary(uniqueKeysWithValues: (scan.modelUsage?.daily.first?.models ?? []).map { ($0.model, $0.totalTokens) })
+        let models = Dictionary(
+            uniqueKeysWithValues: (scan.modelUsage?.daily.first?.models ?? []).map { ($0.model, $0.totalTokens) }
+        )
         XCTAssertEqual(models, ["grok-build": 100, "grok-composer-2.5-fast": 200])
         XCTAssertEqual(scan.rejectedNumericRows, 3)
     }
@@ -89,20 +95,34 @@ final class NumericUsageSafetyTests: XCTestCase {
             for invalid in ["-1", "true", "1.5", "1e300", "null", "\"Infinity\""] {
                 let entry = try XCTUnwrap(UsageRecordFixture.piRecord(piLine([field: invalid])))
                 XCTAssertTrue(entry.issues.contains(.invalidNumbers), "\(field)=\(invalid)")
-                let scan = UsageRecordFixture.history(records: [entry], providerID: "claude", since: .distantPast, pricing: .empty)
+                let scan = UsageRecordFixture.history(
+                    records: [entry],
+                    providerID: "claude",
+                    since: .distantPast,
+                    pricing: .empty
+                )
                 XCTAssertTrue(scan.series.daily.isEmpty)
                 XCTAssertEqual(scan.rejectedNumericRows, 1)
                 XCTAssertNil(scan.usageHistory)
             }
         }
-        let valid = try XCTUnwrap(UsageRecordFixture.piRecord(piLine([
-            "input": "10", "cacheWrite": "10", "cacheWrite1h": "20", "totalTokens": "999"
-        ])))
+        let valid = try XCTUnwrap(
+            UsageRecordFixture.piRecord(
+                piLine([
+                    "input": "10", "cacheWrite": "10", "cacheWrite1h": "20", "totalTokens": "999",
+                ])
+            )
+        )
         XCTAssertFalse(valid.issues.contains(.invalidNumbers))
         XCTAssertEqual(valid.tokens?.cacheWrite5m, 0)
         XCTAssertEqual(valid.tokens?.cacheWrite1h, 20)
         XCTAssertEqual(valid.tokens?.totalTokens, 30)
-        let scan = UsageRecordFixture.history(records: [valid], providerID: "claude", since: .distantPast, pricing: .empty)
+        let scan = UsageRecordFixture.history(
+            records: [valid],
+            providerID: "claude",
+            since: .distantPast,
+            pricing: .empty
+        )
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 999)
         XCTAssertEqual(scan.series.daily.first?.costUSD, 0.5)
     }
@@ -111,13 +131,26 @@ final class NumericUsageSafetyTests: XCTestCase {
         let bad = try XCTUnwrap(UsageRecordFixture.piRecord(piLine(["input": String(Int.max), "cacheRead": "1"])))
         XCTAssertTrue(bad.issues.contains(.invalidNumbers))
         let otherCard = UsageHistoryBuilder.scan(
-            UsageCollection(records: [bad]), providerID: "codex", since: .distantPast, pricing: .empty
+            UsageCollection(records: [bad]),
+            providerID: "codex",
+            since: .distantPast,
+            pricing: .empty
         )
         XCTAssertNil(otherCard)
-        let older = UsageRecordFixture.history(records: [bad], providerID: "claude", since: date.addingTimeInterval(1), pricing: .empty)
+        let older = UsageRecordFixture.history(
+            records: [bad],
+            providerID: "claude",
+            since: date.addingTimeInterval(1),
+            pricing: .empty
+        )
         XCTAssertNil(older.numericWarning)
         let valid = try XCTUnwrap(UsageRecordFixture.piRecord(piLine(["totalTokens": "150"], id: "valid")))
-        let mixed = UsageRecordFixture.history(records: UsageRecordDeduplicator.records([bad, bad, valid]), providerID: "claude", since: .distantPast, pricing: .empty)
+        let mixed = UsageRecordFixture.history(
+            records: UsageRecordDeduplicator.records([bad, bad, valid]),
+            providerID: "claude",
+            since: .distantPast,
+            pricing: .empty
+        )
         XCTAssertEqual(mixed.rejectedNumericRows, 1)
         XCTAssertEqual(mixed.series.daily.first?.totalTokens, 150)
         XCTAssertNotNil(mixed.usageHistory)
@@ -129,7 +162,9 @@ final class NumericUsageSafetyTests: XCTestCase {
         let catalog = try PricingCatalogCodecs.catalogFromModelsDev(data)
         let pricing = ModelPricing(
             supplement: PricingSupplement(exactFastMultipliers: [model: 2]),
-            primary: PricingCatalog(), secondary: catalog)
+            primary: PricingCatalog(),
+            secondary: catalog
+        )
         let tokens = TokenBreakdown(input: 1, output: 2)
 
         XCTAssertEqual(pricing.resolve(model: model)?.inputPerMillion, 1e308)
@@ -139,23 +174,51 @@ final class NumericUsageSafetyTests: XCTestCase {
         let claude = ClaudeLogUsageScanner.aggregate(
             entries: [
                 .init(timestamp: date, tokens: tokens, messageID: nil, requestID: nil, costUSD: nil, model: model)
-            ], since: .distantPast, pricing: pricing)
+            ],
+            since: .distantPast,
+            pricing: pricing
+        )
         let codex = CodexLogUsageScanner.aggregate(
             events: [
                 .init(timestamp: date, model: model, input: 1, cached: 0, output: 2, reasoning: 0, total: 3)
-            ], since: .distantPast, pricing: pricing)
+            ],
+            since: .distantPast,
+            pricing: pricing
+        )
         let pi = UsageRecordFixture.history(
             records: [
                 UsageRecordFixture.record(
-                    timestamp: date, providerID: "codex", model: model, cost: nil, tokens: tokens, total: 3)
-            ], providerID: "codex", since: .distantPast, pricing: pricing,
-            costEstimator: CodexUsagePricing.estimateRecord)
+                    timestamp: date,
+                    providerID: "codex",
+                    model: model,
+                    cost: nil,
+                    tokens: tokens,
+                    total: 3
+                )
+            ],
+            providerID: "codex",
+            since: .distantPast,
+            pricing: pricing,
+            costEstimator: CodexUsagePricing.estimateRecord
+        )
         let omp = UsageRecordFixture.history(
             records: [
                 UsageRecord(
-                    sourceID: "omp", formatID: "omp-session", kind: "message", timestamp: date,
-                    providerID: "anthropic", model: model, serviceTier: "priority", tokens: tokens, totalTokens: 3)
-            ], providerID: "claude", since: .distantPast, pricing: pricing)
+                    sourceID: "omp",
+                    formatID: "omp-session",
+                    kind: "message",
+                    timestamp: date,
+                    providerID: "anthropic",
+                    model: model,
+                    serviceTier: "priority",
+                    tokens: tokens,
+                    totalTokens: 3
+                )
+            ],
+            providerID: "claude",
+            since: .distantPast,
+            pricing: pricing
+        )
 
         let day = DailyUsageAccumulator.dayKey(from: date)
         for scan in [claude, codex, pi, omp] {
@@ -164,7 +227,8 @@ final class NumericUsageSafetyTests: XCTestCase {
                 scan.modelUsage?.daily.first?.models,
                 [
                     ModelUsageEntry(model: model, totalTokens: 3, costUSD: nil)
-                ])
+                ]
+            )
             XCTAssertEqual(scan.unknownModelsByDay, [day: [model]])
             XCTAssertEqual(scan.rejectedNumericRows, 0)
         }
@@ -181,8 +245,16 @@ final class NumericUsageSafetyTests: XCTestCase {
             XCTAssertEqual(scan.series.daily.compactMap(\.costUSD).reduce(0, +), 1.5)
             XCTAssertEqual(scan.rejectedNumericRows, 1)
             var lines: [MetricLine] = []
-            SpendTileMapper.appendTokenUsage(scan.series, to: &lines, now: date, modelUsage: scan.modelUsage, modelSourceNote: "test")
-            guard case .values(_, let values, _, _, _, let breakdown) = lines.first(where: { $0.label == "Last 30 Days" }) else {
+            SpendTileMapper.appendTokenUsage(
+                scan.series,
+                to: &lines,
+                now: date,
+                modelUsage: scan.modelUsage,
+                modelSourceNote: "test"
+            )
+            guard
+                case .values(_, let values, _, _, _, let breakdown) = lines.first(where: { $0.label == "Last 30 Days" })
+            else {
                 return XCTFail("Expected period totals")
             }
             XCTAssertEqual(values.first?.number, 1.5)
@@ -228,29 +300,59 @@ final class NumericUsageSafetyTests: XCTestCase {
         let mtime = try XCTUnwrap(url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
         let file = JSONLScanning.DiscoveredFile(path: url.path, size: data.count, mtime: mtime)
         let cacheDirectory = base.appendingPathComponent("cache")
-        let oldPersistence = JSONLScanCachePersistence(namespace: "pi", schemaVersion: oldSchema, directory: cacheDirectory, writeDebounce: .milliseconds(1))
+        let oldPersistence = JSONLScanCachePersistence(
+            namespace: "pi",
+            schemaVersion: oldSchema,
+            directory: cacheDirectory,
+            writeDebounce: .milliseconds(1)
+        )
         let old = IncrementalJSONLScanner<UsageRecord>(persistence: oldPersistence)
         _ = await old.items(from: [file], since: .distantPast, cacheIdentity: "home", parse: { _ in [] })
         await old.waitForPendingWritesForTesting()
-        let persistence = JSONLScanCachePersistence(namespace: "pi", schemaVersion: PiUsageScanner.cacheSchemaVersion, directory: cacheDirectory, writeDebounce: .milliseconds(1))
+        let persistence = JSONLScanCachePersistence(
+            namespace: "pi",
+            schemaVersion: PiUsageScanner.cacheSchemaVersion,
+            directory: cacheDirectory,
+            writeDebounce: .milliseconds(1)
+        )
         let fresh = IncrementalJSONLScanner<UsageRecord>(persistence: persistence)
-        let parsed = await fresh.scan(from: [file], since: .distantPast, cacheIdentity: "home", parse: { data, _ in
-            try UsageRecordFixture.piRecords(data)
-        })?.items
+        let parsed = await fresh.scan(
+            from: [file],
+            since: .distantPast,
+            cacheIdentity: "home",
+            parse: { data, _ in
+                try UsageRecordFixture.piRecords(data)
+            }
+        )?.items
         XCTAssertEqual(parsed?.count, 1, "The old schema's empty parse must be invalidated")
         XCTAssertTrue(parsed?.first?.issues.contains(.invalidNumbers) == true)
-        let cached = await fresh.items(from: [file], since: .distantPast, cacheIdentity: "home", parse: { _ in
-            XCTFail("An unchanged file should use memory cache")
-            return []
-        })
+        let cached = await fresh.items(
+            from: [file],
+            since: .distantPast,
+            cacheIdentity: "home",
+            parse: { _ in
+                XCTFail("An unchanged file should use memory cache")
+                return []
+            }
+        )
         await fresh.waitForPendingWritesForTesting()
         let relaunched = IncrementalJSONLScanner<UsageRecord>(persistence: persistence)
-        let restored = await relaunched.items(from: [file], since: .distantPast, cacheIdentity: "home", parse: { _ in
-            XCTFail("An unchanged file should use disk cache")
-            return []
-        })
+        let restored = await relaunched.items(
+            from: [file],
+            since: .distantPast,
+            cacheIdentity: "home",
+            parse: { _ in
+                XCTFail("An unchanged file should use disk cache")
+                return []
+            }
+        )
         for entries in [parsed, cached, restored] {
-            let scan = UsageRecordFixture.history(records: try XCTUnwrap(entries), providerID: "claude", since: .distantPast, pricing: .empty)
+            let scan = UsageRecordFixture.history(
+                records: try XCTUnwrap(entries),
+                providerID: "claude",
+                since: .distantPast,
+                pricing: .empty
+            )
             XCTAssertEqual(scan.rejectedNumericRows, 1)
             XCTAssertNil(scan.usageHistory, "Invalid-only history must not erase the last good history")
             XCTAssertNotNil(scan.numericWarning)
@@ -259,7 +361,7 @@ final class NumericUsageSafetyTests: XCTestCase {
 
     func testClaudeRejectsEveryInvalidTokenFieldWithoutTrappingOrChangingValidUsage() {
         for field in [
-            "input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"
+            "input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens",
         ] {
             // `null`은 cache 필드 두 개에 한해 기존 `unsupportedNullableFields` 규칙이 라인째 skip — 숫자 거부 대상 아님.
             var invalidValues = ["-1", "true", "1.5", "1e300", "\"NaN\"", "9223372036854775808"]
@@ -279,7 +381,7 @@ final class NumericUsageSafetyTests: XCTestCase {
     func testClaudeRejectsRowBucketOverflowBeforePricing() {
         for usage in [
             ["input_tokens": "1", "output_tokens": String(Int.max)],
-            ["input_tokens": String(Int.max), "output_tokens": "0", "cache_read_input_tokens": "1"]
+            ["input_tokens": String(Int.max), "output_tokens": "0", "cache_read_input_tokens": "1"],
         ] {
             let scan = claudeScan(claudeLine(usage, id: "overflow"))
             XCTAssertEqual(scan.series.daily.first?.totalTokens, 150)
@@ -288,8 +390,10 @@ final class NumericUsageSafetyTests: XCTestCase {
     }
 
     func testClaudeInvalidOnlyHistoryKeepsLastGoodHistory() {
-        let scan = claudeScan(claudeLine(["input_tokens": "1e300", "output_tokens": "1"], id: "corrupt"),
-                              includeValid: false)
+        let scan = claudeScan(
+            claudeLine(["input_tokens": "1e300", "output_tokens": "1"], id: "corrupt"),
+            includeValid: false
+        )
         XCTAssertNil(scan.usageHistory, "Invalid-only history must not erase the last good history")
         XCTAssertNotNil(scan.numericWarning)
     }
@@ -317,12 +421,17 @@ final class NumericUsageSafetyTests: XCTestCase {
 
     func testCodexCorruptTotalsDoNotPoisonLaterDeltaBaseline() {
         let scan = CodexLogUsageScanner.aggregate(
-            events: CodexLogUsageScanner.parseFile(Data("""
-            \(codexTotals(["input_tokens": "100", "output_tokens": "50"], timestamp: "2026-09-12T10:00:00Z"))
-            \(codexTotals(["input_tokens": "1e300", "output_tokens": "50"], timestamp: "2026-09-12T10:30:00Z"))
-            \(codexTotals(["input_tokens": "200", "output_tokens": "50"], timestamp: "2026-09-12T11:00:00Z"))
-            """.utf8)),
-            since: .distantPast, pricing: TestPricing.bundled
+            events: CodexLogUsageScanner.parseFile(
+                Data(
+                    """
+                    \(codexTotals(["input_tokens": "100", "output_tokens": "50"], timestamp: "2026-09-12T10:00:00Z"))
+                    \(codexTotals(["input_tokens": "1e300", "output_tokens": "50"], timestamp: "2026-09-12T10:30:00Z"))
+                    \(codexTotals(["input_tokens": "200", "output_tokens": "50"], timestamp: "2026-09-12T11:00:00Z"))
+                    """.utf8
+                )
+            ),
+            since: .distantPast,
+            pricing: TestPricing.bundled
         )
         // 손상 행을 baseline으로 쓰면 마지막 delta가 뒤틀림 — 직전 정상 totals 기준 100 input만 증가.
         XCTAssertEqual(scan.rejectedNumericRows, 1)
@@ -334,65 +443,80 @@ final class NumericUsageSafetyTests: XCTestCase {
     private func claudeLine(_ usage: [String: String], id: String) -> String {
         let fields = usage.sorted { $0.key < $1.key }.map { "\"\($0.key)\":\($0.value)" }.joined(separator: ",")
         return """
-        {"timestamp":"2026-09-12T10:00:00Z","sessionId":"s","requestId":"\(id)","version":"1.0.24",\
-        "message":{"id":"\(id)","model":"claude-opus-4-8","usage":{\(fields)}}}
-        """
+            {"timestamp":"2026-09-12T10:00:00Z","sessionId":"s","requestId":"\(id)","version":"1.0.24",\
+            "message":{"id":"\(id)","model":"claude-opus-4-8","usage":{\(fields)}}}
+            """
     }
 
     private func claudeScan(_ line: String, includeValid: Bool = true) -> LogUsageScan {
-        let valid = includeValid
+        let valid =
+            includeValid
             ? [claudeLine(["input_tokens": "100", "output_tokens": "50"], id: "valid")] : []
         let entries = ClaudeLogUsageScanner.parseFile(Data((valid + [line]).joined(separator: "\n").utf8))
         return ClaudeLogUsageScanner.aggregate(
-            entries: entries, since: .distantPast, pricing: TestPricing.bundled
+            entries: entries,
+            since: .distantPast,
+            pricing: TestPricing.bundled
         )
     }
 
     private func codexLine(_ usage: [String: String], timestamp: String) -> String {
         let fields = usage.sorted { $0.key < $1.key }.map { "\"\($0.key)\":\($0.value)" }.joined(separator: ",")
         return """
-        {"timestamp":"\(timestamp)","type":"event_msg","payload":{"type":"token_count",\
-        "info":{"model":"gpt-5.4","last_token_usage":{\(fields)}}}}
-        """
+            {"timestamp":"\(timestamp)","type":"event_msg","payload":{"type":"token_count",\
+            "info":{"model":"gpt-5.4","last_token_usage":{\(fields)}}}}
+            """
     }
 
     private func codexTotals(_ usage: [String: String], timestamp: String) -> String {
         let fields = usage.sorted { $0.key < $1.key }.map { "\"\($0.key)\":\($0.value)" }.joined(separator: ",")
         return """
-        {"timestamp":"\(timestamp)","type":"event_msg","payload":{"type":"token_count",\
-        "info":{"model":"gpt-5.4","total_token_usage":{\(fields)}}}}
-        """
+            {"timestamp":"\(timestamp)","type":"event_msg","payload":{"type":"token_count",\
+            "info":{"model":"gpt-5.4","total_token_usage":{\(fields)}}}}
+            """
     }
 
     private func codexScan(_ line: String) -> LogUsageScan {
         let valid = codexLine(["input_tokens": "100", "output_tokens": "50"], timestamp: "2026-09-12T10:00:00Z")
         return CodexLogUsageScanner.aggregate(
             events: CodexLogUsageScanner.parseFile(Data("\(valid)\n\(line)".utf8)),
-            since: .distantPast, pricing: TestPricing.bundled
+            since: .distantPast,
+            pricing: TestPricing.bundled
         )
     }
 
     private func grokUsage(_ fields: [String: String], pid: String = "1") -> String {
         let ctx = fields.sorted { $0.key < $1.key }.map { "\"\($0.key)\":\($0.value)" }.joined(separator: ",")
         return """
-        {"ts":"2026-09-12T10:00:00Z","pid":\(pid),"msg":"shell.turn.inference_done","ctx":{\(ctx)}}
-        """
+            {"ts":"2026-09-12T10:00:00Z","pid":\(pid),"msg":"shell.turn.inference_done","ctx":{\(ctx)}}
+            """
     }
 
     private func grokScan(_ usage: String, includeValid: Bool = true) -> LogUsageScan {
         let valid = includeValid ? grokUsage(["prompt_tokens": "100", "completion_tokens": "50"]) : ""
-        return GrokLogUsageScanner.parse("""
-        {"pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
-        \(valid)
-        \(usage)
-        """, since: .distantPast, pricing: TestPricing.bundled)
+        return GrokLogUsageScanner.parse(
+            """
+            {"pid":1,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            \(valid)
+            \(usage)
+            """,
+            since: .distantPast,
+            pricing: TestPricing.bundled
+        )
     }
 
-    private func piLine(_ fields: [String: String], id: String = "pi-id", cost: String = "0.5", costObject: String? = nil) -> Data {
+    private func piLine(
+        _ fields: [String: String],
+        id: String = "pi-id",
+        cost: String = "0.5",
+        costObject: String? = nil
+    ) -> Data {
         let usage = fields.sorted { $0.key < $1.key }.map { "\"\($0.key)\":\($0.value)" }.joined(separator: ",")
         let costJSON = costObject ?? "{\"total\":\(cost)}"
-        return Data("""
-        {"type":"message","id":"\(id)","timestamp":"2026-09-12T10:00:00Z","message":{"role":"assistant","provider":"anthropic","model":"claude-opus-4-8","usage":{\(usage),"cost":\(costJSON)}}}
-        """.utf8)
+        return Data(
+            """
+            {"type":"message","id":"\(id)","timestamp":"2026-09-12T10:00:00Z","message":{"role":"assistant","provider":"anthropic","model":"claude-opus-4-8","usage":{\(usage),"cost":\(costJSON)}}}
+            """.utf8
+        )
     }
 }

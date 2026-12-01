@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class CredentialSystemClientIntegrityTests: XCTestCase {
@@ -139,7 +140,7 @@ final class AntigravityCredentialCacheIntegrityTests: XCTestCase {
         let expiresAtMs = (now.timeIntervalSince1970 + 7_200) * 1_000
         for cache in [
             #"{"accessToken":"legacy","expiresAtMs":\#(expiresAtMs)}"#,
-            "{ not-json"
+            "{ not-json",
         ] {
             let files = FakeFiles([AntigravityAuthStore.cachePath: cache])
             XCTAssertNil(makeStore(files: files).loadCachedToken(matching: source))
@@ -301,8 +302,8 @@ final class AntigravityCredentialCacheIntegrityTests: XCTestCase {
 
     private func keychainToken(access: String, refresh: String) -> String {
         let json = """
-        {"token":{"access_token":"\(access)","refresh_token":"\(refresh)","expiry":"2000-01-01T00:00:00Z"}}
-        """
+            {"token":{"access_token":"\(access)","refresh_token":"\(refresh)","expiry":"2000-01-01T00:00:00Z"}}
+            """
         return "go-keyring-base64:" + Data(json.utf8).base64EncodedString()
     }
 }

@@ -11,11 +11,12 @@ enum ScreenCaptureProbe {
     private typealias IsWatcherPresent = @convention(c) () -> Bool
     /// `SLSRegisterNotifyProc(callback, event, context)` — window-server notification 등록.
     /// callback signature는 window server의 `(event, data, dataLength, context)`.
-    private typealias RegisterNotifyProc = @convention(c) (
-        @convention(c) (UInt32, UnsafeMutableRawPointer?, UInt32, UnsafeMutableRawPointer?) -> Void,
-        UInt32,
-        UnsafeMutableRawPointer?
-    ) -> Int32
+    private typealias RegisterNotifyProc =
+        @convention(c) (
+            @convention(c) (UInt32, UnsafeMutableRawPointer?, UInt32, UnsafeMutableRawPointer?) -> Void,
+            UInt32,
+            UnsafeMutableRawPointer?
+        ) -> Int32
 
     /// 화면 감시자 연결·해제의 비공개 알림 ID. 알림 누락은 별도의 정기 조회로 보완.
     private static let watcherAttachedEvent: UInt32 = 1502
@@ -23,11 +24,11 @@ enum ScreenCaptureProbe {
 
     private static let isWatcherPresent: IsWatcherPresent? =
         symbol("SLSIsScreenWatcherPresent", "CGSIsScreenWatcherPresent")
-            .map { unsafeBitCast($0, to: IsWatcherPresent.self) }
+        .map { unsafeBitCast($0, to: IsWatcherPresent.self) }
 
     private static let registerNotifyProc: RegisterNotifyProc? =
         symbol("SLSRegisterNotifyProc", "CGSRegisterNotifyProc")
-            .map { unsafeBitCast($0, to: RegisterNotifyProc.self) }
+        .map { unsafeBitCast($0, to: RegisterNotifyProc.self) }
 
     /// 설치된 변경 handler — window server가 자체 스레드에서 callback 호출, actor 대신 lock 보호.
     private static let changeHandler = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
@@ -50,14 +51,21 @@ enum ScreenCaptureProbe {
         didInstall = true
 
         if isWatcherPresent == nil {
-            AppLog.error(.menubar, "SLSIsScreenWatcherPresent unavailable; screen-share detection is limited to remote sessions")
+            AppLog.error(
+                .menubar,
+                "SLSIsScreenWatcherPresent unavailable; screen-share detection is limited to remote sessions"
+            )
         }
         guard let registerNotifyProc else {
             AppLog.warn(.menubar, "SLSRegisterNotifyProc unavailable; screen-share detection relies on polling")
             return
         }
         // C-convention callback은 context 캡처 불가 — static box 경유로 handler 도달.
-        let callback: @convention(c) (UInt32, UnsafeMutableRawPointer?, UInt32, UnsafeMutableRawPointer?) -> Void = { _, _, _, _ in
+        let callback: @convention(c) (UInt32, UnsafeMutableRawPointer?, UInt32, UnsafeMutableRawPointer?) -> Void = {
+            _,
+            _,
+            _,
+            _ in
             ScreenCaptureProbe.changeHandler.withLock { $0 }?()
         }
         let attached = registerNotifyProc(callback, watcherAttachedEvent, nil)

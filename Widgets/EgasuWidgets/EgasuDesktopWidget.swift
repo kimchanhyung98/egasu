@@ -5,7 +5,9 @@ import WidgetKit
 struct EgasuDesktopWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(
-            kind: DesktopWidgetStore.kind, intent: ConfigureUsageWidget.self, provider: UsageWidgetProvider()
+            kind: DesktopWidgetStore.kind,
+            intent: ConfigureUsageWidget.self,
+            provider: UsageWidgetProvider()
         ) { entry in
             UsageWidgetView(entry: entry)
         }
@@ -49,7 +51,11 @@ private struct UsageWidgetView: View {
                 WidgetPriorityView(content: snapshot.content, date: entry.date, family: family)
             case .allUsage:
                 WidgetAccountsView(
-                    content: snapshot.content, selections: entry.selections, date: entry.date, family: family)
+                    content: snapshot.content,
+                    selections: entry.selections,
+                    date: entry.date,
+                    family: family
+                )
             }
         case .missing:
             WidgetStateMessage(title: "Waiting for Usage", detail: "Open egasu to load usage.")

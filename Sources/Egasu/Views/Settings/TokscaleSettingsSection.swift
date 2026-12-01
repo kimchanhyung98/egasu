@@ -212,15 +212,23 @@ struct TokscaleDeviceNameSheet: View {
                 .buttonStyle(.borderless)
             }
 
-            Text(L10n.settings("This label appears publicly on your Tokscale profile. Saving it locally does not run Tokscale or make a network request."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(
+                L10n.settings(
+                    "This label appears publicly on your Tokscale profile. Saving it locally does not run Tokscale or make a network request."
+                )
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
 
-            Text(L10n.settings("Without an egasu override, Tokscale can use TOKSCALE_DEVICE_NAME from your environment or the name stored for its stable device."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(
+                L10n.settings(
+                    "Without an egasu override, Tokscale can use TOKSCALE_DEVICE_NAME from your environment or the name stored for its stable device."
+                )
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.settings("Device Name"))
@@ -305,15 +313,23 @@ private struct TokscaleLoginSheet: View {
                 .buttonStyle(.borderless)
             }
 
-            Text(L10n.settings("Tokscale uses GitHub for sign-in and may store your GitHub ID, username, display name, avatar, and email. A later sync can show your username, avatar, and display name on a public profile."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(
+                L10n.settings(
+                    "Tokscale uses GitHub for sign-in and may store your GitHub ID, username, display name, avatar, and email. A later sync can show your username, avatar, and display name on a public profile."
+                )
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
 
-            Text(L10n.settings("Login creates a personal token named CLI on <hostname>. It does not submit usage or change the public device name."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(
+                L10n.settings(
+                    "Login creates a personal token named CLI on <hostname>. It does not submit usage or change the public device name."
+                )
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
 
             Text("bunx tokscale@latest login")
                 .font(.system(.caption, design: .monospaced))
@@ -374,8 +390,11 @@ private struct TokscaleLoginSheet: View {
                     .foregroundStyle(Theme.notice)
                     .fixedSize(horizontal: false, vertical: true)
                 if store.failure?.offersBunInstallationGuide == true {
-                    Link(L10n.settings("Open Bun Installation Guide"), destination: TokscaleSettingsSection.bunInstallationURL)
-                        .font(.caption)
+                    Link(
+                        L10n.settings("Open Bun Installation Guide"),
+                        destination: TokscaleSettingsSection.bunInstallationURL
+                    )
+                    .font(.caption)
                 }
             }
         default:

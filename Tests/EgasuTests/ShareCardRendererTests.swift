@@ -1,5 +1,6 @@
-import XCTest
 import SwiftUI
+import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -7,12 +8,22 @@ final class ShareCardRendererTests: XCTestCase {
     private func family(_ provider: Provider, rows: [WidgetData]) -> DashboardFamily {
         let lines = rows.enumerated().map { index, data in
             DashboardLine(
-                descriptor: WidgetDescriptor(id: "\(provider.id).row\(index)", providerID: provider.id, metricLabel: data.title, sample: data),
+                descriptor: WidgetDescriptor(
+                    id: "\(provider.id).row\(index)",
+                    providerID: provider.id,
+                    metricLabel: data.title,
+                    sample: data
+                ),
                 data: data
             )
         }
         let account = DashboardAccount(provider: provider, providerName: provider.displayName, name: nil, lines: lines)
-        return DashboardFamily(id: provider.id, provider: provider, displayName: provider.displayName, accounts: [account])
+        return DashboardFamily(
+            id: provider.id,
+            provider: provider,
+            displayName: provider.displayName,
+            accounts: [account]
+        )
     }
 
     private func sampleCard() -> ShareCardView {
@@ -89,12 +100,14 @@ final class ShareCardRendererTests: XCTestCase {
                     .environment(\.hoverTooltipsDisabled, true)
                     .defaultAppStorage(defaults)
                     let card = ShareCardView(
-                        family: family(provider, rows: rows), appearance: appearance, layoutStyle: layoutStyle
+                        family: family(provider, rows: rows),
+                        appearance: appearance,
+                        layoutStyle: layoutStyle
                     )
                     .defaultAppStorage(defaults)
                     for (name, image, width) in [
                         ("dashboard", ShareCardRenderer.image(for: dashboard), 320),
-                        ("share", ShareCardRenderer.image(for: card), Int(ShareCardView.width))
+                        ("share", ShareCardRenderer.image(for: card), Int(ShareCardView.width)),
                     ] {
                         let rendered = try XCTUnwrap(image, "\(name), \(layoutStyle), \(mode), \(appearance)")
                         let rep = try XCTUnwrap(rendered.representations.first)
@@ -111,7 +124,7 @@ final class ShareCardRendererTests: XCTestCase {
 
     func testSoftLimitGuideStaysInsideNativeAndSharedTracks() throws {
         let readings: [(threshold: Double, used: Double)] = [
-            (0.01, 78), (0.5, 78), (0.9, 40), (0.9, 95), (0.9, 100), (1, 78), (1, 100)
+            (0.01, 78), (0.5, 78), (0.9, 40), (0.9, 95), (0.9, 100), (1, 78), (1, 100),
         ]
         for style in DashboardLayoutStyle.allCases {
             for mode in [WidgetDisplayMode.used, .remaining] {
@@ -119,14 +132,23 @@ final class ShareCardRendererTests: XCTestCase {
                     for asShapes in [false, true] {
                         for (threshold, used) in readings {
                             var row = WidgetData(
-                                title: "Weekly", icon: .providerMark("codex"), kind: .percent, used: used, limit: 100)
+                                title: "Weekly",
+                                icon: .providerMark("codex"),
+                                kind: .percent,
+                                used: used,
+                                limit: 100
+                            )
                             row.displayMode = mode
                             row.softLimitUsedFraction = threshold
                             var model = row.dashboardRow()
                             if threshold == 0.5 { model.paceMark = model.softLimitMark }
                             if threshold == 0.9 && used == 95 { model.paceMark = mode == .used ? 0.89 : 0.11 }
                             let marked = try meterBitmap(
-                                model, style: style, appearance: appearance, asShapes: asShapes)
+                                model,
+                                style: style,
+                                appearance: appearance,
+                                asShapes: asShapes
+                            )
                             model.softLimitMark = nil
                             let plain = try meterBitmap(model, style: style, appearance: appearance, asShapes: asShapes)
                             let context =
@@ -157,7 +179,9 @@ final class ShareCardRendererTests: XCTestCase {
                                         [$0.redComponent, $0.greenComponent, $0.blueComponent].allSatisfy {
                                             abs($0 - target) < 0.03
                                         }
-                                    }, context)
+                                    },
+                                    context
+                                )
                             }
                             if threshold == 0.9,
                                 let directory = ProcessInfo.processInfo.environment["EGASU_SOFT_LIMIT_RENDER_DIR"]
@@ -177,7 +201,10 @@ final class ShareCardRendererTests: XCTestCase {
     }
 
     private func meterBitmap(
-        _ model: DashboardRowModel, style: DashboardLayoutStyle, appearance: ColorScheme, asShapes: Bool
+        _ model: DashboardRowModel,
+        style: DashboardLayoutStyle,
+        appearance: ColorScheme,
+        asShapes: Bool
     ) throws -> NSBitmapImageRep {
         let view = DashboardMetricRow(model: model, layoutStyle: style)
             .padding(.horizontal, 12)
@@ -189,7 +216,10 @@ final class ShareCardRendererTests: XCTestCase {
         let host = NSHostingView(rootView: view)
         let window = NSWindow(
             contentRect: .init(origin: .zero, size: host.fittingSize),
-            styleMask: .borderless, backing: .buffered, defer: false)
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: appearance == .light ? .aqua : .darkAqua)
         window.contentView = host
@@ -222,8 +252,10 @@ final class ShareCardRendererTests: XCTestCase {
     func testCopyToPasteboardReturnsFalseForUnencodableImage() {
         // 빈 NSImage는 representation이 없어 tiffRepresentation nil → PNG encode 실패
         let empty = NSImage()
-        XCTAssertFalse(ShareCardRenderer.copyToPasteboard(empty),
-                       "a failed encode must report false, not silently return success")
+        XCTAssertFalse(
+            ShareCardRenderer.copyToPasteboard(empty),
+            "a failed encode must report false, not silently return success"
+        )
     }
 
     func testCopyToPasteboardWritesPNGAndReturnsTrueForValidImage() throws {
@@ -242,9 +274,18 @@ final class ShareCardRendererTests: XCTestCase {
     func testCurrentAccountNameChangesTheSharedImagePixels() throws {
         let provider = MockData.claude
         func pixels(name: String) throws -> Data {
-            let account = DashboardAccount(provider: provider, providerName: provider.displayName, name: name, lines: [])
+            let account = DashboardAccount(
+                provider: provider,
+                providerName: provider.displayName,
+                name: name,
+                lines: []
+            )
             let family = DashboardFamily(
-                id: provider.id, provider: provider, displayName: provider.displayName, accounts: [account])
+                id: provider.id,
+                provider: provider,
+                displayName: provider.displayName,
+                accounts: [account]
+            )
             let view = ShareCardView(family: family, appearance: .light, blursAccountNames: false)
             let image = try XCTUnwrap(ShareCardRenderer.image(for: view))
             let png = try XCTUnwrap(ShareCardRenderer.pngData(from: image))
@@ -275,7 +316,9 @@ extension ShareCardRendererTests {
         unavailable.hasData = false
 
         let family = familyShareFixture(
-            provider: provider, name: "Work", rows: [today, unavailable, weekly, trend]
+            provider: provider,
+            name: "Work",
+            rows: [today, unavailable, weekly, trend]
         )
         let expected = familyShareFixture(provider: provider, name: "Work", rows: [today, weekly, trend])
         let reversed = familyShareFixture(provider: provider, name: "Work", rows: [trend, weekly, today])
@@ -308,7 +351,10 @@ extension ShareCardRendererTests {
                 for name in ["work@example.com", "work@example.com (Example Org)"] {
                     let family = familyShareFixture(provider: provider, name: name, rows: [weekly])
                     let actual = try copiedFamilySharePixels(
-                        family, style: style, pasteboard: pasteboard, privacyMode: privacyMode
+                        family,
+                        style: style,
+                        pasteboard: pasteboard,
+                        privacyMode: privacyMode
                     )
                     assertFamilySharePixels(actual, match: expected)
                 }
@@ -319,7 +365,10 @@ extension ShareCardRendererTests {
     func testFamilyShareOmitsTheResetClaimAnchorWithoutRemovingTheAccount() throws {
         let provider = MockData.codex
         let descriptor = WidgetDescriptor.values(
-            id: "codex.rateLimitResets", provider: provider, title: "Rate Limit Resets", showsResetExpiries: true
+            id: "codex.rateLimitResets",
+            provider: provider,
+            title: "Rate Limit Resets",
+            showsResetExpiries: true
         )
         let auth = CodexAuth(tokens: CodexTokens(accessToken: "fixture-token"))
         let binding = try XCTUnwrap(CodexResetClaimBinding(authState: .init(auth: auth, source: .keychain)))
@@ -328,12 +377,17 @@ extension ShareCardRendererTests {
         data.values = [.init(number: 0, kind: .count, label: "available")]
         data.codexResetClaimBinding = binding
         let retained = DashboardAccount(
-            provider: provider, providerName: provider.displayName, name: "Work",
+            provider: provider,
+            providerName: provider.displayName,
+            name: "Work",
             lines: [DashboardLine(descriptor: descriptor, data: data)],
             retainingResetClaims: [descriptor.id: binding]
         )
         let retainedFamily = DashboardFamily(
-            id: provider.id, provider: provider, displayName: provider.displayName, accounts: [retained]
+            id: provider.id,
+            provider: provider,
+            displayName: provider.displayName,
+            accounts: [retained]
         )
         let emptyFamily = familyShareFixture(provider: provider, name: "Work", rows: [])
         XCTAssertEqual(retained.lines.map(\.id), [descriptor.id])
@@ -348,14 +402,25 @@ extension ShareCardRendererTests {
     private func familyShareFixture(provider: Provider, name: String?, rows: [WidgetData]) -> DashboardFamily {
         let lines = rows.map { row in
             let descriptor = WidgetDescriptor(
-                id: "\(provider.id).\(row.title)", providerID: provider.id, metricLabel: row.title, sample: row
+                id: "\(provider.id).\(row.title)",
+                providerID: provider.id,
+                metricLabel: row.title,
+                sample: row
             )
             return DashboardLine(descriptor: descriptor, data: row)
         }
         let account = DashboardAccount(
-            provider: provider, providerName: provider.displayName, name: name, lines: lines
+            provider: provider,
+            providerName: provider.displayName,
+            name: name,
+            lines: lines
         )
-        return DashboardFamily(id: provider.id, provider: provider, displayName: provider.displayName, accounts: [account])
+        return DashboardFamily(
+            id: provider.id,
+            provider: provider,
+            displayName: provider.displayName,
+            accounts: [account]
+        )
     }
 
     private func requirePasteboardService(_ pasteboard: NSPasteboard) throws {
@@ -367,23 +432,34 @@ extension ShareCardRendererTests {
     }
 
     private func copiedFamilySharePixels(
-        _ family: DashboardFamily, style: DashboardLayoutStyle, pasteboard: NSPasteboard,
+        _ family: DashboardFamily,
+        style: DashboardLayoutStyle,
+        pasteboard: NSPasteboard,
         privacyMode: Bool = false
     ) throws -> Data {
         let copied = ShareCardRenderer.share(
-            family: family, plans: [family.id: "Plus"], appearance: .light, blursAccountNames: privacyMode,
-            layoutStyle: style, pasteboard: pasteboard
+            family: family,
+            plans: [family.id: "Plus"],
+            appearance: .light,
+            blursAccountNames: privacyMode,
+            layoutStyle: style,
+            pasteboard: pasteboard
         )
         XCTAssertTrue(copied, "The share action must render, encode, and copy a PNG")
         return try familySharePixels(png: XCTUnwrap(pasteboard.data(forType: .png)))
     }
 
     private func familySharePixels(
-        _ family: DashboardFamily, style: DashboardLayoutStyle, privacyMode: Bool = false
+        _ family: DashboardFamily,
+        style: DashboardLayoutStyle,
+        privacyMode: Bool = false
     ) throws -> Data {
         let view = ShareCardView(
-            family: family, plans: [family.id: "Plus"], appearance: .light,
-            blursAccountNames: privacyMode, layoutStyle: style
+            family: family,
+            plans: [family.id: "Plus"],
+            appearance: .light,
+            blursAccountNames: privacyMode,
+            layoutStyle: style
         )
         let image = try XCTUnwrap(ShareCardRenderer.image(for: view))
         return try familySharePixels(png: XCTUnwrap(ShareCardRenderer.pngData(from: image)))
@@ -396,7 +472,10 @@ extension ShareCardRendererTests {
     }
 
     private func assertFamilySharePixels(
-        _ actual: Data, match expected: Data, file: StaticString = #filePath, line: UInt = #line
+        _ actual: Data,
+        match expected: Data,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) {
         XCTAssertEqual(actual.count, expected.count, file: file, line: line)
         var largestDifference = 0

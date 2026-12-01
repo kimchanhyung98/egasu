@@ -5,9 +5,8 @@ enum ProviderRefreshContext {
     @TaskLocal static var isResetClaim = false
 }
 
-/// 기기의 기존 credential을 읽고 provider API 응답을 UI용 `ProviderSnapshot`으로 정규화.
-/// line 선택은 값의 형태 기준 — 상한 있는 값은 `.progress`, 무한 숫자는 `.values`, 상태는 `.badge`, 날짜별 추이는 `.chart`, `.text`는 로컬 API용 notice(위젯은 display text를 파싱하지 않음).
-/// 실패 시 typed provider error로 `ProviderSnapshot.error(provider:error:)` 반환 — UI에 크게 표면화, telemetry는 안정적 non-PII 카테고리 보고. message-only factory는 typed error가 없을 때만.
+/// 기존 로그인이나 로컬 사용 기록을 공통 지표로 정규화하는 프로바이더.
+/// 숫자는 표시 문자열로 변환하지 않고 지표의 값과 단위로 전달. `.text`는 로컬 API 안내용으로만 사용.
 @MainActor
 protocol ProviderRuntime: AnyObject {
     var provider: Provider { get }
@@ -15,10 +14,13 @@ protocol ProviderRuntime: AnyObject {
     /// 스캔 실패의 nil 통계는 같은 조회일의 이전 값 유지. 확인된 빈 배열은 그대로 반영.
     var retainsDedicatedSpendOnScanFailure: Bool { get }
 
+    /// 조회 실패는 해당 오류를 담은 스냅샷으로 반환. 과거 값이나 빈 결과를 새 조회 성공으로 처리하지 않음.
+    /// 오류 타입이 있으면 `ProviderSnapshot.error(provider:error:)`로 진단 분류까지 전달.
     func refresh() async -> ProviderSnapshot
 
-    /// 이 provider의 credential이 기기에 이미 있는지 — 저렴한 로컬 전용 probe(file·keychain·SQLite, 네트워크 금지).
-    /// 첫 실행과 신규 프로바이더 감지 등에 사용. `refresh()`와 같은 로컬 자격 증명 출처를 사용하고, 차단 작업은 `loadOffMainActor` 경유.
+    /// 자동 활성화를 위한 로컬 로그인·사용 흔적 검사. 서버 인증 성공 여부와는 별개.
+    /// `refresh()`의 인증 출처와 사용 가능 조건을 재사용하며 네트워크 요청은 금지.
+    /// 스레드를 차단하는 읽기는 `loadOffMainActor`로 실행.
     func hasLocalCredentials() async -> Bool
 }
 
@@ -42,13 +44,13 @@ extension ProviderRuntime {
     }
 }
 
-/// blocking `Sendable` credential 로드를 MainActor 밖에서 실행.
-/// auth store의 `security`·`sqlite3` CLI 읽기는 호출 스레드를 최대 ~5초씩 블록 — inline 호출 시 popover와 주기 refresh가 subprocess 시간 내내 정지(Cursor는 refresh당 수 회, 최대 ~25초). detached task로 대기를 background executor에 넘기고 즉시 await.
+/// 동기 인증 읽기를 MainActor 밖에서 실행해 Keychain·파일 접근 중 UI 응답 유지.
+/// 분리된 작업은 호출자 취소로 자동 중단되지 않으므로 반환 뒤 취소 여부는 호출자가 확인.
 func loadOffMainActor<T: Sendable>(_ load: @escaping @Sendable () -> T) async -> T {
     await Task.detached(priority: .utility, operation: load).value
 }
 
-/// 부재와 접근 실패를 구분하는 blocking credential 읽기의 throwing 대응판.
+/// 동기 인증 읽기를 MainActor 밖에서 실행하며 부재와 접근 실패를 구분해 전달.
 func loadOffMainActor<T: Sendable>(_ load: @escaping @Sendable () throws -> T) async throws -> T {
     try await Task.detached(priority: .utility, operation: load).value
 }

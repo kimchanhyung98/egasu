@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class UsageHistoryDocumentTests: XCTestCase {
@@ -84,16 +85,23 @@ final class UsageHistoryDocumentTests: XCTestCase {
                         DailyUsageEntry(date: "2026-07-13", totalTokens: 100, costUSD: 1.25)
                     ]),
                     modelUsage: ModelUsageSeries(daily: [
-                        DailyModelUsageEntry(date: "2026-07-13", models: [
-                            ModelUsageEntry(
-                                model: "claude-opus",
-                                totalTokens: 100,
-                                costUSD: 1.25,
-                                variants: [
-                                    ModelUsageVariant(model: "claude-opus-thinking", totalTokens: 100, costUSD: 1.25)
-                                ]
-                            )
-                        ])
+                        DailyModelUsageEntry(
+                            date: "2026-07-13",
+                            models: [
+                                ModelUsageEntry(
+                                    model: "claude-opus",
+                                    totalTokens: 100,
+                                    costUSD: 1.25,
+                                    variants: [
+                                        ModelUsageVariant(
+                                            model: "claude-opus-thinking",
+                                            totalTokens: 100,
+                                            costUSD: 1.25
+                                        )
+                                    ]
+                                )
+                            ]
+                        )
                     ]),
                     unknownModelsByDay: ["2026-07-13": ["future-model"]]
                 )

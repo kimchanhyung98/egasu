@@ -16,13 +16,18 @@ struct SettingsAlertsTab: View {
         @Bindable var notifications = notificationSettings
         Section(L10n.settings("Thresholds")) {
             levelPicker(
-                L10n.settings("Warning"), info: L10n.settings("When remaining quota becomes low"), severity: .warning,
-                selection: $display.priorityLimits.warning, options: PriorityLimits.warningOptions
+                L10n.settings("Warning"),
+                info: L10n.settings("When remaining quota becomes low"),
+                severity: .warning,
+                selection: $display.priorityLimits.warning,
+                options: PriorityLimits.warningOptions
             )
             levelPicker(
-                L10n.settings("Critical"), info: L10n.settings("When a limit turns critically low"),
+                L10n.settings("Critical"),
+                info: L10n.settings("When a limit turns critically low"),
                 severity: .critical,
-                selection: $display.priorityLimits.critical, options: PriorityLimits.criticalOptions
+                selection: $display.priorityLimits.critical,
+                options: PriorityLimits.criticalOptions
             )
         }
         SettingsAlertConditionsSection(display: display, notifications: notifications)
@@ -31,12 +36,15 @@ struct SettingsAlertsTab: View {
                 SettingsTitle(
                     title: L10n.settings("Weekly and Monthly Reset Reminders"),
                     info: L10n.settings(
-                        "Notify 24 and 12 hours before weekly or monthly limits reset for Claude, Codex, and Cursor.")
+                        "Notify 24 and 12 hours before weekly or monthly limits reset for Claude, Codex, and Cursor."
+                    )
                 )
             }
             Toggle(isOn: $notifications.quotaRecovered) {
                 SettingsTitle(
-                    title: PaceMilestone.quotaRecovered.settingLabel, info: PaceMilestone.quotaRecovered.tooltip)
+                    title: PaceMilestone.quotaRecovered.settingLabel,
+                    info: PaceMilestone.quotaRecovered.tooltip
+                )
             }
             Toggle(isOn: $notifications.codexCreditExpiry) {
                 SettingsTitle(
@@ -74,7 +82,11 @@ struct SettingsAlertsTab: View {
     }
 
     private func levelPicker(
-        _ title: String, info: String, severity: WidgetData.MeterSeverity, selection: Binding<Int>, options: [Int]
+        _ title: String,
+        info: String,
+        severity: WidgetData.MeterSeverity,
+        selection: Binding<Int>,
+        options: [Int]
     ) -> some View {
         Picker(selection: selection) {
             ForEach(options, id: \.self) { Text(L10n.settings("%lld%% left", $0)).tag($0) }
@@ -162,28 +174,36 @@ struct SettingsAlertConditionsSection: View {
     var body: some View {
         Section {
             conditionRow(
-                L10n.settings("Warning"), info: L10n.settings("When remaining quota becomes low"),
-                shown: $display.showsWarning, notify: $notifications.warning
+                L10n.settings("Warning"),
+                info: L10n.settings("When remaining quota becomes low"),
+                shown: $display.showsWarning,
+                notify: $notifications.warning
             ) {
                 Circle().fill(Theme.severityColor(.warning)).frame(width: 8, height: 8)
             }
             conditionRow(
-                L10n.settings("Critical"), info: L10n.settings("When a limit turns critically low"),
-                shown: $display.showsCritical, notify: $notifications.critical
+                L10n.settings("Critical"),
+                info: L10n.settings("When a limit turns critically low"),
+                shown: $display.showsCritical,
+                notify: $notifications.critical
             ) {
                 Circle().fill(Theme.severityColor(.critical)).frame(width: 8, height: 8)
             }
             conditionRow(
-                L10n.dashboard("Burning Fast"), info: L10n.settings("Will run out before it resets"),
-                shown: $display.showsBurningFast, notify: $notifications.closeToRunningOut
+                L10n.dashboard("Burning Fast"),
+                info: L10n.settings("Will run out before it resets"),
+                shown: $display.showsBurningFast,
+                notify: $notifications.closeToRunningOut
             ) {
                 Image(systemName: "flame.fill")
                     .font(.system(size: 9))
                     .foregroundStyle(Theme.severityColor(.warning))
             }
             conditionRow(
-                L10n.dashboard("Use It or Lose It"), info: L10n.settings("Over 50% left a day before its reset"),
-                shown: $display.showsUseItOrLoseIt, notify: $notifications.useItOrLoseIt
+                L10n.dashboard("Use It or Lose It"),
+                info: L10n.settings("Over 50% left a day before its reset"),
+                shown: $display.showsUseItOrLoseIt,
+                notify: $notifications.useItOrLoseIt
             ) {
                 Image(systemName: "hourglass.tophalf.filled")
                     .font(.system(size: 9))
@@ -209,7 +229,10 @@ struct SettingsAlertConditionsSection: View {
     }
 
     private func conditionRow(
-        _ title: String, info: String, shown: Binding<Bool>, notify: Binding<Bool>,
+        _ title: String,
+        info: String,
+        shown: Binding<Bool>,
+        notify: Binding<Bool>,
         @ViewBuilder mark: () -> some View
     ) -> some View {
         HStack(spacing: 8) {

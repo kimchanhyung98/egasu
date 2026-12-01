@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -127,39 +128,54 @@ final class CodexManagedRefreshPreservationTests: XCTestCase {
     }
 
     private func makeProvider(
-        fixture: ManagedRefreshFixture, http: ManagedRefreshHTTP, bindsSnapshot: Bool = true,
+        fixture: ManagedRefreshFixture,
+        http: ManagedRefreshHTTP,
+        bindsSnapshot: Bool = true,
         bindsIdentity: Bool = false
     ) -> CodexProvider {
         CodexProvider(
             authStore: CodexAuthStore(
-                environment: FakeEnvironment(), files: LocalTextFileAccessor(), keychain: fixture.keychain,
+                environment: FakeEnvironment(),
+                files: LocalTextFileAccessor(),
+                keychain: fixture.keychain,
                 scope: .home(path: fixture.codexHome.path),
                 expectedIdentityKey: bindsIdentity ? fixture.profileA.identityKey : nil,
                 managedSnapshotProfileID: bindsSnapshot ? fixture.profileA.id : nil
             ),
             usageClient: CodexUsageClient(http: http),
             logUsageScanner: CodexLogUsageScanner(
-                environment: FakeEnvironment(), cacheIdentityOverride: "managed-refresh", rootsOverride: []
+                environment: FakeEnvironment(),
+                cacheIdentityOverride: "managed-refresh",
+                rootsOverride: []
             ),
-            includeSharedUsage: false, pricing: { .empty }
+            includeSharedUsage: false,
+            pricing: { .empty }
         )
     }
 
     private func assertSharedBUnchanged(
-        _ fixture: ManagedRefreshFixture, file: StaticString = #filePath, line: UInt = #line
+        _ fixture: ManagedRefreshFixture,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) throws {
         XCTAssertEqual(
-            try String(contentsOf: fixture.authFile, encoding: .utf8), fixture.replacement,
-            file: file, line: line
+            try String(contentsOf: fixture.authFile, encoding: .utf8),
+            fixture.replacement,
+            file: file,
+            line: line
         )
         XCTAssertEqual(
-            try fixture.vault.load(profile: fixture.profileB)?.credential, fixture.replacement,
-            file: file, line: line
+            try fixture.vault.load(profile: fixture.profileB)?.credential,
+            fixture.replacement,
+            file: file,
+            line: line
         )
     }
 
     private func assertRotatedSnapshot(
-        _ fixture: ManagedRefreshFixture, file: StaticString = #filePath, line: UInt = #line
+        _ fixture: ManagedRefreshFixture,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) throws {
         let saved = try XCTUnwrap(fixture.vault.load(profile: fixture.profileA), file: file, line: line)
         let auth = try XCTUnwrap(CodexAuthStore.parseAuth(saved.credential), file: file, line: line)
@@ -178,10 +194,18 @@ private struct ManagedRefreshFixture: Sendable {
     let home: URL
     let keychain = ServiceKeychain()
     let profileA = AccountProfile(
-        id: "profile-a", family: "codex", label: "A", identityKey: "account-a", createdAt: .distantPast
+        id: "profile-a",
+        family: "codex",
+        label: "A",
+        identityKey: "account-a",
+        createdAt: .distantPast
     )
     let profileB = AccountProfile(
-        id: "profile-b", family: "codex", label: "B", identityKey: "account-b", createdAt: .distantPast
+        id: "profile-b",
+        family: "codex",
+        label: "B",
+        identityKey: "account-b",
+        createdAt: .distantPast
     )
     let original: String
     let replacement = #"{"tokens":{"access_token":"account-b","refresh_token":"refresh-b","account_id":"account-b"}}"#
@@ -194,7 +218,8 @@ private struct ManagedRefreshFixture: Sendable {
         home = FileManager.default.temporaryDirectory
             .appendingPathComponent("EgasuTests.ManagedRefresh.\(UUID().uuidString)", isDirectory: true)
         let refreshedAt = freshToken ? EgasuISO8601.string(from: Date()) : "2020-01-01T00:00:00Z"
-        original = #"{"auth_mode":"chatgpt","root_sentinel":{"keep":true},"tokens":{"access_token":"old-a","refresh_token":"refresh-a","id_token":"e30.eyJzdWIiOiJ1c2VyLWEifQ.sig","account_id":"account-a","token_sentinel":[1,2]},"last_refresh":"\#(refreshedAt)"}"#
+        original =
+            #"{"auth_mode":"chatgpt","root_sentinel":{"keep":true},"tokens":{"access_token":"old-a","refresh_token":"refresh-a","id_token":"e30.eyJzdWIiOiJ1c2VyLWEifQ.sig","account_id":"account-a","token_sentinel":[1,2]},"last_refresh":"\#(refreshedAt)"}"#
         try LocalTextFileAccessor().writeText(authFile.path, original)
         try vault.save(.init(credential: original, claudeOAuthAccount: nil), profile: profileA)
         try vault.save(.init(credential: replacement, claudeOAuthAccount: nil), profile: profileB)
@@ -202,7 +227,9 @@ private struct ManagedRefreshFixture: Sendable {
 
     func switchToB() throws {
         let switcher = AccountCredentialSwitcher(
-            keychain: keychain, environment: FakeEnvironment(), homeDirectory: home,
+            keychain: keychain,
+            environment: FakeEnvironment(),
+            homeDirectory: home,
             workspace: AccountSignInWorkspace(baseDirectory: home.appendingPathComponent("SignIn"))
         )
         try switcher.switchAuthentication(to: profileB, from: profileA)
@@ -228,12 +255,20 @@ private final class ManagedRefreshHTTP: HTTPClient, @unchecked Sendable {
         }
         if request.url == CodexUsageClient.refreshURL {
             try onRefresh()
-            return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                #"{"access_token":"rotated-a","refresh_token":"rotated-refresh-a"}"#.utf8
-            ))
+            return HTTPResponse(
+                statusCode: 200,
+                headers: [:],
+                body: Data(
+                    #"{"access_token":"rotated-a","refresh_token":"rotated-refresh-a"}"#.utf8
+                )
+            )
         }
-        return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-            #"{"rate_limit":{"primary_window":{"used_percent":10,"limit_window_seconds":18000}},"credits":[]}"#.utf8
-        ))
+        return HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"rate_limit":{"primary_window":{"used_percent":10,"limit_window_seconds":18000}},"credits":[]}"#.utf8
+            )
+        )
     }
 }

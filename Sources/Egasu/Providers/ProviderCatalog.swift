@@ -35,28 +35,36 @@ enum ProviderCatalog {
                     pinsSharedHome: claudeManagedSwitchActive
                 ),
                 includeSharedUsage: !hasUnregisteredClaudeLogins
-            ))
+            )
+        )
         for card in snapshotCards where card.family == "claude" {
             runtimes.append(claudeSnapshotRuntime(card: card))
         }
         let codexHome = codexAccountBinding?.home ?? codexSharedAuthHome
-        runtimes.append(CodexProvider(
-            authStore: CodexAuthStore(
-                scope: codexHome.map { .home(path: $0) } ?? .standard,
-                expectedIdentityKey: codexAccountBinding?.identityKey,
-                managedSnapshotProfileID: codexSharedAuthHome == nil ? nil : codexSharedSnapshotProfileID
-            ),
-            allowsCredentialRefresh: {
-                guard codexSharedAuthHome != nil, let profileID = codexSharedSnapshotProfileID else { return true }
-                return try AccountProfilesStore.pendingIdentityReplacement(defaults: defaults)?.profileID != profileID
-            }
-        ))
+        runtimes.append(
+            CodexProvider(
+                authStore: CodexAuthStore(
+                    scope: codexHome.map { .home(path: $0) } ?? .standard,
+                    expectedIdentityKey: codexAccountBinding?.identityKey,
+                    managedSnapshotProfileID: codexSharedAuthHome == nil ? nil : codexSharedSnapshotProfileID
+                ),
+                allowsCredentialRefresh: {
+                    guard codexSharedAuthHome != nil, let profileID = codexSharedSnapshotProfileID else { return true }
+                    return try AccountProfilesStore.pendingIdentityReplacement(defaults: defaults)?.profileID
+                        != profileID
+                }
+            )
+        )
         for card in snapshotCards where card.family == "codex" {
-            runtimes.append(codexSnapshotRuntime(
-                card: card, defaults: defaults,
-                sharedAuthHome: codexSharedAuthHome ?? FileManager.default.homeDirectoryForCurrentUser
-                    .appendingPathComponent(".codex").path
-            ))
+            runtimes.append(
+                codexSnapshotRuntime(
+                    card: card,
+                    defaults: defaults,
+                    sharedAuthHome: codexSharedAuthHome
+                        ?? FileManager.default.homeDirectoryForCurrentUser
+                        .appendingPathComponent(".codex").path
+                )
+            )
         }
         runtimes += [
             CursorProvider(),
@@ -71,13 +79,15 @@ enum ProviderCatalog {
             OpenCodeProvider(
                 authStore: OpenCodeAuthStore(environment: openCodeEnvironment),
                 usageScanner: OpenCodeUsageScanner(databasePaths: {
-                    try OpenCodePaths.databaseFiles(environment: openCodeEnvironment,
-                                                    homeDirectory: FileManager.default.homeDirectoryForCurrentUser)
+                    try OpenCodePaths.databaseFiles(
+                        environment: openCodeEnvironment,
+                        homeDirectory: FileManager.default.homeDirectoryForCurrentUser
+                    )
                 })
             ),
             OpenRouterProvider(),
             QwenCloudProvider(),
-            ZAIProvider()
+            ZAIProvider(),
         ]
         return runtimes
     }
@@ -95,12 +105,15 @@ enum ProviderCatalog {
     }
 
     private static func codexSnapshotRuntime(
-        card: AccountUsageSnapshotCard, defaults: UserDefaults, sharedAuthHome: String
+        card: AccountUsageSnapshotCard,
+        defaults: UserDefaults,
+        sharedAuthHome: String
     ) -> CodexProvider {
         CodexProvider(
             provider: CodexProvider.makeProvider(id: card.id, displayName: "Codex"),
             authStore: CodexAuthStore(
-                scope: .accountSnapshot(profileID: card.profileID), managedSharedAuthHome: sharedAuthHome
+                scope: .accountSnapshot(profileID: card.profileID),
+                managedSharedAuthHome: sharedAuthHome
             ),
             logUsageScanner: CodexLogUsageScanner(
                 cacheIdentityOverride: "codex-snapshot:\(card.profileID)",

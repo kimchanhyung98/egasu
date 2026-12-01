@@ -4,7 +4,12 @@ import Foundation
 /// Unix 소켓용 RFC 6455 텍스트·제어 프레임 처리. 확장과 압축을 사용하지 않음.
 /// JSON은 제어 연결에서 해석.
 struct CodexWebSocketCodec {
-    enum Event { case ready, message(Data), ping(Data), closed }
+    enum Event {
+        case ready
+        case message(Data)
+        case ping(Data)
+        case closed
+    }
     static let maximumBytes = 1_048_576
     let key: String
     private(set) var ready = false
@@ -16,16 +21,22 @@ struct CodexWebSocketCodec {
     }
 
     var handshake: Data {
-        Data("GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: \(key)\r\nSec-WebSocket-Version: 13\r\n\r\n".utf8)
+        Data(
+            "GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: \(key)\r\nSec-WebSocket-Version: 13\r\n\r\n"
+                .utf8
+        )
     }
 
+    /// 완성된 메시지를 이벤트로 반환. 미완성 프레임과 분할 메시지는 다음 수신까지 보관.
     mutating func receive(_ data: Data) throws -> [Event] {
         bytes.append(contentsOf: data)
         var events: [Event] = []
         if !ready {
-            guard let end = bytes.indices.first(where: { index in
-                index + 4 <= bytes.count && bytes[index..<index + 4].elementsEqual([13, 10, 13, 10])
-            }) else {
+            guard
+                let end = bytes.indices.first(where: { index in
+                    index + 4 <= bytes.count && bytes[index..<index + 4].elementsEqual([13, 10, 13, 10])
+                })
+            else {
                 guard bytes.count < 16_384 else { throw SoftLimitControlError.invalidResponse }
                 return []
             }
@@ -33,7 +44,8 @@ struct CodexWebSocketCodec {
                 throw SoftLimitControlError.invalidResponse
             }
             let lines = header.components(separatedBy: "\r\n")
-            let expected = Data(Insecure.SHA1.hash(data: Data((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").utf8))).base64EncodedString()
+            let expected = Data(Insecure.SHA1.hash(data: Data((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").utf8)))
+                .base64EncodedString()
             var fields: [String: String] = [:]
             for line in lines.dropFirst() {
                 let pair = line.split(separator: ":", maxSplits: 1)
@@ -43,10 +55,12 @@ struct CodexWebSocketCodec {
                 fields[name] = pair[1].trimmingCharacters(in: .whitespaces)
             }
             guard lines.first?.split(separator: " ").prefix(2).map(String.init) == ["HTTP/1.1", "101"],
-                  fields["upgrade"]?.lowercased() == "websocket",
-                  fields["connection"]?.lowercased().split(separator: ",").contains(where: { $0.trimmingCharacters(in: .whitespaces) == "upgrade" }) == true,
-                  fields["sec-websocket-accept"] == expected,
-                  fields["sec-websocket-extensions"] == nil
+                fields["upgrade"]?.lowercased() == "websocket",
+                fields["connection"]?.lowercased().split(separator: ",").contains(where: {
+                    $0.trimmingCharacters(in: .whitespaces) == "upgrade"
+                }) == true,
+                fields["sec-websocket-accept"] == expected,
+                fields["sec-websocket-extensions"] == nil
             else { throw SoftLimitControlError.invalidResponse }
             bytes.removeFirst(end + 4)
             ready = true
@@ -61,7 +75,9 @@ struct CodexWebSocketCodec {
             let headerSize = 2 + extra
             guard bytes.count >= headerSize else { break }
             if extra > 0 { size = bytes[2..<headerSize].reduce(0) { ($0 << 8) | UInt64($1) } }
-            guard size <= Self.maximumBytes, opcode < 8 || (final && size <= 125) else { throw SoftLimitControlError.invalidResponse }
+            guard size <= Self.maximumBytes, opcode < 8 || (final && size <= 125) else {
+                throw SoftLimitControlError.invalidResponse
+            }
             guard bytes.count >= headerSize + Int(size) else { break }
             let payload = Array(bytes[headerSize..<headerSize + Int(size)])
             bytes.removeFirst(headerSize + Int(size))
@@ -70,15 +86,20 @@ struct CodexWebSocketCodec {
                 guard fragments == nil else { throw SoftLimitControlError.invalidResponse }
                 if final { events.append(.message(Data(payload))) } else { fragments = payload }
             case 0:
-                guard fragments != nil, fragments!.count + payload.count <= Self.maximumBytes else { throw SoftLimitControlError.invalidResponse }
+                guard fragments != nil, fragments!.count + payload.count <= Self.maximumBytes else {
+                    throw SoftLimitControlError.invalidResponse
+                }
                 fragments!.append(contentsOf: payload)
-                if final { events.append(.message(Data(fragments!))); fragments = nil }
+                if final {
+                    events.append(.message(Data(fragments!)))
+                    fragments = nil
+                }
             case 8:
                 guard payload.count != 1 else { throw SoftLimitControlError.invalidResponse }
                 if !payload.isEmpty {
                     let status = Int(payload[0]) << 8 | Int(payload[1])
                     guard (1000..<5000).contains(status), ![1004, 1005, 1006, 1015].contains(status),
-                          String(bytes: payload.dropFirst(2), encoding: .utf8) != nil
+                        String(bytes: payload.dropFirst(2), encoding: .utf8) != nil
                     else { throw SoftLimitControlError.invalidResponse }
                 }
                 events.append(.closed)
@@ -91,15 +112,19 @@ struct CodexWebSocketCodec {
         return events
     }
 
+    /// 클라이언트 송신 프레임마다 새 마스크를 적용하며 메시지는 분할하지 않음.
     static func frame(_ data: Data, opcode: UInt8 = 1) throws -> Data {
         guard data.count <= maximumBytes else { throw SoftLimitControlError.invalidResponse }
         var result = Data([0x80 | opcode])
-        if data.count < 126 { result.append(0x80 | UInt8(data.count)) }
-        else if data.count <= 65_535 {
+        if data.count < 126 {
+            result.append(0x80 | UInt8(data.count))
+        } else if data.count <= 65_535 {
             result.append(contentsOf: [0xfe, UInt8(data.count >> 8), UInt8(data.count & 0xff)])
         } else {
             result.append(0xff)
-            for shift in stride(from: 56, through: 0, by: -8) { result.append(UInt8((UInt64(data.count) >> shift) & 0xff)) }
+            for shift in stride(from: 56, through: 0, by: -8) {
+                result.append(UInt8((UInt64(data.count) >> shift) & 0xff))
+            }
         }
         let mask = (0..<4).map { _ in UInt8.random(in: .min ... .max) }
         result.append(contentsOf: mask)

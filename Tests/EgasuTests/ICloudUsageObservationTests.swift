@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -35,11 +36,13 @@ final class ICloudUsageObservationTests: XCTestCase {
         XCTAssertTrue(
             FileManager.default.fileExists(
                 atPath: root.appendingPathComponent("egasu/History/\(currentPeer.deviceID).json").path
-            ))
+            )
+        )
         XCTAssertTrue(
             FileManager.default.fileExists(
                 atPath: root.appendingPathComponent("OpenUsage/History/v1/\(legacyPeer.deviceID).json").path
-            ))
+            )
+        )
     }
 
     func testPartialDeletionKeepsPendingRequestUntilBothLocationsAreRemovedAfterRelaunch() async throws {
@@ -64,7 +67,8 @@ final class ICloudUsageObservationTests: XCTestCase {
         XCTAssertFalse(
             FileManager.default.fileExists(
                 atPath: root.appendingPathComponent("egasu/History/\(deviceID).json").path
-            ))
+            )
+        )
         XCTAssertTrue(FileManager.default.fileExists(atPath: legacyFile.path))
         XCTAssertEqual(defaults.string(forKey: "openusage.icloudSync.pendingDeletionDeviceID.v1"), deviceID)
 
@@ -79,15 +83,20 @@ final class ICloudUsageObservationTests: XCTestCase {
     }
 
     private func makeSync(
-        defaults: UserDefaults, root: URL, deviceID: String = UUID().uuidString.lowercased(),
+        defaults: UserDefaults,
+        root: URL,
+        deviceID: String = UUID().uuidString.lowercased(),
         query: RecordingMetadataQuery? = nil
     ) -> ICloudUsageSyncStore {
         let dataStore = WidgetDataStore(
-            registry: WidgetRegistry(providers: [], descriptors: []), providers: [],
-            cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"), defaults: defaults
+            registry: WidgetRegistry(providers: [], descriptors: []),
+            providers: [],
+            cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
+            defaults: defaults
         )
         return ICloudUsageSyncStore(
-            dataStore: dataStore, defaults: defaults,
+            dataStore: dataStore,
+            defaults: defaults,
             fileStore: ICloudUsageHistoryFileStore(containerURL: { root }),
             deviceIDStore: FixedDeviceIDStore(deviceID: deviceID),
             observesMetadataChanges: query != nil,
@@ -104,7 +113,8 @@ final class ICloudUsageObservationTests: XCTestCase {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         try encoder.encode(document).write(
-            to: directory.appendingPathComponent(document.deviceID).appendingPathExtension("json"), options: .atomic
+            to: directory.appendingPathComponent(document.deviceID).appendingPathExtension("json"),
+            options: .atomic
         )
     }
 
@@ -123,7 +133,10 @@ private final class RecordingMetadataQuery: NSMetadataQuery {
     var stopCount = 0
     var enableUpdatesCount = 0
 
-    override func start() -> Bool { startCount += 1; return true }
+    override func start() -> Bool {
+        startCount += 1
+        return true
+    }
     override func stop() { stopCount += 1 }
     override func enableUpdates() { enableUpdatesCount += 1 }
 }

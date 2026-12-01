@@ -32,15 +32,24 @@ enum LegacyLaunchAgentCleanup {
         }
 
         guard shouldRemove(programPath: agent.programPath, bundlePath: bundlePath) else {
-            AppLog.info(.lifecycle, "leaving \(agentURL.path) alone — its program (\(agent.programPath ?? "unset")) is outside this app bundle")
+            AppLog.info(
+                .lifecycle,
+                "leaving \(agentURL.path) alone — its program (\(agent.programPath ?? "unset")) is outside this app bundle"
+            )
             return
         }
 
         do {
             try fileManager.removeItem(at: agentURL)
-            AppLog.info(.lifecycle, "removed legacy Tauri autostart agent \(agentURL.path) — it pointed into this app bundle and double-launched the app at login (#874)")
+            AppLog.info(
+                .lifecycle,
+                "removed legacy Tauri autostart agent \(agentURL.path) — it pointed into this app bundle and double-launched the app at login (#874)"
+            )
         } catch {
-            AppLog.error(.lifecycle, "couldn't delete legacy autostart agent \(agentURL.path): \(error.localizedDescription) — will retry next launch")
+            AppLog.error(
+                .lifecycle,
+                "couldn't delete legacy autostart agent \(agentURL.path): \(error.localizedDescription) — will retry next launch"
+            )
         }
     }
 
@@ -60,7 +69,8 @@ enum LegacyLaunchAgentCleanup {
         guard let dict = plist as? [String: Any] else {
             return Agent(programPath: nil)
         }
-        let program = dict["Program"] as? String
+        let program =
+            dict["Program"] as? String
             ?? (dict["ProgramArguments"] as? [String])?.first
         return Agent(programPath: program)
     }

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -9,7 +10,9 @@ final class CodexPendingReSignInTests: XCTestCase {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         try fixture.prepareInterruptedSignIn(
-            replacementWasSaved: true, shared: fixture.credential("external-c", account: "workspace-c"))
+            replacementWasSaved: true,
+            shared: fixture.credential("external-c", account: "workspace-c")
+        )
         var staged = try XCTUnwrap(fixture.switcher.loadSnapshot(for: fixture.profile))
         staged.codexStaleSharedCredentialFingerprints = [
             CodexAuthStore.credentialFingerprint(fixture.previous.credential)
@@ -36,7 +39,9 @@ final class CodexPendingReSignInTests: XCTestCase {
             let journal = try fixture.store.pendingIdentityReplacement()
             let workspace = try fixture.workspace.directory(family: "codex", profileID: fixture.profile.id)
             try FileManager.default.createDirectory(
-                at: workspace.deletingLastPathComponent(), withIntermediateDirectories: true)
+                at: workspace.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
             let obstruction: URL
             if symlink {
                 let foreign = fixture.root.appendingPathComponent("foreign")
@@ -152,7 +157,9 @@ final class CodexPendingReSignInTests: XCTestCase {
         let fixture = try Fixture(keychain: keychain)
         defer { fixture.cleanUp() }
         try fixture.prepareInterruptedSignIn(
-            replacementWasSaved: true, shared: fixture.credential("external-c", account: "workspace-c"))
+            replacementWasSaved: true,
+            shared: fixture.credential("external-c", account: "workspace-c")
+        )
         var staged = try XCTUnwrap(fixture.switcher.loadSnapshot(for: fixture.profile))
         staged.codexStaleSharedCredentialFingerprints = [
             CodexAuthStore.credentialFingerprint(fixture.previous.credential)
@@ -196,19 +203,23 @@ final class CodexPendingReSignInTests: XCTestCase {
         XCTAssertEqual(fixture.store.profile(id: fixture.profile.id), fixture.profile)
         XCTAssertTrue(
             try AccountSelectionSwitcher(switcher: fixture.switcher)
-                .hasPendingSwitch(for: fixture.profile, in: fixture.store))
+                .hasPendingSwitch(for: fixture.profile, in: fixture.store)
+        )
 
         try FileManager.default.removeItem(at: authURL)
         try fixture.switcher.applySharedAuthentication(external, family: "codex")
         let selected = try XCTUnwrap(fixture.store.profile(id: fixture.profile.id))
         try await AccountSelectionSwitcher(switcher: fixture.switcher).switchAuthentication(
-            to: selected, in: fixture.store)
+            to: selected,
+            in: fixture.store
+        )
 
         XCTAssertNil(try fixture.store.pendingIdentityReplacement())
         XCTAssertEqual(fixture.store.profile(id: selected.id)?.identityKey, "workspace-b")
         XCTAssertEqual(
             try fixture.switcher.readSharedAuthentication(family: "codex"),
-            fixture.credential("replacement-b", account: "workspace-b"))
+            fixture.credential("replacement-b", account: "workspace-b")
+        )
     }
 
     func testTargetKeychainFailureDoesNotCommitAnotherAccountsInterruptedSignIn() async throws {
@@ -227,7 +238,9 @@ final class CodexPendingReSignInTests: XCTestCase {
 
         do {
             try await AccountSelectionSwitcher(switcher: fixture.switcher).switchAuthentication(
-                to: target, in: fixture.store)
+                to: target,
+                in: fixture.store
+            )
             XCTFail("The selected account cannot be read")
         } catch {}
 
@@ -245,11 +258,13 @@ final class CodexPendingReSignInTests: XCTestCase {
             for _ in 0..<2 {
                 XCTAssertThrowsError(
                     try AccountSelectionSwitcher(switcher: fixture.switcher)
-                        .hasPendingSwitch(for: fixture.profile, in: fixture.store))
+                        .hasPendingSwitch(for: fixture.profile, in: fixture.store)
+                )
                 XCTAssertThrowsError(try fixture.store.pendingIdentityReplacement())
                 XCTAssertTrue(
                     NSDictionary(dictionary: fixture.defaults.persistentDomain(forName: fixture.suite) ?? [:])
-                        .isEqual(to: before))
+                        .isEqual(to: before)
+                )
             }
         }
     }
@@ -263,27 +278,43 @@ final class CodexPendingReSignInTests: XCTestCase {
             let replacement = AccountCredentialVault.Entry(
                 credential:
                     #"{"tokens":{"access_token":"usable","refresh_token":"refresh","account_id":"workspace-a"},"last_refresh":"2020-01-01T00:00:00Z"}"#,
-                claudeOAuthAccount: nil)
+                claudeOAuthAccount: nil
+            )
             try fixture.switcher.saveSnapshot(replacement, for: fixture.profile)
             _ = try fixture.store.beginIdentityReplacement(
-                profileID: fixture.profile.id, with: fixture.profile.identityKey, replacesSharedAuthentication: true,
+                profileID: fixture.profile.id,
+                with: fixture.profile.identityKey,
+                replacesSharedAuthentication: true,
                 codexGeneration: .init(
-                    sharedHome: fixture.switcher.sharedHomePath(family: "codex"), previousShared: fixture.previous,
-                    previousSnapshot: fixture.previous, replacement: replacement))
+                    sharedHome: fixture.switcher.sharedHomePath(family: "codex"),
+                    previousShared: fixture.previous,
+                    previousSnapshot: fixture.previous,
+                    replacement: replacement
+                )
+            )
             try fixture.switcher.applySharedAuthentication(
-                fixture.credential("c", account: "workspace-c"), family: "codex")
+                fixture.credential("c", account: "workspace-c"),
+                family: "codex"
+            )
             let http = PendingSignInHTTP(rejectsUsage: rejectsUsage)
             let provider = CodexProvider(
                 authStore: CodexAuthStore(
-                    environment: FakeEnvironment(), keychain: keychain,
+                    environment: FakeEnvironment(),
+                    keychain: keychain,
                     scope: .accountSnapshot(profileID: fixture.profile.id),
-                    now: { now }, managedSharedAuthHome: fixture.switcher.sharedHomePath(family: "codex")),
+                    now: { now },
+                    managedSharedAuthHome: fixture.switcher.sharedHomePath(family: "codex")
+                ),
                 usageClient: CodexUsageClient(http: http),
                 logUsageScanner: CodexLogUsageScanner(
                     environment: FakeEnvironment(),
                     incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>(),
-                    cacheIdentityOverride: UUID().uuidString, rootsOverride: []),
-                includeSharedUsage: false, now: { now }, pricing: { .empty },
+                    cacheIdentityOverride: UUID().uuidString,
+                    rootsOverride: []
+                ),
+                includeSharedUsage: false,
+                now: { now },
+                pricing: { .empty },
                 allowsCredentialRefresh: {
                     try fixture.store.pendingIdentityReplacement()?.profileID != fixture.profile.id
                 }

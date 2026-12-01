@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -10,7 +11,8 @@ final class AccountRecommendationDepartureTests: XCTestCase {
         func entry(_ identity: String, token: String) -> AccountCredentialVault.Entry {
             .init(
                 credential: #"{"tokens":{"access_token":"\#(token)","account_id":"\#(identity)"}}"#,
-                claudeOAuthAccount: nil)
+                claudeOAuthAccount: nil
+            )
         }
         let savedCurrent = entry("current", token: "saved-current")
         let savedTarget = entry("target", token: "saved-target")

@@ -14,7 +14,8 @@ extension View {
                 isPresented: isPresented,
                 reduceAnimations: reduceAnimations,
                 popoverContent: content
-            ))
+            )
+        )
     }
 }
 
@@ -129,6 +130,7 @@ final class ReducedMotionPopoverController: NSObject, NSPopoverDelegate {
         popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
     }
 
+    /// SwiftUI 뷰 해체 중에는 AppKit 창만 닫고 표시 바인딩은 변경하지 않음.
     func dismissWithoutUpdatingBinding() {
         guard popover.isShown else { return }
         ignoreNextClose = true

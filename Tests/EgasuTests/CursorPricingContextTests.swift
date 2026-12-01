@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class CursorPricingContextTests: XCTestCase {
@@ -7,7 +8,7 @@ final class CursorPricingContextTests: XCTestCase {
         for sources in sourceOrders {
             let pricing = makePricing(supplement: [
                 "grok-4.5": rates(input: 2, cacheRead: 0.3, output: 6),
-                "cursor/grok-4.5": rates(input: 2, cacheRead: 0.5, output: 6)
+                "cursor/grok-4.5": rates(input: 2, cacheRead: 0.5, output: 6),
             ])
 
             for source in sources + sources {
@@ -24,11 +25,11 @@ final class CursorPricingContextTests: XCTestCase {
         let pricing = try makePricing(
             supplement: [
                 "grok-4.5": rates(input: 2, cacheRead: 0.3, output: 6),
-                "cursor/grok-4.5": rates(input: 2, cacheRead: 0.5, output: 6)
+                "cursor/grok-4.5": rates(input: 2, cacheRead: 0.5, output: 6),
             ],
             aliases: [
                 (#"^cursor/grok-4\.5-high$"#, "cursor/grok-4.5"),
-                (#"^grok-4\.5-high$"#, "grok-4.5")
+                (#"^grok-4\.5-high$"#, "grok-4.5"),
             ]
         )
         let tokens = TokenBreakdown(cacheRead: 1_000_000)
@@ -53,7 +54,7 @@ final class CursorPricingContextTests: XCTestCase {
             aliases: [
                 (#"^cursor/model-high$"#, "missing-target"),
                 (#"^model-high$"#, "model"),
-                (#"^model-high-fast$"#, "model-fast")
+                (#"^model-high-fast$"#, "model-fast"),
             ],
             primary: ["model": standard]
         )
@@ -75,9 +76,13 @@ final class CursorPricingContextTests: XCTestCase {
         let pricing = makePricing(primary: ["cursor": rates(input: 99, cacheRead: 99, output: 99)])
 
         XCTAssertNil(pricing.resolve(model: "unknown-model-9000", source: .cursor))
-        XCTAssertNil(pricing.estimatedCostDollars(
-            model: "unknown-model-9000", tokens: TokenBreakdown(input: 1_000), source: .cursor
-        ))
+        XCTAssertNil(
+            pricing.estimatedCostDollars(
+                model: "unknown-model-9000",
+                tokens: TokenBreakdown(input: 1_000),
+                source: .cursor
+            )
+        )
     }
 
     func testLegacyCursorRatesRespectRequestTierOptOut() throws {
@@ -92,12 +97,19 @@ final class CursorPricingContextTests: XCTestCase {
         XCTAssertEqual(
             try XCTUnwrap(
                 pricing.estimatedCostDollars(
-                    model: "grok-4.7-fast", tokens: tokens, applyLongContextRates: false, source: .cursor
-                )), 2.4, accuracy: 0.000_001
+                    model: "grok-4.7-fast",
+                    tokens: tokens,
+                    applyLongContextRates: false,
+                    source: .cursor
+                )
+            ),
+            2.4,
+            accuracy: 0.000_001
         )
         XCTAssertEqual(
             try XCTUnwrap(pricing.estimatedCostDollars(model: "grok-4.7-fast", tokens: tokens, source: .cursor)),
-            3.6, accuracy: 0.000_001
+            3.6,
+            accuracy: 0.000_001
         )
     }
 
@@ -124,22 +136,30 @@ final class CursorPricingContextTests: XCTestCase {
             (model: "grok-4.5", cursor: 1.05, api: 1.03),
             (model: "gemini-3.5-flash-high", cursor: 1.215, api: 1.065),
             (model: "gemini-3.6-flash", cursor: 1.065, api: 1.065),
-            (model: "glm-5.3-flash-high", cursor: 0.0829, api: 0.083)
+            (model: "glm-5.3-flash-high", cursor: 0.0829, api: 0.083),
         ]
 
         for value in expected {
             XCTAssertEqual(
                 try XCTUnwrap(
                     pricing.estimatedCostDollars(
-                        model: value.model, tokens: tokens, applyLongContextRates: false, source: .cursor
-                    )),
-                value.cursor, accuracy: 0.000_001, value.model
+                        model: value.model,
+                        tokens: tokens,
+                        applyLongContextRates: false,
+                        source: .cursor
+                    )
+                ),
+                value.cursor,
+                accuracy: 0.000_001,
+                value.model
             )
             XCTAssertEqual(
                 try XCTUnwrap(
                     pricing.estimatedCostDollars(model: value.model, tokens: tokens, applyLongContextRates: false)
                 ),
-                value.api, accuracy: 0.000_001, value.model
+                value.api,
+                accuracy: 0.000_001,
+                value.model
             )
         }
     }
@@ -150,14 +170,14 @@ final class CursorPricingContextTests: XCTestCase {
         let rows = [
             ("gemini-3.5-flash-high", 0.9), ("gemini-3.6-flash-low", 0.75),
             ("gemini-3.7-flash-high", 0.375), ("gemini-3.8-flash-low", 0.75),
-            ("grok-4.7-high-fast", 1.2), ("grok-4.7-low", 0.6)
+            ("grok-4.7-high-fast", 1.2), ("grok-4.7-low", 0.6),
         ].map { CursorUsageEvent(date: now, model: $0.0, tokens: TokenBreakdown(output: 100_000), costUSD: $0.1) }
         var lines: [MetricLine] = []
         let history = CursorUsageMapper.appendSpendLines(rows: rows, now: now, pricing: pricing, to: &lines)
 
         let models = try XCTUnwrap(history.modelUsage?.daily.first?.models)
         let expectedFamilies: Set<String> = [
-            "gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash", "grok-4.7"
+            "gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash", "grok-4.7",
         ]
         XCTAssertEqual(Set(models.map(\.model)), expectedFamilies)
         let gemini35 = try XCTUnwrap(models.first { $0.model == "gemini-3.5-flash" })
@@ -168,7 +188,7 @@ final class CursorPricingContextTests: XCTestCase {
         XCTAssertEqual(gemini36.variants?.map(\.model), ["gemini-3.6-flash-low"])
         for (family, variant, cost) in [
             ("gemini-3.7-flash", "gemini-3.7-flash-high", 0.375),
-            ("gemini-3.8-flash", "gemini-3.8-flash-low", 0.75)
+            ("gemini-3.8-flash", "gemini-3.8-flash-low", 0.75),
         ] {
             let entry = try XCTUnwrap(models.first { $0.model == family })
             XCTAssertEqual(entry.totalTokens, 100_000)

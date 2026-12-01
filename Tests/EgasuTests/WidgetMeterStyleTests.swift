@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -142,9 +143,14 @@ final class WidgetMeterStyleTests: XCTestCase {
             snapshot: ProviderSnapshot(
                 providerID: provider.id,
                 displayName: provider.displayName,
-                lines: [.values(label: "Today", values: [
-                    MetricValue(number: 42.50, kind: .dollars)
-                ])]
+                lines: [
+                    .values(
+                        label: "Today",
+                        values: [
+                            MetricValue(number: 42.50, kind: .dollars)
+                        ]
+                    )
+                ]
             )
         )
         let isolated = makeUserDefaults("unbounded")

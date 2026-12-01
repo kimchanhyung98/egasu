@@ -4,11 +4,14 @@ import Foundation
 @MainActor
 final class OpenAICostsProvider: APIKeyManaging, CredentialBoundSnapshotProvider {
     let provider = Provider(
-        id: "openai-api", displayName: "OpenAI API", icon: .providerMark("codex"),
+        id: "openai-api",
+        displayName: "OpenAI API",
+        icon: .providerMark("codex"),
         links: [
             ProviderLink(label: "Usage", url: "https://platform.openai.com/usage"),
-            ProviderLink(label: "API Keys", url: "https://platform.openai.com/settings/organization/admin-keys")
-        ])
+            ProviderLink(label: "API Keys", url: "https://platform.openai.com/settings/organization/admin-keys"),
+        ]
+    )
 
     private let keys: OpenAIAdminKeyStore
     private let client: OpenAICostsClient
@@ -42,7 +45,8 @@ final class OpenAICostsProvider: APIKeyManaging, CredentialBoundSnapshotProvider
         let connection = defaults.dictionary(forKey: Self.connectionKey)
         return Scope(
             revision: connection?["id"] as? String ?? "initial-organization",
-            projects: connection?["projects"] as? [String] ?? [])
+            projects: connection?["projects"] as? [String] ?? []
+        )
     }
 
     var projectIDs: [String] { scope.projects }
@@ -83,7 +87,7 @@ final class OpenAICostsProvider: APIKeyManaging, CredentialBoundSnapshotProvider
             .badge(id: "openai-api.costs", provider: provider, title: "Last 30 Days"),
             .badge(id: "openai-api.scope", provider: provider, title: "Billing Scope"),
             .badge(id: "openai-api.balance", provider: provider, title: "Credit Balance"),
-            .badge(id: "openai-api.updated", provider: provider, title: "Last Updated")
+            .badge(id: "openai-api.updated", provider: provider, title: "Last Updated"),
         ]
     }
 
@@ -139,17 +143,23 @@ final class OpenAICostsProvider: APIKeyManaging, CredentialBoundSnapshotProvider
             let timestamp = Date.ISO8601FormatStyle(dateTimeSeparator: .space).year().month().day()
                 .time(includingFractionalSeconds: false)
             var snapshot = ProviderSnapshot.make(
-                provider: provider, plan: nil,
+                provider: provider,
+                plan: nil,
                 lines: [
                     .badge(
                         label: "Last 30 Days",
-                        text: costs.isEmpty ? "No costs reported" : costs.joined(separator: " · "), subtitle: range),
+                        text: costs.isEmpty ? "No costs reported" : costs.joined(separator: " · "),
+                        subtitle: range
+                    ),
                     .badge(
                         label: "Billing Scope",
-                        text: projects.isEmpty ? "Organization" : projects.joined(separator: ", ")),
+                        text: projects.isEmpty ? "Organization" : projects.joined(separator: ", ")
+                    ),
                     .badge(label: "Credit Balance", text: "Unavailable"),
-                    .badge(label: "Last Updated", text: refreshedAt.formatted(timestamp) + " UTC")
-                ], refreshedAt: refreshedAt)
+                    .badge(label: "Last Updated", text: refreshedAt.formatted(timestamp) + " UTC"),
+                ],
+                refreshedAt: refreshedAt
+            )
             snapshot.producedByIdentityKey = identity
             return snapshot
         } catch {
@@ -157,7 +167,9 @@ final class OpenAICostsProvider: APIKeyManaging, CredentialBoundSnapshotProvider
             let current = await currentIdentityKey(allowKeychainInteraction: manual)
             let changed = current.map { $0 != requestedIdentity } ?? false
             var failure = ProviderSnapshot.error(
-                provider: provider, error: changed ? OpenAICostsError.connectionChanged : error)
+                provider: provider,
+                error: changed ? OpenAICostsError.connectionChanged : error
+            )
             failure.producedByIdentityKey = current
             return failure
         }

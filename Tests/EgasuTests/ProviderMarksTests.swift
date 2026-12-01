@@ -1,5 +1,6 @@
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -14,7 +15,10 @@ final class ProviderMarksTests: XCTestCase {
         let host = NSHostingView(rootView: header.environment(\.accessibilityEnabled, true))
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 300, height: 160),
-            styleMask: .borderless, backing: .buffered, defer: false)
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         defer { window.close() }
         window.contentView = host

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class TotalSpendAggregatorTests: XCTestCase {
@@ -42,7 +43,7 @@ final class TotalSpendAggregatorTests: XCTestCase {
     func testSumsDollarsAndTokensAcrossProviders() {
         let snapshots = [
             "claude": snapshot(claude, lines: [spendLine("Today", dollars: 2.50, tokens: 100_000, estimated: true)]),
-            "cursor": snapshot(cursor, lines: [spendLine("Today", dollars: 7.25, tokens: 500_000)])
+            "cursor": snapshot(cursor, lines: [spendLine("Today", dollars: 7.25, tokens: 500_000)]),
         ]
 
         let total = TotalSpendAggregator.total(for: .today, providers: [claude, codex, cursor], snapshots: snapshots)
@@ -59,7 +60,7 @@ final class TotalSpendAggregatorTests: XCTestCase {
     func testSlicesCarryTheCallerResolvedTitleThroughProjection() {
         let snapshots = [
             "claude": snapshot(claude, lines: [spendLine("Today", dollars: 2.50)]),
-            "cursor": snapshot(cursor, lines: [spendLine("Today", dollars: 7.25)])
+            "cursor": snapshot(cursor, lines: [spendLine("Today", dollars: 7.25)]),
         ]
 
         let total = TotalSpendAggregator.total(
@@ -75,7 +76,7 @@ final class TotalSpendAggregatorTests: XCTestCase {
     func testProviderWithoutPeriodLineIsExcludedNotZero() {
         let snapshots = [
             "claude": snapshot(claude, lines: [spendLine("Today", dollars: 1.00)]),
-            "codex": snapshot(codex, lines: [spendLine("Yesterday", dollars: 3.00)])
+            "codex": snapshot(codex, lines: [spendLine("Yesterday", dollars: 3.00)]),
         ]
 
         let total = TotalSpendAggregator.total(for: .today, providers: [claude, codex], snapshots: snapshots)
@@ -115,7 +116,7 @@ final class TotalSpendAggregatorTests: XCTestCase {
     func testTotalIsEstimatedWhenAnySliceIsEstimated() {
         let snapshots = [
             "claude": snapshot(claude, lines: [spendLine("Today", dollars: 2.00, estimated: true)]),
-            "cursor": snapshot(cursor, lines: [spendLine("Today", dollars: 4.00)])
+            "cursor": snapshot(cursor, lines: [spendLine("Today", dollars: 4.00)]),
         ]
 
         let total = TotalSpendAggregator.total(for: .today, providers: [claude, cursor], snapshots: snapshots)
@@ -129,7 +130,7 @@ final class TotalSpendAggregatorTests: XCTestCase {
     func testCostPerMtokRanksByRateAndBlendsTotals() {
         let snapshots = [
             "claude": snapshot(claude, lines: [spendLine("Today", dollars: 10, tokens: 1_000_000)]),
-            "cursor": snapshot(cursor, lines: [spendLine("Today", dollars: 30, tokens: 1_000_000)])
+            "cursor": snapshot(cursor, lines: [spendLine("Today", dollars: 30, tokens: 1_000_000)]),
         ]
 
         let total = TotalSpendAggregator.total(for: .today, providers: [claude, cursor], snapshots: snapshots)
@@ -142,13 +143,16 @@ final class TotalSpendAggregatorTests: XCTestCase {
     }
 
     func testEstimatedTokensDoNotMarkMeasuredCostAsEstimated() {
-        let estimatedTokens = MetricLine.values(label: "Today", values: [
-            MetricValue(number: 2, kind: .dollars),
-            MetricValue(number: 500_000, kind: .count, label: "tokens", estimated: true)
-        ])
+        let estimatedTokens = MetricLine.values(
+            label: "Today",
+            values: [
+                MetricValue(number: 2, kind: .dollars),
+                MetricValue(number: 500_000, kind: .count, label: "tokens", estimated: true),
+            ]
+        )
         let snapshots = [
             "claude": snapshot(claude, lines: [estimatedTokens]),
-            "cursor": snapshot(cursor, lines: [spendLine("Today", dollars: 4, tokens: 1_000_000)])
+            "cursor": snapshot(cursor, lines: [spendLine("Today", dollars: 4, tokens: 1_000_000)]),
         ]
         let total = TotalSpendAggregator.total(for: .today, providers: [claude, cursor], snapshots: snapshots)
 
@@ -164,7 +168,7 @@ final class TotalSpendAggregatorTests: XCTestCase {
         let snapshots = [
             "claude": snapshot(claude, lines: [spendLine("Today", dollars: 10, tokens: 1_000_000)]),
             "codex": snapshot(codex, lines: [spendLine("Today", dollars: nil, tokens: 9_000_000)]),
-            "cursor": snapshot(cursor, lines: [spendLine("Today", dollars: 5, tokens: nil)])
+            "cursor": snapshot(cursor, lines: [spendLine("Today", dollars: 5, tokens: nil)]),
         ]
 
         let total = TotalSpendAggregator.total(for: .today, providers: [claude, codex, cursor], snapshots: snapshots)
@@ -177,7 +181,7 @@ final class TotalSpendAggregatorTests: XCTestCase {
     func testTokensProjectionRanksByTokenCount() {
         let snapshots = [
             "claude": snapshot(claude, lines: [spendLine("Today", dollars: 50, tokens: 100_000)]),
-            "cursor": snapshot(cursor, lines: [spendLine("Today", dollars: 1, tokens: 900_000)])
+            "cursor": snapshot(cursor, lines: [spendLine("Today", dollars: 1, tokens: 900_000)]),
         ]
 
         let total = TotalSpendAggregator.total(for: .today, providers: [claude, cursor], snapshots: snapshots)

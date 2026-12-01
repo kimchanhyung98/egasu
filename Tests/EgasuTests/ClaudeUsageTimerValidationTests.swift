@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -15,10 +16,15 @@ final class ClaudeUsageTimerValidationTests: XCTestCase {
             let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             let router = UsageTimerRouter(
-                providers: [fixture.provider], isProviderEnabled: { _ in true },
-                usageTimerSetting: UsageTimerSetting(defaults: defaults), cliExecutor: fixture.cli,
+                providers: [fixture.provider],
+                isProviderEnabled: { _ in true },
+                usageTimerSetting: UsageTimerSetting(defaults: defaults),
+                cliExecutor: fixture.cli,
                 store: UsageTimerAttemptStore(fileURL: fixture.directory.appendingPathComponent("attempts.json")),
-                report: { _, _ in }, refresh: { _, _ in }, wait: { _ in })
+                report: { _, _ in },
+                refresh: { _, _ in },
+                wait: { _ in }
+            )
             let snapshot = await ProviderRefreshContext.$isManual.withValue(trigger == .manual) {
                 await fixture.provider.refresh()
             }
@@ -46,7 +52,8 @@ final class ClaudeUsageTimerValidationTests: XCTestCase {
         XCTAssertTrue(
             fixture.http.requests.contains {
                 $0.url.path == "/api/oauth/usage" && $0.headers["Authorization"] == "Bearer fresh"
-            })
+            }
+        )
         let stored = try fixture.files.readText(Fixture.credentialPath)
         XCTAssertEqual(ClaudeAuthStore.parseCredentials(stored)?.claudeAiOauth?.scopes, ["user:profile"])
         XCTAssertNotNil(snapshot.liveQuotaObservedAt)
@@ -110,8 +117,12 @@ final class ClaudeUsageTimerValidationTests: XCTestCase {
         let previousSendDate = observation.observedAt.addingTimeInterval(-600)
         var previousSend = try XCTUnwrap(
             store.begin(
-                accountKey: observation.storageKey, resetBefore: nil, now: previousSendDate,
-                budgetWindow: observation.budgetWindow))
+                accountKey: observation.storageKey,
+                resetBefore: nil,
+                now: previousSendDate,
+                budgetWindow: observation.budgetWindow
+            )
+        )
         previousSend.execution = .completed
         previousSend.messageLaunched = true
         try store.update(accountKey: observation.storageKey, attempt: previousSend)
@@ -121,12 +132,17 @@ final class ClaudeUsageTimerValidationTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         var warnings: [[String]] = []
         let router = UsageTimerRouter(
-            providers: [fixture.provider], isProviderEnabled: { _ in true },
-            usageTimerSetting: UsageTimerSetting(defaults: defaults), cliExecutor: fixture.cli, store: store,
+            providers: [fixture.provider],
+            isProviderEnabled: { _ in true },
+            usageTimerSetting: UsageTimerSetting(defaults: defaults),
+            cliExecutor: fixture.cli,
+            store: store,
             report: { _, messages in
                 if let messages { warnings.append(messages) }
             },
-            refresh: { _, _ in }, wait: { _ in })
+            refresh: { _, _ in },
+            wait: { _ in }
+        )
         let checkingLogin = expectation(description: "CLI launch rechecks the saved login")
         let finishLoginCheck = DispatchSemaphore(value: 0)
         fixture.cli.beforeLaunchCheck = { [files = fixture.files] in
@@ -150,15 +166,19 @@ final class ClaudeUsageTimerValidationTests: XCTestCase {
         XCTAssertTrue(warnings.isEmpty)
         XCTAssertEqual(
             try store.sendLimitResetsAt(
-                accountKey: observation.storageKey, now: attempt.notBefore, budgetWindow: observation.budgetWindow),
-            invalidateBinding ? previousSendDate.addingTimeInterval(observation.budgetWindow) : nil)
+                accountKey: observation.storageKey,
+                now: attempt.notBefore,
+                budgetWindow: observation.budgetWindow
+            ),
+            invalidateBinding ? previousSendDate.addingTimeInterval(observation.budgetWindow) : nil
+        )
     }
 
     func testReplacedTokenRequiresMatchingAccountAndOrganizationToSkipTheLoginWarning() async throws {
         let accountOnly = #"{"oauthAccount":{"accountUuid":"account-a"}}"#
         for (original, replacement) in [
             (Fixture.metadata, Fixture.metadata.replacingOccurrences(of: "test-org", with: "other-org")),
-            (accountOnly, accountOnly)
+            (accountOnly, accountOnly),
         ] {
             let fixture = try Fixture()
             defer { fixture.remove() }
@@ -169,7 +189,9 @@ final class ClaudeUsageTimerValidationTests: XCTestCase {
             let session = try XCTUnwrap(prepared)
             fixture.files.base.files[Fixture.metadataPath] = replacement
             fixture.files.base.files[Fixture.credentialPath] = Fixture.credential(
-                "other-token", scopes: ["user:profile"])
+                "other-token",
+                scopes: ["user:profile"]
+            )
 
             let result = await session.send { true }
 
@@ -238,14 +260,14 @@ final class ClaudeUsageTimerValidationTests: XCTestCase {
     func testMalformedWeeklyQuotaCannotPrepareOrLaunchAnAutomaticMessage() async throws {
         for weekly in [
             "unavailable", ["utilization": "unavailable"], ["utilization": -1],
-            ["utilization": 0, "resets_at": -1]
+            ["utilization": 0, "resets_at": -1],
         ] as [Any] {
             let fixture = try Fixture()
             defer { fixture.remove() }
             _ = await fixture.provider.refresh()
             let expected = try XCTUnwrap(fixture.provider.usageTimerObservations.first)
             fixture.files.quotaBody = try JSONSerialization.data(withJSONObject: [
-                "five_hour": ["utilization": 0], "seven_day": weekly
+                "five_hour": ["utilization": 0], "seven_day": weekly,
             ])
 
             do {
@@ -271,7 +293,7 @@ final class ClaudeUsageTimerValidationTests: XCTestCase {
             (#"{"utilization":0,"resets_at":"1969-12-31T23:59:59Z"}"#, 0, false),
             (#"{"utilization":0,"resets_at":"2099-01-01T00:00:00Z"}"#, 0, true),
             (#"{"utilization":1}"#, 0, true),
-            (#"{"utilization":0}"#, 100, true)
+            (#"{"utilization":0}"#, 100, true),
         ] {
             let fixture = try Fixture()
             defer { fixture.remove() }
@@ -282,7 +304,8 @@ final class ClaudeUsageTimerValidationTests: XCTestCase {
             fixture.files.quotaBody = Data(
                 """
                 {"five_hour":\(session),"seven_day":{"utilization":\(weekly)}}
-                """.utf8)
+                """.utf8
+            )
 
             let result = await timer.send { true }
 
@@ -290,7 +313,9 @@ final class ClaudeUsageTimerValidationTests: XCTestCase {
             XCTAssertNil(fixture.cli.token)
             XCTAssertEqual(result.launchObservationInvalidated, invalidated)
             XCTAssertEqual(
-                result.failureDescription, invalidated ? nil : UsageTimerError.usageUnavailable.errorDescription)
+                result.failureDescription,
+                invalidated ? nil : UsageTimerError.usageUnavailable.errorDescription
+            )
         }
     }
 
@@ -329,11 +354,15 @@ final class ClaudeUsageTimerValidationTests: XCTestCase {
 
         init(staleKeychain: Bool = false) throws {
             directory = FileManager.default.temporaryDirectory.appendingPathComponent(
-                "claude-timer-validation-\(UUID())")
+                "claude-timer-validation-\(UUID())"
+            )
             files = StatefulFiles(directory: directory)
             let auth = ClaudeAuthStore(
-                environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/timer-fixture"]), files: files,
-                keychain: keychain, allowsDesktopFallback: false)
+                environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/timer-fixture"]),
+                files: files,
+                keychain: keychain,
+                allowsDesktopFallback: false
+            )
             if staleKeychain {
                 keychain.currentUserValues[auth.keychainServiceCandidates().first!] = Self.credential("stale")
             }
@@ -350,34 +379,48 @@ final class ClaudeUsageTimerValidationTests: XCTestCase {
                 }
                 if request.url.path.hasSuffix("/profile") {
                     return .init(
-                        statusCode: 200, headers: [:],
+                        statusCode: 200,
+                        headers: [:],
                         body: Data(
-                            #"{"account":{"uuid":"account-a"},"organization":{"uuid":"test-org"}}"#.utf8))
+                            #"{"account":{"uuid":"account-a"},"organization":{"uuid":"test-org"}}"#.utf8
+                        )
+                    )
                 }
                 if files.blockNextStateSave {
                     files.blockNextStateSave = false
                     for url in try FileManager.default.contentsOfDirectory(
-                        at: files.directory, includingPropertiesForKeys: nil)
+                        at: files.directory,
+                        includingPropertiesForKeys: nil
+                    )
                     where url.pathExtension == "json" {
                         try FileManager.default.removeItem(at: url)
                         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
                     }
                 }
                 return .init(
-                    statusCode: 200, headers: [:],
+                    statusCode: 200,
+                    headers: [:],
                     body: files.quotaBody
                         ?? Data(
-                            #"{"five_hour":{"utilization":0},"seven_day":{"utilization":20}}"#.utf8))
+                            #"{"five_hour":{"utilization":0},"seven_day":{"utilization":20}}"#.utf8
+                        )
+                )
             }
             provider = ClaudeProvider(
-                authStore: auth, usageClient: ClaudeUsageClient(httpClient: http),
+                authStore: auth,
+                usageClient: ClaudeUsageClient(httpClient: http),
                 usageStateStore: ClaudeUsageStateStore(directory: directory),
-                logUsageScanner: ClaudeLogFixture.scanner(home: nil), includeSharedUsage: false,
-                pricing: { TestPricing.bundled })
+                logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+                includeSharedUsage: false,
+                pricing: { TestPricing.bundled }
+            )
         }
 
         func remove() { try? FileManager.default.removeItem(at: directory) }
-        nonisolated static func credential(_ token: String, scopes: [String]? = ["user:profile", "user:inference"])
+        nonisolated static func credential(
+            _ token: String,
+            scopes: [String]? = ["user:profile", "user:inference"]
+        )
             -> String
         {
             let oauth = ClaudeOAuth(accessToken: token, expiresAt: 4_102_444_800_000, scopes: scopes)
@@ -389,7 +432,7 @@ final class ClaudeUsageTimerValidationTests: XCTestCase {
     private final class StatefulFiles: TextFileAccessing, @unchecked Sendable {
         let directory: URL
         let base = FakeFiles([
-            Fixture.credentialPath: Fixture.credential("file-token"), Fixture.metadataPath: Fixture.metadata
+            Fixture.credentialPath: Fixture.credential("file-token"), Fixture.metadataPath: Fixture.metadata,
         ])
         var rotateAfterSaved = false
         var blockNextStateSave = false
@@ -404,7 +447,9 @@ final class ClaudeUsageTimerValidationTests: XCTestCase {
             }
             if rotateAfterSaved, path == Fixture.credentialPath,
                 let contents = try? FileManager.default.contentsOfDirectory(
-                    at: directory, includingPropertiesForKeys: nil),
+                    at: directory,
+                    includingPropertiesForKeys: nil
+                ),
                 contents.contains(where: { $0.pathExtension == "json" })
             {
                 rotateAfterSaved = false
@@ -421,7 +466,8 @@ final class ClaudeUsageTimerValidationTests: XCTestCase {
         var beforeLaunchCheck: (() -> Void)?
 
         func execute(
-            _ configuration: UsageTimerCLIConfiguration, canLaunch: @escaping @MainActor () async -> Bool
+            _ configuration: UsageTimerCLIConfiguration,
+            canLaunch: @escaping @MainActor () async -> Bool
         ) async -> UsageTimerExecutionResult {
             beforeLaunchCheck?()
             guard await canLaunch(), case .claude(let accessToken) = configuration else {

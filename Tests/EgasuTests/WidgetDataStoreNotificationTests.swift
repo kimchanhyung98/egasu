@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -69,8 +70,16 @@ final class WidgetDataStoreNotificationTests: XCTestCase {
         ProviderSnapshot(
             providerID: Self.provider.id,
             displayName: Self.provider.displayName,
-            lines: [.progress(label: "Session", used: used, limit: 100, format: .percent,
-                              resetsAt: resetsAt ?? self.resetsAt, periodDurationMs: Int(week * 1000))]
+            lines: [
+                .progress(
+                    label: "Session",
+                    used: used,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: resetsAt ?? self.resetsAt,
+                    periodDurationMs: Int(week * 1000)
+                )
+            ]
         )
     }
 
@@ -135,7 +144,10 @@ final class WidgetDataStoreNotificationTests: XCTestCase {
         allOn(settings)
         let recorder = Recorder()
         let (store, first, descriptor) = makeStore(
-            used: 80, settings: settings, recorder: recorder, defaultsName: "account-boundary"
+            used: 80,
+            settings: settings,
+            recorder: recorder,
+            defaultsName: "account-boundary"
         )
         let registry = WidgetRegistry(providers: [Self.provider], descriptors: [descriptor])
         store.replaceProviderCatalog(registry: registry, providers: [first], identityKeys: ["test": "account-A"])
@@ -201,8 +213,10 @@ final class WidgetDataStoreNotificationTests: XCTestCase {
         var posts: [String] = []
         let store = WidgetDataStore(
             registry: WidgetRegistry(providers: [Self.provider], descriptors: [descriptor]),
-            providers: [runtime], cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
-            defaults: defaults, notificationSettings: { settings },
+            providers: [runtime],
+            cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
+            defaults: defaults,
+            notificationSettings: { settings },
             postNotification: { id, _, _, _, _ in
                 posts.append(id)
                 if posts.count == 1 {
@@ -226,8 +240,16 @@ final class WidgetDataStoreNotificationTests: XCTestCase {
         await first.value
 
         XCTAssertEqual(posts.filter { $0 == "test.healthyToClose" }.count, 1)
-        XCTAssertEqual(posts.filter { $0 == "test.closeToRunningOut" }.count, 1, "the queued pass ran at the newest time")
-        XCTAssertEqual(posts.filter { $0 == "test.underTenPercent" }.count, 1, "a new window's drop sends only the lowest level")
+        XCTAssertEqual(
+            posts.filter { $0 == "test.closeToRunningOut" }.count,
+            1,
+            "the queued pass ran at the newest time"
+        )
+        XCTAssertEqual(
+            posts.filter { $0 == "test.underTenPercent" }.count,
+            1,
+            "a new window's drop sends only the lowest level"
+        )
     }
 
     func testCatalogReplacementInvalidatesOnlyUnresolvedAccountFamilyDeliveries() async {
@@ -242,13 +264,26 @@ final class WidgetDataStoreNotificationTests: XCTestCase {
             allOn(settings)
             let provider = Provider(id: testCase.id, displayName: testCase.id, icon: .providerMark(testCase.id))
             let descriptor = WidgetDescriptor(
-                id: "\(testCase.id).session", providerID: testCase.id, metricLabel: "Session",
+                id: "\(testCase.id).session",
+                providerID: testCase.id,
+                metricLabel: "Session",
                 sample: WidgetData(title: "Session", icon: provider.icon, kind: .percent, used: 10, limit: 100)
             )
             func sample(_ used: Double) -> ProviderSnapshot {
-                ProviderSnapshot(providerID: provider.id, displayName: provider.displayName,
-                    lines: [.progress(label: "Session", used: used, limit: 100, format: .percent,
-                        resetsAt: resetsAt, periodDurationMs: Int(week * 1000))])
+                ProviderSnapshot(
+                    providerID: provider.id,
+                    displayName: provider.displayName,
+                    lines: [
+                        .progress(
+                            label: "Session",
+                            used: used,
+                            limit: 100,
+                            format: .percent,
+                            resetsAt: resetsAt,
+                            periodDurationMs: Int(week * 1000)
+                        )
+                    ]
+                )
             }
             let registry = WidgetRegistry(providers: [provider], descriptors: [descriptor])
             let first = MutableRuntime(provider: provider, descriptors: [descriptor], snapshot: sample(60))
@@ -258,9 +293,11 @@ final class WidgetDataStoreNotificationTests: XCTestCase {
             let deliveryStarted = expectation(description: name)
             let gate = DeliveryGate()
             let store = WidgetDataStore(
-                registry: registry, providers: [first],
+                registry: registry,
+                providers: [first],
                 cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
-                defaults: defaults, notificationSettings: { settings },
+                defaults: defaults,
+                notificationSettings: { settings },
                 postNotification: { idPrefix, title, subtitle, body, isCurrent in
                     deliveryStarted.fulfill()
                     await gate.wait()
@@ -288,33 +325,77 @@ final class WidgetDataStoreNotificationTests: XCTestCase {
 
             await store.refreshAll(force: true)
             await store.evaluateNotifications(now: base)
-            XCTAssertEqual(recorder.posts.count, expectedPosts, "new baselines and retained dedup must not refire: \(name)")
+            XCTAssertEqual(
+                recorder.posts.count,
+                expectedPosts,
+                "new baselines and retained dedup must not refire: \(name)"
+            )
         }
     }
 
     func testInFlightNotificationCannotOverwriteTheNewAccountBaseline() async {
         let evaluator = QuotaNotificationEvaluator()
         func metrics(_ used: Double) -> [QuotaNotificationEvaluator.Metric] {
-            [.init(key: "test.session", providerID: "test", data: WidgetData(
-                title: "Session", icon: Self.provider.icon, kind: .percent, used: used, limit: 100,
-                resetsAt: resetsAt, periodDurationMs: Int(week * 1000)
-            ))]
+            [
+                .init(
+                    key: "test.session",
+                    providerID: "test",
+                    data: WidgetData(
+                        title: "Session",
+                        icon: Self.provider.icon,
+                        kind: .percent,
+                        used: used,
+                        limit: 100,
+                        resetsAt: resetsAt,
+                        periodDurationMs: Int(week * 1000)
+                    )
+                )
+            ]
         }
-        await evaluator.evaluate(metrics: metrics(80), isOn: { _ in true }, now: base,
-                                 providerName: { $0 }, post: { _, _, _, _, _ in XCTFail("first sample"); return true })
+        await evaluator.evaluate(
+            metrics: metrics(80),
+            isOn: { _ in true },
+            now: base,
+            providerName: { $0 },
+            post: { _, _, _, _, _ in
+                XCTFail("first sample")
+                return true
+            }
+        )
         var oldPosts = 0
-        await evaluator.evaluate(metrics: metrics(95), isOn: { _ in true }, now: base,
-                                 providerName: { $0 }, post: { _, _, _, _, _ in
-            oldPosts += 1
-            evaluator.reset(providerIDs: ["test"])
-            await evaluator.evaluate(metrics: metrics(80), isOn: { _ in true }, now: self.base,
-                                     providerName: { $0 }, post: { _, _, _, _, _ in XCTFail("new account first sample"); return true })
-            return true
-        })
+        await evaluator.evaluate(
+            metrics: metrics(95),
+            isOn: { _ in true },
+            now: base,
+            providerName: { $0 },
+            post: { _, _, _, _, _ in
+                oldPosts += 1
+                evaluator.reset(providerIDs: ["test"])
+                await evaluator.evaluate(
+                    metrics: metrics(80),
+                    isOn: { _ in true },
+                    now: self.base,
+                    providerName: { $0 },
+                    post: { _, _, _, _, _ in
+                        XCTFail("new account first sample")
+                        return true
+                    }
+                )
+                return true
+            }
+        )
         XCTAssertEqual(oldPosts, 1, "remaining old-account notifications must stop after replacement")
         var newPosts = 0
-        await evaluator.evaluate(metrics: metrics(95), isOn: { _ in true }, now: base,
-                                 providerName: { $0 }, post: { _, _, _, _, _ in newPosts += 1; return true })
+        await evaluator.evaluate(
+            metrics: metrics(95),
+            isOn: { _ in true },
+            now: base,
+            providerName: { $0 },
+            post: { _, _, _, _, _ in
+                newPosts += 1
+                return true
+            }
+        )
         XCTAssertEqual(newPosts, 2, "new account baseline must survive the old delivery completion")
     }
 
@@ -322,25 +403,54 @@ final class WidgetDataStoreNotificationTests: XCTestCase {
         let evaluator = QuotaNotificationEvaluator()
         func metrics(_ used: Double) -> [QuotaNotificationEvaluator.Metric] {
             ["cursor", "claude"].map { providerID in
-                .init(key: "\(providerID).session", providerID: providerID, data: WidgetData(
-                    title: "Session", icon: Self.provider.icon, kind: .percent,
-                    used: providerID == "cursor" ? used : 80, limit: 100,
-                    resetsAt: resetsAt, periodDurationMs: Int(week * 1000)
-                ))
+                .init(
+                    key: "\(providerID).session",
+                    providerID: providerID,
+                    data: WidgetData(
+                        title: "Session",
+                        icon: Self.provider.icon,
+                        kind: .percent,
+                        used: providerID == "cursor" ? used : 80,
+                        limit: 100,
+                        resetsAt: resetsAt,
+                        periodDurationMs: Int(week * 1000)
+                    )
+                )
             }
         }
-        await evaluator.evaluate(metrics: metrics(80), isOn: { _ in true }, now: base,
-                                 providerName: { $0 }, post: { _, _, _, _, _ in XCTFail("first sample"); return true })
+        await evaluator.evaluate(
+            metrics: metrics(80),
+            isOn: { _ in true },
+            now: base,
+            providerName: { $0 },
+            post: { _, _, _, _, _ in
+                XCTFail("first sample")
+                return true
+            }
+        )
         var delivered: [String] = []
-        await evaluator.evaluate(metrics: metrics(95), isOn: { _ in true }, now: base,
-                                 providerName: { $0 }, post: { id, _, _, _, isCurrent in
-            delivered.append(id)
-            if delivered.count == 1 { evaluator.reset(providerIDs: ["claude"]) }
-            XCTAssertTrue(isCurrent(), "an unrelated account change must keep this delivery valid")
-            return true
-        })
-        await evaluator.evaluate(metrics: metrics(95), isOn: { _ in true }, now: base,
-                                 providerName: { $0 }, post: { id, _, _, _, _ in delivered.append(id); return true })
+        await evaluator.evaluate(
+            metrics: metrics(95),
+            isOn: { _ in true },
+            now: base,
+            providerName: { $0 },
+            post: { id, _, _, _, isCurrent in
+                delivered.append(id)
+                if delivered.count == 1 { evaluator.reset(providerIDs: ["claude"]) }
+                XCTAssertTrue(isCurrent(), "an unrelated account change must keep this delivery valid")
+                return true
+            }
+        )
+        await evaluator.evaluate(
+            metrics: metrics(95),
+            isOn: { _ in true },
+            now: base,
+            providerName: { $0 },
+            post: { id, _, _, _, _ in
+                delivered.append(id)
+                return true
+            }
+        )
         XCTAssertEqual(delivered.count, 2, "unrelated account changes must not replay delivered milestones")
         XCTAssertEqual(Set(delivered).count, 2)
     }
@@ -404,7 +514,12 @@ final class WidgetDataStoreNotificationTests: XCTestCase {
             allOn(settings)
             settings.critical = criticalOn
             let recorder = Recorder()
-            let (store, runtime, _) = makeStore(used: 60, settings: settings, recorder: recorder, defaultsName: "per-trigger-\(criticalOn)")
+            let (store, runtime, _) = makeStore(
+                used: 60,
+                settings: settings,
+                recorder: recorder,
+                defaultsName: "per-trigger-\(criticalOn)"
+            )
             await store.refreshAll(force: true)
             await store.evaluateNotifications(now: base)
             runtime.snapshot = snapshot(used: 95)
@@ -421,8 +536,13 @@ final class WidgetDataStoreNotificationTests: XCTestCase {
         allOn(settings)
         let recorder = Recorder()
         let enabled = EnabledFlag(true)
-        let (store, runtime, _) = makeStore(used: 80, settings: settings, recorder: recorder,
-                                            defaultsName: "disable", isEnabled: { _ in enabled.value })
+        let (store, runtime, _) = makeStore(
+            used: 80,
+            settings: settings,
+            recorder: recorder,
+            defaultsName: "disable",
+            isEnabled: { _ in enabled.value }
+        )
         await store.refreshAll(force: true)
         await store.evaluateNotifications(now: base)
         XCTAssertEqual(recorder.posts.count, 0)
@@ -458,8 +578,13 @@ final class WidgetDataStoreNotificationTests: XCTestCase {
         let settings = NotificationSettingsStore(defaults: makeUserDefaults("retry-settings"))
         allOn(settings)
         let recorder = Recorder()
-        let (store, runtime, _) = makeStore(used: 60, settings: settings, recorder: recorder,
-                                            defaultsName: "retry", delivered: { false })
+        let (store, runtime, _) = makeStore(
+            used: 60,
+            settings: settings,
+            recorder: recorder,
+            defaultsName: "retry",
+            delivered: { false }
+        )
         await store.refreshAll(force: true)
         await store.evaluateNotifications(now: base)
         runtime.snapshot = snapshot(used: 75)

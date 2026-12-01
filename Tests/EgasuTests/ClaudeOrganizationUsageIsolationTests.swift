@@ -1,5 +1,6 @@
-import os
 import XCTest
+import os
+
 @testable import Egasu
 
 @MainActor
@@ -37,7 +38,7 @@ final class ClaudeOrganizationUsageIsolationTests: XCTestCase {
         let metadata = [
             #"{"accountUuid":"account-a|other","organizationUuid":"org-a"}"#,
             #"{"accountUuid":"account-a|"}"#,
-            #"{"accountUuid":" ","organizationUuid":"org-a"}"#
+            #"{"accountUuid":" ","organizationUuid":"org-a"}"#,
         ]
         for source in Source.allCases {
             for accountMetadata in metadata {
@@ -69,7 +70,10 @@ final class ClaudeOrganizationUsageIsolationTests: XCTestCase {
                 return Self.profile(organization: isOrgB ? "org-b" : "org-a")
             }
             if isOrgB { return Self.usage(77) }
-            let attempt = orgAUsageCount.withLock { $0 += 1; return $0 }
+            let attempt = orgAUsageCount.withLock {
+                $0 += 1
+                return $0
+            }
             return attempt == 2
                 ? HTTPResponse(statusCode: 429, headers: [:], body: Data())
                 : Self.usage(42)
@@ -89,9 +93,12 @@ final class ClaudeOrganizationUsageIsolationTests: XCTestCase {
         XCTAssertEqual(other.line(label: "Session"), Self.session(77))
         XCTAssertNil(other.usageRetryAfter)
         XCTAssertEqual(other.quotaObservedAt, start.addingTimeInterval(2))
-        XCTAssertEqual(http.requests.filter {
-            $0.url.path.hasSuffix("/usage") && $0.headers["Authorization"] == "Bearer org-b-token"
-        }.count, 1)
+        XCTAssertEqual(
+            http.requests.filter {
+                $0.url.path.hasSuffix("/usage") && $0.headers["Authorization"] == "Bearer org-b-token"
+            }.count,
+            1
+        )
 
         clock.withLock { $0 = start.addingTimeInterval(3) }
         let returned = await refresh(rotatedLogin)
@@ -128,14 +135,18 @@ final class ClaudeOrganizationUsageIsolationTests: XCTestCase {
         let home = token == "org-b-token" ? "/tmp/claude-org-b" : "/tmp/claude-org-a"
         let files = FakeFiles()
         let keychain = ServiceKeychain()
-        let credential = #"{"claudeAiOauth":{"accessToken":"\#(token)","expiresAt":4102444800000,"scopes":["user:profile"]}}"#
+        let credential =
+            #"{"claudeAiOauth":{"accessToken":"\#(token)","expiresAt":4102444800000,"scopes":["user:profile"]}}"#
         let environment = FakeEnvironment(["CLAUDE_CONFIG_DIR": home])
         let authStore: ClaudeAuthStore
         switch source {
         case .file, .keychain:
             files.files["\(home)/.claude.json"] = #"{"oauthAccount":\#(accountMetadata)}"#
             authStore = ClaudeAuthStore(
-                environment: environment, files: files, keychain: keychain, allowsDesktopFallback: false
+                environment: environment,
+                files: files,
+                keychain: keychain,
+                allowsDesktopFallback: false
             )
             if source == .file {
                 files.files["\(home)/.credentials.json"] = credential
@@ -145,29 +156,43 @@ final class ClaudeOrganizationUsageIsolationTests: XCTestCase {
         case .accountSnapshot:
             let profile = AccountProfile(
                 id: token == "org-b-token" ? "saved-org-b" : "saved-org-a",
-                family: "claude", label: "Saved Account", identityKey: "account-a", createdAt: .distantPast
+                family: "claude",
+                label: "Saved Account",
+                identityKey: "account-a",
+                createdAt: .distantPast
             )
             let entry = AccountCredentialVault.Entry(credential: credential, claudeOAuthAccount: accountMetadata)
             try AccountCredentialVault(keychain: keychain).save(entry, profile: profile)
             authStore = ClaudeAuthStore(
-                environment: environment, files: files, keychain: keychain,
+                environment: environment,
+                files: files,
+                keychain: keychain,
                 scope: .accountSnapshot(profileID: profile.id)
             )
         }
         return CredentialFixture(
-            authStore: authStore, files: files, keychain: keychain,
-            originalFiles: files.files, originalKeychain: keychain.currentUserValues
+            authStore: authStore,
+            files: files,
+            keychain: keychain,
+            originalFiles: files.files,
+            originalKeychain: keychain.currentUserValues
         )
     }
 
     private func provider(
-        fixture: CredentialFixture, http: HTTPClient, store: ClaudeUsageStateStore,
+        fixture: CredentialFixture,
+        http: HTTPClient,
+        store: ClaudeUsageStateStore,
         now: @escaping @Sendable () -> Date = Date.init
     ) -> ClaudeProvider {
         ClaudeProvider(
-            authStore: fixture.authStore, usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: store,
-            logUsageScanner: ClaudeLogFixture.scanner(home: nil), includeSharedUsage: false,
-            now: now, pricing: { TestPricing.bundled }
+            authStore: fixture.authStore,
+            usageClient: ClaudeUsageClient(httpClient: http),
+            usageStateStore: store,
+            logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+            includeSharedUsage: false,
+            now: now,
+            pricing: { TestPricing.bundled }
         )
     }
 
@@ -185,18 +210,32 @@ final class ClaudeOrganizationUsageIsolationTests: XCTestCase {
     }
 
     private nonisolated static func profile(account: String = "account-a", organization: String) -> HTTPResponse {
-        HTTPResponse(statusCode: 200, headers: [:], body: Data(
-            #"{"account":{"uuid":"\#(account)"},"organization":{"uuid":"\#(organization)"}}"#.utf8
-        ))
+        HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"account":{"uuid":"\#(account)"},"organization":{"uuid":"\#(organization)"}}"#.utf8
+            )
+        )
     }
 
     private nonisolated static func usage(_ percent: Int) -> HTTPResponse {
-        HTTPResponse(statusCode: 200, headers: [:], body: Data(
-            #"{"five_hour":{"utilization":\#(percent)}}"#.utf8
-        ))
+        HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"five_hour":{"utilization":\#(percent)}}"#.utf8
+            )
+        )
     }
 
     private static func session(_ percent: Double) -> MetricLine {
-        .progress(label: "Session", used: percent, limit: 100, format: .percent, periodDurationMs: MetricPeriod.sessionMs)
+        .progress(
+            label: "Session",
+            used: percent,
+            limit: 100,
+            format: .percent,
+            periodDurationMs: MetricPeriod.sessionMs
+        )
     }
 }

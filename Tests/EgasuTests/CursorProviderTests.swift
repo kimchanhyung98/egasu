@@ -1,5 +1,6 @@
 import Synchronization
 import XCTest
+
 @testable import Egasu
 
 final class CursorAuthStoreTests: XCTestCase {
@@ -9,11 +10,11 @@ final class CursorAuthStoreTests: XCTestCase {
         let sqlite = FakeSQLite(values: [
             CursorAuthStore.accessTokenKey: sqliteToken,
             CursorAuthStore.refreshTokenKey: "sqlite-refresh",
-            CursorAuthStore.membershipTypeKey: "free"
+            CursorAuthStore.membershipTypeKey: "free",
         ])
         let keychain = ServiceKeychain(values: [
             CursorAuthStore.keychainAccessTokenService: keychainToken,
-            CursorAuthStore.keychainRefreshTokenService: "keychain-refresh"
+            CursorAuthStore.keychainRefreshTokenService: "keychain-refresh",
         ])
         let store = CursorAuthStore(sqlite: sqlite, keychain: keychain)
 
@@ -27,7 +28,7 @@ final class CursorAuthStoreTests: XCTestCase {
     func testPersistsSQLiteAccessToken() throws {
         let sqlite = FakeSQLite(values: [
             CursorAuthStore.accessTokenKey: "original-access",
-            CursorAuthStore.refreshTokenKey: "original-refresh"
+            CursorAuthStore.refreshTokenKey: "original-refresh",
         ])
         let store = CursorAuthStore(sqlite: sqlite, keychain: FakeKeychain())
         let original = try XCTUnwrap(store.loadAuthState())
@@ -60,16 +61,22 @@ final class CursorUsageMapperTests: XCTestCase {
         for plan in ["Pro", "Team"] {
             XCTAssertThrowsError(
                 try CursorUsageMapper.mapUsage(
-                    usage: usage, planName: plan, creditGrants: nil, stripeBalanceCents: 0
-                ))
+                    usage: usage,
+                    planName: plan,
+                    creditGrants: nil,
+                    stripeBalanceCents: 0
+                )
+            )
         }
         XCTAssertTrue(CursorPlanUsageFacts(usage: usage).shouldTryGenericRequestFallback)
         let incomplete = try CursorUsageMapper.mapUsage(
             usage: [
                 "billingCycleStart": 1_770_000_000_000, "billingCycleEnd": 1_770_604_800_000,
-                "planUsage": ["limit": 500, "apiPercentUsed": 0], "spendLimitUsage": ["individualLimit": 100]
+                "planUsage": ["limit": 500, "apiPercentUsed": 0], "spendLimitUsage": ["individualLimit": 100],
             ],
-            planName: "Pro", creditGrants: nil, stripeBalanceCents: 0
+            planName: "Pro",
+            creditGrants: nil,
+            stripeBalanceCents: 0
         )
         XCTAssertEqual(incomplete.lines.map(\.label), ["API usage"])
         XCTAssertEqual(progress(incomplete.lines, "API usage")?.used, 0)
@@ -80,14 +87,15 @@ final class CursorUsageMapperTests: XCTestCase {
         let weekStart = 1_770_000_000_000
         let request = try CursorUsageMapper.mapRequestBasedUsage(
             ["startOfMonth": "2026-02-01T00:00:00Z", "gpt-4": ["maxRequestUsage": 20, "numRequests": 2]],
-            planName: "Pro", unavailableMessage: "unavailable"
+            planName: "Pro",
+            unavailableMessage: "unavailable"
         )
         func unresolved(_ days: Int, plan: [String: Any]) -> Set<SoftLimitWindow> {
             var mapped = request
             CursorUsageMapper.includeUnresolvedPlanQuota(
                 from: [
                     "billingCycleStart": weekStart, "billingCycleEnd": weekStart + days * MetricPeriod.dayMs,
-                    "planUsage": plan
+                    "planUsage": plan,
                 ],
                 in: &mapped
             )
@@ -102,11 +110,15 @@ final class CursorUsageMapperTests: XCTestCase {
     func testRequestCapRequiresAReportedCount() throws {
         XCTAssertThrowsError(
             try CursorUsageMapper.mapRequestBasedUsage(
-                ["gpt-4": ["maxRequestUsage": 500]], planName: "Team", unavailableMessage: "unavailable"
-            ))
+                ["gpt-4": ["maxRequestUsage": 500]],
+                planName: "Team",
+                unavailableMessage: "unavailable"
+            )
+        )
         for count in [0, 19] {
             let mapped = try CursorUsageMapper.mapRequestBasedUsage(
-                ["gpt-4": ["maxRequestUsage": 500, "numRequestsTotal": count]], planName: "Team",
+                ["gpt-4": ["maxRequestUsage": 500, "numRequestsTotal": count]],
+                planName: "Team",
                 unavailableMessage: "unavailable"
             )
             XCTAssertEqual(progress(mapped.lines, "Requests")?.used, Double(count))
@@ -124,18 +136,18 @@ final class CursorUsageMapperTests: XCTestCase {
                     "remaining": 32_000,
                     "totalPercentUsed": 20,
                     "autoPercentUsed": 12.5,
-                    "apiPercentUsed": 7.5
+                    "apiPercentUsed": 7.5,
                 ],
                 "spendLimitUsage": [
                     "individualLimit": 5_000,
-                    "individualRemaining": 1_000
-                ]
+                    "individualRemaining": 1_000,
+                ],
             ],
             planName: "pro plan",
             creditGrants: [
                 "hasCreditGrants": true,
                 "totalCents": "1000000",
-                "usedCents": "264729"
+                "usedCents": "264729",
             ],
             stripeBalanceCents: 991_544
         )
@@ -156,14 +168,14 @@ final class CursorUsageMapperTests: XCTestCase {
                 "billingCycleEnd": 1_772_592_000_000,
                 "planUsage": [
                     "limit": 40_000,
-                    "totalPercentUsed": 20
+                    "totalPercentUsed": 20,
                 ],
                 "spendLimitUsage": [
                     "individualLimit": 5_000,
                     "individualRemaining": 4_500,
                     "individualUsed": 0,
-                    "totalSpend": 1_200
-                ]
+                    "totalSpend": 1_200,
+                ],
             ],
             planName: "Ultra",
             creditGrants: nil,
@@ -182,13 +194,13 @@ final class CursorUsageMapperTests: XCTestCase {
                 "planUsage": [
                     "limit": 40_000,
                     "totalPercentUsed": 26.346,
-                    "totalSpend": 52_692
+                    "totalSpend": 52_692,
                 ],
                 "spendLimitUsage": [
                     "individualUsed": 16_474,
                     "limitType": "user",
-                    "totalSpend": 16_474
-                ]
+                    "totalSpend": 16_474,
+                ],
             ],
             planName: "Ultra",
             creditGrants: nil,
@@ -204,9 +216,9 @@ final class CursorUsageMapperTests: XCTestCase {
             [
                 "gpt-4": [
                     "numRequests": 39,
-                    "maxRequestUsage": 500
+                    "maxRequestUsage": 500,
                 ],
-                "startOfMonth": "2026-02-09T17:36:37.000Z"
+                "startOfMonth": "2026-02-09T17:36:37.000Z",
             ],
             planName: "Team",
             unavailableMessage: "unavailable"
@@ -229,8 +241,8 @@ final class CursorUsageMapperTests: XCTestCase {
                 "planUsage": [
                     "limit": 40_000,
                     "totalSpend": 10_000,
-                    "bonusSpend": 2_500
-                ]
+                    "bonusSpend": 2_500,
+                ],
             ],
             planName: "Team",
             creditGrants: nil,
@@ -239,8 +251,8 @@ final class CursorUsageMapperTests: XCTestCase {
 
         XCTAssertEqual(mapped.plan, "Team")
         let total = try XCTUnwrap(progress(mapped.lines, "Total usage"))
-        XCTAssertEqual(total.used, 100, accuracy: 0.001)    // $100.00 지출 (totalSpend, cents → dollars)
-        XCTAssertEqual(total.limit, 400, accuracy: 0.001)   // $400.00 한도 기준
+        XCTAssertEqual(total.used, 100, accuracy: 0.001)  // $100.00 지출 (totalSpend, cents → dollars)
+        XCTAssertEqual(total.limit, 400, accuracy: 0.001)  // $400.00 한도 기준
         XCTAssertFalse(mapped.lines.contains { $0.label == "Bonus spend" })
     }
 
@@ -251,8 +263,8 @@ final class CursorUsageMapperTests: XCTestCase {
                 "planUsage": [
                     "limit": 40_000,
                     "remaining": 32_000,
-                    "totalSpend": true
-                ]
+                    "totalSpend": true,
+                ],
             ],
             planName: "Team",
             creditGrants: nil,
@@ -276,7 +288,8 @@ final class CursorProviderTests: XCTestCase {
             let url = request.url.absoluteString
             if url.contains("GetCurrentPeriodUsage") {
                 return HTTPResponse(
-                    statusCode: 200, headers: [:],
+                    statusCode: 200,
+                    headers: [:],
                     body: Data(
                         """
                         {
@@ -295,11 +308,17 @@ final class CursorProviderTests: XCTestCase {
                             "individualRemaining": 1000
                           }
                         }
-                        """.utf8))
+                        """.utf8
+                    )
+                )
             }
             if url.contains("GetPlanInfo") {
                 clock.withLock { $0 = finalTime }
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"planInfo":{"planName":"pro plan"}}"#.utf8))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(#"{"planInfo":{"planName":"pro plan"}}"#.utf8)
+                )
             }
             if url.contains("GetCreditGrantsBalance") {
                 return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"hasCreditGrants":false}"#.utf8))
@@ -333,8 +352,15 @@ final class CursorProviderTests: XCTestCase {
     }
 }
 
-private func progress(_ lines: [MetricLine], _ label: String) -> (used: Double, limit: Double, resetsAt: Date?, periodDurationMs: Int?)? {
-    guard case .progress(_, let used, let limit, _, let resetsAt, let periodDurationMs, _) = lines.first(where: { $0.label == label }) else {
+private func progress(
+    _ lines: [MetricLine],
+    _ label: String
+) -> (used: Double, limit: Double, resetsAt: Date?, periodDurationMs: Int?)? {
+    guard
+        case .progress(_, let used, let limit, _, let resetsAt, let periodDurationMs, _) = lines.first(where: {
+            $0.label == label
+        })
+    else {
         return nil
     }
     return (used, limit, resetsAt, periodDurationMs)
@@ -375,7 +401,7 @@ private final class FakeSQLite: SQLiteAccessing, @unchecked Sendable {
     func execute(path: String, sql: String) throws {
         executedSQL.append(sql)
         guard let key = sqlValue(after: "(key, value) VALUES ('", in: sql),
-              let value = sqlValue(after: "', '", in: sql)
+            let value = sqlValue(after: "', '", in: sql)
         else {
             return
         }
@@ -393,7 +419,8 @@ private final class FakeSQLite: SQLiteAccessing, @unchecked Sendable {
         executedSQL.append(sql)
         guard bindings.count == 8 else { throw FakeSQLiteError.invalidBindingCount(bindings.count) }
         guard let key = bindings[0], let value = bindings[1],
-              let accessKey = bindings[2], let refreshKey = bindings[5] else {
+            let accessKey = bindings[2], let refreshKey = bindings[5]
+        else {
             throw SQLiteError.queryFailed("Missing required Cursor credential binding.")
         }
         let currentAccess = values[accessKey]?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
@@ -406,7 +433,7 @@ private final class FakeSQLite: SQLiteAccessing, @unchecked Sendable {
 
     private func sqlValue(after marker: String, in sql: String) -> String? {
         guard let start = sql.range(of: marker)?.upperBound,
-              let end = sql[start...].range(of: "'")?.lowerBound
+            let end = sql[start...].range(of: "'")?.lowerBound
         else {
             return nil
         }

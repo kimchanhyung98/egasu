@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class ClaudeDesktopTokenCacheTests: XCTestCase {
@@ -22,7 +23,10 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
 
     func testLegacyKeysRemainUsableWithoutAccountMetadata() throws {
         let result = ClaudeDesktopAuthStore.selectCredential(
-            activeOrganization: organization, v2: [legacyKey(): token("legacy")], v1: nil, now: now
+            activeOrganization: organization,
+            v2: [legacyKey(): token("legacy")],
+            v1: nil,
+            now: now
         )
         XCTAssertEqual(try available(result).accessToken, "legacy")
     }
@@ -30,8 +34,11 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
     func testScopedKeysRequireTheMatchingValidAccount() {
         for currentAccount: String? in [nil, "", "invalid", otherAccount] {
             let result = ClaudeDesktopAuthStore.selectCredential(
-                activeOrganization: organization, activeAccountUUID: currentAccount,
-                v2: [scopedKey(): token("foreign")], v1: nil, now: now
+                activeOrganization: organization,
+                activeAccountUUID: currentAccount,
+                v2: [scopedKey(): token("foreign")],
+                v1: nil,
+                now: now
             )
             assertNotFound(result)
         }
@@ -39,9 +46,14 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
 
     func testAccountAndOrganizationUUIDMatchingIgnoresCase() throws {
         let result = ClaudeDesktopAuthStore.selectCredential(
-            activeOrganization: organization.uppercased(), activeAccountUUID: account.uppercased(),
-            v2: ["acct:\(account.uppercased())|\(client.uppercased()):\(organization.uppercased()):https://api.anthropic.com:user:profile": token("scoped")],
-            v1: nil, now: now
+            activeOrganization: organization.uppercased(),
+            activeAccountUUID: account.uppercased(),
+            v2: [
+                "acct:\(account.uppercased())|\(client.uppercased()):\(organization.uppercased()):https://api.anthropic.com:user:profile":
+                    token("scoped")
+            ],
+            v1: nil,
+            now: now
         )
         XCTAssertEqual(try available(result).accessToken, "scoped")
     }
@@ -50,7 +62,7 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
         for key in [
             "acct:\(account)||\(legacyKey())",
             "acct:\(account)|acct:\(account)|\(legacyKey())", "acct:\(account)|",
-            "acct:\(account)|not-a-client:\(organization):https://api.anthropic.com:user:profile"
+            "acct:\(account)|not-a-client:\(organization):https://api.anthropic.com:user:profile",
         ] {
             assertNotFound(select(v2: [key: token("invalid")]))
         }
@@ -62,7 +74,10 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
             for badEntry: Any in [token("unverified"), NSNull()] {
                 let invalid = [key: badEntry]
                 let legacy = [legacyKey(): token("previous-account")]
-                for (v2, v1) in [(invalid.merging(legacy) { a, _ in a }, [:]), (legacy, invalid), (invalid, legacy), ([:], invalid.merging(legacy) { a, _ in a })] {
+                for (v2, v1) in [
+                    (invalid.merging(legacy) { a, _ in a }, [:]), (legacy, invalid), (invalid, legacy),
+                    ([:], invalid.merging(legacy) { a, _ in a }),
+                ] {
                     guard case .invalid = select(v2: v2, v1: v1) else {
                         XCTFail("Malformed owner must block legacy fallback")
                         continue
@@ -75,7 +90,10 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
     func testWellFormedForeignOwnerDoesNotBlockLegacyCompatibility() throws {
         let foreignKey = "acct:\(otherAccount)|\(legacyKey())"
         for badEntry: Any in [token("foreign"), NSNull()] {
-            XCTAssertEqual(try available(select(v2: [foreignKey: badEntry], v1: [legacyKey(): token("legacy")])).accessToken, "legacy")
+            XCTAssertEqual(
+                try available(select(v2: [foreignKey: badEntry], v1: [legacyKey(): token("legacy")])).accessToken,
+                "legacy"
+            )
         }
     }
 
@@ -83,7 +101,7 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
         for key in [
             scopedKey(organization: otherOrganization),
             scopedKey().replacingOccurrences(of: "https://api.anthropic.com", with: "https://example.com"),
-            scopedKey(scopes: "user:inference")
+            scopedKey(scopes: "user:inference"),
         ] {
             assertNotFound(select(v2: [key: token("ineligible")]))
         }
@@ -108,7 +126,7 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
         let reordered = "user:inference user:profile user:profile"
         let sameVersion: [String: Any] = [
             legacyKey(): token("legacy"),
-            scopedKey(scopes: reordered): NSNull()
+            scopedKey(scopes: reordered): NSNull(),
         ]
         for useV2 in [false, true] {
             assertNotFound(select(v2: useV2 ? sameVersion : nil, v1: useV2 ? nil : sameVersion))
@@ -139,7 +157,7 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
         for (freshScopes, staleScopes) in [(earlier, later), (later, earlier)] {
             let cache: [String: Any] = [
                 legacyKey(scopes: freshScopes): token("fresh", expiresIn: 86_400),
-                legacyKey(scopes: staleScopes): token("older", expiresIn: 3_600)
+                legacyKey(scopes: staleScopes): token("older", expiresIn: 3_600),
             ]
             XCTAssertEqual(try available(select(v2: cache)).accessToken, "fresh")
         }
@@ -149,7 +167,7 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
         let result = select(
             v2: [
                 scopedKey(scopes: "user:inference user:profile user:inference"): token("expired", expiresIn: -1),
-                legacyKey(): token("legacy")
+                legacyKey(): token("legacy"),
             ],
             v1: [legacyKey(): token("older")]
         )
@@ -206,7 +224,7 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
     func testProductionFullScopeRankingIsPreservedForScopedKeys() throws {
         let result = select(v2: [
             scopedKey(scopes: "user:profile"): token("profile-only", expiresIn: 86_400),
-            scopedKey(): token("full-scope", expiresIn: 300)
+            scopedKey(): token("full-scope", expiresIn: 300),
         ])
         XCTAssertEqual(try available(result).accessToken, "full-scope")
     }
@@ -214,7 +232,10 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
     func testActiveAccountCandidatePrecedesDifferentLegacyScopesAcrossVersions() throws {
         let scoped = [scopedKey(scopes: "user:profile"): token("current")]
         let legacy = [legacyKey(): token("unscoped", expiresIn: 86_400)]
-        for (v2, v1) in [(scoped.merging(legacy) { a, _ in a }, [:]), (legacy, scoped), (scoped, legacy), ([:], scoped.merging(legacy) { a, _ in a })] {
+        for (v2, v1) in [
+            (scoped.merging(legacy) { a, _ in a }, [:]), (legacy, scoped), (scoped, legacy),
+            ([:], scoped.merging(legacy) { a, _ in a }),
+        ] {
             XCTAssertEqual(try available(select(v2: v2, v1: v1)).accessToken, "current")
         }
     }
@@ -222,14 +243,20 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
     func testMalformedLiveAliasCannotSuppressUsableToken() throws {
         for bad: [String: Any] in [
             ["token": " ", "expiresAt": (now.timeIntervalSince1970 + 86_400) * 1000],
-            ["token": "bad", "expiresAt": Double.infinity]
+            ["token": "bad", "expiresAt": Double.infinity],
         ] {
             for useScoped in [false, true] {
                 let key: (String) -> String = { useScoped ? self.scopedKey(scopes: $0) : self.legacyKey(scopes: $0) }
-                for (goodScopes, badScopes) in [("user:profile user:inference", "user:inference user:profile"), ("user:inference user:profile", "user:profile user:inference")] {
+                for (goodScopes, badScopes) in [
+                    ("user:profile user:inference", "user:inference user:profile"),
+                    ("user:inference user:profile", "user:profile user:inference"),
+                ] {
                     let cache: [String: Any] = [key(goodScopes): token("usable"), key(badScopes): bad]
                     for useV2 in [false, true] {
-                        XCTAssertEqual(try available(select(v2: useV2 ? cache : nil, v1: useV2 ? nil : cache)).accessToken, "usable")
+                        XCTAssertEqual(
+                            try available(select(v2: useV2 ? cache : nil, v1: useV2 ? nil : cache)).accessToken,
+                            "usable"
+                        )
                     }
                 }
             }
@@ -241,7 +268,7 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
         let current = [scopedKey(): token("current")]
         XCTAssertEqual(try available(select(v2: legacy, v1: current)).accessToken, "current")
         let rejected: [(Any, ClaudeDesktopAuthStore.Selection)] = [
-            (NSNull(), .notFound), (token("expired", expiresIn: -1), .stale), (["token": " "], .invalid)
+            (NSNull(), .notFound), (token("expired", expiresIn: -1), .stale), (["token": " "], .invalid),
         ]
         for (entry, expected) in rejected {
             let selection = select(v2: legacy, v1: [scopedKey(): entry])
@@ -266,7 +293,11 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
 
     private func select(v2: [String: Any]?, v1: [String: Any]? = nil) -> ClaudeDesktopAuthStore.Selection {
         ClaudeDesktopAuthStore.selectCredential(
-            activeOrganization: organization, activeAccountUUID: account, v2: v2, v1: v1, now: now
+            activeOrganization: organization,
+            activeAccountUUID: account,
+            v2: v2,
+            v1: v1,
+            now: now
         )
     }
 
@@ -278,7 +309,13 @@ final class ClaudeDesktopTokenCacheTests: XCTestCase {
         return oauth
     }
 
-    private func assertNotFound(_ result: ClaudeDesktopAuthStore.Selection, file: StaticString = #filePath, line: UInt = #line) {
-        guard case .notFound = result else { return XCTFail("Expected not found, got \(result)", file: file, line: line) }
+    private func assertNotFound(
+        _ result: ClaudeDesktopAuthStore.Selection,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        guard case .notFound = result else {
+            return XCTFail("Expected not found, got \(result)", file: file, line: line)
+        }
     }
 }

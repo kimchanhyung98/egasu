@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -38,7 +39,8 @@ final class UsageReaderTests: XCTestCase {
                 providerID: provider.id,
                 displayName: provider.displayName,
                 lines: [.progress(label: "Weekly", used: used, limit: 100, format: .percent)],
-                refreshedAt: refreshedAt, liveQuotaObservedAt: observedAt
+                refreshedAt: refreshedAt,
+                liveQuotaObservedAt: observedAt
             )
             snapshot.incompleteQuotaWindows = incompleteQuotaWindows
             return snapshot
@@ -61,19 +63,36 @@ final class UsageReaderTests: XCTestCase {
         let home = URL(fileURLWithPath: "/fixture/user", isDirectory: true)
         XCTAssertTrue(
             UsageReader.matchesTerminalHome(
-                boundHome: "/fixture/user/.codex", defaultDirectory: ".codex", override: nil, homeDirectory: home))
+                boundHome: "/fixture/user/.codex",
+                defaultDirectory: ".codex",
+                override: nil,
+                homeDirectory: home
+            )
+        )
         XCTAssertFalse(
             UsageReader.matchesTerminalHome(
-                boundHome: "/fixture/user/.config/codex", defaultDirectory: ".codex", override: nil, homeDirectory: home
-            ))
+                boundHome: "/fixture/user/.config/codex",
+                defaultDirectory: ".codex",
+                override: nil,
+                homeDirectory: home
+            )
+        )
         XCTAssertTrue(
             UsageReader.matchesTerminalHome(
-                boundHome: "/fixture/user/.config/codex", defaultDirectory: ".codex", override: "~/.config/codex",
-                homeDirectory: home))
+                boundHome: "/fixture/user/.config/codex",
+                defaultDirectory: ".codex",
+                override: "~/.config/codex",
+                homeDirectory: home
+            )
+        )
         XCTAssertFalse(
             UsageReader.matchesTerminalHome(
-                boundHome: "/fixture/user/.claude", defaultDirectory: ".claude", override: "/fixture/other",
-                homeDirectory: home))
+                boundHome: "/fixture/user/.claude",
+                defaultDirectory: ".claude",
+                override: "/fixture/other",
+                homeDirectory: home
+            )
+        )
     }
 
     func testClaudePreflightDistinguishesKeychainScopesAtTheSameHome() {
@@ -81,18 +100,24 @@ final class UsageReaderTests: XCTestCase {
         let canonical = FakeEnvironment(["CLAUDE_CONFIG_DIR": "/fixture/user/.claude"])
         let implicit = FakeEnvironment()
         XCTAssertTrue(
-            UsageReader.matchesClaudeTerminalScope(terminal: explicit, usage: explicit, pinsSharedHome: false))
+            UsageReader.matchesClaudeTerminalScope(terminal: explicit, usage: explicit, pinsSharedHome: false)
+        )
         XCTAssertFalse(
-            UsageReader.matchesClaudeTerminalScope(terminal: explicit, usage: canonical, pinsSharedHome: false))
+            UsageReader.matchesClaudeTerminalScope(terminal: explicit, usage: canonical, pinsSharedHome: false)
+        )
         XCTAssertFalse(
-            UsageReader.matchesClaudeTerminalScope(terminal: implicit, usage: explicit, pinsSharedHome: false))
+            UsageReader.matchesClaudeTerminalScope(terminal: implicit, usage: explicit, pinsSharedHome: false)
+        )
         XCTAssertFalse(
-            UsageReader.matchesClaudeTerminalScope(terminal: explicit, usage: explicit, pinsSharedHome: true))
+            UsageReader.matchesClaudeTerminalScope(terminal: explicit, usage: explicit, pinsSharedHome: true)
+        )
         XCTAssertTrue(
-            UsageReader.matchesClaudeTerminalScope(terminal: implicit, usage: explicit, pinsSharedHome: true))
+            UsageReader.matchesClaudeTerminalScope(terminal: implicit, usage: explicit, pinsSharedHome: true)
+        )
         let staging = FakeEnvironment(["USER_TYPE": "ant", "USE_STAGING_OAUTH": "1"])
         XCTAssertFalse(
-            UsageReader.matchesClaudeTerminalScope(terminal: implicit, usage: staging, pinsSharedHome: false))
+            UsageReader.matchesClaudeTerminalScope(terminal: implicit, usage: staging, pinsSharedHome: false)
+        )
     }
 
     func testPreflightChecksOnlyRequestedActiveCardAndUsesLatestThreshold() async throws {
@@ -200,12 +225,16 @@ final class UsageReaderTests: XCTestCase {
         let invalidated = try await reader.checkSoftLimit(cardID: "codex")
         XCTAssertEqual(invalidated, .unknown)
         let unresolved = try await UsageReader(userDefaults: defaults, providers: [provider]).checkSoftLimit(
-            cardID: "codex")
+            cardID: "codex"
+        )
         XCTAssertEqual(unresolved, .unknown)
         XCTAssertEqual(provider.refreshCount, 1)
 
         let changed = UsageReader(
-            userDefaults: defaults, providers: [provider], identityKeys: { ["codex": "new-login"] })
+            userDefaults: defaults,
+            providers: [provider],
+            identityKeys: { ["codex": "new-login"] }
+        )
         provider.refreshError = "Unable to authenticate"
         let failed = try await changed.checkSoftLimit(cardID: "codex")
         XCTAssertEqual(failed, .unknown)
@@ -442,7 +471,8 @@ final class UsageReaderTests: XCTestCase {
         let defaults = defaults()
         let provider = StubProvider(id: "claude")
         ProviderSnapshotCache(userDefaults: defaults).store(
-            await provider.refresh(), producedByIdentityKey: "previous-account"
+            await provider.refresh(),
+            producedByIdentityKey: "previous-account"
         )
         provider.refreshCount = 0
         provider.refreshError = "Claude account identity could not be verified."
@@ -466,15 +496,18 @@ final class UsageReaderTests: XCTestCase {
 
         XCTAssertEqual(provider.refreshCount, 1)
         XCTAssertNotNil((object["providers"] as? [String: Any])?["stub"])
-        XCTAssertEqual(cached["stub"]?.line(label: "Weekly"), .progress(
-            label: "Weekly",
-            used: 20,
-            limit: 100,
-            format: .percent,
-            resetsAt: nil,
-            periodDurationMs: nil,
-            colorHex: nil
-        ))
+        XCTAssertEqual(
+            cached["stub"]?.line(label: "Weekly"),
+            .progress(
+                label: "Weekly",
+                used: 20,
+                limit: 100,
+                format: .percent,
+                resetsAt: nil,
+                periodDurationMs: nil,
+                colorHex: nil
+            )
+        )
     }
 
     func testStalePersistedSnapshotRefreshesBeforeReading() async throws {
@@ -509,7 +542,10 @@ final class UsageReaderTests: XCTestCase {
         let provider = StubProvider()
 
         do {
-            _ = try await UsageReader(userDefaults: defaults, providers: [provider]).read(providerID: "missing", force: true)
+            _ = try await UsageReader(userDefaults: defaults, providers: [provider]).read(
+                providerID: "missing",
+                force: true
+            )
             XCTFail("Expected unknown provider error")
         } catch UsageReaderError.unknownProvider(let providerID) {
             XCTAssertEqual(providerID, "missing")

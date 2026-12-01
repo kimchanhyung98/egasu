@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -20,9 +21,18 @@ final class QuotaPresentationTests: XCTestCase {
 
         func setUsage(_ used: Double, reset: Date?, period: Int = MetricPeriod.sessionMs) {
             snapshot = ProviderSnapshot(
-                providerID: provider.id, displayName: provider.displayName,
-                lines: [.progress(label: "Session", used: used, limit: 100, format: .percent,
-                                  resetsAt: reset, periodDurationMs: period)]
+                providerID: provider.id,
+                displayName: provider.displayName,
+                lines: [
+                    .progress(
+                        label: "Session",
+                        used: used,
+                        limit: 100,
+                        format: .percent,
+                        resetsAt: reset,
+                        periodDurationMs: period
+                    )
+                ]
             )
         }
     }
@@ -50,9 +60,12 @@ final class QuotaPresentationTests: XCTestCase {
             softLimit.window = .all
             softLimit.thresholdPercent = 90
             let store = WidgetDataStore(
-                registry: WidgetRegistry.from([runtime]), providers: [runtime],
-                cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults,
-                softLimitSettings: { softLimit }, providerIdentityKeys: [cardID: "account"]
+                registry: WidgetRegistry.from([runtime]),
+                providers: [runtime],
+                cache: ProviderSnapshotCache(userDefaults: defaults),
+                defaults: defaults,
+                softLimitSettings: { softLimit },
+                providerIdentityKeys: [cardID: "account"]
             )
             XCTAssertFalse(store.data(for: session).hasData)
             XCTAssertFalse(store.data(for: session).isFreshSessionWindow(now: now))
@@ -75,7 +88,10 @@ final class QuotaPresentationTests: XCTestCase {
                     XCTAssertEqual(data.meterState(now: now), .level(.normal))
                     XCTAssertNil(data.paceTick(for: data.meterState(now: now), now: now))
                 }
-                XCTAssertEqual(store.accountStatus(for: cardID, localState: .ready(identityKey: "account", label: nil)), .ready)
+                XCTAssertEqual(
+                    store.accountStatus(for: cardID, localState: .ready(identityKey: "account", label: nil)),
+                    .ready
+                )
             }
 
             let lastGood = store.localSnapshots[cardID]
@@ -83,8 +99,10 @@ final class QuotaPresentationTests: XCTestCase {
             await store.refresh(providerID: cardID, force: true)
             XCTAssertEqual(store.localSnapshots[cardID], lastGood)
             XCTAssertTrue(store.data(for: session).hasResetLabel(now: now))
-            XCTAssertEqual(store.accountStatus(for: cardID, localState: .ready(identityKey: "account", label: nil)),
-                           .refreshFailed(ClaudeUsageError.connectionFailed.localizedDescription))
+            XCTAssertEqual(
+                store.accountStatus(for: cardID, localState: .ready(identityKey: "account", label: nil)),
+                .refreshFailed(ClaudeUsageError.connectionFailed.localizedDescription)
+            )
         }
     }
 
@@ -102,10 +120,16 @@ final class QuotaPresentationTests: XCTestCase {
         softLimit.window = .weekly
         let recorder = Recorder()
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([runtime]), providers: [runtime],
-            cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults,
-            notificationSettings: { notifications }, softLimitSettings: { softLimit },
-            postNotification: { _, title, _, _, _ in recorder.titles.append(title); return true }
+            registry: WidgetRegistry.from([runtime]),
+            providers: [runtime],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
+            notificationSettings: { notifications },
+            softLimitSettings: { softLimit },
+            postNotification: { _, title, _, _, _ in
+                recorder.titles.append(title)
+                return true
+            }
         )
         let reset = now.addingTimeInterval(Double(MetricPeriod.weekMs) / 2_000)
         // 실제 0 회복과 속도 회복 모두 다음 소진 알림을 허용 — 첫 관측은 기준선만 기록.

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -14,10 +15,16 @@ final class UsageTimerRouterTests: XCTestCase {
         let executor = fixture.executor()
         let router = UsageTimerRouter(
             providers: [first.provider, second.provider, disabled.provider],
-            isProviderEnabled: { $0 != "codex@disabled" }, executor: executor, store: fixture.store,
+            isProviderEnabled: { $0 != "codex@disabled" },
+            executor: executor,
+            store: fixture.store,
             report: { _, warning in XCTAssertNil(warning) },
-            refresh: { _, isCurrent in XCTAssertTrue(isCurrent()); completed.fulfill() },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            refresh: { _, isCurrent in
+                XCTAssertTrue(isCurrent())
+                completed.fulfill()
+            },
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
 
         for account in [first, second, disabled] {
@@ -41,9 +48,14 @@ final class UsageTimerRouterTests: XCTestCase {
         unexpected.isInverted = true
         executor.onLaunch = { unexpected.fulfill() }
         let router = UsageTimerRouter(
-            providers: [account.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store, report: { _, _ in }, refresh: { _, _ in },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            providers: [account.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
+            report: { _, _ in },
+            refresh: { _, _ in },
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
         var snapshot = try await fixture.changedRefresh(account, router: router)
 
@@ -65,9 +77,14 @@ final class UsageTimerRouterTests: XCTestCase {
         unexpected.isInverted = true
         executor.onLaunch = { unexpected.fulfill() }
         let router = UsageTimerRouter(
-            providers: [account.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store, report: { _, _ in }, refresh: { _, _ in },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            providers: [account.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
+            report: { _, _ in },
+            refresh: { _, _ in },
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
 
         router.receive(await account.provider.refresh(), trigger: .scheduled)
@@ -87,11 +104,14 @@ final class UsageTimerRouterTests: XCTestCase {
         let completed = expectation(description: "Changed authentication handled")
         var warning: String?
         let router = UsageTimerRouter(
-            providers: [account.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store,
+            providers: [account.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
             report: { _, message in warning = message?.joined(separator: " ") },
             refresh: { _, _ in completed.fulfill() },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
 
         router.receive(try await fixture.changedRefresh(account, router: router), trigger: .weeklyTimerCheck)
@@ -110,11 +130,14 @@ final class UsageTimerRouterTests: XCTestCase {
         let executor = fixture.executor()
         var warning: String?
         let router = UsageTimerRouter(
-            providers: [account.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store,
+            providers: [account.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
             report: { _, message in warning = message?.joined(separator: " ") },
             refresh: { _, _ in completed.fulfill() },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
 
         let snapshot = try await fixture.changedRefresh(account, router: router)
@@ -140,15 +163,18 @@ final class UsageTimerRouterTests: XCTestCase {
         let launched = expectation(description: "Timer message launched")
         executor.onLaunch = { launched.fulfill() }
         executor.afterLaunch = {
-            do { try await Task.sleep(for: .seconds(30)) } catch { }
+            do { try await Task.sleep(for: .seconds(30)) } catch {}
             return .init(launched: true, completed: false, updatedAuth: rotated, failureDescription: "Cancelled.")
         }
         let router = UsageTimerRouter(
-            providers: [account.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store,
+            providers: [account.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
             report: { _, message in reports.append(message?.joined(separator: " ")) },
             refresh: { _, _ in XCTFail("Shutdown must not start a refresh") },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
         router.receive(try await fixture.changedRefresh(account, router: router), trigger: .weeklyTimerCheck)
         await fulfillment(of: [launched], timeout: 3)
@@ -159,7 +185,10 @@ final class UsageTimerRouterTests: XCTestCase {
         XCTAssertTrue(reports.isEmpty)
         XCTAssertFalse(router.hasPendingWork)
         let saved = try XCTUnwrap(account.files.files[account.path]).data(using: .utf8)!
-        XCTAssertEqual(try JSONDecoder().decode(CodexAuth.self, from: saved).tokens?.refreshToken, "rotated-on-cancellation")
+        XCTAssertEqual(
+            try JSONDecoder().decode(CodexAuth.self, from: saved).tokens?.refreshToken,
+            "rotated-on-cancellation"
+        )
     }
 
     func testUnrelatedSettingsChangeDoesNotInvalidatePreparingCodexMessage() async throws {
@@ -170,10 +199,14 @@ final class UsageTimerRouterTests: XCTestCase {
         let completed = expectation(description: "Timer survives unrelated settings event")
         var reports: [String?] = []
         let router = UsageTimerRouter(
-            providers: [account.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store, report: { _, message in reports.append(message?.joined(separator: " ")) },
+            providers: [account.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
+            report: { _, message in reports.append(message?.joined(separator: " ")) },
             refresh: { _, _ in completed.fulfill() },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
         executor.beforeLaunch = {
             router.invalidate(providerIDs: ["claude"])
@@ -195,10 +228,14 @@ final class UsageTimerRouterTests: XCTestCase {
         let completed = expectation(description: "Preparation failure handled")
         var warning: String?
         let router = UsageTimerRouter(
-            providers: [account.provider], isProviderEnabled: { _ in true },
-            executor: fixture.executor(), store: fixture.store,
-            report: { _, message in warning = message?.joined(separator: " ") }, refresh: { _, _ in completed.fulfill() },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            providers: [account.provider],
+            isProviderEnabled: { _ in true },
+            executor: fixture.executor(),
+            store: fixture.store,
+            report: { _, message in warning = message?.joined(separator: " ") },
+            refresh: { _, _ in completed.fulfill() },
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
         let snapshot = try await fixture.changedRefresh(account, router: router)
         let response = account.http.response
@@ -223,10 +260,18 @@ final class UsageTimerRouterTests: XCTestCase {
         let completed = expectation(description: "Unchanged account finishes across catalog rebuild")
         let identityKeys = ["codex": "workspace-first"]
         let router = UsageTimerRouter(
-            providers: [original.provider], identityKeys: identityKeys, isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store, report: { _, warning in XCTAssertNil(warning) },
-            refresh: { _, isCurrent in XCTAssertTrue(isCurrent()); completed.fulfill() },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            providers: [original.provider],
+            identityKeys: identityKeys,
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
+            report: { _, warning in XCTAssertNil(warning) },
+            refresh: { _, isCurrent in
+                XCTAssertTrue(isCurrent())
+                completed.fulfill()
+            },
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
         executor.beforeLaunch = { router.reconfigure(providers: [replacement.provider], identityKeys: identityKeys) }
 
@@ -250,13 +295,16 @@ final class UsageTimerRouterTests: XCTestCase {
         var warnings: [String: String] = [:]
         let router = UsageTimerRouter(
             providers: [first, duplicate, late, disabled, other].map(\.provider),
-            isProviderEnabled: { $0 != "codex@disabled" }, executor: executor, store: fixture.store,
+            isProviderEnabled: { $0 != "codex@disabled" },
+            executor: executor,
+            store: fixture.store,
             report: { warnings[$0] = $1?.joined(separator: " ") },
             refresh: { providerID, _ in
                 XCTAssertEqual(providerID, "codex@duplicate")
                 completed.fulfill()
             },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
         for account in [first, duplicate, disabled, other] {
             router.receive(await account.provider.refresh(), trigger: .scheduled)
@@ -295,10 +343,14 @@ final class UsageTimerRouterTests: XCTestCase {
             let executor = fixture.executor()
             var warning: String?
             let router = UsageTimerRouter(
-                providers: [account.provider], isProviderEnabled: { _ in true },
-                executor: executor, store: fixture.store, report: { _, message in warning = message?.joined(separator: " ") },
+                providers: [account.provider],
+                isProviderEnabled: { _ in true },
+                executor: executor,
+                store: fixture.store,
+                report: { _, message in warning = message?.joined(separator: " ") },
                 refresh: { _, _ in XCTFail("Rebinding must not send a timer message") },
-                now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+                now: { fixture.clock.current() },
+                wait: { fixture.clock.advance($0) }
             )
             let initial = await account.provider.refresh()
             router.receive(initial, trigger: .scheduled)
@@ -356,10 +408,14 @@ final class UsageTimerRouterTests: XCTestCase {
         let completed = expectation(description: "Cleanup and message finish")
         var warnings: [String: String] = [:]
         let router = UsageTimerRouter(
-            providers: [first.provider, second.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store, report: { warnings[$0] = $1?.joined(separator: " ") },
+            providers: [first.provider, second.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
+            report: { warnings[$0] = $1?.joined(separator: " ") },
             refresh: { _, _ in completed.fulfill() },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
         XCTAssertEqual(Set(warnings.keys), ["codex", "codex@second"])
         router.receive(try await fixture.changedRefresh(first, router: router), trigger: .weeklyTimerCheck)
@@ -378,8 +434,11 @@ final class UsageTimerRouterTests: XCTestCase {
         var resume: CheckedContinuation<Void, Never>?
         var warning: String?
         let router = UsageTimerRouter(
-            providers: [account.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store, report: { _, message in warning = message?.joined(separator: " ") },
+            providers: [account.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
+            report: { _, message in warning = message?.joined(separator: " ") },
             refresh: { _, _ in XCTFail("Obsolete timer requested a follow-up refresh") },
             now: { fixture.clock.current() },
             wait: { _ in
@@ -412,8 +471,11 @@ final class UsageTimerRouterTests: XCTestCase {
         var enabled: Set<String> = []
         var warnings: [String: String] = [:]
         let router = UsageTimerRouter(
-            providers: [first.provider], isProviderEnabled: { enabled.contains($0) },
-            executor: executor, store: fixture.store, report: { warnings[$0] = $1?.joined(separator: " ") },
+            providers: [first.provider],
+            isProviderEnabled: { enabled.contains($0) },
+            executor: executor,
+            store: fixture.store,
+            report: { warnings[$0] = $1?.joined(separator: " ") },
             refresh: { _, _ in XCTFail("Publishing cleanup warnings must not refresh usage") }
         )
         XCTAssertTrue(warnings.isEmpty)
@@ -441,13 +503,22 @@ final class UsageTimerRouterTests: XCTestCase {
             executor.afterLaunch = {
                 quota = first.http.response
                 first.http.response = .init(statusCode: 503, headers: [:], body: Data())
-                return .init(launched: true, completed: false, updatedAuth: nil, failureDescription: "Message timed out.")
+                return .init(
+                    launched: true,
+                    completed: false,
+                    updatedAuth: nil,
+                    failureDescription: "Message timed out."
+                )
             }
             let router = UsageTimerRouter(
-                providers: [first.provider, duplicate.provider], isProviderEnabled: { enabled.contains($0) },
-                executor: executor, store: fixture.store, report: { warnings[$0] = $1?.joined(separator: " ") },
+                providers: [first.provider, duplicate.provider],
+                isProviderEnabled: { enabled.contains($0) },
+                executor: executor,
+                store: fixture.store,
+                report: { warnings[$0] = $1?.joined(separator: " ") },
                 refresh: { _, _ in completed.fulfill() },
-                now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+                now: { fixture.clock.current() },
+                wait: { fixture.clock.advance($0) }
             )
             router.receive(await first.provider.refresh(), trigger: .scheduled)
             router.receive(await duplicate.provider.refresh(), trigger: .scheduled)
@@ -475,6 +546,5 @@ final class UsageTimerRouterTests: XCTestCase {
             XCTAssertFalse(router.hasPendingWork)
         }
     }
-
 
 }

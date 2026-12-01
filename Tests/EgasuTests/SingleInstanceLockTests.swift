@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -15,7 +16,8 @@ final class SingleInstanceLockTests: XCTestCase {
         }
         withExtendedLifetime(legacyToken) {
             assertAlreadyRunning(
-                SingleInstanceLock.acquire(bundleIdentifier: bundleID, applicationSupportRoot: appSupport))
+                SingleInstanceLock.acquire(bundleIdentifier: bundleID, applicationSupportRoot: appSupport)
+            )
         }
         XCTAssertFalse(FileManager.default.fileExists(atPath: renamedURL.path))
     }

@@ -1,5 +1,5 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 
 /// local key monitor로 popover의 bare navigation key 처리 — SwiftUI `.keyboardShortcut`은 popover가 key window일 때만 동작해 신뢰 불가.
 /// Esc는 `onEscape`가 먼저 거부권 행사 후 `MenuBarPopover.dismiss`로 닫기(status-item 클릭과 같은 경로);
@@ -36,7 +36,10 @@ struct PopoverKeyReader: NSViewRepresentable {
     /// bare-key keyDown의 popover 소유 여부 — event의 key window가 panel 자체여야 함.
     /// 외부 key window(About 패널, tracking `NSMenu`)나 key window 부재는 popover 소유가 아니므로 Esc/Return이 가로채지 않음.
     // `nonisolated`: Sendable `ObjectIdentifier` 비교뿐 — struct의 암묵적 @MainActor가 테스트 등 non-MainActor 호출을 막지 않도록 함.
-    nonisolated static func keyTargetsPopover(eventWindowID: ObjectIdentifier?, popoverWindowID: ObjectIdentifier) -> Bool {
+    nonisolated static func keyTargetsPopover(
+        eventWindowID: ObjectIdentifier?,
+        popoverWindowID: ObjectIdentifier
+    ) -> Bool {
         eventWindowID == popoverWindowID
     }
 
@@ -49,7 +52,9 @@ struct PopoverKeyReader: NSViewRepresentable {
 
     /// 팝오버가 처리할 키 판별. ⌘ 단축키는 현재 키 배열에서 Z·쉼표를 입력하는 키(`commandKeys`)로 비교.
     nonisolated static func shortcut(
-        keyCode: UInt16, modifiers: NSEvent.ModifierFlags, commandKeys: CommandShortcutKeys
+        keyCode: UInt16,
+        modifiers: NSEvent.ModifierFlags,
+        commandKeys: CommandShortcutKeys
     ) -> Shortcut? {
         let modifiers = modifiers.intersection([.command, .option, .control, .shift])
         if keyCode == escapeKeyCode { return .escape }
@@ -92,10 +97,12 @@ struct PopoverKeyReader: NSViewRepresentable {
                     // popover가 on-screen일 때만 동작 — SwiftUI tree와 monitor는 close 후에도 살아 있을 수 있음.
                     guard let self, let window = self.window, window.isVisible else { return false }
                     // key가 popover를 대상으로 해야 함 — 메뉴/About 패널이 focus를 가진 동안의 key는 무시(`keyTargetsPopover` 참고).
-                    guard PopoverKeyReader.keyTargetsPopover(
-                        eventWindowID: eventWindowID,
-                        popoverWindowID: ObjectIdentifier(window)
-                    ) else { return false }
+                    guard
+                        PopoverKeyReader.keyTargetsPopover(
+                            eventWindowID: eventWindowID,
+                            popoverWindowID: ObjectIdentifier(window)
+                        )
+                    else { return false }
                     // 텍스트·기본 단축키 입력기가 포커스를 가지면 키 처리를 해당 컨트롤에 위임.
                     if window.firstResponder is NSText {
                         return false
@@ -104,7 +111,9 @@ struct PopoverKeyReader: NSViewRepresentable {
                         modifiers == [.command] ? KeyboardLayoutCharacters.currentShortcutKeys() : .physical
                     guard
                         let shortcut = PopoverKeyReader.shortcut(
-                            keyCode: keyCode, modifiers: modifiers, commandKeys: commandKeys
+                            keyCode: keyCode,
+                            modifiers: modifiers,
+                            commandKeys: commandKeys
                         )
                     else { return false }
                     switch shortcut {

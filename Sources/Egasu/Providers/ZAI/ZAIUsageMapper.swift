@@ -23,7 +23,8 @@ enum ZAIUsageMapper {
     /// 구조화된 `success:false`와 메시지의 "coding plan" 문구(localize돼도 ASCII)를 함께 매칭 — 무관한 business 실패의 오탐 방지.
     static func isNoCodingPlan(_ body: Data) -> Bool {
         guard let root = ProviderParse.jsonObject(body),
-              (root["success"] as? Bool) == false else { return false }
+            (root["success"] as? Bool) == false
+        else { return false }
         return ((root["msg"] as? String) ?? "").lowercased().contains("coding plan")
     }
 
@@ -100,9 +101,9 @@ enum ZAIUsageMapper {
     /// 첫 구독 항목의 비어 있지 않은 `productName` 추출.
     static func planName(from body: Data) -> String? {
         guard let root = ProviderParse.jsonObject(body),
-              let list = root["data"] as? [[String: Any]],
-              let first = list.first,
-              let name = (first["productName"] as? String)?.nilIfEmpty
+            let list = root["data"] as? [[String: Any]],
+            let first = list.first,
+            let name = (first["productName"] as? String)?.nilIfEmpty
         else {
             return nil
         }
@@ -114,8 +115,9 @@ enum ZAIUsageMapper {
     /// 시간(3)·일(4)·월(5)·주(6) 단위와 개수를 밀리초로 변환.
     private static func windowDuration(_ entry: [String: Any]) throws -> Int? {
         guard let unit = ProviderParse.number(entry["unit"]),
-              let number = ProviderParse.number(entry["number"]),
-              number > 0 else {
+            let number = ProviderParse.number(entry["number"]),
+            number > 0
+        else {
             throw ZAIUsageError.invalidResponse
         }
         let unitMs: Double
@@ -153,9 +155,10 @@ enum ZAIUsageMapper {
     /// TIME_LIMIT → 월간 web-search/reader 호출의 count meter(used/limit).
     private static func webSearchLine(from entry: [String: Any]) throws -> MetricLine {
         guard let used = ProviderParse.number(entry["currentValue"]),
-              let limit = ProviderParse.number(entry["usage"]),
-              used >= 0,
-              limit >= 0 else {
+            let limit = ProviderParse.number(entry["usage"]),
+            used >= 0,
+            limit >= 0
+        else {
             throw ZAIUsageError.invalidResponse
         }
         // 기간을 생략한 이전 응답도 사용 횟수와 상한은 표시.

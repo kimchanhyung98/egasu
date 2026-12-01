@@ -12,7 +12,9 @@ struct TelemetrySDKStorage {
     ]
 
     init(token: String, root: URL? = nil) {
-        self.root = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        self.root =
+            root
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(Bundle.main.bundleIdentifier ?? "com.posthog.unknown")
         self.project = self.root.appendingPathComponent(token)
     }

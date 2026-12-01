@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class PaceNotificationLogicTests: XCTestCase {
@@ -22,7 +23,12 @@ final class PaceNotificationLogicTests: XCTestCase {
         let used = (1 - fraction) * 100
         let resetsAt = resetsAt ?? reset
         let change = PaceNotificationLogic.windowChange(
-            from: previous, used: used, resetsAt: resetsAt, period: 7 * 86_400, now: now)
+            from: previous,
+            used: used,
+            resetsAt: resetsAt,
+            period: 7 * 86_400,
+            now: now
+        )
         return PaceNotificationLogic.transitions(
             state: state,
             severity: WidgetData(title: "Weekly", icon: .providerMark("codex"), kind: .percent, used: used, limit: 100)
@@ -129,7 +135,10 @@ final class PaceNotificationLogicTests: XCTestCase {
     func testUseItOrLoseItFiresOncePerWindowButNotOnLaunch() {
         let launched = step(healthy, unusedNearReset: true)
         XCTAssertTrue(launched.fire.isEmpty)
-        XCTAssertTrue(step(healthy, unusedNearReset: true, from: launched.newState).fire.isEmpty, "already unused at launch")
+        XCTAssertTrue(
+            step(healthy, unusedNearReset: true, from: launched.newState).fire.isEmpty,
+            "already unused at launch"
+        )
 
         let primed = step(healthy).newState
         var first = step(healthy, unusedNearReset: true, from: primed)

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class OpenRouterCreditsMapperTests: XCTestCase {
@@ -8,7 +9,10 @@ final class OpenRouterCreditsMapperTests: XCTestCase {
             for value in invalid {
                 var data: [String: Any] = ["total_credits": 100, "total_usage": 40]
                 data[field] = value
-                XCTAssertTrue(OpenRouterUsageMapper.creditsLines(from: data).isEmpty, "\(field): \(String(describing: value))")
+                XCTAssertTrue(
+                    OpenRouterUsageMapper.creditsLines(from: data).isEmpty,
+                    "\(field): \(String(describing: value))"
+                )
             }
         }
     }
@@ -16,7 +20,7 @@ final class OpenRouterCreditsMapperTests: XCTestCase {
     func testNonfiniteBalanceIsRejectedAfterSubtractingFiniteTotals() {
         let lines = OpenRouterUsageMapper.creditsLines(from: [
             "total_credits": Double.greatestFiniteMagnitude,
-            "total_usage": -Double.greatestFiniteMagnitude
+            "total_usage": -Double.greatestFiniteMagnitude,
         ])
 
         XCTAssertTrue(lines.isEmpty)
@@ -26,7 +30,10 @@ final class OpenRouterCreditsMapperTests: XCTestCase {
         for (credits, usage, balance) in [(0.0, 0.0, 0.0), (100, 100, 0), (100, 103, -3)] {
             let lines = OpenRouterUsageMapper.creditsLines(from: ["total_credits": credits, "total_usage": usage])
 
-            XCTAssertEqual(lines.last, .values(label: "Balance", values: [MetricValue(number: balance, kind: .dollars)]))
+            XCTAssertEqual(
+                lines.last,
+                .values(label: "Balance", values: [MetricValue(number: balance, kind: .dollars)])
+            )
             if credits > 0 {
                 XCTAssertEqual(lines.first, .progress(label: "Credits", used: usage, limit: credits, format: .dollars))
             }
@@ -42,7 +49,7 @@ final class OpenRouterCreditsProviderTests: XCTestCase {
         let responses = [
             HTTPResponse(statusCode: 503, headers: [:], body: Data()),
             creditsResponse(#"{"total_usage":40}"#),
-            creditsResponse(#"{"total_credits":null,"total_usage":40}"#)
+            creditsResponse(#"{"total_credits":null,"total_usage":40}"#),
         ]
         for response in responses {
             let http = RoutingHTTPClient { request in
@@ -88,7 +95,9 @@ final class OpenRouterCreditsProviderTests: XCTestCase {
                 case OpenRouterUsageClient.keyURL:
                     return creditsResponse(#"{"is_management_key":true,"usage_daily":0}"#)
                 case OpenRouterUsageClient.analyticsURL:
-                    return creditsResponse(#"{"data":[{"total_usage":2.5,"tokens_total":"100"}],"metadata":{"row_count":1,"truncated":false}}"#)
+                    return creditsResponse(
+                        #"{"data":[{"total_usage":2.5,"tokens_total":"100"}],"metadata":{"row_count":1,"truncated":false}}"#
+                    )
                 default:
                     XCTFail("Unexpected endpoint")
                     throw OpenRouterUsageError.invalidResponse
@@ -129,7 +138,12 @@ final class OpenRouterCreditsProviderTests: XCTestCase {
         let http = FakeHTTPClient(response: creditsResponse(#"{"total_credits":100,"total_usage":40}"#))
         let provider = makeProvider(http: http)
         let cache = ProviderSnapshotCache(userDefaults: defaults)
-        let store = WidgetDataStore(registry: .from([provider]), providers: [provider], cache: cache, defaults: defaults)
+        let store = WidgetDataStore(
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults
+        )
         _ = await store.refresh(providerID: "openrouter", force: true)
         let initial = try XCTUnwrap(store.localSnapshots["openrouter"])
 
@@ -155,7 +169,10 @@ final class OpenRouterCreditsProviderTests: XCTestCase {
         http.response = creditsResponse(#"{"total_credits":100,"total_usage":45,"usage_daily":2}"#)
         _ = await store.refresh(providerID: "openrouter", force: true)
         let recovered = try XCTUnwrap(store.localSnapshots["openrouter"])
-        XCTAssertEqual(recovered.line(label: "Balance"), .values(label: "Balance", values: [MetricValue(number: 55, kind: .dollars)]))
+        XCTAssertEqual(
+            recovered.line(label: "Balance"),
+            .values(label: "Balance", values: [MetricValue(number: 55, kind: .dollars)])
+        )
         XCTAssertNil(recovered.warning)
         XCTAssertNil(recovered.isDegraded)
         XCTAssertNil(store.providerErrors["openrouter"])
@@ -167,8 +184,12 @@ final class OpenRouterCreditsProviderTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let http = FakeHTTPClient(response: creditsResponse(#"{"total_credits":100,"total_usage":103}"#))
         let provider = makeProvider(http: http)
-        let store = WidgetDataStore(registry: .from([provider]), providers: [provider],
-                                   cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults)
+        let store = WidgetDataStore(
+            registry: .from([provider]),
+            providers: [provider],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults
+        )
         _ = await store.refresh(providerID: "openrouter", force: true)
         let descriptor = try XCTUnwrap(provider.widgetDescriptors.first { $0.id == "openrouter.balance" })
         let widget = store.data(for: descriptor)
@@ -179,8 +200,12 @@ final class OpenRouterCreditsProviderTests: XCTestCase {
         XCTAssertTrue(widget.unboundedDetail.contains("-$3.00"))
 
         let snapshot = try XCTUnwrap(store.localSnapshots["openrouter"])
-        let state = LocalUsageAPI.State(enabledOrderedIDs: ["openrouter"], knownIDs: ["openrouter"],
-                                        snapshots: ["openrouter": snapshot], limitDescriptors: ["openrouter": provider.widgetDescriptors])
+        let state = LocalUsageAPI.State(
+            enabledOrderedIDs: ["openrouter"],
+            knownIDs: ["openrouter"],
+            snapshots: ["openrouter": snapshot],
+            limitDescriptors: ["openrouter": provider.widgetDescriptors]
+        )
         let body = try XCTUnwrap(LocalUsageAPI.respond(method: "GET", path: "/v1/limits", state: state).body)
         let root = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         let providers = try XCTUnwrap(root["providers"] as? [String: Any])
@@ -205,10 +230,16 @@ final class OpenRouterCreditsProviderTests: XCTestCase {
         let descriptor = try XCTUnwrap(provider.widgetDescriptors.first { $0.id == "openrouter.credits" })
         var posted: [String] = []
         let store = WidgetDataStore(
-            registry: .from([provider]), providers: [provider],
-            cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults,
-            orderedDescriptors: { [descriptor] }, notificationSettings: { settings },
-            postNotification: { id, _, _, _, _ in posted.append(id); return true }
+            registry: .from([provider]),
+            providers: [provider],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
+            orderedDescriptors: { [descriptor] },
+            notificationSettings: { settings },
+            postNotification: { id, _, _, _, _ in
+                posted.append(id)
+                return true
+            }
         )
         for used in [60, 75, 95, 100, 103] {
             http.response = creditsResponse("{\"total_credits\":100,\"total_usage\":\(used)}")
@@ -227,7 +258,10 @@ final class OpenRouterCreditsProviderTests: XCTestCase {
 
     private func makeProvider(http: any HTTPClient) -> OpenRouterProvider {
         OpenRouterProvider(
-            authStore: OpenRouterAuthStore(files: FakeFiles(), environment: FakeEnvironment(["OPENROUTER_API_KEY": "fixture"])),
+            authStore: OpenRouterAuthStore(
+                files: FakeFiles(),
+                environment: FakeEnvironment(["OPENROUTER_API_KEY": "fixture"])
+            ),
             usageClient: OpenRouterUsageClient(http: http)
         )
     }

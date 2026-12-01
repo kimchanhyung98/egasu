@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -17,10 +18,16 @@ final class CodexReSignInIsolationTests: XCTestCase {
         workspace = AccountSignInWorkspace(baseDirectory: root.appendingPathComponent("AccountSignIn"))
         let keychain = ServiceKeychain()
         switcher = AccountCredentialSwitcher(
-            keychain: keychain, environment: FakeEnvironment(), homeDirectory: root, workspace: workspace
+            keychain: keychain,
+            environment: FakeEnvironment(),
+            homeDirectory: root,
+            workspace: workspace
         )
         importer = AccountCredentialImporter(
-            keychain: keychain, environment: FakeEnvironment(), homeDirectory: root, workspace: workspace
+            keychain: keychain,
+            environment: FakeEnvironment(),
+            homeDirectory: root,
+            workspace: workspace
         )
         suite = "CodexReSignInIsolationTests.\(UUID().uuidString)"
         defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -40,16 +47,22 @@ final class CodexReSignInIsolationTests: XCTestCase {
         let signIn = try workspace.prepareReauthentication(family: "codex", profileID: personal.id)
         let fresh = entry(token: "fresh-personal", account: "personal-account")
 
-        let code = try await runLogin(home: signIn.directory, script: """
-        printf '%s' '\(fresh.credential)' > "$CODEX_HOME/auth.json"
-        """)
+        let code = try await runLogin(
+            home: signIn.directory,
+            script: """
+                printf '%s' '\(fresh.credential)' > "$CODEX_HOME/auth.json"
+                """
+        )
         XCTAssertEqual(code, 0)
 
         // 로그인 프로세스 종료와 UI의 결과 저장 사이에 다른 화면의 전환 완료.
         try switcher.switchAuthentication(to: company, from: personal)
         store.setPreferred(family: "codex", profileID: company.id)
         let restored = try importer.completeReSignIn(
-            profileID: personal.id, in: store, isActive: false, signInAttemptID: signIn.attemptID
+            profileID: personal.id,
+            in: store,
+            isActive: false,
+            signInAttemptID: signIn.attemptID
         )
 
         XCTAssertEqual(restored.identityKey, "personal-account")
@@ -68,13 +81,16 @@ final class CodexReSignInIsolationTests: XCTestCase {
         let signIn = try workspace.prepareReauthentication(family: "codex", profileID: personal.id)
 
         // Codex 0.166의 로그인 시작 시 기존 인증 폐기를 재현하는 로컬 CLI.
-        let code = try await runLogin(home: signIn.directory, script: """
-        if [ -f "$CODEX_HOME/auth.json" ]; then
-            printf revoked > "$CODEX_HOME/revoked"
-            rm "$CODEX_HOME/auth.json"
-        fi
-        exit 1
-        """)
+        let code = try await runLogin(
+            home: signIn.directory,
+            script: """
+                if [ -f "$CODEX_HOME/auth.json" ]; then
+                    printf revoked > "$CODEX_HOME/revoked"
+                    rm "$CODEX_HOME/auth.json"
+                fi
+                exit 1
+                """
+        )
 
         XCTAssertEqual(code, 1)
         XCTAssertFalse(FileManager.default.fileExists(atPath: signIn.directory.appendingPathComponent("revoked").path))
@@ -95,8 +111,11 @@ final class CodexReSignInIsolationTests: XCTestCase {
 
         XCTAssertNil(
             try importer.readWorkspaceCredential(
-                family: "codex", profileID: personal.id, attemptID: second.attemptID
-            ))
+                family: "codex",
+                profileID: personal.id,
+                attemptID: second.attemptID
+            )
+        )
         XCTAssertEqual(try switcher.loadSnapshot(for: personal), original)
     }
 
@@ -112,8 +131,12 @@ final class CodexReSignInIsolationTests: XCTestCase {
         let authFile = attempt.directory.appendingPathComponent("auth.json")
         func recover(expected: String) throws {
             try importer.completeReSignIn(
-                profileID: c.id, in: store, isActive: false, signInAttemptID: attempt.attemptID,
-                expectedIdentityKey: expected)
+                profileID: c.id,
+                in: store,
+                isActive: false,
+                signInAttemptID: attempt.attemptID,
+                expectedIdentityKey: expected
+            )
         }
         let differentUser = entry(token: "wrong", account: "c", user: "user-y", email: "c@example.com")
         let unverifiableUser = entry(token: "unknown", account: "c")
@@ -121,7 +144,7 @@ final class CodexReSignInIsolationTests: XCTestCase {
             (yAuth, c.identityKey, AccountCredentialImporter.ImportError.differentAccount),
             (yAuth, y.identityKey, .differentAccount),
             (differentUser, c.identityKey, .differentAccount),
-            (unverifiableUser, c.identityKey, .reSignInIdentityUnavailable)
+            (unverifiableUser, c.identityKey, .reSignInIdentityUnavailable),
         ] {
             try workspace.writePrivateFile(replacement.credential, to: authFile)
             XCTAssertThrowsError(try recover(expected: expected)) { error in
@@ -149,19 +172,30 @@ final class CodexReSignInIsolationTests: XCTestCase {
     func testDashboardRecoveryAcceptsOlderClaimsWithTheSameSubjectOrEmail() throws {
         for (workspaceID, subject, email) in [
             ("subject", "legacy-user" as String?, nil),
-            ("email", nil, "Legacy@Example.com")
+            ("email", nil, "Legacy@Example.com"),
         ] {
             let saved = entry(token: "expired", account: workspaceID, subject: subject, email: email)
             let current = entry(
-                token: "fresh", account: workspaceID, user: "modern-user", subject: subject, email: email?.lowercased())
+                token: "fresh",
+                account: workspaceID,
+                user: "modern-user",
+                subject: subject,
+                email: email?.lowercased()
+            )
             let profile = try addProfile(label: workspaceID, entry: saved)
             let attempt = try workspace.prepareReauthentication(family: "codex", profileID: profile.id)
             try workspace.writePrivateFile(
-                current.credential, to: attempt.directory.appendingPathComponent("auth.json"))
+                current.credential,
+                to: attempt.directory.appendingPathComponent("auth.json")
+            )
 
             try importer.completeReSignIn(
-                profileID: profile.id, in: store, isActive: false, signInAttemptID: attempt.attemptID,
-                expectedIdentityKey: profile.identityKey)
+                profileID: profile.id,
+                in: store,
+                isActive: false,
+                signInAttemptID: attempt.attemptID,
+                expectedIdentityKey: profile.identityKey
+            )
 
             XCTAssertEqual(try switcher.loadSnapshot(for: profile), current)
         }
@@ -169,7 +203,8 @@ final class CodexReSignInIsolationTests: XCTestCase {
 
     func testRemovingAnAccountAlsoRemovesItsAbandonedLoginAttempt() throws {
         let personal = try addProfile(
-            label: "personal", entry: entry(token: "saved-personal", account: "personal-account")
+            label: "personal",
+            entry: entry(token: "saved-personal", account: "personal-account")
         )
         let otherCredential = entry(token: "saved-company", account: "company-account")
         let company = try addProfile(label: "company", entry: otherCredential)
@@ -207,16 +242,25 @@ final class CodexReSignInIsolationTests: XCTestCase {
 
         XCTAssertThrowsError(try workspace.prepare(family: "codex", profileID: personal.id, attemptID: attemptID))
         XCTAssertThrowsError(try workspace.remove(family: "codex", profileID: personal.id, attemptID: attemptID))
-        XCTAssertThrowsError(try importer.readWorkspaceCredential(
-            family: "codex", profileID: personal.id, attemptID: attemptID
-        )) { error in
+        XCTAssertThrowsError(
+            try importer.readWorkspaceCredential(
+                family: "codex",
+                profileID: personal.id,
+                attemptID: attemptID
+            )
+        ) { error in
             guard case AccountSignInWorkspace.WorkspaceError.symlinkedComponent = error else {
                 return XCTFail("expected symlinkedComponent, got \(error)")
             }
         }
-        XCTAssertThrowsError(try importer.completeReSignIn(
-            profileID: personal.id, in: store, isActive: true, signInAttemptID: attemptID
-        )) { error in
+        XCTAssertThrowsError(
+            try importer.completeReSignIn(
+                profileID: personal.id,
+                in: store,
+                isActive: true,
+                signInAttemptID: attemptID
+            )
+        ) { error in
             guard case AccountSignInWorkspace.WorkspaceError.symlinkedComponent = error else {
                 return XCTFail("expected symlinkedComponent, got \(error)")
             }
@@ -237,12 +281,18 @@ final class CodexReSignInIsolationTests: XCTestCase {
         let outsideCredential = entry(token: "outside-token", account: "outside-account")
         try Data(outsideCredential.credential.utf8).write(to: outside)
         try FileManager.default.createSymbolicLink(
-            at: signIn.directory.appendingPathComponent("auth.json"), withDestinationURL: outside
+            at: signIn.directory.appendingPathComponent("auth.json"),
+            withDestinationURL: outside
         )
 
-        XCTAssertThrowsError(try importer.completeReSignIn(
-            profileID: personal.id, in: store, isActive: true, signInAttemptID: signIn.attemptID
-        )) { error in
+        XCTAssertThrowsError(
+            try importer.completeReSignIn(
+                profileID: personal.id,
+                in: store,
+                isActive: true,
+                signInAttemptID: signIn.attemptID
+            )
+        ) { error in
             XCTAssertEqual(
                 error as? AccountCredentialImporter.ImportError,
                 .verificationFailed(family: "codex")
@@ -264,7 +314,11 @@ final class CodexReSignInIsolationTests: XCTestCase {
     }
 
     private func entry(
-        token: String, account: String, user: String? = nil, subject: String? = nil, email: String? = nil
+        token: String,
+        account: String,
+        user: String? = nil,
+        subject: String? = nil,
+        email: String? = nil
     ) -> AccountCredentialVault.Entry {
         var payload: [String: Any] = [:]
         if let user { payload["https://api.openai.com/auth"] = ["chatgpt_user_id": user] }
@@ -282,8 +336,14 @@ final class CodexReSignInIsolationTests: XCTestCase {
         }
         let auth = CodexAuth(
             tokens: .init(
-                accessToken: token, refreshToken: "refresh-\(token)", idToken: idToken, accountID: account),
-            lastRefresh: nil, apiKey: nil)
+                accessToken: token,
+                refreshToken: "refresh-\(token)",
+                idToken: idToken,
+                accountID: account
+            ),
+            lastRefresh: nil,
+            apiKey: nil
+        )
         return .init(
             credential: String(decoding: try! JSONEncoder().encode(auth), as: UTF8.self),
             claudeOAuthAccount: nil
@@ -297,7 +357,9 @@ final class CodexReSignInIsolationTests: XCTestCase {
         try Data("#!/bin/sh\n\(script)\n".utf8).write(to: cli)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: cli.path)
         return try await AccountSignInLauncher().runLogin(
-            family: "codex", home: home.path, baseEnvironment: ["PATH": "\(bin.path):/usr/bin:/bin"],
+            family: "codex",
+            home: home.path,
+            baseEnvironment: ["PATH": "\(bin.path):/usr/bin:/bin"],
             usesLoginShellPATH: false
         )
     }

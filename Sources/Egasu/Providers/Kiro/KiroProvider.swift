@@ -70,8 +70,11 @@ final class KiroProvider: ProviderRuntime {
                     snapshot.isDegraded = true
                     snapshot.reportedPartialFailure = category
                     AppDiagnostics.record(
-                        .historyScan, result: .degraded, category: category,
-                        providerID: provider.id, localContext: scan.warnings.joined(separator: " ")
+                        .historyScan,
+                        result: .degraded,
+                        category: category,
+                        providerID: provider.id,
+                        localContext: scan.warnings.joined(separator: " ")
                     )
                 }
             }
@@ -103,8 +106,8 @@ final class KiroProvider: ProviderRuntime {
             var response = try await fetch(auth)
             if ProviderAuthRetry.isAuthFailure(response) {
                 guard let reloaded = try await loadOffMainActor({ [authStore] in try authStore.loadAuth() }),
-                      reloaded.accessToken != auth.accessToken,
-                      authStore.isUsable(reloaded, now: now())
+                    reloaded.accessToken != auth.accessToken,
+                    authStore.isUsable(reloaded, now: now())
                 else {
                     throw KiroAuthError.authExpired
                 }

@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -8,19 +9,30 @@ final class CodexWeeklyTimerRevalidationTests: XCTestCase {
         let probe = try WeeklyTimerProbe(seedBaseline: false)
         defer { probe.cleanup() }
         let oldReset = probe.start.addingTimeInterval(3 * 86_400)
-        _ = try probe.store.observe(accountKey: "a", rawResetAt: oldReset,
-                                    observedAt: probe.start.addingTimeInterval(-3_600), usedPercent: 40)
+        _ = try probe.store.observe(
+            accountKey: "a",
+            rawResetAt: oldReset,
+            observedAt: probe.start.addingTimeInterval(-3_600),
+            usedPercent: 40
+        )
         let newReset = probe.start.addingTimeInterval(7 * 86_400)
         probe.preparationReset = newReset
         let confirmed = newReset.addingTimeInterval(65)
         probe.verification = [probe.observation(reset: confirmed), probe.observation(reset: confirmed)]
         let coordinator = probe.coordinator()
 
-        coordinator.receive(providerID: "codex", bindingID: probe.bindings["codex"]!,
-                            observation: probe.observation(reset: newReset))
+        coordinator.receive(
+            providerID: "codex",
+            bindingID: probe.bindings["codex"]!,
+            observation: probe.observation(reset: newReset)
+        )
         await settle { !coordinator.hasPendingWork }
 
-        XCTAssertEqual(probe.executed, ["a"], "An early reset must not stay blocked by the previous week's confirmation")
+        XCTAssertEqual(
+            probe.executed,
+            ["a"],
+            "An early reset must not stay blocked by the previous week's confirmation"
+        )
         XCTAssertEqual(probe.executionTimes, [probe.start.addingTimeInterval(65)])
         XCTAssertEqual(try probe.store.attempt(for: "a")?.execution, .completed)
     }
@@ -37,14 +49,22 @@ final class CodexWeeklyTimerRevalidationTests: XCTestCase {
         let probe = try WeeklyTimerProbe(seedBaseline: false)
         defer { probe.cleanup() }
         let reset = probe.start.addingTimeInterval(3 * 86_400)
-        _ = try probe.store.observe(accountKey: "a", rawResetAt: reset,
-                                    observedAt: probe.start.addingTimeInterval(-3_600), usedPercent: 40)
+        _ = try probe.store.observe(
+            accountKey: "a",
+            rawResetAt: reset,
+            observedAt: probe.start.addingTimeInterval(-3_600),
+            usedPercent: 40
+        )
         probe.preparationReset = reset
         probe.preparationResetMoves = false
         let coordinator = probe.coordinator()
 
-        coordinator.receive(providerID: "codex", bindingID: probe.bindings["codex"]!,
-                            observation: probe.observation(reset: reset), checkUnconfirmedReset: true)
+        coordinator.receive(
+            providerID: "codex",
+            bindingID: probe.bindings["codex"]!,
+            observation: probe.observation(reset: reset),
+            checkUnconfirmedReset: true
+        )
         await settle { !coordinator.hasPendingWork }
 
         XCTAssertTrue(probe.prepared.isEmpty)
@@ -65,8 +85,12 @@ final class CodexWeeklyTimerRevalidationTests: XCTestCase {
         }
         let coordinator = probe.coordinator()
 
-        coordinator.receive(providerID: "codex", bindingID: probe.bindings["codex"]!,
-                            observation: probe.observation(reset: reset), checkUnconfirmedReset: true)
+        coordinator.receive(
+            providerID: "codex",
+            bindingID: probe.bindings["codex"]!,
+            observation: probe.observation(reset: reset),
+            checkUnconfirmedReset: true
+        )
         await settle { !coordinator.hasPendingWork }
 
         XCTAssertEqual(probe.prepared.count, 2)
@@ -79,9 +103,12 @@ final class CodexWeeklyTimerRevalidationTests: XCTestCase {
         defer { probe.cleanup() }
         let coordinator = probe.coordinator()
 
-        coordinator.receive(providerID: "codex", bindingID: probe.bindings["codex"]!,
-                            observation: probe.observation(used: 0.1, reset: probe.start.addingTimeInterval(604_800)),
-                            checkUnconfirmedReset: true)
+        coordinator.receive(
+            providerID: "codex",
+            bindingID: probe.bindings["codex"]!,
+            observation: probe.observation(used: 0.1, reset: probe.start.addingTimeInterval(604_800)),
+            checkUnconfirmedReset: true
+        )
 
         XCTAssertFalse(coordinator.hasPendingWork)
         XCTAssertTrue(probe.prepared.isEmpty)
@@ -96,9 +123,12 @@ final class CodexWeeklyTimerRevalidationTests: XCTestCase {
             if probe.prepared.count == 2 { probe.receive(coordinator, used: 1) }
         }
 
-        coordinator.receive(providerID: "codex", bindingID: probe.bindings["codex"]!,
-                            observation: probe.observation(reset: probe.start.addingTimeInterval(900)),
-                            checkUnconfirmedReset: true)
+        coordinator.receive(
+            providerID: "codex",
+            bindingID: probe.bindings["codex"]!,
+            observation: probe.observation(reset: probe.start.addingTimeInterval(900)),
+            checkUnconfirmedReset: true
+        )
         await settle { !coordinator.hasPendingWork }
 
         XCTAssertEqual(probe.prepared.count, 2)
@@ -125,9 +155,11 @@ final class CodexWeeklyTimerRevalidationTests: XCTestCase {
                 probe.beforeLaunch = { probe.receive(coordinator, used: 1) }
             case .providerRecheck, .cleanupFailure:
                 probe.result = .init(
-                    launched: false, completed: false,
+                    launched: false,
+                    completed: false,
                     failureDescription: reason == .cleanupFailure ? cleanupError : nil,
-                    verificationCanClearFailure: reason != .cleanupFailure, launchObservationInvalidated: true
+                    verificationCanClearFailure: reason != .cleanupFailure,
+                    launchObservationInvalidated: true
                 )
             }
 
@@ -144,7 +176,8 @@ final class CodexWeeklyTimerRevalidationTests: XCTestCase {
             XCTAssertEqual(attempt.notBefore, probe.now.addingTimeInterval(300))
             XCTAssertEqual(
                 try restarted.sendLimitResetsAt(accountKey: "a", now: attempt.notBefore),
-                previousSend.addingTimeInterval(86_400))
+                previousSend.addingTimeInterval(86_400)
+            )
             probe.beforeLaunch = nil
             await coordinator.shutdown()
         }

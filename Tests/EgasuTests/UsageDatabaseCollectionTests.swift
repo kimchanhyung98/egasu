@@ -1,6 +1,7 @@
 import SQLite3
 import XCTest
 import libzstd
+
 @testable import Egasu
 
 @MainActor
@@ -8,21 +9,35 @@ final class UsageDatabaseCollectionTests: XCTestCase {
     func testOpenClawJSONLAndCompressedSQLiteCountOneRequest() async throws {
         let database = try UsageTestDatabase()
         let header = #"{"type":"session","id":"s1"}"#
-        let message = #"{"type":"message","id":"e1","message":{"role":"assistant","provider":"anthropic","model":"claude-sonnet-4-6","timestamp":1793494801000,"usage":{"input":100,"output":20,"cacheRead":50,"cacheWrite":10,"cost":{"total":0.12}}}}"#
+        let message =
+            #"{"type":"message","id":"e1","message":{"role":"assistant","provider":"anthropic","model":"claude-sonnet-4-6","timestamp":1793494801000,"usage":{"input":100,"output":20,"cacheRead":50,"cacheWrite":10,"cost":{"total":0.12}}}}"#
         let compressed = try Self.compress(Data(message.utf8)).map { String(format: "%02x", $0) }.joined()
-        try database.execute("""
-        CREATE TABLE transcript_events(session_id TEXT,seq INTEGER,event_json TEXT,event_zstd BLOB,event_utf8_bytes INTEGER);
-        INSERT INTO transcript_events VALUES('s1',0,'\(header)',NULL,NULL);
-        INSERT INTO transcript_events VALUES('s1',1,NULL,X'\(compressed)',\(message.utf8.count));
-        """)
+        try database.execute(
+            """
+            CREATE TABLE transcript_events(session_id TEXT,seq INTEGER,event_json TEXT,event_zstd BLOB,event_utf8_bytes INTEGER);
+            INSERT INTO transcript_events VALUES('s1',0,'\(header)',NULL,NULL);
+            INSERT INTO transcript_events VALUES('s1',1,NULL,X'\(compressed)',\(message.utf8.count));
+            """
+        )
         let file = database.file
         let transcript = file.deletingLastPathComponent().appendingPathComponent("s1.jsonl")
         try UsageRecordFixture.write(header + "\n" + message, to: transcript)
-        let fileCollector = UsageFileCollector(sourceID: "openclaw", roots: [transcript], scanner: IncrementalJSONLScanner(),
-                                               includeFile: { _ in true }, parse: OpenClawSessionParser.parse)
-        let sqliteCollector = UsageSQLiteCollector(sourceID: "openclaw", roots: [file], includeFile: { _ in true },
-                                                   parse: OpenClawSessionParser.database)
-        let collected = await UsageCollectionCoordinator(collectors: [fileCollector, sqliteCollector]).collect(since: .distantPast)
+        let fileCollector = UsageFileCollector(
+            sourceID: "openclaw",
+            roots: [transcript],
+            scanner: IncrementalJSONLScanner(),
+            includeFile: { _ in true },
+            parse: OpenClawSessionParser.parse
+        )
+        let sqliteCollector = UsageSQLiteCollector(
+            sourceID: "openclaw",
+            roots: [file],
+            includeFile: { _ in true },
+            parse: OpenClawSessionParser.database
+        )
+        let collected = await UsageCollectionCoordinator(collectors: [fileCollector, sqliteCollector]).collect(
+            since: .distantPast
+        )
         let result = try XCTUnwrap(collected)
         XCTAssertEqual(result.readFailureCount, 0)
         XCTAssertEqual(result.records.count, 1)
@@ -30,26 +45,37 @@ final class UsageDatabaseCollectionTests: XCTestCase {
         XCTAssertEqual(result.records.first?.recordedCostUSD, 0.12)
         try database.execute("INSERT INTO transcript_events VALUES('s1',2,NULL,NULL,NULL)")
         let missing = await sqliteCollector.collect(since: .distantPast)
-        XCTAssertTrue(missing?.records.contains { $0.kind == "missing-payload" && $0.issues.contains(.invalidMetadata) } == true)
+        XCTAssertTrue(
+            missing?.records.contains { $0.kind == "missing-payload" && $0.issues.contains(.invalidMetadata) } == true
+        )
     }
 
     func testHermesModelTotalsReplaceSessionRollupAndPreserveIntervalLimits() async throws {
         let database = try UsageTestDatabase()
-        try database.execute("""
-        CREATE TABLE sessions(id TEXT,model TEXT,billing_provider TEXT,started_at REAL,ended_at REAL,input_tokens INTEGER,output_tokens INTEGER,cache_read_tokens INTEGER,cache_write_tokens INTEGER,reasoning_tokens INTEGER);
-        INSERT INTO sessions VALUES('s','claude-sonnet-4-6','anthropic',1793494800,1793494810,1200,300,50,20,10);
-        CREATE TABLE session_model_usage(session_id TEXT,model TEXT,billing_provider TEXT,billing_base_url TEXT,billing_mode TEXT,task TEXT,first_seen REAL,last_seen REAL,input_tokens INTEGER,output_tokens INTEGER,cache_read_tokens INTEGER,cache_write_tokens INTEGER,reasoning_tokens INTEGER,estimated_cost_usd REAL,actual_cost_usd REAL,cost_status TEXT);
-        INSERT INTO session_model_usage VALUES('s','claude-sonnet-4-6','anthropic','','','',1793494800,1793494810,1200,300,50,20,10,0,0.34,'actual');
-        INSERT INTO session_model_usage VALUES('s','claude-sonnet-4-6','anthropic','','','compression',1793494800,1793667600,100,20,0,0,0,0.02,0,'estimated');
-        """)
+        try database.execute(
+            """
+            CREATE TABLE sessions(id TEXT,model TEXT,billing_provider TEXT,started_at REAL,ended_at REAL,input_tokens INTEGER,output_tokens INTEGER,cache_read_tokens INTEGER,cache_write_tokens INTEGER,reasoning_tokens INTEGER);
+            INSERT INTO sessions VALUES('s','claude-sonnet-4-6','anthropic',1793494800,1793494810,1200,300,50,20,10);
+            CREATE TABLE session_model_usage(session_id TEXT,model TEXT,billing_provider TEXT,billing_base_url TEXT,billing_mode TEXT,task TEXT,first_seen REAL,last_seen REAL,input_tokens INTEGER,output_tokens INTEGER,cache_read_tokens INTEGER,cache_write_tokens INTEGER,reasoning_tokens INTEGER,estimated_cost_usd REAL,actual_cost_usd REAL,cost_status TEXT);
+            INSERT INTO session_model_usage VALUES('s','claude-sonnet-4-6','anthropic','','','',1793494800,1793494810,1200,300,50,20,10,0,0.34,'actual');
+            INSERT INTO session_model_usage VALUES('s','claude-sonnet-4-6','anthropic','','','compression',1793494800,1793667600,100,20,0,0,0,0.02,0,'estimated');
+            """
+        )
         let file = database.file
-        let collector = UsageSQLiteCollector(sourceID: "hermes", roots: [file], includeFile: { _ in true }, parse: HermesUsageParser.database)
+        let collector = UsageSQLiteCollector(
+            sourceID: "hermes",
+            roots: [file],
+            includeFile: { _ in true },
+            parse: HermesUsageParser.database
+        )
         let collection = await collector.collect(since: .distantPast)
         let result = try XCTUnwrap(collection)
         XCTAssertEqual(result.records.count, 2)
         XCTAssertEqual(result.records.reduce(0) { $0 + $1.totalTokens }, 1690)
         XCTAssertEqual(result.records.filter { $0.issues.contains(.invalidMetadata) }.count, 1)
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: .empty))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: .empty)
+        )
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 1570)
         XCTAssertEqual(scan.series.daily.first?.costUSD, 0.34)
         XCTAssertNotNil(scan.metadataWarning)
@@ -89,11 +115,17 @@ final class UsageDatabaseCollectionTests: XCTestCase {
 
     func testOverlappingAggregateKeepsItsIncompleteWarningAtWindowBoundary() async throws {
         let database = try UsageTestDatabase()
-        let since = Date(timeIntervalSince1970: 1793494800)
+        let since = Date(timeIntervalSince1970: 1_793_494_800)
         let overlap = UsageRecord(
-            sourceID: "hermes", formatID: "hermes", granularity: .aggregate, kind: "session",
-            timestamp: since.addingTimeInterval(-86400), intervalEnd: since.addingTimeInterval(60),
-            providerID: "anthropic", totalTokens: 120, issues: [.invalidMetadata]
+            sourceID: "hermes",
+            formatID: "hermes",
+            granularity: .aggregate,
+            kind: "session",
+            timestamp: since.addingTimeInterval(-86400),
+            intervalEnd: since.addingTimeInterval(60),
+            providerID: "anthropic",
+            totalTokens: 120,
+            issues: [.invalidMetadata]
         )
         var old = overlap
         old.intervalEnd = since.addingTimeInterval(-1)
@@ -103,7 +135,10 @@ final class UsageDatabaseCollectionTests: XCTestCase {
         request.granularity = .request
         let rows = [overlap, old, unfinished, request]
         let collector = UsageSQLiteCollector(
-            sourceID: "hermes", roots: [database.file], includeFile: { _ in true }, parse: { _, _ in rows }
+            sourceID: "hermes",
+            roots: [database.file],
+            includeFile: { _ in true },
+            parse: { _, _ in rows }
         )
         let collection = await collector.collect(since: since)
         let result = try XCTUnwrap(collection)
@@ -127,18 +162,27 @@ final class UsageDatabaseCollectionTests: XCTestCase {
     func testDeepSeekLatestGenerationDoesNotSumOlderFiles() async throws {
         let directory = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let row = #"{"type":"assistant/message","seq":1,"time":1793494800000,"data":{"usage":{"inputTokens":100,"outputTokens":10}}}"#
+        let row =
+            #"{"type":"assistant/message","seq":1,"time":1793494800000,"data":{"usage":{"inputTokens":100,"outputTokens":10}}}"#
         for version in 0...2 {
             let header = "{\"type\":\"session\",\"id\":\"s\",\"version\":\(version),\"isSeeded\":false}"
             let contents = header + "\n" + row + "\n"
             let name = version == 0 ? "session.jsonl" : "session.v\(version).jsonl"
             try UsageRecordFixture.write(contents, to: directory.appendingPathComponent(name))
             if version == 2 {
-                try UsageRecordFixture.write(Self.compress(Data(contents.utf8)), to: directory.appendingPathComponent(name + ".zstd"))
+                try UsageRecordFixture.write(
+                    Self.compress(Data(contents.utf8)),
+                    to: directory.appendingPathComponent(name + ".zstd")
+                )
             }
         }
-        let collector = UsageFileCollector(sourceID: "dsh", roots: [directory], scanner: IncrementalJSONLScanner(),
-                                           includeFile: DeepSeekSessionParser.isCurrentGeneration, parse: DeepSeekSessionParser.parse)
+        let collector = UsageFileCollector(
+            sourceID: "dsh",
+            roots: [directory],
+            scanner: IncrementalJSONLScanner(),
+            includeFile: DeepSeekSessionParser.isCurrentGeneration,
+            parse: DeepSeekSessionParser.parse
+        )
         let result = await collector.collect(since: .distantPast)
         XCTAssertEqual(result?.records.count, 1)
         XCTAssertEqual(result?.records.first?.totalTokens, 110)
@@ -149,7 +193,9 @@ final class UsageDatabaseCollectionTests: XCTestCase {
         var output = Data(count: ZSTD_compressBound(input.count))
         let capacity = output.count
         let count = input.withUnsafeBytes { bytes in
-            output.withUnsafeMutableBytes { target in ZSTD_compress(target.baseAddress, capacity, bytes.baseAddress, bytes.count, 1) }
+            output.withUnsafeMutableBytes { target in
+                ZSTD_compress(target.baseAddress, capacity, bytes.baseAddress, bytes.count, 1)
+            }
         }
         guard ZSTD_isError(count) == 0 else { throw CocoaError(.coderInvalidValue) }
         output.count = count
@@ -157,10 +203,18 @@ final class UsageDatabaseCollectionTests: XCTestCase {
     }
     func testKiloUsesDirectStepsAndReadsCommittedWALChanges() async throws {
         let database = try UsageTestDatabase()
-        let sql = try String(contentsOf: Bundle.module.resourceURL!.appendingPathComponent("UsageCollection/kilo/fixture.sql"), encoding: .utf8)
+        let sql = try String(
+            contentsOf: Bundle.module.resourceURL!.appendingPathComponent("UsageCollection/kilo/fixture.sql"),
+            encoding: .utf8
+        )
         try database.execute(sql)
         let file = database.file
-        let collector = UsageSQLiteCollector(sourceID: "kilo", roots: [file], includeFile: { _ in true }, parse: KiloUsageParser.database)
+        let collector = UsageSQLiteCollector(
+            sourceID: "kilo",
+            roots: [file],
+            includeFile: { _ in true },
+            parse: KiloUsageParser.database
+        )
         let first = await collector.collect(since: .distantPast)
         let records = try XCTUnwrap(first?.records)
         XCTAssertEqual(records.count, 3)
@@ -170,17 +224,30 @@ final class UsageDatabaseCollectionTests: XCTestCase {
         let before = try Data(contentsOf: file)
         try database.execute("UPDATE part SET data=json_set(data,'$.cost',0.4) WHERE id='k-step-parent'")
         let second = await collector.collect(since: .distantPast)
-        XCTAssertEqual(try XCTUnwrap(second?.records.reduce(0) { $0 + ($1.recordedCostUSD ?? 0) }), 0.64, accuracy: 1e-9)
-        XCTAssertEqual(try Data(contentsOf: file), before, "The new committed usage is in the WAL, not a rewritten DB file")
+        XCTAssertEqual(
+            try XCTUnwrap(second?.records.reduce(0) { $0 + ($1.recordedCostUSD ?? 0) }),
+            0.64,
+            accuracy: 1e-9
+        )
+        XCTAssertEqual(
+            try Data(contentsOf: file),
+            before,
+            "The new committed usage is in the WAL, not a rewritten DB file"
+        )
     }
 
     func testKiroSQLiteKeepsRequestTokensWithoutAssigningUnmatchedCredits() async throws {
         let database = try UsageTestDatabase()
-        try database.execute("""
-        CREATE TABLE conversations_v2(conversation_id TEXT,value TEXT);
-        INSERT INTO conversations_v2 VALUES('s','{"history":[{"request_metadata":{"input_tokens":100,"output_tokens":10,"request_start_timestamp_ms":1793494800000}}],"user_turn_metadata":{"usage_info":[{"unit":"credit","value":0.5}]}}');
-        """)
-        let result = try KiroLegacyUsageParser.database(UsageDatabase(path: database.file.path), path: database.file.path)
+        try database.execute(
+            """
+            CREATE TABLE conversations_v2(conversation_id TEXT,value TEXT);
+            INSERT INTO conversations_v2 VALUES('s','{"history":[{"request_metadata":{"input_tokens":100,"output_tokens":10,"request_start_timestamp_ms":1793494800000}}],"user_turn_metadata":{"usage_info":[{"unit":"credit","value":0.5}]}}');
+            """
+        )
+        let result = try KiroLegacyUsageParser.database(
+            UsageDatabase(path: database.file.path),
+            path: database.file.path
+        )
         XCTAssertEqual(result.count, 2)
         XCTAssertEqual(result.first?.totalTokens, 110)
         XCTAssertNil(result.first?.recordedCostUSD)

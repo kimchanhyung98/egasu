@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class CopilotPersonalCreditsMapperTests: XCTestCase {
@@ -22,7 +23,10 @@ final class CopilotPersonalCreditsMapperTests: XCTestCase {
     func testPersonalCreditsPreserveFractionsAndNumericStrings() throws {
         for value in [2111.125, "2111.125"] as [Any] {
             let mapped = try CopilotUsageMapper.map(body: personalBody(credits: value))
-            XCTAssertEqual(mapped.lines, [.values(label: "Credits", values: [MetricValue(number: 2111.125, kind: .count)])])
+            XCTAssertEqual(
+                mapped.lines,
+                [.values(label: "Credits", values: [MetricValue(number: 2111.125, kind: .count)])]
+            )
             XCTAssertFalse(mapped.hasInvalidPersonalCredits)
         }
     }
@@ -40,8 +44,18 @@ final class CopilotPersonalCreditsMapperTests: XCTestCase {
         var body = personalBody(credits: 2111)
         body["quota_snapshots"] = ["premium_interactions": ["entitlement": 100, "remaining": 75, "credits_used": 2111]]
         let mapped = try CopilotUsageMapper.map(body: body)
-        XCTAssertEqual(mapped.lines, [.progress(label: "Credits", used: 25, limit: 100, format: .percent,
-                                                periodDurationMs: CopilotUsageMapper.periodMs)])
+        XCTAssertEqual(
+            mapped.lines,
+            [
+                .progress(
+                    label: "Credits",
+                    used: 25,
+                    limit: 100,
+                    format: .percent,
+                    periodDurationMs: CopilotUsageMapper.periodMs
+                )
+            ]
+        )
         XCTAssertFalse(mapped.isOrgManagedSeat)
         XCTAssertFalse(mapped.hasInvalidPersonalCredits)
     }
@@ -78,13 +92,17 @@ final class CopilotPersonalCreditsProviderTests: XCTestCase {
         let defaults = freshDefaults()
         let provider = makeProvider(
             usageHTTP: FakeHTTPClient(response: try ok(personalBody(credits: 2111.125))),
-            orgHTTP: organizationHTTP(), defaults: defaults
+            orgHTTP: organizationHTTP(),
+            defaults: defaults
         )
         let cache = ProviderSnapshotCache(userDefaults: defaults)
         let settings = SoftLimitSettingsStore(defaults: defaults, labsAvailable: true)
         settings.enabled = true
         let store = WidgetDataStore(
-            registry: .from([provider]), providers: [provider], cache: cache, defaults: defaults,
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults,
             softLimitSettings: { settings }
         )
 
@@ -122,10 +140,14 @@ final class CopilotPersonalCreditsProviderTests: XCTestCase {
         for blockOrgList in [true, false] {
             let provider = makeProvider(
                 usageHTTP: FakeHTTPClient(response: try ok(personalBody(credits: 2111))),
-                orgHTTP: organizationHTTP(status: 403, blockOrgList: blockOrgList), defaults: freshDefaults()
+                orgHTTP: organizationHTTP(status: 403, blockOrgList: blockOrgList),
+                defaults: freshDefaults()
             )
             let snapshot = await provider.refresh()
-            XCTAssertEqual(snapshot.lines, [.values(label: "Credits", values: [MetricValue(number: 2111, kind: .count)])])
+            XCTAssertEqual(
+                snapshot.lines,
+                [.values(label: "Credits", values: [MetricValue(number: 2111, kind: .count)])]
+            )
             XCTAssertNil(snapshot.warning)
             XCTAssertNil(snapshot.isDegraded)
             XCTAssertNil(snapshot.authenticationIssue)
@@ -141,8 +163,11 @@ final class CopilotPersonalCreditsProviderTests: XCTestCase {
                 if transportFailure { throw CopilotUsageError.connectionFailed }
                 return HTTPResponse(statusCode: 503, headers: [:], body: Data())
             }
-            let provider = makeProvider(usageHTTP: FakeHTTPClient(response: try ok(personalBody(credits: 2111))),
-                                        orgHTTP: orgHTTP, defaults: defaults)
+            let provider = makeProvider(
+                usageHTTP: FakeHTTPClient(response: try ok(personalBody(credits: 2111))),
+                orgHTTP: orgHTTP,
+                defaults: defaults
+            )
             let snapshot = await provider.refresh()
             XCTAssertEqual(snapshot.lines.map(\.label), ["Credits"])
             XCTAssertEqual(defaults.string(forKey: CopilotProvider.billingOrgDefaultsKey), "fixture-org")
@@ -156,7 +181,12 @@ final class CopilotPersonalCreditsProviderTests: XCTestCase {
         let usageHTTP = FakeHTTPClient(response: try ok(personalBody(credits: "invalid")))
         let provider = makeProvider(usageHTTP: usageHTTP, orgHTTP: organizationHTTP(), defaults: defaults)
         let cache = ProviderSnapshotCache(userDefaults: defaults)
-        let store = WidgetDataStore(registry: .from([provider]), providers: [provider], cache: cache, defaults: defaults)
+        let store = WidgetDataStore(
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults
+        )
         var outcomes: [WidgetDataStore.RefreshOutcome] = []
         var degraded: [Bool] = []
         store.onRefreshOutcome = { _, outcome, _, _, partial in
@@ -190,8 +220,11 @@ final class CopilotPersonalCreditsProviderTests: XCTestCase {
     }
 
     func testMalformedPersonalCountStillReportsPartialPlanWhenOrgIsUnavailable() async throws {
-        let provider = makeProvider(usageHTTP: FakeHTTPClient(response: try ok(personalBody(credits: -1))),
-                                    orgHTTP: organizationHTTP(status: 403), defaults: freshDefaults())
+        let provider = makeProvider(
+            usageHTTP: FakeHTTPClient(response: try ok(personalBody(credits: -1))),
+            orgHTTP: organizationHTTP(status: 403),
+            defaults: freshDefaults()
+        )
         let snapshot = await provider.refresh()
         XCTAssertEqual(snapshot.plan, "Business")
         XCTAssertTrue(snapshot.lines.isEmpty)
@@ -208,7 +241,11 @@ final class CopilotPersonalCreditsProviderTests: XCTestCase {
             XCTFail("paid quota must not query organizations")
             return HTTPResponse(statusCode: 403, headers: [:], body: Data())
         }
-        let provider = makeProvider(usageHTTP: FakeHTTPClient(response: try ok(body)), orgHTTP: orgHTTP, defaults: freshDefaults())
+        let provider = makeProvider(
+            usageHTTP: FakeHTTPClient(response: try ok(body)),
+            orgHTTP: orgHTTP,
+            defaults: freshDefaults()
+        )
         let snapshot = await provider.refresh()
         let resource = try XCTUnwrap(try resources(snapshot, provider: provider)["premiumCredits"] as? [String: Any])
         XCTAssertEqual(resource["unit"] as? String, "percent")
@@ -218,11 +255,18 @@ final class CopilotPersonalCreditsProviderTests: XCTestCase {
         XCTAssertTrue(orgHTTP.requests.isEmpty)
     }
 
-    private func makeProvider(usageHTTP: any HTTPClient, orgHTTP: any HTTPClient, defaults: UserDefaults) -> CopilotProvider {
+    private func makeProvider(
+        usageHTTP: any HTTPClient,
+        orgHTTP: any HTTPClient,
+        defaults: UserDefaults
+    ) -> CopilotProvider {
         CopilotProvider(
-            authStore: CopilotAuthStore(files: FakeFiles([
-                CopilotAuthStore.editorAppsPath: #"{"github.com":{"oauth_token":"fixture-token"}}"#
-            ]), keychain: FakeKeychain()),
+            authStore: CopilotAuthStore(
+                files: FakeFiles([
+                    CopilotAuthStore.editorAppsPath: #"{"github.com":{"oauth_token":"fixture-token"}}"#
+                ]),
+                keychain: FakeKeychain()
+            ),
             usageClient: CopilotUsageClient(http: usageHTTP),
             orgBillingClient: CopilotOrgBillingClient(http: orgHTTP),
             usageScanner: .init(databasePath: { nil }),
@@ -239,8 +283,12 @@ final class CopilotPersonalCreditsProviderTests: XCTestCase {
     }
 
     private func resources(_ snapshot: ProviderSnapshot, provider: CopilotProvider) throws -> [String: Any] {
-        let state = LocalUsageAPI.State(enabledOrderedIDs: ["copilot"], knownIDs: ["copilot"], snapshots: ["copilot": snapshot],
-                                        limitDescriptors: ["copilot": provider.widgetDescriptors])
+        let state = LocalUsageAPI.State(
+            enabledOrderedIDs: ["copilot"],
+            knownIDs: ["copilot"],
+            snapshots: ["copilot": snapshot],
+            limitDescriptors: ["copilot": provider.widgetDescriptors]
+        )
         let body = try XCTUnwrap(LocalUsageAPI.respond(method: "GET", path: "/v1/limits", state: state).body)
         let root = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         let providers = try XCTUnwrap(root["providers"] as? [String: Any])
@@ -253,14 +301,16 @@ final class CopilotPersonalCreditsProviderTests: XCTestCase {
 private func personalBody(credits: Any?) -> [String: Any] {
     var premium: [String: Any] = [
         "entitlement": 0, "remaining": 0, "percent_remaining": 0,
-        "overage_permitted": true, "overage_count": 0, "token_based_billing": true
+        "overage_permitted": true, "overage_count": 0, "token_based_billing": true,
     ]
     premium["credits_used"] = credits
     return [
         "copilot_plan": "business", "token_based_billing": true,
-        "quota_snapshots": ["premium_interactions": premium,
-                            "chat": ["entitlement": 0, "remaining": 0],
-                            "completions": ["entitlement": 0, "remaining": 0]]
+        "quota_snapshots": [
+            "premium_interactions": premium,
+            "chat": ["entitlement": 0, "remaining": 0],
+            "completions": ["entitlement": 0, "remaining": 0],
+        ],
     ]
 }
 
@@ -274,6 +324,8 @@ private func organizationHTTP(status: Int = 200, blockOrgList: Bool = false) -> 
             return try ok([["login": "fixture-org"]])
         }
         if status != 200 { return HTTPResponse(statusCode: status, headers: [:], body: Data()) }
-        return try ok(["usageItems": [["product": "Copilot", "unitType": "ai-credits", "grossQuantity": 9000, "netAmount": 12]]])
+        return try ok([
+            "usageItems": [["product": "Copilot", "unitType": "ai-credits", "grossQuantity": 9000, "netAmount": 12]]
+        ])
     }
 }

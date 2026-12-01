@@ -3,7 +3,7 @@ import Foundation
 /// provider metric의 identity와 presentation template.
 /// live provider line이 값 공급, `sample`은 title·icon·kind 등 고정 표시 metadata와 descriptor opt-in 전달.
 struct WidgetDescriptor: Identifiable, Hashable {
-    let id: String                 // 예: "claude.session"
+    let id: String  // 예: "claude.session"
     let providerID: String
     let metricLabel: String
     let sample: WidgetData
@@ -27,7 +27,8 @@ struct WidgetDescriptor: Identifiable, Hashable {
 
     func balance(in data: WidgetData) -> Double? {
         guard !sample.showsResetExpiries, data.hasData, data.limit == nil,
-              let resource = limitResources.first(where: { $0.kind == .balance }) else { return nil }
+            let resource = limitResources.first(where: { $0.kind == .balance })
+        else { return nil }
         switch resource.source {
         case .value(let kind, let label), .progressOrValue(let kind, let label):
             return data.values.first { $0.kind == kind && (label == nil || $0.label == label) }?.number

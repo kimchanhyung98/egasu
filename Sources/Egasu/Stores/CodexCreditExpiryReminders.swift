@@ -89,8 +89,13 @@ final class CodexCreditExpiryReminders {
 
     /// 소비 직후의 조회가 실패하거나 재시작해도 이전 캐시로 사용한 권을 다시 예약하지 않음.
     func consumed(
-        account: String, expiry: Date, creditID: String, remaining: Int?, confirmedExpiries: [Date]? = nil,
-        snapshots: [ProviderSnapshot] = [], at date: Date
+        account: String,
+        expiry: Date,
+        creditID: String,
+        remaining: Int?,
+        confirmedExpiries: [Date]? = nil,
+        snapshots: [ProviderSnapshot] = [],
+        at date: Date
     ) {
         let bucket = Self.bucket(account: account, expiry: expiry)
         let credit = Self.digest(creditID)
@@ -98,8 +103,13 @@ final class CodexCreditExpiryReminders {
         guard consumed.insert(credit).inserted else { return }
         if let confirmedExpiries {
             confirmedInventory(
-                account: account, expiries: confirmedExpiries, selectedExpiry: expiry, consumedID: creditID,
-                snapshots: snapshots, at: date)
+                account: account,
+                expiries: confirmedExpiries,
+                selectedExpiry: expiry,
+                consumedID: creditID,
+                snapshots: snapshots,
+                at: date
+            )
             return
         }
         let previousBound = claims[bucket]?.remaining.map { max(0, $0 - 1) }
@@ -123,8 +133,12 @@ final class CodexCreditExpiryReminders {
 
     /// 전체 목록으로 현재 계정의 예약을 교체하고 이전 관측에 적용할 만료일별 예약 상한 저장.
     func confirmedInventory(
-        account: String, expiries: [Date], selectedExpiry: Date, consumedID: String? = nil,
-        snapshots: [ProviderSnapshot], at date: Date
+        account: String,
+        expiries: [Date],
+        selectedExpiry: Date,
+        consumedID: String? = nil,
+        snapshots: [ProviderSnapshot],
+        at date: Date
     ) {
         let inventory = Inventory(confirmedExpiries: expiries, at: date)
         let counts = Dictionary(grouping: expiries, by: { floor($0.timeIntervalSince1970) }).mapValues(\.count)
@@ -148,7 +162,8 @@ final class CodexCreditExpiryReminders {
 
     @discardableResult
     func reconcile(
-        accounts: [(key: String, name: String, snapshot: ProviderSnapshot)], now: Date
+        accounts: [(key: String, name: String, snapshot: ProviderSnapshot)],
+        now: Date
     ) -> Task<Void, Never> {
         let previousClaimsCount = claims.count
         claims = claims.filter { $0.value.expiry > now }
@@ -176,9 +191,13 @@ final class CodexCreditExpiryReminders {
                         guard date > now else { continue }
                         reminders.append(
                             ScheduledReminder(
-                                id: "\(Self.prefix)\(key).\(occurrence).\(hours)", date: date, title: Self.label,
+                                id: "\(Self.prefix)\(key).\(occurrence).\(hours)",
+                                date: date,
+                                title: Self.label,
                                 subtitle: selected.name,
-                                body: L10n.settings("An unused reset credit expires in %lld hours.", hours)))
+                                body: L10n.settings("An unused reset credit expires in %lld hours.", hours)
+                            )
+                        )
                     }
                 }
             }
@@ -228,7 +247,10 @@ final class CodexCreditExpiryReminders {
             if available > 0 { remaining[second] = available }
         }
         return Observation(
-            inventory: inventory, undatedCount: max(0, count - inventory.expiries.count), remaining: remaining)
+            inventory: inventory,
+            undatedCount: max(0, count - inventory.expiries.count),
+            remaining: remaining
+        )
     }
 
     private static func bucket(account: String, expiry: Date) -> String {

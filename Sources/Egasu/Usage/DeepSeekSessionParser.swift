@@ -1,19 +1,26 @@
 import Foundation
 
 enum DeepSeekSessionParser {
-    private struct Slot: Hashable { var turn: Int; var step: Int }
+    private struct Slot: Hashable {
+        var turn: Int
+        var step: Int
+    }
 
     static func parse(_ data: Data, path: String) throws -> [UsageRecord] {
         let file = URL(fileURLWithPath: path)
-        guard let version = generation(file.lastPathComponent), version <= 4 else { throw CocoaError(.coderReadCorrupt) }
-        let decoded = file.pathExtension == "zstd" ? try UsageZstandard.decodePrefix(data) : (data: data, incomplete: false)
+        guard let version = generation(file.lastPathComponent), version <= 4 else {
+            throw CocoaError(.coderReadCorrupt)
+        }
+        let decoded =
+            file.pathExtension == "zstd" ? try UsageZstandard.decodePrefix(data) : (data: data, incomplete: false)
         let complete = decoded.data.lastIndex(of: 0x0A).map { Data(decoded.data[...$0]) } ?? Data()
         var lines = JSONLScanning.lines(in: complete).makeIterator()
         guard let first = lines.next() else { throw CocoaError(.coderReadCorrupt) }
         let header = try UsageJSON.object(first)
         guard header["type"] as? String == "session",
-              UsageLogNumbers.count(header["version"] as? NSNumber) == version,
-              let session = UsageJSON.string(header["id"]) else { throw CocoaError(.coderReadCorrupt) }
+            UsageLogNumbers.count(header["version"] as? NSNumber) == version,
+            let session = UsageJSON.string(header["id"])
+        else { throw CocoaError(.coderReadCorrupt) }
         let seed = try inheritedSeed(header, version: version, data: complete)
         var provider: String?
         var model: String?
@@ -25,7 +32,8 @@ enum DeepSeekSessionParser {
             try Task.checkCancellation()
             let object = try UsageJSON.object(line)
             guard let type = object["type"] as? String, type != "session",
-                  let payload = object["data"] as? [String: Any] else { throw CocoaError(.coderReadCorrupt) }
+                let payload = object["data"] as? [String: Any]
+            else { throw CocoaError(.coderReadCorrupt) }
             let packed = version < 2 && ["text-chunks", "reasoning-chunks", "tool-call-chunks"].contains(type)
             guard let seq = UsageLogNumbers.count((packed ? object["seq0"] : object["seq"]) as? NSNumber) else {
                 throw CocoaError(.coderReadCorrupt)
@@ -39,7 +47,9 @@ enum DeepSeekSessionParser {
             let slot: Slot?
             if let turn = UsageLogNumbers.count(payload["turn"]), let step = UsageLogNumbers.count(payload["step"]) {
                 slot = Slot(turn: turn, step: step)
-            } else { slot = nil }
+            } else {
+                slot = nil
+            }
             if type == "llm/retry-started" || (version < 2 && ["llm/retry", "step/end", "turn/end"].contains(type)) {
                 if let slot {
                     settlements[slot] = nil
@@ -65,12 +75,18 @@ enum DeepSeekSessionParser {
                 if sample != nil { legacyUsage[slot] = seq }
             } else {
                 guard ["assistant/message", "assistant/attempt", "compaction/summary"].contains(type) else { continue }
-                sample = type == "assistant/attempt" ? streamUsage(payload["stream"])
+                sample =
+                    type == "assistant/attempt"
+                    ? streamUsage(payload["stream"])
                     : payload["usage"] as? [String: Any] ?? streamUsage(payload["stream"])
                 if version < 2, type == "assistant/message", let slot {
                     if let usageSeq = legacyUsage[slot] {
-                        guard let sources = object["sourceEventSeqs"] as? [Any] else { throw CocoaError(.coderReadCorrupt) }
-                        if sources.isEmpty { settlements[slot] = nil } else if !references(sources, seq: usageSeq) {
+                        guard let sources = object["sourceEventSeqs"] as? [Any] else {
+                            throw CocoaError(.coderReadCorrupt)
+                        }
+                        if sources.isEmpty {
+                            settlements[slot] = nil
+                        } else if !references(sources, seq: usageSeq) {
                             throw CocoaError(.coderReadCorrupt)
                         }
                     }
@@ -84,18 +100,25 @@ enum DeepSeekSessionParser {
             let source = message["source"] as? [String: Any] ?? payload["source"] as? [String: Any] ?? [:]
             let replay = (source["replayState"] as? [String: Any])?["response"] as? [String: Any]
             var record = UsageRecord(
-                sourceID: "dsh", formatID: "dsh-session", filePath: path, sessionID: session,
+                sourceID: "dsh",
+                formatID: "dsh-session",
+                filePath: path,
+                sessionID: session,
                 id: UsageJSON.string(message["id"]) ?? UsageJSON.string(payload["compactionId"])
                     ?? UsageJSON.string(payload["attemptId"]) ?? "seq:\(seq)",
                 kind: compaction ? "compaction" : "assistant",
                 timestamp: UsageJSON.date(object["time"], milliseconds: true),
-                providerID: compaction ? UsageJSON.string(payload["provider"]) : UsageJSON.string(source["provider"]) ?? provider,
+                providerID: compaction
+                    ? UsageJSON.string(payload["provider"]) : UsageJSON.string(source["provider"]) ?? provider,
                 model: compaction ? UsageJSON.string(payload["model"]) : UsageJSON.string(source["model"]) ?? model,
                 responseModel: compaction ? nil : UsageJSON.string(replay?["responseModel"])
             )
             UsageJSON.tokens(
-                into: &record, input: usage["inputTokens"], output: usage["outputTokens"],
-                cacheRead: usage["cacheReadTokens"], cacheWrite: usage["cacheWriteTokens"]
+                into: &record,
+                input: usage["inputTokens"],
+                output: usage["outputTokens"],
+                cacheRead: usage["cacheReadTokens"],
+                cacheWrite: usage["cacheWriteTokens"]
             )
             if let reasoning = usage["reasoningTokens"] {
                 record.reasoningTokens = UsageLogNumbers.count(reasoning)
@@ -116,17 +139,26 @@ enum DeepSeekSessionParser {
             result.append(record)
         }
         if decoded.incomplete || complete.count < decoded.data.count {
-            result.append(UsageRecord(
-                sourceID: "dsh", formatID: "dsh-session", filePath: path, sessionID: session,
-                kind: "incomplete", providerID: provider, issues: [.invalidMetadata]
-            ))
+            result.append(
+                UsageRecord(
+                    sourceID: "dsh",
+                    formatID: "dsh-session",
+                    filePath: path,
+                    sessionID: session,
+                    kind: "incomplete",
+                    providerID: provider,
+                    issues: [.invalidMetadata]
+                )
+            )
         }
         return result
     }
 
     private static func inheritedSeed(_ header: [String: Any], version: Int, data: Data) throws -> Int {
         if version < 2 {
-            guard let seed = UsageLogNumbers.count(header["seedLength"], missing: 0) else { throw CocoaError(.coderReadCorrupt) }
+            guard let seed = UsageLogNumbers.count(header["seedLength"], missing: 0) else {
+                throw CocoaError(.coderReadCorrupt)
+            }
             return seed
         }
         guard let seeded = boolean(header["isSeeded"]) else { throw CocoaError(.coderReadCorrupt) }
@@ -135,8 +167,11 @@ enum DeepSeekSessionParser {
             try Task.checkCancellation()
             let event = try UsageJSON.object(line)
             guard event["type"] as? String == "session/end-seed",
-                  boolean((event["data"] as? [String: Any])?["inherited"]) == true else { continue }
-            guard let seq = UsageLogNumbers.count(event["seq"] as? NSNumber) else { throw CocoaError(.coderReadCorrupt) }
+                boolean((event["data"] as? [String: Any])?["inherited"]) == true
+            else { continue }
+            guard let seq = UsageLogNumbers.count(event["seq"] as? NSNumber) else {
+                throw CocoaError(.coderReadCorrupt)
+            }
             lastMarker = seq
         }
         guard seeded == (lastMarker != nil) else { throw CocoaError(.coderReadCorrupt) }
@@ -152,8 +187,9 @@ enum DeepSeekSessionParser {
         sources.contains { source in
             if UsageLogNumbers.count(source as? NSNumber) == seq { return true }
             guard let range = source as? [Any], range.count == 2,
-                  let start = UsageLogNumbers.count(range[0] as? NSNumber),
-                  let end = UsageLogNumbers.count(range[1] as? NSNumber) else { return false }
+                let start = UsageLogNumbers.count(range[0] as? NSNumber),
+                let end = UsageLogNumbers.count(range[1] as? NSNumber)
+            else { return false }
             return start <= seq && seq <= end
         }
     }
@@ -162,7 +198,8 @@ enum DeepSeekSessionParser {
         guard let stream = value as? [[String: Any]] else { return nil }
         return stream.reversed().compactMap { row -> [String: Any]? in
             guard row["type"] as? String == "chunk", let chunk = row["chunk"] as? [String: Any],
-                  chunk["type"] as? String == "usage" else { return nil }
+                chunk["type"] as? String == "usage"
+            else { return nil }
             return chunk["usage"] as? [String: Any]
         }.first
     }
@@ -170,7 +207,8 @@ enum DeepSeekSessionParser {
     /// 한 세션의 여러 저장 세대 중 최신 파일만 선택. 구세대로 조용히 후퇴하지 않음.
     static func isCurrentGeneration(_ url: URL) -> Bool {
         guard let generation = generation(url.lastPathComponent) else { return false }
-        guard let siblings = try? FileManager.default.contentsOfDirectory(atPath: url.deletingLastPathComponent().path) else {
+        guard let siblings = try? FileManager.default.contentsOfDirectory(atPath: url.deletingLastPathComponent().path)
+        else {
             return true
         }
         let highest = siblings.compactMap(Self.generation).max() ?? generation
@@ -185,11 +223,13 @@ enum DeepSeekSessionParser {
         guard name.hasPrefix("session.v") else { return nil }
         let suffix = name.dropFirst("session.v".count)
         guard let dot = suffix.firstIndex(of: "."),
-              [".jsonl", ".jsonl.zstd"].contains(String(suffix[dot...])) else { return nil }
+            [".jsonl", ".jsonl.zstd"].contains(String(suffix[dot...]))
+        else { return nil }
         let digits = suffix[..<dot]
         guard let first = digits.utf8.first, (49...57).contains(first),
-              digits.utf8.allSatisfy({ (48...57).contains($0) }),
-              let value = Int(digits), value <= 9_007_199_254_740_991 else { return nil }
+            digits.utf8.allSatisfy({ (48...57).contains($0) }),
+            let value = Int(digits), value <= 9_007_199_254_740_991
+        else { return nil }
         return value
     }
 }

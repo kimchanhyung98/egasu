@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -83,7 +84,8 @@ final class CodexRecommendationUserBindingTests: XCTestCase {
         let d = entry("user-d", workspace: target.identityKey)
         let unknown = AccountCredentialVault.Entry(
             credential: #"{"tokens":{"access_token":"opaque","account_id":"workspace-w"}}"#,
-            claudeOAuthAccount: nil)
+            claudeOAuthAccount: nil
+        )
         var expectedCurrent: AccountCredentialVault.Entry? = scenario == .unverifiedCurrent ? unknown : a
         if scenario == .retiredShared {
             var newer = entry("user-a", workspace: current.identityKey, generation: "newer")
@@ -102,7 +104,12 @@ final class CodexRecommendationUserBindingTests: XCTestCase {
         // 스토어 검증용 출처 라벨. 실제 인증 읽기는 가짜 홈 fixture.root로 제한.
         let sharedPath = AccountCredentialSwitcher().sharedHomePath(family: "codex") + "/auth.json"
         let now = Date()
-        func runtime(_ profile: AccountProfile, cardID: String, auth: AccountCredentialVault.Entry, percent: Double)
+        func runtime(
+            _ profile: AccountProfile,
+            cardID: String,
+            auth: AccountCredentialVault.Entry,
+            percent: Double
+        )
             throws
             -> TestProviderRuntime
         {
@@ -112,11 +119,20 @@ final class CodexRecommendationUserBindingTests: XCTestCase {
             let binding = try XCTUnwrap(
                 CodexResetClaimBinding(
                     authState: .init(
-                        auth: XCTUnwrap(CodexAuthStore.parseAuth(auth.credential)), source: source)))
+                        auth: XCTUnwrap(CodexAuthStore.parseAuth(auth.credential)),
+                        source: source
+                    )
+                )
+            )
             var snapshot = ProviderSnapshot(
-                providerID: cardID, displayName: "Codex", lines: [], refreshedAt: now,
-                liveQuotaObservedAt: now, liveQuotaAccountKey: binding.verifiedAccountKey,
-                codexResetClaimBinding: binding)
+                providerID: cardID,
+                displayName: "Codex",
+                lines: [],
+                refreshedAt: now,
+                liveQuotaObservedAt: now,
+                liveQuotaAccountKey: binding.verifiedAccountKey,
+                codexResetClaimBinding: binding
+            )
             snapshot.codexSwitchIdentity = profile.identityKey
             snapshot.codexSwitchQuota = .init(windows: [
                 .session: .init(percent: percent, reset: now.addingTimeInterval(120))
@@ -125,24 +141,32 @@ final class CodexRecommendationUserBindingTests: XCTestCase {
         }
         let providers = try [
             runtime(current, cardID: "codex", auth: observed, percent: 96),
-            runtime(target, cardID: targetCard, auth: c, percent: 10)
+            runtime(target, cardID: targetCard, auth: c, percent: 10),
         ]
         let dataStore = WidgetDataStore(
-            registry: WidgetRegistry.from(providers), providers: providers,
-            cache: ProviderSnapshotCache(userDefaults: fixture.defaults), defaults: fixture.defaults, now: { now },
-            providerIdentityKeys: ["codex": current.identityKey, targetCard: target.identityKey])
+            registry: WidgetRegistry.from(providers),
+            providers: providers,
+            cache: ProviderSnapshotCache(userDefaults: fixture.defaults),
+            defaults: fixture.defaults,
+            now: { now },
+            providerIdentityKeys: ["codex": current.identityKey, targetCard: target.identityKey]
+        )
         await dataStore.refreshAll(force: true)
         func recommendation() -> AccountSwitchRecommendation? {
             AccountSwitchRecommendation.choose(current: current, profiles: [current, target], at: now) { profile in
                 dataStore.recommendationQuota(
-                    for: profile, cardID: profile.id == current.id ? "codex" : targetCard, at: now)
+                    for: profile,
+                    cardID: profile.id == current.id ? "codex" : targetCard,
+                    at: now
+                )
             }
         }
         let pending = try XCTUnwrap(recommendation())
         XCTAssertEqual(pending.target.id, target.id)
         XCTAssertNotEqual(
             CodexResetClaimBinding.verifiedAccountKey(for: a.credential),
-            CodexResetClaimBinding.verifiedAccountKey(for: b.credential))
+            CodexResetClaimBinding.verifiedAccountKey(for: b.credential)
+        )
 
         var expectedShared = observed
         var expectedTarget = c
@@ -163,7 +187,8 @@ final class CodexRecommendationUserBindingTests: XCTestCase {
         case .unverifiedTarget:
             expectedTarget = .init(
                 credential: #"{"tokens":{"access_token":"opaque","account_id":"workspace-c"}}"#,
-                claudeOAuthAccount: nil)
+                claudeOAuthAccount: nil
+            )
             try fixture.switcher.saveSnapshot(expectedTarget, for: target)
             try fixture.switcher.writeWorkspaceAuthentication(expectedTarget, for: target)
         case .rotatedCurrent:
@@ -210,8 +235,11 @@ final class CodexRecommendationUserBindingTests: XCTestCase {
         }
         do {
             try await fixture.selectionSwitcher.switchAuthentication(
-                to: pending.target, in: fixture.store, validateTarget: pending.validateTarget,
-                validateDeparture: { try pending.validate(departure: $0, latest: recommendation()) })
+                to: pending.target,
+                in: fixture.store,
+                validateTarget: pending.validateTarget,
+                validateDeparture: { try pending.validate(departure: $0, latest: recommendation()) }
+            )
             if !scenario.succeeds { XCTFail("A changed or unverified user must preserve the existing accounts") }
         } catch is AccountSwitchRecommendation.NoLongerAvailable {
             XCTAssertFalse(scenario.succeeds)
@@ -233,15 +261,22 @@ final class CodexRecommendationUserBindingTests: XCTestCase {
         XCTAssertEqual(try fixture.switcher.readAuthentication(family: "codex", home: home), expectedWorkspace)
         XCTAssertEqual(try fixture.switcher.readSharedAuthentication(family: "codex"), expectedShared)
         XCTAssertEqual(
-            try fixture.freshStore().preferredProfileID(family: "codex"), scenario.succeeds ? target.id : current.id)
+            try fixture.freshStore().preferredProfileID(family: "codex"),
+            scenario.succeeds ? target.id : current.id
+        )
     }
 
-    private func entry(_ user: String, workspace: String, generation: String = "original")
+    private func entry(
+        _ user: String,
+        workspace: String,
+        generation: String = "original"
+    )
         -> AccountCredentialVault.Entry
     {
         let payload = Data(#"{"sub":"\#(user)","fixture":"\#(generation)"}"#.utf8).base64EncodedString()
         return .init(
             credential: #"{"tokens":{"access_token":"header.\#(payload).signature","account_id":"\#(workspace)"}}"#,
-            claudeOAuthAccount: nil)
+            claudeOAuthAccount: nil
+        )
     }
 }

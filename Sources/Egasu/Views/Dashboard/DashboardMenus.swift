@@ -31,11 +31,13 @@ enum DashboardMenus {
         [
             [
                 DashboardMenuItem(
-                    title: L10n.dashboard("Refresh"), command: .refresh(family.accounts.map(\.id)),
-                    isDisabled: refreshDisabled)
+                    title: L10n.dashboard("Refresh"),
+                    command: .refresh(family.accounts.map(\.id)),
+                    isDisabled: refreshDisabled
+                )
             ],
             [DashboardMenuItem(title: L10n.dashboard("Manage Accounts…"), command: .manageAccounts)],
-            links(family.provider)
+            links(family.provider),
         ].filter { !$0.isEmpty }
     }
 
@@ -50,44 +52,66 @@ enum DashboardMenus {
         let pin =
             pinned
             ? DashboardMenuItem(
-                title: L10n.dashboard("Unpin"), command: .setPinned(metricID, false), systemImage: "pin.slash")
+                title: L10n.dashboard("Unpin"),
+                command: .setPinned(metricID, false),
+                systemImage: "pin.slash"
+            )
             : DashboardMenuItem(title: L10n.dashboard("Pin"), command: .setPinned(metricID, true), systemImage: "pin")
         let hide = DashboardMenuItem(title: L10n.dashboard("Hide"), command: .hide(metricID), systemImage: "eye.slash")
         return pinnable ? [pin, hide] : [hide]
     }
 
     static func profileAction(
-        for profile: AccountProfile, status: AccountStatus, isSelected: Bool,
-        displayName: String, isBusy: Bool, hasPendingRecovery: Bool = false
+        for profile: AccountProfile,
+        status: AccountStatus,
+        isSelected: Bool,
+        displayName: String,
+        isBusy: Bool,
+        hasPendingRecovery: Bool = false
     ) -> DashboardMenuItem? {
         if profile.family == "codex", !status.canSwitch, !hasPendingRecovery {
             return DashboardMenuItem(
-                title: L10n.accounts("Sign In Again…"), command: .signInAgain(profile.id), isDisabled: isBusy)
+                title: L10n.accounts("Sign In Again…"),
+                command: .signInAgain(profile.id),
+                isDisabled: isBusy
+            )
         }
         guard !isSelected || hasPendingRecovery else { return nil }
         return DashboardMenuItem(
             title: L10n.dashboard("Use %@: %@", profile.family.capitalized, displayName),
-            command: .switchAccount(profile.id), isDisabled: isBusy)
+            command: .switchAccount(profile.id),
+            isDisabled: isBusy
+        )
     }
 
     static func account(
-        _ account: DashboardAccount, staleness: StalenessHint? = nil, profileAction: DashboardMenuItem? = nil,
-        canRename: Bool = false, renameDisabled: Bool = false, refreshDisabled: Bool = false
+        _ account: DashboardAccount,
+        staleness: StalenessHint? = nil,
+        profileAction: DashboardMenuItem? = nil,
+        canRename: Bool = false,
+        renameDisabled: Bool = false,
+        refreshDisabled: Bool = false
     ) -> Sections {
         [
             staleness.map { [DashboardMenuItem(title: $0.tooltip)] } ?? [],
             profileAction.map { [$0] } ?? [],
             [
                 DashboardMenuItem(
-                    title: L10n.dashboard("Refresh"), command: .refresh([account.id]), isDisabled: refreshDisabled)
+                    title: L10n.dashboard("Refresh"),
+                    command: .refresh([account.id]),
+                    isDisabled: refreshDisabled
+                )
             ]
                 + (canRename
                     ? [
                         DashboardMenuItem(
-                            title: L10n.dashboard("Rename"), command: .rename(account.id), isDisabled: renameDisabled)
+                            title: L10n.dashboard("Rename"),
+                            command: .rename(account.id),
+                            isDisabled: renameDisabled
+                        )
                     ] : []) + [
-                    DashboardMenuItem(title: L10n.dashboard("Edit Account…"), command: .editAccount(account.id)),
-                ]
+                    DashboardMenuItem(title: L10n.dashboard("Edit Account…"), command: .editAccount(account.id))
+                ],
         ].filter { !$0.isEmpty }
     }
 }

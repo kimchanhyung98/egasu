@@ -15,20 +15,22 @@ struct PopoverTopBar: View {
             EmptyView()
         case .accounts:
             if let accountID = accountDetailID, let provider = container.accountManagementProvider(id: accountID) {
-                navigationBar(back: { popover.back() }) {
-                    AccountTitle(provider: provider)
-                } trailing: {
-                    ProviderIcon(source: provider.icon, inset: 0.04)
-                        .frame(width: 22, height: 22)
-                        .frame(width: 28, height: 28)
-                        .accessibilityHidden(true)
-                }
+                navigationBar(
+                    back: { popover.back() },
+                    title: { AccountTitle(provider: provider) },
+                    trailing: {
+                        ProviderIcon(source: provider.icon, inset: 0.04)
+                            .frame(width: 22, height: 22)
+                            .frame(width: 28, height: 28)
+                            .accessibilityHidden(true)
+                    }
+                )
             } else {
-                navigationBar(back: { popover.back() }) {
-                    Text(L10n.common("Accounts"))
-                } trailing: {
-                    EmptyView()
-                }
+                navigationBar(
+                    back: { popover.back() },
+                    title: { Text(L10n.common("Accounts")) },
+                    trailing: { EmptyView() }
+                )
             }
         case .settings:
             SettingsTopBar()

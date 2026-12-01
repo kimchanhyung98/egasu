@@ -4,7 +4,12 @@ import Foundation
 struct DashboardRowModel: Equatable {
     enum Mark: Equatable {
         case bar(
-            fill: Double, severity: WidgetData.MeterSeverity, value: String, reset: String?, isUsedUp: Bool = false)
+            fill: Double,
+            severity: WidgetData.MeterSeverity,
+            value: String,
+            reset: String?,
+            isUsedUp: Bool = false
+        )
         case value(String, detail: String? = nil, severity: WidgetData.MeterSeverity = .normal)
         /// Usage Trend 일별 막대 — 막대·값·초기화 열 전체 폭.
         case chart
@@ -59,7 +64,9 @@ extension WidgetData {
         }
         guard data.hasData else {
             return DashboardRowModel(
-                label: label, mark: .value(data.isForecast ? Self.noDataHeadline : Self.noDataSubtitle))
+                label: label,
+                mark: .value(data.isForecast ? Self.noDataHeadline : Self.noDataSubtitle)
+            )
         }
         if data.isBounded, data.valueTextOverride == nil {
             return DashboardRowModel(
@@ -83,7 +90,9 @@ extension WidgetData {
         return DashboardRowModel(
             label: label,
             mark: .value(
-                figures.first ?? Self.noDataHeadline, detail: detail, severity: data.expirySeverity(now: now) ?? .normal
+                figures.first ?? Self.noDataHeadline,
+                detail: detail,
+                severity: data.expirySeverity(now: now) ?? .normal
             )
         )
     }

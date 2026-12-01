@@ -20,6 +20,7 @@ final class ProcessTerminationController: @unchecked Sendable {
         }
     }
 
+    /// 실행 준비와 실제 생성 사이에 들어온 취소도 생성 직후 같은 프로세스 그룹에 적용.
     func didLaunch(processGroupID: pid_t) {
         lock.lock()
         self.processGroupID = processGroupID
@@ -38,6 +39,7 @@ final class ProcessTerminationController: @unchecked Sendable {
         if shouldCleanUp { forceCleanup() }
     }
 
+    /// 리더가 종료돼도 남아 있는 자손과 출력 파이프는 별도 정리.
     func didCompleteNaturally() {
         requestTermination()
     }

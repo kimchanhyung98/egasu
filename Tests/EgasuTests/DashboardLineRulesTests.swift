@@ -1,5 +1,6 @@
 import Observation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -10,23 +11,31 @@ final class DashboardLineRulesTests: XCTestCase {
             let provider = try XCTUnwrap(catalog.provider(id: providerID))
             let descriptors = catalog.descriptors(for: providerID)
             let runtime = SequenceProviderRuntime(
-                provider: provider, descriptors: descriptors,
+                provider: provider,
+                descriptors: descriptors,
                 snapshots: [
                     .error(provider: provider, message: "Sign in again")
-                ])
+                ]
+            )
             let suite = "EgasuTests.FirstReadFailure.\(UUID().uuidString)"
             let defaults = UserDefaults(suiteName: suite)!
             defer { defaults.removePersistentDomain(forName: suite) }
             let store = WidgetDataStore(
-                registry: WidgetRegistry(providers: [provider], descriptors: descriptors), providers: [runtime],
+                registry: WidgetRegistry(providers: [provider], descriptors: descriptors),
+                providers: [runtime],
                 cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshot", ttl: 600),
                 defaults: defaults
             )
             var family = DashboardFamily(
-                id: providerID, provider: provider, displayName: provider.displayName,
+                id: providerID,
+                provider: provider,
+                displayName: provider.displayName,
                 accounts: [
                     DashboardAccount(
-                        provider: provider, providerName: provider.displayName, name: nil, lines: [],
+                        provider: provider,
+                        providerName: provider.displayName,
+                        name: nil,
+                        lines: [],
                         waitingMetricIDs: descriptors.map(\.id)
                     )
                 ]
@@ -62,9 +71,13 @@ final class DashboardLineRulesTests: XCTestCase {
             return .make(provider: provider, plan: nil, lines: lines, refreshedAt: now)
         }
         let failure = ProviderSnapshot.error(provider: provider, message: "Sign in again")
-        let runtime = SequenceProviderRuntime(provider: provider, descriptors: descriptors, snapshots: [
-            failure, success(weekly: 20), failure, success(weekly: nil), success(weekly: 87), success(weekly: 20)
-        ])
+        let runtime = SequenceProviderRuntime(
+            provider: provider,
+            descriptors: descriptors,
+            snapshots: [
+                failure, success(weekly: 20), failure, success(weekly: nil), success(weekly: 87), success(weekly: 20),
+            ]
+        )
         let suite = "EgasuTests.PinnedReadings.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -74,18 +87,27 @@ final class DashboardLineRulesTests: XCTestCase {
         XCTAssertTrue(layout.reorderMetric(dragged: "test.weekly", target: "test.session", in: provider.id))
         let savedOrder = ["test.weekly", "test.session"]
         let store = WidgetDataStore(
-            registry: registry, providers: [runtime],
+            registry: registry,
+            providers: [runtime],
             cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshot", ttl: 600),
-            defaults: defaults, now: { now }
+            defaults: defaults,
+            now: { now }
         )
         func board() throws -> PriorityBoard {
             let group = try XCTUnwrap(layout.displayGroups.first)
             let account = DashboardAccount(
-                provider: provider, providerName: provider.displayName, name: nil,
+                provider: provider,
+                providerName: provider.displayName,
+                name: nil,
                 lines: group.widgets.compactMap { layout.descriptor(for: $0) }
                     .map { DashboardLine(descriptor: $0, data: store.data(for: $0)) }
             )
-            let family = DashboardFamily(id: provider.id, provider: provider, displayName: provider.displayName, accounts: [account])
+            let family = DashboardFamily(
+                id: provider.id,
+                provider: provider,
+                displayName: provider.displayName,
+                accounts: [account]
+            )
             XCTAssertTrue(family.isVisible(headerNotice: store.headerNotice(for:)))
             XCTAssertEqual(layout.priorityPinIDs, Set(savedOrder))
             XCTAssertEqual(group.widgets.map(\.descriptorID), savedOrder)
@@ -97,7 +119,9 @@ final class DashboardLineRulesTests: XCTestCase {
         XCTAssertTrue(missing.pinned.isEmpty)
         XCTAssertEqual(missing.notices.map(\.id), [provider.id])
         XCTAssertFalse(missing.showsClearRow)
-        XCTAssertTrue(MenuBarContentBuilder.build(board: missing, limit: .upToThree, selection: .pinnedOnly, now: now).isEmpty)
+        XCTAssertTrue(
+            MenuBarContentBuilder.build(board: missing, limit: .upToThree, selection: .pinnedOnly, now: now).isEmpty
+        )
 
         await store.refreshAll(force: true)
         let loaded = try board()
@@ -121,7 +145,11 @@ final class DashboardLineRulesTests: XCTestCase {
         XCTAssertEqual(recovered.runningOut.map(\.id), ["test.weekly"])
         XCTAssertTrue(recovered.attention.isEmpty)
         XCTAssertFalse(recovered.showsClearRow)
-        XCTAssertEqual(MenuBarContentBuilder.build(board: recovered, limit: .upToThree, selection: .pinnedOnly, now: now).items.map(\.id), savedOrder)
+        XCTAssertEqual(
+            MenuBarContentBuilder.build(board: recovered, limit: .upToThree, selection: .pinnedOnly, now: now).items
+                .map(\.id),
+            savedOrder
+        )
 
         await store.refreshAll(force: true)
         XCTAssertTrue(try board().showsClearRow)
@@ -132,18 +160,24 @@ final class DashboardLineRulesTests: XCTestCase {
     }
 
     func testPeriodRowDetailFollowsWhatWasReported() {
-        let spent = period([MetricValue(number: 4.08, kind: .dollars), MetricValue(number: 1_200_000, kind: .count, label: "tokens")])
+        let spent = period([
+            MetricValue(number: 4.08, kind: .dollars), MetricValue(number: 1_200_000, kind: .count, label: "tokens"),
+        ])
         XCTAssertEqual(spent.rowDetail(reportsModels: true), .saved, "합계만 있고 모델 내역이 없으면 합계 패널")
         XCTAssertNil(spent.rowDetail(reportsModels: false), "모델 내역을 내지 않는 프로바이더는 툴팁만")
 
         var detailed = spent
         detailed.modelBreakdown = ModelUsageBreakdown(
-            totalTokens: 1_200_000, totalCostUSD: 4.08,
-            models: [ModelUsageEntry(model: "gpt-5", totalTokens: 1_200_000, costUSD: 4.08)], sourceNote: ""
+            totalTokens: 1_200_000,
+            totalCostUSD: 4.08,
+            models: [ModelUsageEntry(model: "gpt-5", totalTokens: 1_200_000, costUSD: 4.08)],
+            sourceNote: ""
         )
         XCTAssertEqual(detailed.rowDetail(reportsModels: true), .breakdown)
 
-        let zero = period([MetricValue(number: 0, kind: .dollars), MetricValue(number: 0, kind: .count, label: "tokens")])
+        let zero = period([
+            MetricValue(number: 0, kind: .dollars), MetricValue(number: 0, kind: .count, label: "tokens"),
+        ])
         XCTAssertNil(zero.rowDetail(reportsModels: false), "0 행은 값을 유지하고 상세는 생략")
         XCTAssertNil(zero.rowDetail(reportsModels: true))
         var missing = zero
@@ -152,19 +186,25 @@ final class DashboardLineRulesTests: XCTestCase {
     }
 
     func testZeroCostDoesNotHideTokenUsageDetails() {
-        var free = period([MetricValue(number: 0, kind: .dollars), MetricValue(number: 200, kind: .count, label: "tokens")])
+        var free = period([
+            MetricValue(number: 0, kind: .dollars), MetricValue(number: 200, kind: .count, label: "tokens"),
+        ])
         free.selection = .kind(.dollars)
         XCTAssertEqual(free.rowDetail(reportsModels: true), .saved, "비용만 표시해도 토큰 내역은 유지")
         free.modelBreakdown = ModelUsageBreakdown(
-            totalTokens: 200, totalCostUSD: 0,
-            models: [ModelUsageEntry(model: "free-model", totalTokens: 200, costUSD: 0)], sourceNote: ""
+            totalTokens: 200,
+            totalCostUSD: 0,
+            models: [ModelUsageEntry(model: "free-model", totalTokens: 200, costUSD: 0)],
+            sourceNote: ""
         )
         XCTAssertEqual(free.rowDetail(reportsModels: true), .breakdown)
 
         var unpriced = period([MetricValue(number: 200, kind: .count, label: "tokens")])
         unpriced.modelBreakdown = ModelUsageBreakdown(
-            totalTokens: 200, totalCostUSD: nil,
-            models: [ModelUsageEntry(model: "new-model", totalTokens: 200, costUSD: nil)], sourceNote: ""
+            totalTokens: 200,
+            totalCostUSD: nil,
+            models: [ModelUsageEntry(model: "new-model", totalTokens: 200, costUSD: nil)],
+            sourceNote: ""
         )
         XCTAssertEqual(unpriced.rowDetail(reportsModels: true), .breakdown)
     }
@@ -184,7 +224,10 @@ final class DashboardLineRulesTests: XCTestCase {
         L10n.withLanguage(.english) {
             XCTAssertEqual(UsageBreakdownSavedState.reason(notice: "Sign in again", staleness: stale), "Sign in again")
             XCTAssertEqual(UsageBreakdownSavedState.reason(notice: nil, staleness: stale), "Last updated 2h ago")
-            XCTAssertEqual(UsageBreakdownSavedState.reason(notice: nil, staleness: nil), "Refresh to load the details for this range.")
+            XCTAssertEqual(
+                UsageBreakdownSavedState.reason(notice: nil, staleness: nil),
+                "Refresh to load the details for this range."
+            )
         }
     }
 
@@ -198,7 +241,9 @@ final class DashboardLineRulesTests: XCTestCase {
     func testEmptyFamilyWithoutANoticeStaysHidden() {
         let provider = Provider(id: "kimi", displayName: "Kimi", icon: .providerMark("kimi"))
         let family = DashboardFamily(
-            id: provider.id, provider: provider, displayName: provider.displayName,
+            id: provider.id,
+            provider: provider,
+            displayName: provider.displayName,
             accounts: [DashboardAccount(provider: provider, providerName: provider.displayName, name: nil, lines: [])]
         )
         XCTAssertFalse(family.isVisible(headerNotice: { _ in nil }))
@@ -215,7 +260,8 @@ final class DashboardLineRulesTests: XCTestCase {
         let provider = Provider(id: "openrouter", displayName: "OpenRouter", icon: .providerMark("openrouter"))
         let descriptor = WidgetDescriptor.values(id: "openrouter.balance", provider: provider, title: "Balance")
         let snapshot = ProviderSnapshot.make(
-            provider: provider, plan: nil,
+            provider: provider,
+            plan: nil,
             lines: [.values(label: descriptor.metricLabel, values: [.init(number: 42.5, kind: .dollars)])],
             refreshedAt: Date()
         )
@@ -233,11 +279,19 @@ final class DashboardLineRulesTests: XCTestCase {
     func testLastResetClaimKeepsTheSameRowAndDetailUntilItCloses() throws {
         let provider = MockData.codex
         let descriptor = WidgetDescriptor.values(
-            id: "codex.rateLimitResets", provider: provider, title: "Rate Limit Resets", showsResetExpiries: true
+            id: "codex.rateLimitResets",
+            provider: provider,
+            title: "Rate Limit Resets",
+            showsResetExpiries: true
         )
-        let binding = try XCTUnwrap(CodexResetClaimBinding(authState: .init(
-            auth: CodexAuth(tokens: CodexTokens(accessToken: "fixture-token")), source: .keychain
-        )))
+        let binding = try XCTUnwrap(
+            CodexResetClaimBinding(
+                authState: .init(
+                    auth: CodexAuth(tokens: CodexTokens(accessToken: "fixture-token")),
+                    source: .keychain
+                )
+            )
+        )
         var data = descriptor.sample
         data.hasData = true
         data.codexResetClaimBinding = binding
@@ -246,8 +300,12 @@ final class DashboardLineRulesTests: XCTestCase {
 
         func account(_ data: WidgetData, retaining: [String: CodexResetClaimBinding]) -> DashboardAccount {
             DashboardAccount(
-                provider: provider, providerName: "Codex", name: "Work", email: "work@example.com",
-                lines: [.init(descriptor: descriptor, data: data)], retainingResetClaims: retaining
+                provider: provider,
+                providerName: "Codex",
+                name: "Work",
+                email: "work@example.com",
+                lines: [.init(descriptor: descriptor, data: data)],
+                retainingResetClaims: retaining
             )
         }
 
@@ -272,9 +330,14 @@ final class DashboardLineRulesTests: XCTestCase {
             XCTAssertTrue(updated.hasDetail)
         }
         XCTAssertTrue(account(data, retaining: [:]).lines.isEmpty, "상세를 닫으면 일반 0개 숨김 복귀")
-        data.codexResetClaimBinding = try XCTUnwrap(CodexResetClaimBinding(authState: .init(
-            auth: CodexAuth(tokens: CodexTokens(accessToken: "different-fixture-token")), source: .keychain
-        )))
+        data.codexResetClaimBinding = try XCTUnwrap(
+            CodexResetClaimBinding(
+                authState: .init(
+                    auth: CodexAuth(tokens: CodexTokens(accessToken: "different-fixture-token")),
+                    source: .keychain
+                )
+            )
+        )
         XCTAssertTrue(account(data, retaining: retained).lines.isEmpty, "교체 계정에는 이전 요청의 행을 남기지 않음")
     }
 
@@ -301,7 +364,8 @@ final class DashboardLineRulesTests: XCTestCase {
                     if isOldHold { cancelledHold.fulfill() }
                 }
                 if isOldHold { resumedHold.fulfill() }
-            })
+            }
+        )
         defer {
             state.dismiss()
             pendingWait?.resume()
@@ -352,12 +416,19 @@ final class DashboardLineRulesTests: XCTestCase {
         }
         XCTAssertFalse(AppContainer.hidesMetric("codex@ab12cd34.weekly", onCard: "codex@ab12cd34"))
         XCTAssertTrue(
-            AppContainer.hidesMetric("claude@profile-work.last30", onCard: "claude@profile-work"), "공통 이력은 한 곳만 표시")
-        for suffix in ["session", "monthly", "individualCredits", "spark", "sparkWeekly", "sparkMonthly", "credits", "rateLimitResets"] {
+            AppContainer.hidesMetric("claude@profile-work.last30", onCard: "claude@profile-work"),
+            "공통 이력은 한 곳만 표시"
+        )
+        for suffix in [
+            "session", "monthly", "individualCredits", "spark", "sparkWeekly", "sparkMonthly", "credits",
+            "rateLimitResets",
+        ] {
             XCTAssertFalse(AppContainer.hidesMetric("codex@ab12cd34.\(suffix)", onCard: "codex@ab12cd34"))
         }
         XCTAssertFalse(
-            AppContainer.hidesMetric("cursor@remote.today", onCard: "cursor@remote"), "Claude·Codex 밖의 카드는 대상 아님")
+            AppContainer.hidesMetric("cursor@remote.today", onCard: "cursor@remote"),
+            "Claude·Codex 밖의 카드는 대상 아님"
+        )
         XCTAssertFalse(AppContainer.isSharedHomeOnlyMetric("codex.today", cardID: "codex@ab12cd34"), "다른 카드의 지표는 대상 아님")
     }
 
@@ -388,14 +459,18 @@ final class ResetWatchRefreshGateTests: XCTestCase {
     func testLegacyWatchOnAnExtraAccountCardDoesNotOverrideTheSharedHiddenChoice() throws {
         let providers = [CodexProvider.makeProvider(id: "codex"), CodexProvider.makeProvider(id: "codex@ab12cd34")]
         let registry = WidgetRegistry(
-            providers: providers, descriptors: providers.flatMap { CodexProvider(provider: $0).widgetDescriptors })
+            providers: providers,
+            descriptors: providers.flatMap { CodexProvider(provider: $0).widgetDescriptors }
+        )
         let name = "EgasuTests.ResetWatchGate.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
         defaults.removePersistentDomain(forName: name)
         addTeardownBlock { defaults.removePersistentDomain(forName: name) }
         defaults.set(["codex.resetWatch"], forKey: "layout.disabledMetrics")
         defaults.set(
-            try JSONEncoder().encode([PlacedWidget(descriptorID: "codex@ab12cd34.resetWatch")]), forKey: "layout")
+            try JSONEncoder().encode([PlacedWidget(descriptorID: "codex@ab12cd34.resetWatch")]),
+            forKey: "layout"
+        )
         let layout = LayoutStore(registry: registry, defaults: defaults, storageKey: "layout")
         XCTAssertFalse(layout.isMetricEnabled("codex.resetWatch"))
         XCTAssertFalse(layout.isMetricEnabled("codex@ab12cd34.resetWatch"))
@@ -412,6 +487,9 @@ final class ResetWatchRefreshGateTests: XCTestCase {
         defaults.removePersistentDomain(forName: name)
         addTeardownBlock { defaults.removePersistentDomain(forName: name) }
         return LayoutStore(
-            registry: WidgetRegistry.from(ProviderCatalog.make()), defaults: defaults, storageKey: "layout")
+            registry: WidgetRegistry.from(ProviderCatalog.make()),
+            defaults: defaults,
+            storageKey: "layout"
+        )
     }
 }

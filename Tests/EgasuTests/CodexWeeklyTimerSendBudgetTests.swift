@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -9,8 +10,12 @@ final class CodexWeeklyTimerSendBudgetTests: XCTestCase {
             let probe = try WeeklyTimerProbe(seedBaseline: false)
             defer { probe.cleanup() }
             probe.preparationReset = probe.start.addingTimeInterval(604_800)
-            _ = try probe.store.observe(accountKey: "a", rawResetAt: probe.start.addingTimeInterval(86_400),
-                                        observedAt: probe.start.addingTimeInterval(-600), usedPercent: 40)
+            _ = try probe.store.observe(
+                accountKey: "a",
+                rawResetAt: probe.start.addingTimeInterval(86_400),
+                observedAt: probe.start.addingTimeInterval(-600),
+                usedPercent: 40
+            )
             var coordinator = probe.coordinator()
             for index in 0..<288 {
                 probe.now = probe.start.addingTimeInterval(Double(index) * 300)
@@ -18,9 +23,12 @@ final class CodexWeeklyTimerSendBudgetTests: XCTestCase {
                     await coordinator.shutdown()
                     coordinator = probe.coordinator()
                 }
-                coordinator.receive(providerID: "codex", bindingID: probe.bindings["codex"]!,
-                                    observation: probe.observation(reset: probe.now.addingTimeInterval(604_800)),
-                                    checkUnconfirmedReset: index % 3 == 0)
+                coordinator.receive(
+                    providerID: "codex",
+                    bindingID: probe.bindings["codex"]!,
+                    observation: probe.observation(reset: probe.now.addingTimeInterval(604_800)),
+                    checkUnconfirmedReset: index % 3 == 0
+                )
                 await settle(coordinator)
             }
             XCTAssertEqual(probe.executed.count, 2, "restart=\(restart)")
@@ -40,9 +48,12 @@ final class CodexWeeklyTimerSendBudgetTests: XCTestCase {
         let coordinator = probe.coordinator()
         for index in 0..<96 {
             probe.now = probe.start.addingTimeInterval(Double(index) * 900)
-            coordinator.receive(providerID: "codex", bindingID: probe.bindings["codex"]!,
-                                observation: probe.observation(reset: probe.now.addingTimeInterval(604_800)),
-                                checkUnconfirmedReset: true)
+            coordinator.receive(
+                providerID: "codex",
+                bindingID: probe.bindings["codex"]!,
+                observation: probe.observation(reset: probe.now.addingTimeInterval(604_800)),
+                checkUnconfirmedReset: true
+            )
             await settle(coordinator)
         }
         XCTAssertEqual(probe.executed.count, 2)
@@ -72,7 +83,9 @@ final class CodexWeeklyTimerSendBudgetTests: XCTestCase {
         var attempt = try XCTUnwrap(probe.store.begin(accountKey: "a", resetBefore: nil, now: probe.start))
         attempt.execution = .failed
         try probe.store.update(accountKey: "a", attempt: attempt)
-        XCTAssertNotNil(try probe.store.begin(accountKey: "a", resetBefore: nil, now: probe.start.addingTimeInterval(300)))
+        XCTAssertNotNil(
+            try probe.store.begin(accountKey: "a", resetBefore: nil, now: probe.start.addingTimeInterval(300))
+        )
         XCTAssertNil(try probe.store.begin(accountKey: "a", resetBefore: nil, now: probe.start.addingTimeInterval(600)))
         XCTAssertFalse(try probe.store.canAttempt(accountKey: "a", now: probe.start.addingTimeInterval(600)))
         XCTAssertNil(try probe.store.revalidationState(accountKey: "a", now: probe.start.addingTimeInterval(600)))
@@ -85,7 +98,9 @@ final class CodexWeeklyTimerSendBudgetTests: XCTestCase {
         sent.execution = .failed
         sent.messageLaunched = true
         try probe.store.update(accountKey: "a", attempt: sent)
-        var notSent = try XCTUnwrap(probe.store.begin(accountKey: "a", resetBefore: nil, now: probe.start.addingTimeInterval(300)))
+        var notSent = try XCTUnwrap(
+            probe.store.begin(accountKey: "a", resetBefore: nil, now: probe.start.addingTimeInterval(300))
+        )
         notSent.execution = .failed
         notSent.messageLaunched = false
         try probe.store.update(accountKey: "a", attempt: notSent)
@@ -93,11 +108,15 @@ final class CodexWeeklyTimerSendBudgetTests: XCTestCase {
         let restarted = UsageTimerAttemptStore(fileURL: probe.store.fileURL)
         XCTAssertNil(try restarted.sendLimitResetsAt(accountKey: "a", now: probe.start.addingTimeInterval(599)))
         XCTAssertFalse(try restarted.canAttempt(accountKey: "a", now: probe.start.addingTimeInterval(599)))
-        let next = try XCTUnwrap(restarted.begin(accountKey: "a", resetBefore: nil, now: probe.start.addingTimeInterval(600)))
+        let next = try XCTUnwrap(
+            restarted.begin(accountKey: "a", resetBefore: nil, now: probe.start.addingTimeInterval(600))
+        )
         try restarted.update(accountKey: "a", attempt: notSent)
         XCTAssertEqual(try restarted.attempt(for: "a")?.id, next.id)
-        XCTAssertEqual(try restarted.sendLimitResetsAt(accountKey: "a", now: probe.start.addingTimeInterval(900)),
-                       probe.start.addingTimeInterval(86_400))
+        XCTAssertEqual(
+            try restarted.sendLimitResetsAt(accountKey: "a", now: probe.start.addingTimeInterval(900)),
+            probe.start.addingTimeInterval(86_400)
+        )
         XCTAssertNil(try restarted.begin(accountKey: "a", resetBefore: nil, now: probe.start.addingTimeInterval(900)))
     }
 
@@ -108,16 +127,24 @@ final class CodexWeeklyTimerSendBudgetTests: XCTestCase {
             let attempt = try XCTUnwrap(probe.store.begin(accountKey: "a", resetBefore: nil, now: probe.start))
             let reset = probe.start.addingTimeInterval(604_800)
             _ = try probe.store.observe(accountKey: "a", rawResetAt: reset, observedAt: probe.start, usedPercent: 40)
-            var document = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: probe.store.fileURL)) as? [String: Any])
+            var document = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: Data(contentsOf: probe.store.fileURL)) as? [String: Any]
+            )
             document["version"] = version
             document["sendHistory"] = nil
             try JSONSerialization.data(withJSONObject: document).write(to: probe.store.fileURL)
             let restarted = UsageTimerAttemptStore(fileURL: probe.store.fileURL)
             XCTAssertEqual(try restarted.attempt(for: "a")?.id, attempt.id)
-            XCTAssertEqual(try restarted.sendLimitResetsAt(accountKey: "a", now: probe.start.addingTimeInterval(300)),
-                           probe.start.addingTimeInterval(86_400))
+            XCTAssertEqual(
+                try restarted.sendLimitResetsAt(accountKey: "a", now: probe.start.addingTimeInterval(300)),
+                probe.start.addingTimeInterval(86_400)
+            )
             XCTAssertNil(try restarted.revalidationState(accountKey: "a", now: probe.start.addingTimeInterval(86_399)))
-            XCTAssertEqual(try restarted.revalidationState(accountKey: "a", now: probe.start.addingTimeInterval(86_400))?.confirmedReset, reset)
+            XCTAssertEqual(
+                try restarted.revalidationState(accountKey: "a", now: probe.start.addingTimeInterval(86_400))?
+                    .confirmedReset,
+                reset
+            )
         }
     }
 
@@ -131,7 +158,9 @@ final class CodexWeeklyTimerSendBudgetTests: XCTestCase {
             document["sendHistory"] = value
             let corrupt = try JSONSerialization.data(withJSONObject: document)
             try corrupt.write(to: probe.store.fileURL)
-            XCTAssertThrowsError(try probe.store.begin(accountKey: "a", resetBefore: nil, now: probe.start.addingTimeInterval(300)))
+            XCTAssertThrowsError(
+                try probe.store.begin(accountKey: "a", resetBefore: nil, now: probe.start.addingTimeInterval(300))
+            )
             XCTAssertEqual(try Data(contentsOf: probe.store.fileURL), corrupt)
         }
     }
@@ -143,11 +172,19 @@ final class CodexWeeklyTimerSendBudgetTests: XCTestCase {
             _ = try probe.store.begin(accountKey: "a", resetBefore: nil, now: probe.start.addingTimeInterval(offset))
         }
         let reset = probe.start.addingTimeInterval(604_800)
-        _ = try probe.store.observe(accountKey: "a", rawResetAt: reset,
-                                    observedAt: probe.start.addingTimeInterval(-100), usedPercent: 10)
+        _ = try probe.store.observe(
+            accountKey: "a",
+            rawResetAt: reset,
+            observedAt: probe.start.addingTimeInterval(-100),
+            usedPercent: 10
+        )
         let coordinator = probe.coordinator()
-        coordinator.receive(providerID: "codex", bindingID: probe.bindings["codex"]!,
-                            observation: probe.observation(reset: reset), checkUnconfirmedReset: true)
+        coordinator.receive(
+            providerID: "codex",
+            bindingID: probe.bindings["codex"]!,
+            observation: probe.observation(reset: reset),
+            checkUnconfirmedReset: true
+        )
         await settle(coordinator)
         XCTAssertTrue(probe.executed.isEmpty)
         XCTAssertTrue(probe.reports.isEmpty)
@@ -158,8 +195,13 @@ final class CodexWeeklyTimerSendBudgetTests: XCTestCase {
         let probe = try WeeklyTimerProbe()
         defer { probe.cleanup() }
         for offset: TimeInterval in [-700, -350] {
-            XCTAssertNotNil(try probe.store.begin(accountKey: "a", resetBefore: nil,
-                                                 now: probe.start.addingTimeInterval(offset)))
+            XCTAssertNotNil(
+                try probe.store.begin(
+                    accountKey: "a",
+                    resetBefore: nil,
+                    now: probe.start.addingTimeInterval(offset)
+                )
+            )
         }
         let coordinator = probe.coordinator()
         let reset = probe.start.addingTimeInterval(604_800)
@@ -192,29 +234,42 @@ final class CodexWeeklyTimerSendBudgetTests: XCTestCase {
         let timers = [
             ("codex", "a", "codex.default.session"),
             ("codex", "a", "codex.spark.session"),
-            ("codex@other", "b", "codex.default.session")
+            ("codex@other", "b", "codex.default.session"),
         ]
         func observation(accountKey: String, timerID: String, resetOffset: TimeInterval) -> UsageTimerObservation {
-            var observation = probe.observation(accountKey: accountKey, reset: probe.start.addingTimeInterval(18_000 + resetOffset))
+            var observation = probe.observation(
+                accountKey: accountKey,
+                reset: probe.start.addingTimeInterval(18_000 + resetOffset)
+            )
             observation.timerID = timerID
             observation.duration = 18_000
             return observation
         }
         for (_, accountKey, timerID) in timers {
             let baseline = observation(accountKey: accountKey, timerID: timerID, resetOffset: -300)
-            _ = try probe.store.observe(accountKey: baseline.storageKey, rawResetAt: baseline.rawResetAt,
-                                        observedAt: probe.start.addingTimeInterval(-1), usedPercent: 0)
+            _ = try probe.store.observe(
+                accountKey: baseline.storageKey,
+                rawResetAt: baseline.rawResetAt,
+                observedAt: probe.start.addingTimeInterval(-1),
+                usedPercent: 0
+            )
             for offset: TimeInterval in [-700, -350] {
-                XCTAssertNotNil(try probe.store.begin(accountKey: baseline.storageKey, resetBefore: nil,
-                                                     now: probe.start.addingTimeInterval(offset),
-                                                     budgetWindow: baseline.budgetWindow))
+                XCTAssertNotNil(
+                    try probe.store.begin(
+                        accountKey: baseline.storageKey,
+                        resetBefore: nil,
+                        now: probe.start.addingTimeInterval(offset),
+                        budgetWindow: baseline.budgetWindow
+                    )
+                )
             }
         }
         let coordinator = probe.coordinator()
         func receiveAll(resetOffset: TimeInterval) {
             for (providerID, accountKey, timerID) in timers {
                 coordinator.receive(
-                    providerID: providerID, bindingID: probe.bindings[providerID]!,
+                    providerID: providerID,
+                    bindingID: probe.bindings[providerID]!,
                     observation: observation(accountKey: accountKey, timerID: timerID, resetOffset: resetOffset)
                 )
             }
@@ -232,17 +287,26 @@ final class CodexWeeklyTimerSendBudgetTests: XCTestCase {
 
         probe.now.addTimeInterval(65)
         coordinator.receive(
-            providerID: "codex", bindingID: probe.bindings["codex"]!,
+            providerID: "codex",
+            bindingID: probe.bindings["codex"]!,
             observation: observation(accountKey: "a", timerID: "codex.default.session", resetOffset: 200)
         )
         XCTAssertEqual(probe.reports.last, .some(nil))
         receiveAll(resetOffset: 300)
-        XCTAssertEqual(probe.reports, [String?](repeating: warning, count: 5) + [nil, warning],
-                       "A recovered timer must not clear its sibling's suppression")
+        XCTAssertEqual(
+            probe.reports,
+            [String?](repeating: warning, count: 5) + [nil, warning],
+            "A recovered timer must not clear its sibling's suppression"
+        )
         for (_, accountKey, timerID) in timers {
             let current = observation(accountKey: accountKey, timerID: timerID, resetOffset: 300)
-            XCTAssertNotNil(try probe.store.sendLimitResetsAt(accountKey: current.storageKey, now: probe.now,
-                                                            budgetWindow: current.budgetWindow))
+            XCTAssertNotNil(
+                try probe.store.sendLimitResetsAt(
+                    accountKey: current.storageKey,
+                    now: probe.now,
+                    budgetWindow: current.budgetWindow
+                )
+            )
         }
         XCTAssertFalse(coordinator.hasPendingWork)
         XCTAssertTrue(probe.prepared.isEmpty)
@@ -261,9 +325,12 @@ final class CodexWeeklyTimerSendBudgetTests: XCTestCase {
         let coordinator = probe.coordinator()
         for index in 0..<96 {
             probe.now = probe.start.addingTimeInterval(Double(index) * 900)
-            coordinator.receive(providerID: "codex", bindingID: probe.bindings["codex"]!,
-                                observation: probe.observation(reset: probe.now.addingTimeInterval(604_800)),
-                                checkUnconfirmedReset: true)
+            coordinator.receive(
+                providerID: "codex",
+                bindingID: probe.bindings["codex"]!,
+                observation: probe.observation(reset: probe.now.addingTimeInterval(604_800)),
+                checkUnconfirmedReset: true
+            )
             await settle(coordinator)
         }
         XCTAssertEqual(probe.executed.count, 2)

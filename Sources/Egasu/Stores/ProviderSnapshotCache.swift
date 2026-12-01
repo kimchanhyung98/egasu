@@ -6,9 +6,8 @@ import os
 struct ProviderSnapshotCache {
     private struct Payload: Codable {
         var snapshots: [String: ProviderSnapshot]
-        /// Card id → 저장된 snapshot을 생산한 account identity key. `ProviderSnapshot`이 local HTTP API
-        /// (`LocalUsageAPI`)로 그대로 직렬화되므로 필드가 아닌 sidecar map — stamp는 cache bookkeeping,
-        /// wire 데이터 아님. 계정 식별을 확인하지 못한 프로바이더에는 부재.
+        /// 카드 ID별 응답 생성 계정. 로컬 HTTP API에 노출되지 않도록 스냅샷과 별도 저장.
+        /// 계정을 확인하지 못한 프로바이더에는 값 없음.
         var producedByIdentityKeys: [String: String]
         /// ISO 8601 캐시 날짜의 초 단위 정밀도를 보완. 같은 초의 인증 무효화와 다음 실측을 구분.
         var liveQuotaTimestamps: [String: Double]?
@@ -29,10 +28,9 @@ struct ProviderSnapshotCache {
     private let userDefaults: UserDefaults
     private let storageKey: String
     private let persistenceLockURL: URL
-    /// 세션 내에 쓴 snapshot의 fresh 유지 기간(1 refresh interval) — 이전 세션의 snapshot은 `refreshedAt`과
-    /// 무관하게 non-fresh. 테스트는 고정 TTL 주입.
+    /// 현재 실행에서 저장한 캐시의 유효 기간. 미지정 시 프로바이더의 조회 주기 사용.
     private let ttl: TimeInterval?
-    /// timestamp-only freshness opt-in — 메뉴바 앱은 launch당 1회 refresh를 강제하지만 one-shot reader에는 세션 개념이 없음.
+    /// 일회성 CLI 조회는 저장 시각으로 유효성 판단 허용. GUI는 실행 후 새로 조회한 캐시만 재사용.
     private let allowsPersistedFreshness: Bool
     /// 현재 키의 계정을 확인할 수 없는 프로바이더는 이전 실행의 캐시를 사용하지 않음.
     private let ignoresPersistedSnapshotsFor: Set<String>
@@ -44,7 +42,7 @@ struct ProviderSnapshotCache {
     init(
         userDefaults: UserDefaults = .standard,
         storageDomainName: String = AppBundleLocator.current.bundleIdentifier,
-        // storage key 버전 bump는 pre-upgrade 캐시를 폐기 — schema 확장 필드를 1회 refetch로 즉시 반영.
+        // 저장 키의 버전 변경 시 이전 캐시를 읽지 않고 새 조회로 확장 필드 반영.
         // v10: 마지막 정상 한도 시각 도입 — 이전 캐시의 로컬 갱신 시각을 한도 조회 시각으로 재사용 금지.
         storageKey: String = "openusage.providerSnapshots.v10",
         ttl: TimeInterval? = nil,
@@ -60,7 +58,9 @@ struct ProviderSnapshotCache {
         let cacheDirectory =
             FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-                "Library/Caches", isDirectory: true)
+                "Library/Caches",
+                isDirectory: true
+            )
         self.persistenceLockURL =
             cacheDirectory
             .appendingPathComponent("egasu-snapshot-cache-\(digest).lock")
@@ -77,8 +77,7 @@ struct ProviderSnapshotCache {
         self.decoder = decoder
     }
 
-    /// 대상 provider의 저장 snapshot 전부(만료 포함) — 표시용(stale-while-revalidate).
-    /// refresh gating은 TTL 검사하는 `snapshot(providerID:)` 경유.
+    /// 재조회 중 표시할 저장 스냅샷 반환. 만료된 값도 포함하므로 조회 생략 판단에는 사용하지 않음.
     func loadSnapshots(providerIDs: [String], identityKeys: [String: String] = [:]) -> [String: ProviderSnapshot] {
         let providerIDSet = Set(providerIDs)
         let state = loadSession()
@@ -99,6 +98,8 @@ struct ProviderSnapshotCache {
         return !ignoresPersistedSnapshotsFor.contains(providerID) || state.freshIDs.contains(providerID)
     }
 
+    /// 현재 실행의 조회 여부와 유효 기간을 만족하여 새 조회를 생략할 수 있는 캐시 반환.
+    /// 일회성 CLI 조회는 `allowsPersistedFreshness`로 이전 실행의 캐시도 허용.
     func snapshot(providerID: String, currentIdentityKey: String? = nil) -> ProviderSnapshot? {
         let state = loadSession()
         guard canReadSnapshot(providerID, identity: currentIdentityKey, in: state),
@@ -110,12 +111,17 @@ struct ProviderSnapshotCache {
         let age = now().timeIntervalSince(snapshot.freshnessDate)
         let ttl = ttl ?? RefreshSetting.interval(for: providerID)
         let trusted = allowsPersistedFreshness || writtenThisSession
-        let fresh = trusted && age < ttl
+        let fresh =
+            trusted && age < ttl
             && !(snapshot.usageRetryAfter != nil && snapshot.quotaObservedAt == nil)
-        let reason = !trusted ? "stale (not written this session)"
+        let reason =
+            !trusted
+            ? "stale (not written this session)"
             : fresh ? "fresh" : "stale"
         AppLog.debug(
-            .cache, "\(AppLog.providerFamily(providerID)) staleness \(Int(age))s vs ttl \(Int(ttl))s -> \(reason)")
+            .cache,
+            "\(AppLog.providerFamily(providerID)) staleness \(Int(age))s vs ttl \(Int(ttl))s -> \(reason)"
+        )
         return fresh ? applyingQuotaInvalidation(snapshot) : nil
     }
 
@@ -148,11 +154,12 @@ struct ProviderSnapshotCache {
         return invalidated.map { observedAt <= $0 } ?? false
     }
 
-    /// `producedByIdentityKey`는 이 snapshot을 생산한 account identity(쓰기 시점의 카드 identity) —
-    /// account identity 없는 provider·identity 미해석이면 nil.
-    /// `markSessionFresh`가 false이면 기존 세션 freshness 자격 유지.
+    /// 응답을 생성한 계정과 스냅샷 저장. 계정을 확인하지 못했으면 식별 키는 nil.
+    /// `markSessionFresh`가 false인 이력 갱신은 기존 한도·계정이 같을 때만 저장하며 캐시 유효 자격은 유지.
     func store(
-        _ snapshot: ProviderSnapshot, producedByIdentityKey: String? = nil, markSessionFresh: Bool = true
+        _ snapshot: ProviderSnapshot,
+        producedByIdentityKey: String? = nil,
+        markSessionFresh: Bool = true
     ) {
         guard !snapshot.lines.contains(where: \.isError) else {
             AppLog.debug(.cache, "skip write \(AppLog.providerFamily(snapshot.providerID)) (error snapshot)")
@@ -183,11 +190,19 @@ struct ProviderSnapshotCache {
                 }
             } else {
                 AppLog.debug(
-                    .cache, "skip shared write \(AppLog.providerFamily(snapshot.providerID)) (stored snapshot changed)")
+                    .cache,
+                    "skip shared write \(AppLog.providerFamily(snapshot.providerID)) (stored snapshot changed)"
+                )
             }
             mergeSession(
-                stored, snapshot: snapshot, identity: producedByIdentityKey, at: observedNow,
-                live: markSessionFresh, acceptsStoredWrite: publishes, failedToPublish: publishes && !didPublish)
+                stored,
+                snapshot: snapshot,
+                identity: producedByIdentityKey,
+                at: observedNow,
+                live: markSessionFresh,
+                acceptsStoredWrite: publishes,
+                failedToPublish: publishes && !didPublish
+            )
         }
         guard persistsWrites else {
             updating(loadPayload())
@@ -206,13 +221,17 @@ struct ProviderSnapshotCache {
             if !merged {
                 _ = loadSession()
                 mergeSession(
-                    nil, snapshot: snapshot, identity: producedByIdentityKey, at: now(), live: markSessionFresh)
+                    nil,
+                    snapshot: snapshot,
+                    identity: producedByIdentityKey,
+                    at: now(),
+                    live: markSessionFresh
+                )
             }
         }
     }
 
-    /// entry 저장 시 stamp된 account identity — entry 부재·무stamp면 nil. launch 필터가 account-aware
-    /// 카드의 현재 identity와 비교(`WidgetDataStore.init`).
+    /// 스냅샷 저장 시 기록한 계정 식별 키 반환. 저장된 식별 키가 없으면 nil.
     func producedByIdentityKey(providerID: String) -> String? {
         loadPayload().producedByIdentityKeys[providerID]
     }
@@ -221,10 +240,8 @@ struct ProviderSnapshotCache {
         ["cursor", "deepseek", "openai-api", "qwencloud"].contains(ProviderAccountID.family(of: providerID))
     }
 
-    /// 저장 entry를 `currentIdentityKey`로 귀속할 수 없는지 — entry 존재 + 현재 identity known + stamp 누락/타 account.
-    /// 모든 read 경로(launch paint 필터·refresh cache-hit gate·one-shot CLI의 persisted-freshness 읽기)가 이를
-    /// 부재로 취급해야 같은 home에서의 swap이 이전 account 데이터를 서빙하지 않음.
-    /// 인증에 귀속된 캐시는 현재 계정이 확인될 때만 재사용.
+    /// 저장 스냅샷을 현재 계정에 귀속할 수 없는지 확인.
+    /// 인증 귀속이 필수인 프로바이더는 현재 계정을 모를 때도 거부. 시작 화면·조회 생략·CLI 모두 이 검사 필요.
     func hasStaleAccountStamp(providerID: String, currentIdentityKey: String?) -> Bool {
         let payload = loadPayload()
         guard payload.snapshots[providerID] != nil else { return false }
@@ -248,7 +265,9 @@ struct ProviderSnapshotCache {
 
     /// 가공된 이력 행을 제외한 한도와 조회 시각 대조. 디스크의 날짜는 v10 ISO 8601 정밀도로 비교.
     private static func matchesQuota(
-        _ candidate: ProviderSnapshot?, _ edit: ProviderSnapshot, codecs: (JSONEncoder, JSONDecoder)? = nil
+        _ candidate: ProviderSnapshot?,
+        _ edit: ProviderSnapshot,
+        codecs: (JSONEncoder, JSONDecoder)? = nil
     ) -> Bool {
         guard let candidate, candidate.refreshedAt == edit.refreshedAt,
             candidate.plan == edit.plan, candidate.incompleteQuotaWindows == edit.incompleteQuotaWindows,
@@ -271,10 +290,15 @@ struct ProviderSnapshotCache {
         return previous == decoded
     }
 
-    /// 공유 저장본과 실제 세션 조회를 구분하고 표시값·귀속·freshness를 함께 갱신.
+    /// 공유 저장본과 현재 실행의 조회를 구분하고 표시값·계정 귀속·캐시 유효 자격을 함께 갱신.
     private func mergeSession(
-        _ stored: Payload?, snapshot: ProviderSnapshot, identity: String?, at now: Date,
-        live: Bool, acceptsStoredWrite: Bool = false, failedToPublish: Bool = false
+        _ stored: Payload?,
+        snapshot: ProviderSnapshot,
+        identity: String?,
+        at now: Date,
+        live: Bool,
+        acceptsStoredWrite: Bool = false,
+        failedToPublish: Bool = false
     ) {
         let id = snapshot.providerID
         session.withLock { state in
@@ -306,8 +330,7 @@ struct ProviderSnapshotCache {
     }
 
     private func decodeStoredPayload() -> Payload {
-        // 저장 데이터 없음은 정상 first-launch·cleared-cache — 조용히 empty 복구. 데이터가 있는데 decode 실패는
-        // 실제 문제(schema drift, half-write) — 크게 log 후 empty 복구(조용한 drop은 전 provider 캐시 소실 + refresh storm).
+        // 첫 실행의 데이터 부재와 저장 데이터 손상을 구분. 손상으로 전체 캐시를 비울 때는 원인 기록.
         guard let data = userDefaults.data(forKey: storageKey) else {
             return Payload(snapshots: [:], producedByIdentityKeys: [:])
         }
@@ -338,7 +361,7 @@ struct ProviderSnapshotCache {
     }
 
     private func save(_ payload: Payload) -> Bool {
-        // encode 실패는 크게 log — 조용히 삼키면 snapshot이 persisted cache에서 소리 없이 빠짐.
+        // 인코딩 실패는 저장되지 않은 조회 결과를 식별할 수 있도록 로그에 기록.
         do {
             var persisted = payload
             persisted.liveQuotaTimestamps = payload.snapshots.compactMapValues {
@@ -356,7 +379,9 @@ struct ProviderSnapshotCache {
 
     private func withPersistenceLock(_ body: () throws -> Void) throws {
         try FileManager.default.createDirectory(
-            at: persistenceLockURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            at: persistenceLockURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         let descriptor = Darwin.open(persistenceLockURL.path, O_CREAT | O_RDWR | O_CLOEXEC, S_IRUSR | S_IWUSR)
         guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         defer { Darwin.close(descriptor) }

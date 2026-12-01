@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class ModelPricingSupplementStoreTests: XCTestCase {
@@ -18,8 +19,10 @@ final class ModelPricingSupplementStoreTests: XCTestCase {
     }
 
     func testDefaultSupplementBelongsToFork() {
-        XCTAssertEqual(ModelPricingStore.defaultSourceURLs[.supplement]?.absoluteString,
-                       "https://egasu.chanhyung.kim/pricing_supplement.json")
+        XCTAssertEqual(
+            ModelPricingStore.defaultSourceURLs[.supplement]?.absoluteString,
+            "https://egasu.chanhyung.kim/pricing_supplement.json"
+        )
     }
 
     func testPublishedGPT62SupplementPricesNewModelsAfterRefreshAndRestart() async throws {
@@ -82,8 +85,10 @@ final class ModelPricingSupplementStoreTests: XCTestCase {
     func testLegacyCacheAndStateDoNotSuppressForkFetchOrChangeCatalogCaches() async throws {
         let legacy = Self.supplement(rate: 99, date: "2099-01-01")
         try legacy.write(to: directory.appendingPathComponent("supplement.json"))
-        let state: [String: Any] = ["etag": "old", "fetchedAt": Self.now.timeIntervalSinceReferenceDate,
-                                    "failedAt": Self.now.timeIntervalSinceReferenceDate]
+        let state: [String: Any] = [
+            "etag": "old", "fetchedAt": Self.now.timeIntervalSinceReferenceDate,
+            "failedAt": Self.now.timeIntervalSinceReferenceDate,
+        ]
         let states: [Any] = ["supplement", state, "litellm", state, "models_dev", state]
         try JSONSerialization.data(withJSONObject: states).write(to: directory.appendingPathComponent("state.json"))
         let catalog = Data(#"{"models":{"catalog-only":{"i":7,"o":8,"cw":7,"cr":0.7}}}"#.utf8)
@@ -91,10 +96,14 @@ final class ModelPricingSupplementStoreTests: XCTestCase {
             try catalog.write(to: directory.appendingPathComponent(file))
         }
         let http = RoutingHTTPClient { _ in throw URLError(.notConnectedToInternet) }
-        let store = ModelPricingStore(http: http, cacheDirectory: directory, now: { Self.now },
-                                      bundledData: { name in
-            name == "pricing_supplement" ? Self.supplement(rate: 1) : Data(#"{"models":{}}"#.utf8)
-        })
+        let store = ModelPricingStore(
+            http: http,
+            cacheDirectory: directory,
+            now: { Self.now },
+            bundledData: { name in
+                name == "pricing_supplement" ? Self.supplement(rate: 1) : Data(#"{"models":{}}"#.utf8)
+            }
+        )
 
         await store.refreshNow()
 
@@ -105,8 +114,12 @@ final class ModelPricingSupplementStoreTests: XCTestCase {
         for file in ["litellm.json", "models_dev.json"] {
             XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent(file)), catalog)
         }
-        let saved = try XCTUnwrap(JSONSerialization.jsonObject(with:
-            Data(contentsOf: directory.appendingPathComponent("state.json"))) as? [Any])
+        let saved = try XCTUnwrap(
+            JSONSerialization.jsonObject(
+                with:
+                    Data(contentsOf: directory.appendingPathComponent("state.json"))
+            ) as? [Any]
+        )
         for source in ["litellm", "models_dev"] {
             let index = try XCTUnwrap(saved.firstIndex { ($0 as? String) == source })
             let preserved = try XCTUnwrap(saved[index + 1] as? [String: Any])
@@ -146,7 +159,7 @@ final class ModelPricingSupplementStoreTests: XCTestCase {
             ("not-a-date", "2026-09-02", 2), ("2026-09-02", "not-a-date", 9),
             ("2026-02-30", "2026-09-02", 2), ("9999", "2026-09-02", 2),
             ("2026-09-02T12:00:00+00:00", "2026-09-02", 2),
-            ("2026-09-02T12:00:00.500Z", "2026-09-02", 2)
+            ("2026-09-02T12:00:00.500Z", "2026-09-02", 2),
         ]
         for (index, entry) in cases.enumerated() {
             let path = directory.appendingPathComponent("case-\(index)", isDirectory: true)
@@ -167,16 +180,21 @@ final class ModelPricingSupplementStoreTests: XCTestCase {
         let (seed, _) = makeStore(response: Self.supplement(rate: 9, date: date))
         await seed.refreshNow()
         let later = Self.now.addingTimeInterval(3_601)
-        let (refreshed, http) = makeStore(bundle: Self.supplement(rate: 2, date: date),
-                                         response: Self.supplement(rate: 3, date: date), now: later)
+        let (refreshed, http) = makeStore(
+            bundle: Self.supplement(rate: 2, date: date),
+            response: Self.supplement(rate: 3, date: date),
+            now: later
+        )
         await refreshed.refreshNow()
         XCTAssertEqual(http.requests.first?.headers["If-None-Match"], "\"v1\"")
         let sameDay = await refreshed.current()
         XCTAssertEqual(sameDay.resolve(model: "auto")?.inputPerMillion, 3)
 
-        let (newBundle, _) = makeStore(bundle: Self.supplement(rate: 4, date: "2026-09-03"),
-                                       response: Self.supplement(rate: 5, date: date),
-                                       now: later.addingTimeInterval(3_601))
+        let (newBundle, _) = makeStore(
+            bundle: Self.supplement(rate: 4, date: "2026-09-03"),
+            response: Self.supplement(rate: 5, date: date),
+            now: later.addingTimeInterval(3_601)
+        )
         await newBundle.refreshNow()
         let pricing = await newBundle.current()
         XCTAssertEqual(pricing.resolve(model: "auto")?.inputPerMillion, 4)
@@ -205,8 +223,11 @@ final class ModelPricingSupplementStoreTests: XCTestCase {
             let (seed, _) = makeStore(response: Self.supplement(rate: 9), path: folder)
             await seed.refreshNow()
             let path = folder.appendingPathComponent("supplement.json")
-            if corrupt { try Data("invalid".utf8).write(to: path) }
-            else { try FileManager.default.removeItem(at: path) }
+            if corrupt {
+                try Data("invalid".utf8).write(to: path)
+            } else {
+                try FileManager.default.removeItem(at: path)
+            }
             let (revived, http) = makeStore(path: folder)
             await revived.refreshNow()
             XCTAssertEqual(http.requests.count, 1)
@@ -242,16 +263,20 @@ final class ModelPricingSupplementStoreTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent("supplement.json")), before)
         let pricing = await invalid.current()
         XCTAssertEqual(pricing.resolve(model: "auto")?.inputPerMillion, 9)
-        XCTAssertEqual(diagnostics.events.filter { $0.operation == .pricingSupplement },
-                       [DiagnosticEvent(.pricingSupplement, result: .failure, category: .decoding)])
+        XCTAssertEqual(
+            diagnostics.events.filter { $0.operation == .pricingSupplement },
+            [DiagnosticEvent(.pricingSupplement, result: .failure, category: .decoding)]
+        )
     }
 
     func testUnsolicited304IsFailureAndNextRequestRemainsUnconditional() async {
         let diagnostics = DiagnosticEventRecorder()
         let (notModified, _) = makeStore(status: 304)
         await notModified.refreshNow()
-        XCTAssertEqual(diagnostics.events.filter { $0.operation == .pricingSupplement },
-                       [DiagnosticEvent(.pricingSupplement, result: .failure, category: .decoding)])
+        XCTAssertEqual(
+            diagnostics.events.filter { $0.operation == .pricingSupplement },
+            [DiagnosticEvent(.pricingSupplement, result: .failure, category: .decoding)]
+        )
         let (retry, http) = makeStore(response: Self.supplement(rate: 3), now: Self.now.addingTimeInterval(1_801))
         await retry.refreshNow()
         XCTAssertNil(http.requests.first?.headers["If-None-Match"])
@@ -271,17 +296,22 @@ final class ModelPricingSupplementStoreTests: XCTestCase {
             if response == nil, status == 200 { throw URLError(.notConnectedToInternet) }
             return HTTPResponse(statusCode: status, headers: ["etag": "\"v1\""], body: response ?? Data())
         }
-        let store = ModelPricingStore(http: http, cacheDirectory: path ?? directory, now: { now },
-                                      sourceURLs: [.supplement: source], bundledData: { name in
-            name == "pricing_supplement" ? bundle : Data(#"{"models":{}}"#.utf8)
-        })
+        let store = ModelPricingStore(
+            http: http,
+            cacheDirectory: path ?? directory,
+            now: { now },
+            sourceURLs: [.supplement: source],
+            bundledData: { name in
+                name == "pricing_supplement" ? bundle : Data(#"{"models":{}}"#.utf8)
+            }
+        )
         return (store, http)
     }
 
     private static func supplement(rate: Double, date: String? = nil) -> Data {
         var value: [String: Any] = [
             "pricing": ["auto": ["input_per_million": rate, "output_per_million": rate]],
-            "alias_rules": []
+            "alias_rules": [],
         ]
         value["updated_at"] = date
         return try! JSONSerialization.data(withJSONObject: value)

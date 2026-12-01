@@ -22,7 +22,7 @@ struct DevinUsageClient: Sendable {
                 "ideVersion": Self.cloudCompatVersion,
                 "extensionName": "devin",
                 "extensionVersion": Self.cloudCompatVersion,
-                "locale": "en"
+                "locale": "en",
             ]
         ]
 
@@ -32,12 +32,13 @@ struct DevinUsageClient: Sendable {
                 url: url,
                 headers: [
                     "Content-Type": "application/json",
-                    "Connect-Protocol-Version": "1"
+                    "Connect-Protocol-Version": "1",
                 ],
                 body: try JSONSerialization.data(withJSONObject: body),
                 timeout: 15,
                 logEndpoint: "devin.user_status"
-            ))
+            )
+        )
     }
 
 }

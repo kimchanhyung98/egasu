@@ -2,6 +2,7 @@ import CryptoKit
 import Observation
 import XCTest
 import os
+
 @testable import Egasu
 
 /// 계정 전환 중 레이아웃 이전이 중단돼도 다음 실행 결과가 중단 없는 이전과 같은지 확인.
@@ -36,8 +37,10 @@ final class LayoutAccountRemapJournalTests: XCTestCase {
                         .reconcileAccountProfiles(relaunch, registry: .mock)
 
                     XCTAssertEqual(
-                        layoutDomain(suite), expected,
-                        "legacy=\(legacy) relaunch=\(relaunch) writes=\(budget)/\(attempted)")
+                        layoutDomain(suite),
+                        expected,
+                        "legacy=\(legacy) relaunch=\(relaunch) writes=\(budget)/\(attempted)"
+                    )
                 }
             }
         }
@@ -108,7 +111,7 @@ final class LayoutAccountRemapJournalTests: XCTestCase {
 
     func testUnreadableJournalMappingPreservesEveryStoredValueAndPausesAccountMoves() throws {
         let invalidMappings: [Any?] = [
-            nil, "invalid-storage-type", Data("invalid-json".utf8), try JSONEncoder().encode(["codex": 1])
+            nil, "invalid-storage-type", Data("invalid-json".utf8), try JSONEncoder().encode(["codex": 1]),
         ]
         for (index, mapping) in invalidMappings.enumerated() {
             var seed = try initialLayout(legacy: false)
@@ -138,12 +141,18 @@ final class LayoutAccountRemapJournalTests: XCTestCase {
         for _ in 0..<2 {
             let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
             let store = LayoutStore(
-                registry: .mock, defaults: defaults, storageKey: "layout", profileIDsByCardID: switched)
+                registry: .mock,
+                defaults: defaults,
+                storageKey: "layout",
+                profileIDsByCardID: switched
+            )
 
             XCTAssertTrue(store.hasUnreadableAccountRemapJournal)
             XCTAssertEqual(defaults.data(forKey: "layout.accountRemapJournal"), invalidJournal)
             XCTAssertEqual(
-                defaults.data(forKey: "layout.accountProfilesByCard"), seed["layout.accountProfilesByCard"] as? Data)
+                defaults.data(forKey: "layout.accountProfilesByCard"),
+                seed["layout.accountProfilesByCard"] as? Data
+            )
         }
     }
 
@@ -152,7 +161,11 @@ final class LayoutAccountRemapJournalTests: XCTestCase {
         let suite = makeSuite(seed: seed)
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let store = LayoutStore(
-            registry: .mock, defaults: defaults, storageKey: "layout", profileIDsByCardID: original)
+            registry: .mock,
+            defaults: defaults,
+            storageKey: "layout",
+            profileIDsByCardID: original
+        )
         XCTAssertFalse(store.hasUnreadableAccountRemapJournal)
 
         let reported = OSAllocatedUnfairLock(initialState: false)
@@ -177,9 +190,10 @@ final class LayoutAccountRemapJournalTests: XCTestCase {
         defaults.set(
             [
                 "values": seed.filter { $0.key != "layout.accountProfilesByCard" },
-                "mapping": try XCTUnwrap(seed["layout.accountProfilesByCard"])
+                "mapping": try XCTUnwrap(seed["layout.accountProfilesByCard"]),
             ],
-            forKey: "layout.accountRemapJournal")
+            forKey: "layout.accountRemapJournal"
+        )
         store.replaceRegistry(.mock, profileIDsByCardID: original)
 
         XCTAssertFalse(store.hasUnreadableAccountRemapJournal)
@@ -192,7 +206,7 @@ final class LayoutAccountRemapJournalTests: XCTestCase {
     func testUnreadableJournalNoticeUpdatesWhileUpstreamImportIsPending() throws {
         let journalKey = "openusage.layout.v1.accountRemapJournal"
         let suite = makeSuite(seed: [
-            SettingsMigrator.upstreamLayoutImportPendingKey: true, journalKey: "invalid"
+            SettingsMigrator.upstreamLayoutImportPendingKey: true, journalKey: "invalid",
         ])
         let defaults = try XCTUnwrap(InterruptingDefaults(suiteName: suite))
         let before = try XCTUnwrap(defaults.persistentDomain(forName: suite)) as NSDictionary
@@ -215,7 +229,11 @@ final class LayoutAccountRemapJournalTests: XCTestCase {
         seed["layout.accountProfilesByCard"] = Data("invalid-mapping".utf8)
         let defaults = try XCTUnwrap(UserDefaults(suiteName: makeSuite(seed: seed)))
         let store = LayoutStore(
-            registry: .mock, defaults: defaults, storageKey: "layout", profileIDsByCardID: switched)
+            registry: .mock,
+            defaults: defaults,
+            storageKey: "layout",
+            profileIDsByCardID: switched
+        )
 
         XCTAssertFalse(store.hasUnreadableAccountRemapJournal)
         XCTAssertEqual(defaults.data(forKey: "layout.accountProfilesByCard"), Data("invalid-mapping".utf8))
@@ -230,15 +248,15 @@ final class LayoutAccountRemapJournalTests: XCTestCase {
             "layout.accountProfilesByCard": try encoder.encode(original),
             "layout.metricOrderByProvider": try encoder.encode([
                 "codex": ["codex.session", "codex.weekly", "codex.today"],
-                "codex@profile-b": ["codex@profile-b.weekly", "codex@profile-b.session"]
+                "codex@profile-b": ["codex@profile-b.weekly", "codex@profile-b.session"],
             ]),
             "layout.priorityPins": ["codex.session", "codex@profile-b.weekly"],
             "layout.declinedMenuBarStars": ["codex.weekly", "codex@profile-b.session"],
-            "layout.seededCards": ["codex", "codex@profile-b"]
+            "layout.seededCards": ["codex", "codex@profile-b"],
         ]
         if legacy {
             seed["layout"] = try encoder.encode([
-                PlacedWidget(descriptorID: "codex.session"), PlacedWidget(descriptorID: "codex@profile-b.weekly")
+                PlacedWidget(descriptorID: "codex.session"), PlacedWidget(descriptorID: "codex@profile-b.weekly"),
             ])
             seed["layout.deferredVisibility"] = ["codex.weekly": false, "codex@profile-b.session": true]
         } else {
@@ -272,7 +290,7 @@ final class LayoutAccountRemapJournalTests: XCTestCase {
                         return [
                             "matchesStoredOrder": entry["digest"] as? String == stored,
                             "cards": (evidence["cards"] as? [String] ?? []).sorted(),
-                            "metrics": (evidence["metrics"] as? [String] ?? []).sorted()
+                            "metrics": (evidence["metrics"] as? [String] ?? []).sorted(),
                         ]
                     }
                 }

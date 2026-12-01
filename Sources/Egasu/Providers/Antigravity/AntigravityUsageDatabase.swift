@@ -65,7 +65,7 @@ final class AntigravityUsageDatabase {
         while try next(steps) {
             try Task.checkCancellation()
             guard sqlite3_column_type(steps, 0) == SQLITE_INTEGER,
-                  let index = UInt32(exactly: sqlite3_column_int64(steps, 0))
+                let index = UInt32(exactly: sqlite3_column_int64(steps, 0))
             else { throw AntigravityUsageScanError.unreadable }
             if sqlite3_column_type(steps, 1) == SQLITE_NULL { continue }
             let step = try AntigravityUsageRecord.parseStep(blob(steps, column: 1))
@@ -73,11 +73,11 @@ final class AntigravityUsageDatabase {
             guard let date = step.date else { throw AntigravityUsageScanError.unreadable }
             guard date >= since else { continue }
             guard let source = step.source, !source.cascade.isEmpty, !source.trajectory.isEmpty,
-                  let identity
+                let identity
             else { throw AntigravityUsageScanError.unreadable }
             // 복제된 부모 단계는 원본 DB에서만 집계. 서로 다른 단계의 공통 generation 참조는 유지.
             guard source.cascade == identity.cascade, source.trajectory == identity.trajectory,
-                  source.step == index
+                source.step == index
             else { continue }
 
             let model: String
@@ -87,10 +87,14 @@ final class AntigravityUsageDatabase {
                 model = try readModel(generation, index: source.metadataIndex)
                 models[source.metadataIndex] = model
             }
-            records.append(AntigravityUsageRecord(
-                identity: .init(cascade: source.cascade, trajectory: source.trajectory, step: source.step),
-                date: date, model: model, tokens: tokens
-            ))
+            records.append(
+                AntigravityUsageRecord(
+                    identity: .init(cascade: source.cascade, trajectory: source.trajectory, step: source.step),
+                    date: date,
+                    model: model,
+                    tokens: tokens
+                )
+            )
         }
         try execute("COMMIT")
         committed = true
@@ -111,8 +115,8 @@ final class AntigravityUsageDatabase {
 
     private func readModel(_ statement: OpaquePointer, index: UInt32) throws -> String {
         guard sqlite3_reset(statement) == SQLITE_OK,
-              sqlite3_bind_int64(statement, 1, Int64(index)) == SQLITE_OK,
-              try next(statement)
+            sqlite3_bind_int64(statement, 1, Int64(index)) == SQLITE_OK,
+            try next(statement)
         else { throw AntigravityUsageScanError.unreadable }
         let model = try AntigravityUsageRecord.parseModel(blob(statement, column: 0))
         guard try !next(statement) else { throw AntigravityUsageScanError.unreadable }
@@ -149,7 +153,7 @@ final class AntigravityUsageDatabase {
 
     private func string(_ statement: OpaquePointer, column: Int32) throws -> String {
         guard sqlite3_column_type(statement, column) == SQLITE_TEXT,
-              let pointer = sqlite3_column_text(statement, column)
+            let pointer = sqlite3_column_text(statement, column)
         else { throw AntigravityUsageScanError.unreadable }
         let bytes = UnsafeBufferPointer(start: pointer, count: Int(sqlite3_column_bytes(statement, column)))
         guard let value = String(bytes: bytes, encoding: .utf8) else {

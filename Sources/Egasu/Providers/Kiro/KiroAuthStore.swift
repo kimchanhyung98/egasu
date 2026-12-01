@@ -29,9 +29,9 @@ struct KiroAuthStore: Sendable {
         }
         guard let tokenJSON else { return nil }
         guard let object = Self.jsonObject(tokenJSON),
-              let accessToken = Self.string(object["access_token"]),
-              let expiryText = Self.string(object["expires_at"]),
-              let expiresAt = EgasuISO8601.date(from: expiryText)
+            let accessToken = Self.string(object["access_token"]),
+            let expiryText = Self.string(object["expires_at"]),
+            let expiresAt = EgasuISO8601.date(from: expiryText)
         else {
             throw KiroAuthError.credentialsInvalid
         }
@@ -62,8 +62,8 @@ struct KiroAuthStore: Sendable {
             throw KiroAuthError.credentialsUnreadable
         }
         guard let profileJSON,
-              let object = Self.jsonObject(profileJSON),
-              let arn = Self.string(object["arn"])
+            let object = Self.jsonObject(profileJSON),
+            let arn = Self.string(object["arn"])
         else {
             throw KiroAuthError.missingProfile
         }

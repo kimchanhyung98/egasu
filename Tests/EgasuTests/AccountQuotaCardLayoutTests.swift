@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -9,15 +10,24 @@ final class AccountQuotaCardLayoutTests: XCTestCase {
         let store = makeStore(defaults: makeDefaults("IndependentReorder"))
         store.setMetricEnabled("claude.weekly", false)
 
-        XCTAssertTrue(store.reorderMetric(
-            dragged: "\(cardID).weekly", target: "\(cardID).sonnet", in: cardID))
+        XCTAssertTrue(
+            store.reorderMetric(
+                dragged: "\(cardID).weekly",
+                target: "\(cardID).sonnet",
+                in: cardID
+            )
+        )
 
         XCTAssertFalse(store.isMetricEnabled("claude.weekly"))
         XCTAssertTrue(store.isMetricEnabled("\(cardID).weekly"))
-        XCTAssertEqual(store.accountSettingsMetrics(for: cardID).map(\.id),
-            ["session", "sonnet", "weekly"].map { "\(cardID).\($0)" })
-        XCTAssertEqual(store.accountSettingsMetrics(for: "claude").map(\.id),
-            ["claude.session", "claude.weekly", "claude.sonnet"])
+        XCTAssertEqual(
+            store.accountSettingsMetrics(for: cardID).map(\.id),
+            ["session", "sonnet", "weekly"].map { "\(cardID).\($0)" }
+        )
+        XCTAssertEqual(
+            store.accountSettingsMetrics(for: "claude").map(\.id),
+            ["claude.session", "claude.weekly", "claude.sonnet"]
+        )
     }
 
     func testProviderResetFromAnAccountRestoresItsFamilyAndKeepsOtherProviders() {
@@ -34,7 +44,8 @@ final class AccountQuotaCardLayoutTests: XCTestCase {
         XCTAssertTrue(store.isMetricEnabled("\(cardID).weekly"))
         XCTAssertEqual(
             store.accountSettingsMetrics(for: cardID).map(\.id),
-            ["session", "weekly", "sonnet"].map { "\(cardID).\($0)" })
+            ["session", "weekly", "sonnet"].map { "\(cardID).\($0)" }
+        )
         XCTAssertEqual(store.placed.filter { $0.descriptorID.hasPrefix("codex.") }, codex)
         XCTAssertFalse(store.canUndo)
     }
@@ -87,7 +98,7 @@ final class AccountQuotaCardLayoutTests: XCTestCase {
             [
                 PlacedWidget(descriptorID: "claude.session"),
                 PlacedWidget(descriptorID: "\(cardID).session"),
-                PlacedWidget(descriptorID: "\(cardID).weekly")
+                PlacedWidget(descriptorID: "\(cardID).weekly"),
             ],
             forKey: "layout",
             in: defaults
@@ -102,11 +113,13 @@ final class AccountQuotaCardLayoutTests: XCTestCase {
             ["claude.session", "claude.weekly", "\(cardID).session", "\(cardID).weekly"]
         )
         XCTAssertEqual(
-            store.metricOrderByProvider["claude"], ["claude.session", "claude.sonnet", "claude.weekly"],
+            store.metricOrderByProvider["claude"],
+            ["claude.session", "claude.sonnet", "claude.weekly"],
             "기존 표시 순서를 평탄화하여 보존"
         )
         XCTAssertEqual(
-            store.metricOrderByProvider[cardID], ["\(cardID).session", "\(cardID).sonnet", "\(cardID).weekly"],
+            store.metricOrderByProvider[cardID],
+            ["\(cardID).session", "\(cardID).sonnet", "\(cardID).weekly"],
             "평탄화한 개인 지표 순서를 계정 카드로 복사"
         )
         XCTAssertNil(defaults.object(forKey: "layout.expandedMetrics"))
@@ -116,8 +129,10 @@ final class AccountQuotaCardLayoutTests: XCTestCase {
         XCTAssertEqual(
             persistence.loadPlaced()?.map(\.descriptorID),
             [
-                "claude.session", "\(cardID).session", "\(cardID).weekly"
-            ], "이전 양식은 변환 입력으로 보존")
+                "claude.session", "\(cardID).session", "\(cardID).weekly",
+            ],
+            "이전 양식은 변환 입력으로 보존"
+        )
         XCTAssertEqual(makeStore(defaults: defaults).placed.map(\.descriptorID), store.placed.map(\.descriptorID))
     }
 
@@ -146,7 +161,9 @@ final class AccountQuotaCardLayoutTests: XCTestCase {
         defaults.set(["\(pinned).session"], forKey: "layout.priorityPins")
 
         let store = LayoutStore(
-            registry: .accountQuotaCards(includesCodexAccountCard: false), defaults: defaults, storageKey: "layout",
+            registry: .accountQuotaCards(includesCodexAccountCard: false),
+            defaults: defaults,
+            storageKey: "layout",
             defaultMetricIDs: ["claude.session", "claude.weekly", "claude.sonnet"],
             migrationBaselineMetricIDs: ["claude.session", "claude.weekly", "claude.sonnet"],
             defaultPinnedMetricIDs: [],
@@ -169,7 +186,8 @@ final class AccountQuotaCardLayoutTests: XCTestCase {
         store.replaceRegistry(.accountQuotaCards(includesCodexAccountCard: false, extraCardIDs: [newcomer]))
 
         XCTAssertEqual(
-            widgets(store, newcomer), ["\(newcomer).session", "\(newcomer).weekly", "\(newcomer).sonnet"],
+            widgets(store, newcomer),
+            ["\(newcomer).session", "\(newcomer).weekly", "\(newcomer).sonnet"],
             "새 카드는 다른 카드의 선택이 아니라 앱 기본값으로 시작"
         )
         XCTAssertFalse(store.isMetricEnabled("claude.weekly"))
@@ -268,10 +286,13 @@ final class AccountQuotaCardLayoutTests: XCTestCase {
     }
 }
 
-private extension WidgetRegistry {
+extension WidgetRegistry {
     /// 기본 Claude 카드 + 등록 계정 카드 하나(+ 순서 검증용 Codex) — 카드들이 같은 metric 3종을 제공
     /// `extraCardIDs`는 나중에 나타나는 Claude 계정 카드.
-    static func accountQuotaCards(includesCodexAccountCard: Bool, extraCardIDs: [String] = []) -> WidgetRegistry {
+    fileprivate static func accountQuotaCards(
+        includesCodexAccountCard: Bool,
+        extraCardIDs: [String] = []
+    ) -> WidgetRegistry {
         let claude = Provider(id: "claude", displayName: "Claude", icon: .providerMark("claude"))
         let card = Provider(id: "claude@profile-work", displayName: "Claude — Work", icon: .providerMark("claude"))
         let codex = Provider(id: "codex", displayName: "Codex", icon: .providerMark("codex"))
@@ -282,7 +303,8 @@ private extension WidgetRegistry {
             } + [codex]
         if includesCodexAccountCard {
             providers.append(
-                Provider(id: "codex@profile-account-2", displayName: "Codex — Account 2", icon: .providerMark("codex")))
+                Provider(id: "codex@profile-account-2", displayName: "Codex — Account 2", icon: .providerMark("codex"))
+            )
         }
         func descriptors(_ provider: Provider) -> [WidgetDescriptor] {
             ["session", "weekly", "sonnet"].map { suffix in

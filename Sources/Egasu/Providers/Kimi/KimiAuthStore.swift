@@ -59,16 +59,22 @@ struct KimiAuthStore: Sendable {
         }
         guard
             let configuration = try KimiCLIConfiguration.resolve(
-                text, environment: environment, requiresDefaultModel: requiresDefaultModel
+                text,
+                environment: environment,
+                requiresDefaultModel: requiresDefaultModel
             )
         else { return nil }
         if let apiKey = configuration.apiKey {
             return KimiCredentialDocument(
                 credentials: KimiCredentials(
-                    source: .apiKey(configuration: configurationURL), accessToken: apiKey,
-                    refreshToken: nil, expiresAt: nil, expiresIn: nil
+                    source: .apiKey(configuration: configurationURL),
+                    accessToken: apiKey,
+                    refreshToken: nil,
+                    expiresAt: nil,
+                    expiresIn: nil
                 ),
-                rawJSON: "", service: configuration.service
+                rawJSON: "",
+                service: configuration.service
             )
         }
         let key = configuration.service.credentialKey
@@ -87,7 +93,8 @@ struct KimiAuthStore: Sendable {
 
     /// 한도 요청에 사용한 인증 문서와 터미널 기본 모델의 인증 비교. 토큰 갱신 후에는 새 문서 사용.
     func matchesTerminalLogin(
-        _ document: KimiCredentialDocument, environment terminal: any EnvironmentReading
+        _ document: KimiCredentialDocument,
+        environment terminal: any EnvironmentReading
     ) throws -> Bool {
         var terminalStore = self
         terminalStore.environment = terminal
@@ -120,14 +127,14 @@ struct KimiAuthStore: Sendable {
 
     func needsRefresh(_ document: KimiCredentialDocument, now: Date) -> Bool {
         guard case .current = document.credentials.source,
-              oauthLockEnabled,
-              document.credentials.accessToken?.nilIfEmpty != nil,
-              document.credentials.refreshToken?.nilIfEmpty != nil
+            oauthLockEnabled,
+            document.credentials.accessToken?.nilIfEmpty != nil,
+            document.credentials.refreshToken?.nilIfEmpty != nil
         else {
             return false
         }
         guard let expiresAt = document.credentials.expiresAt,
-              expiresAt.timeIntervalSince1970 != 0
+            expiresAt.timeIntervalSince1970 != 0
         else {
             return false
         }
@@ -137,7 +144,7 @@ struct KimiAuthStore: Sendable {
 
     func reloadCurrentDocument(_ original: KimiCredentialDocument) throws -> KimiCredentialDocument {
         guard case .current = original.credentials.source,
-              let document = try loadCredentialDocument(),
+            let document = try loadCredentialDocument(),
             document.credentials.source == original.credentials.source,
             document.service == original.service
         else {
@@ -151,7 +158,7 @@ struct KimiAuthStore: Sendable {
         with token: KimiTokenRefresh
     ) throws {
         guard case .current(_, let credential, _) = liveDocument.credentials.source,
-              var object = Self.jsonObject(liveDocument.rawJSON)
+            var object = Self.jsonObject(liveDocument.rawJSON)
         else {
             throw KimiAuthError.credentialsInvalid
         }

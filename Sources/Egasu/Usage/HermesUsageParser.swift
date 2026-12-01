@@ -10,9 +10,11 @@ enum HermesUsageParser {
         guard tables.contains("sessions") else { throw CocoaError(.coderReadCorrupt) }
         let columns = try database.columns(in: "sessions")
         guard columns.contains("id") else { throw CocoaError(.coderReadCorrupt) }
-        let needed = ["id", "model", "billing_provider", "started_at", "ended_at", "input_tokens", "output_tokens",
-                      "cache_read_tokens", "cache_write_tokens", "reasoning_tokens", "estimated_cost_usd",
-                      "actual_cost_usd", "cost_status", "cost_source", "billing_base_url", "billing_mode", "model_config"]
+        let needed = [
+            "id", "model", "billing_provider", "started_at", "ended_at", "input_tokens", "output_tokens",
+            "cache_read_tokens", "cache_write_tokens", "reasoning_tokens", "estimated_cost_usd",
+            "actual_cost_usd", "cost_status", "cost_source", "billing_base_url", "billing_mode", "model_config",
+        ]
         let selection = needed.filter(columns.contains).map(UsageDatabase.identifier).joined(separator: ", ")
         var sessions: [(String, [String: Any])] = []
         try database.rows("SELECT \(selection) FROM sessions") { row in
@@ -51,13 +53,17 @@ enum HermesUsageParser {
     private static func codexBinding(_ value: Any?) -> (thread: String?, invalid: Bool) {
         guard let value else { return (nil, false) }
         guard let text = value as? String,
-              let object = try? UsageJSON.object(Data(text.utf8)) else { return (nil, true) }
+            let object = try? UsageJSON.object(Data(text.utf8))
+        else { return (nil, true) }
         if let thread = object["codex_thread_id"], !(thread is NSNull), !(thread is String) { return (nil, true) }
         return (UsageJSON.string(object["codex_thread_id"]), false)
     }
 
     private static func residual(
-        _ row: [String: Any], main: [[String: Any]], session: String, path: String,
+        _ row: [String: Any],
+        main: [[String: Any]],
+        session: String,
+        path: String,
         binding: (thread: String?, invalid: Bool)
     ) throws -> UsageRecord? {
         var original = try record(row, session: session, path: path, perModel: false, binding: binding)
@@ -65,7 +71,8 @@ enum HermesUsageParser {
         var remainder = row
         for column in tokenColumns {
             guard let total = UsageLogNumbers.count(row[column], missing: 0),
-                  let covered = count(column, in: main), total >= covered else {
+                let covered = count(column, in: main), total >= covered
+            else {
                 original.issues.insert(.unresolvedMirror)
                 return original
             }
@@ -84,7 +91,8 @@ enum HermesUsageParser {
         var hasRemainingCost = false
         var costCoverageKnown = true
         for column in ["estimated_cost_usd", "actual_cost_usd"] {
-            guard let total = amount(row[column]), let covered = amount(column, in: main), total + 1e-9 >= covered else {
+            guard let total = amount(row[column]), let covered = amount(column, in: main), total + 1e-9 >= covered
+            else {
                 costCoverageKnown = false
                 continue
             }
@@ -111,9 +119,11 @@ enum HermesUsageParser {
         result.kind = "session-residual"
         result.issues.formUnion(original.issues)
         let hasRoute = UsageJSON.string(row["model"]) != nil && UsageJSON.string(row["billing_provider"]) != nil
-        if !hasRoute || main.contains(where: { model in
-            routeColumns.contains { UsageJSON.string(model[$0]) != UsageJSON.string(row[$0]) }
-        }) {
+        if !hasRoute
+            || main.contains(where: { model in
+                routeColumns.contains { UsageJSON.string(model[$0]) != UsageJSON.string(row[$0]) }
+            })
+        {
             result.issues.insert(.invalidMetadata)
         }
         return result
@@ -123,7 +133,8 @@ enum HermesUsageParser {
         var sum = 0
         for row in rows {
             guard let value = UsageLogNumbers.count(row[column], missing: 0),
-                  let next = UsageLogNumbers.sum(sum, value) else { return nil }
+                let next = UsageLogNumbers.sum(sum, value)
+            else { return nil }
             sum = next
         }
         return sum
@@ -145,19 +156,27 @@ enum HermesUsageParser {
     }
 
     private static func record(
-        _ row: [String: Any], session: String, path: String, perModel: Bool,
+        _ row: [String: Any],
+        session: String,
+        path: String,
+        perModel: Bool,
         binding: (thread: String?, invalid: Bool)
     ) throws -> UsageRecord {
         let components = ["model", "billing_provider", "billing_base_url", "billing_mode", "task"]
             .map { row[$0] as? String ?? "" }
         let key = try JSONSerialization.data(withJSONObject: components)
         var record = UsageRecord(
-            sourceID: "hermes", formatID: "hermes-db", granularity: .aggregate, filePath: path,
-            sessionID: session, id: SHA256.hash(data: key).map { String(format: "%02x", $0) }.joined(),
+            sourceID: "hermes",
+            formatID: "hermes-db",
+            granularity: .aggregate,
+            filePath: path,
+            sessionID: session,
+            id: SHA256.hash(data: key).map { String(format: "%02x", $0) }.joined(),
             kind: perModel ? "model-total" : "session-total",
             timestamp: UsageJSON.date(row["first_seen"] ?? row["started_at"]),
             intervalEnd: UsageJSON.date(perModel ? row["last_seen"] : row["ended_at"]),
-            providerID: UsageJSON.string(row["billing_provider"]), model: UsageJSON.string(row["model"])
+            providerID: UsageJSON.string(row["billing_provider"]),
+            model: UsageJSON.string(row["model"])
         )
         if isMain(row), record.providerID == "openai-codex" {
             record.mirroredSessionID = binding.thread
@@ -165,17 +184,21 @@ enum HermesUsageParser {
             if binding.invalid { record.issues.insert(.invalidMetadata) }
         }
         UsageJSON.tokens(
-            into: &record, input: row["input_tokens"], output: row["output_tokens"],
-            cacheRead: row["cache_read_tokens"], cacheWrite: row["cache_write_tokens"]
+            into: &record,
+            input: row["input_tokens"],
+            output: row["output_tokens"],
+            cacheRead: row["cache_read_tokens"],
+            cacheWrite: row["cache_write_tokens"]
         )
         if let reasoning = row["reasoning_tokens"] {
             record.reasoningTokens = UsageLogNumbers.count(reasoning)
             if record.reasoningTokens == nil { record.issues.insert(.invalidNumbers) }
         }
         // 요청 시각이 없는 누적 원장은 하루 안에 끝난 구간만 일별 이력에 반영.
-        let hasDailyInterval = record.timestamp.flatMap { start in
-            record.intervalEnd.map { end in end >= start && Calendar.current.isDate(start, inSameDayAs: end) }
-        } ?? false
+        let hasDailyInterval =
+            record.timestamp.flatMap { start in
+                record.intervalEnd.map { end in end >= start && Calendar.current.isDate(start, inSameDayAs: end) }
+            } ?? false
         if !hasDailyInterval { record.issues.insert(.invalidMetadata) }
         cost(row, into: &record)
         return record
@@ -189,7 +212,8 @@ enum HermesUsageParser {
             return
         }
         let status = UsageJSON.string(row["cost_status"])
-        let included = status == "included" || (status == nil && UsageJSON.string(row["billing_mode"]) == "subscription_included")
+        let included =
+            status == "included" || (status == nil && UsageJSON.string(row["billing_mode"]) == "subscription_included")
         // 두 열의 양수 누적액은 서로 겹치는 범위를 알 수 없어 전체 보고액으로 확정하지 않음.
         guard actual == 0 || estimated == 0 else { return }
         if included {

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -54,7 +55,7 @@ final class QuotaNotificationRetryTests: XCTestCase {
         }
         for (used, account) in [
             (0.0, "a"), (100, "a"), (0, nil), (0, "b"), (100, "b"),
-            (50, nil), (50, "b"), (45, "b")
+            (50, nil), (50, "b"), (45, "b"),
         ] as [(Double, String?)] {
             await evaluate(evaluator, used: used, enabled: [.quotaRecovered], account: account, post: post)
         }
@@ -96,17 +97,26 @@ final class QuotaNotificationRetryTests: XCTestCase {
     }
 
     private func evaluate(
-        _ evaluator: QuotaNotificationEvaluator, used: Double, enabled: Set<PaceMilestone>, account: String? = nil,
+        _ evaluator: QuotaNotificationEvaluator,
+        used: Double,
+        enabled: Set<PaceMilestone>,
+        account: String? = nil,
         post: QuotaNotificationEvaluator.Post
     ) async {
         let data = WidgetData(title: "Weekly", icon: .providerMark("codex"), kind: .percent, used: used, limit: 100)
         await evaluator.evaluate(
             metrics: [
                 .init(
-                    key: "codex.weekly", providerID: "codex", data: data,
-                    recoveryReading: account.map { .init(account: $0, isExhausted: used >= 100) })
+                    key: "codex.weekly",
+                    providerID: "codex",
+                    data: data,
+                    recoveryReading: account.map { .init(account: $0, isExhausted: used >= 100) }
+                )
             ],
-            isOn: { enabled.contains($0) }, now: now, providerName: { $0 }, post: post
+            isOn: { enabled.contains($0) },
+            now: now,
+            providerName: { $0 },
+            post: post
         )
     }
 }

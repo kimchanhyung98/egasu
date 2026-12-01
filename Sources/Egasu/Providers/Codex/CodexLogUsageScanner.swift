@@ -68,9 +68,15 @@ actor CodexLogUsageScanner {
     }
 
     /// 최근 `daysBack`일의 Codex 세션 원장 스캔. 발견 오류 없이 원장이 없으면 `nil`.
-    func scan(daysBack: Int = 30, now: Date = Date(), pricing: ModelPricing, includeSharedHomes: Bool = false) async -> LogUsageScan? {
+    func scan(
+        daysBack: Int = 30,
+        now: Date = Date(),
+        pricing: ModelPricing,
+        includeSharedHomes: Bool = false
+    ) async -> LogUsageScan? {
         let homes = rootsOverride ?? codexHomes() + additionalRoots
-        let sharedRoots = includeSharedHomes && rootsOverride == nil
+        let sharedRoots =
+            includeSharedHomes && rootsOverride == nil
             ? UsageSourceCollectors.openClawRoots(environment: environment, home: homeDirectory()) : []
         let sharedSessionRoots = Self.sharedSessionRoots(under: sharedRoots)
         var sharedCompressedPaths: Set<String> = []
@@ -81,9 +87,13 @@ actor CodexLogUsageScanner {
             let discovery = UsageFileDiscovery.files(under: [root]) { url in
                 let path = url.deletingLastPathComponent().resolvingSymlinksInPath()
                     .appendingPathComponent(url.lastPathComponent).path
-                guard path.hasPrefix(prefix), Self.isSharedRolloutFile(
-                    url, root: root, relativePath: String(path.dropFirst(prefix.count))
-                ) else { return false }
+                guard path.hasPrefix(prefix),
+                    Self.isSharedRolloutFile(
+                        url,
+                        root: root,
+                        relativePath: String(path.dropFirst(prefix.count))
+                    )
+                else { return false }
                 if url.lastPathComponent.hasSuffix(".jsonl.zst") {
                     sharedCompressedPaths.insert(url.resolvingSymlinksInPath().path)
                 }
@@ -110,27 +120,39 @@ actor CodexLogUsageScanner {
         let compressedAliases = compressedPaths.filter { !$0.hasSuffix(".jsonl.zst") }.sorted()
         if !compressedAliases.isEmpty { identity += "\ncompressed:" + compressedAliases.joined(separator: "\n") }
         if discoveryFailures > 0 {
-            AppDiagnostics.record(.historyScan, result: .degraded, category: .storage, providerID: "codex",
-                                  localContext: "history_discovery_failures=\(discoveryFailures)")
+            AppDiagnostics.record(
+                .historyScan,
+                result: .degraded,
+                category: .storage,
+                providerID: "codex",
+                localContext: "history_discovery_failures=\(discoveryFailures)"
+            )
         }
         guard !files.isEmpty else {
             _ = await scanner.items(
-                from: [], since: since, cacheIdentity: identity, parse: Self.parseFile
+                from: [],
+                since: since,
+                cacheIdentity: identity,
+                parse: Self.parseFile
             )
             guard !Task.isCancelled else { return nil }
             return discoveryFailures > 0 ? DailyUsageAccumulator().build(readFailureCount: discoveryFailures) : nil
         }
 
-        guard let result = await scanner.scan(
-            from: files,
-            since: since,
-            cacheIdentity: identity,
-            onDiskCacheHit: { UsageLogNumbers.reportRejectedRows($0.filter(\.invalidNumericValues).count, source: "codex") },
-            parse: { data, path in
-                if compressedPaths.contains(path) { return Self.parseFile(try UsageZstandard.decode(data)) }
-                return Self.parseFile(data)
-            }
-        ), !Task.isCancelled else { return nil }
+        guard
+            let result = await scanner.scan(
+                from: files,
+                since: since,
+                cacheIdentity: identity,
+                onDiskCacheHit: {
+                    UsageLogNumbers.reportRejectedRows($0.filter(\.invalidNumericValues).count, source: "codex")
+                },
+                parse: { data, path in
+                    if compressedPaths.contains(path) { return Self.parseFile(try UsageZstandard.decode(data)) }
+                    return Self.parseFile(data)
+                }
+            ), !Task.isCancelled
+        else { return nil }
         var scan = Self.aggregate(events: result.items, since: since, until: now, pricing: pricing)
         scan.readFailureCount = discoveryFailures + result.failedPaths.count
         return scan
@@ -141,14 +163,16 @@ actor CodexLogUsageScanner {
     /// `CODEX_HOME` 단일 경로 우선, 없으면 `~/.codex` 사용.
     private func codexHomes() -> [URL] {
         if let raw = environment.value(for: "CODEX_HOME")?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !raw.isEmpty {
+            !raw.isEmpty
+        {
             return [URL(fileURLWithPath: expandHome(raw))]
         }
         return [homeDirectory().appendingPathComponent(".codex")]
     }
 
     /// 일반·압축 원장 조회. 같은 상대 경로는 활성 사본을, 같은 폴더의 두 형식은 일반 파일을 우선 사용.
-    private static func sessionFiles(homes: [URL]) -> (result: UsageFileDiscovery.Result, compressedPaths: Set<String>) {
+    private static func sessionFiles(homes: [URL]) -> (result: UsageFileDiscovery.Result, compressedPaths: Set<String>)
+    {
         var result = UsageFileDiscovery.Result()
         var compressedPaths: Set<String> = []
         var seenDirs: Set<String> = []
@@ -177,7 +201,8 @@ actor CodexLogUsageScanner {
                 result.failures += discovery.failures
                 for file in discovery.files {
                     let plainPath = file.path.hasSuffix(".jsonl.zst") ? String(file.path.dropLast(4)) : file.path
-                    let relative = plainPath.hasPrefix(dir.path + "/") ? String(plainPath.dropFirst(dir.path.count)) : plainPath
+                    let relative =
+                        plainPath.hasPrefix(dir.path + "/") ? String(plainPath.dropFirst(dir.path.count)) : plainPath
                     guard seenRelative.insert(relative).inserted else { continue }
                     result.files.append(file)
                 }
@@ -187,10 +212,9 @@ actor CodexLogUsageScanner {
     }
 
     private static func isRolloutFile(_ url: URL) -> Bool {
-        url.pathExtension == "jsonl" || (
-            url.lastPathComponent.hasSuffix(".jsonl.zst")
-                && !FileManager.default.fileExists(atPath: url.deletingPathExtension().path)
-        )
+        url.pathExtension == "jsonl"
+            || (url.lastPathComponent.hasSuffix(".jsonl.zst")
+                && !FileManager.default.fileExists(atPath: url.deletingPathExtension().path))
     }
 
     /// 에이전트 목록만 얕게 조회하고 Codex 전용 저장소로 재귀 탐색 범위 제한.
@@ -201,7 +225,8 @@ actor CodexLogUsageScanner {
             guard !Task.isCancelled else { break }
             do {
                 let agents = try FileManager.default.contentsOfDirectory(
-                    at: root, includingPropertiesForKeys: [.isDirectoryKey]
+                    at: root,
+                    includingPropertiesForKeys: [.isDirectoryKey]
                 )
                 for agent in agents {
                     guard !Task.isCancelled else { break }
@@ -211,8 +236,10 @@ actor CodexLogUsageScanner {
                         failures += 1
                         continue
                     }
-                    sessionRoots += ["agent/codex-home/sessions", "agent/codex-home/archived_sessions", "agent/cli-auth/codex"]
-                        .map { agent.appendingPathComponent($0) }
+                    sessionRoots += [
+                        "agent/codex-home/sessions", "agent/codex-home/archived_sessions", "agent/cli-auth/codex",
+                    ]
+                    .map { agent.appendingPathComponent($0) }
                 }
             } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
                 continue
@@ -233,10 +260,13 @@ actor CodexLogUsageScanner {
         } else {
             homeRoot = root
         }
-        guard let storage = components.lastIndex(where: { $0 == "sessions" || $0 == "archived_sessions" }) else { return false }
+        guard let storage = components.lastIndex(where: { $0 == "sessions" || $0 == "archived_sessions" }) else {
+            return false
+        }
         if components[storage] == "sessions" { return true }
         let home = homeRoot.appendingPathComponent(components.prefix(storage).joined(separator: "/"))
-        let active = home.appendingPathComponent("sessions/" + components.dropFirst(storage + 1).joined(separator: "/")).path
+        let active = home.appendingPathComponent("sessions/" + components.dropFirst(storage + 1).joined(separator: "/"))
+            .path
         let plain = active.hasSuffix(".jsonl.zst") ? String(active.dropLast(4)) : active
         return !FileManager.default.fileExists(atPath: plain)
             && !FileManager.default.fileExists(atPath: plain + ".zst")
@@ -286,7 +316,10 @@ actor CodexLogUsageScanner {
     /// Event를 local calendar day로 bucket — 파일 간 동일 event(복사된 session log)는 1회 집계, cost는 per-event codex 계산 (`cost` 참고).
     /// 모델 가격이 없으면 측정 토큰을 유지하고 해당 날짜·기간의 비용을 미확정으로 처리.
     static func aggregate(
-        events: [Event], since: Date, until: Date = .distantFuture, pricing: ModelPricing
+        events: [Event],
+        since: Date,
+        until: Date = .distantFuture,
+        pricing: ModelPricing
     ) -> LogUsageScan {
         var seen: Set<EventKey> = []
         var seenSnapshots: Set<LegacySnapshot> = []
@@ -341,8 +374,10 @@ actor CodexLogUsageScanner {
                 continue
             }
             let tokens = TokenBreakdown(
-                input: max(0, event.input - event.cached), cacheRead: event.cached,
-                output: event.output, isFast: event.isFast
+                input: max(0, event.input - event.cached),
+                cacheRead: event.cached,
+                output: event.output,
+                isFast: event.isFast
             )
             let pricingModel = event.pricingModel ?? model
             let applyLongContextRates: Bool
@@ -354,7 +389,9 @@ actor CodexLogUsageScanner {
                 applyLongContextRates = requestEvents.contains(EventKey(event))
             }
             let eventCost = costEstimator.estimate(
-                model: pricingModel, tokens: tokens, isUltrafast: event.isUltrafast,
+                model: pricingModel,
+                tokens: tokens,
+                isUltrafast: event.isUltrafast,
                 applyLongContextRates: applyLongContextRates
             )
             if eventCost == nil, event.total > 0 {
@@ -365,12 +402,17 @@ actor CodexLogUsageScanner {
 
         if rejectedMetadataRows > 0 {
             AppDiagnostics.record(
-                .historyScan, result: .degraded, category: .decoding, providerID: "codex",
+                .historyScan,
+                result: .degraded,
+                category: .decoding,
+                providerID: "codex",
                 localContext: "source=codex; invalid_metadata_rows=\(rejectedMetadataRows)"
             )
         }
         return accumulator.build(
-            rejectedNumericRows: rejectedNumericRows, source: "codex", rejectedMetadataRows: rejectedMetadataRows
+            rejectedNumericRows: rejectedNumericRows,
+            source: "codex",
+            rejectedMetadataRows: rejectedMetadataRows
         )
     }
 
@@ -391,7 +433,8 @@ actor CodexLogUsageScanner {
                 cacheRead: event.cached,
                 output: event.output,
                 isFast: fastTier
-            ), applyLongContextRates: event.granularity == .request
+            ),
+            applyLongContextRates: event.granularity == .request
         )
     }
 }

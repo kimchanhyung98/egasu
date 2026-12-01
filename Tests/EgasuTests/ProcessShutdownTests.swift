@@ -1,6 +1,7 @@
 import AppKit
 import Darwin
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -50,7 +51,8 @@ final class ProcessShutdownTests: XCTestCase {
         } catch is CancellationError {
         }
         XCTAssertFalse(
-            FileManager.default.fileExists(atPath: fixture.directory.appendingPathComponent("started.pid").path))
+            FileManager.default.fileExists(atPath: fixture.directory.appendingPathComponent("started.pid").path)
+        )
         XCTAssertTrue(owner.isIdle)
         await owner.shutdown()
     }
@@ -77,10 +79,12 @@ final class ProcessShutdownTests: XCTestCase {
         await fulfillment(of: [entered], timeout: 5)
         var completions = 0
         let first = Task {
-            await owner.shutdown(); completions += 1
+            await owner.shutdown()
+            completions += 1
         }
         let second = Task {
-            await owner.shutdown(); completions += 1
+            await owner.shutdown()
+            completions += 1
         }
 
         let exited = await waitForExit(pid)
@@ -154,7 +158,8 @@ final class ProcessShutdownTests: XCTestCase {
         } catch is CancellationError {
         }
         XCTAssertFalse(
-            FileManager.default.fileExists(atPath: fixture.directory.appendingPathComponent("started.pid").path))
+            FileManager.default.fileExists(atPath: fixture.directory.appendingPathComponent("started.pid").path)
+        )
         XCTAssertTrue(owner.isIdle)
     }
 
@@ -222,7 +227,9 @@ private struct ProcessShutdownFixture: Sendable {
 
     init(command: String = "exec /bin/sleep 30") throws {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "EgasuTests.ProcessShutdown.\(UUID().uuidString)", isDirectory: true)
+            "EgasuTests.ProcessShutdown.\(UUID().uuidString)",
+            isDirectory: true
+        )
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let executable = directory.appendingPathComponent("qwencloud")
         let script = """
@@ -241,10 +248,13 @@ private struct ProcessShutdownFixture: Sendable {
                 executableURL: directory.appendingPathComponent("qwencloud"),
                 arguments: ["subscription", "tokenplan", "status", "--edition", "individual", "--format", "json"],
                 environment: ["HOME": directory.path, "PATH": "/usr/bin:/bin"],
-                currentDirectoryURL: directory, timeout: 45, outputLimit: 1024,
+                currentDirectoryURL: directory,
+                timeout: 45,
+                outputLimit: 1024,
                 captureStandardErrorSeparately: true
             ),
-            credentialPresent: true, identityKey: nil
+            credentialPresent: true,
+            identityKey: nil
         )
     }
 

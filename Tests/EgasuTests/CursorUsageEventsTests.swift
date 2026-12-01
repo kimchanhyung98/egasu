@@ -1,20 +1,24 @@
 import XCTest
+
 @testable import Egasu
 
 enum CursorEventFixture {
     static func event(
-        date: Date = Date(timeIntervalSince1970: 1_800_000_000), model: String = "new-model",
-        tokens: Int = 100, cents: Double = 123, kind: String = CursorUsageEvents.chargeableKind
+        date: Date = Date(timeIntervalSince1970: 1_800_000_000),
+        model: String = "new-model",
+        tokens: Int = 100,
+        cents: Double = 123,
+        kind: String = CursorUsageEvents.chargeableKind
     ) -> [String: Any] {
         [
             "timestamp": String(Int(date.timeIntervalSince1970 * 1_000)), "model": model,
-            "kind": kind, "chargedCents": cents, "tokenUsage": ["inputTokens": tokens]
+            "kind": kind, "chargedCents": cents, "tokenUsage": ["inputTokens": tokens],
         ]
     }
 
     static func page(_ events: [[String: Any]], total: Int? = nil) throws -> Data {
         try JSONSerialization.data(withJSONObject: [
-            "totalUsageEventsCount": total ?? events.count, "usageEventsDisplay": events
+            "totalUsageEventsCount": total ?? events.count, "usageEventsDisplay": events,
         ])
     }
 
@@ -32,7 +36,7 @@ final class CursorUsageEventsTests: XCTestCase {
             CursorEventFixture.event(cents: 12.5), disabled,
             CursorEventFixture.event(cents: 1_000, kind: "USAGE_EVENT_KIND_INCLUDED"),
             CursorEventFixture.event(cents: 1_000, kind: "USAGE_EVENT_KIND_ERRORED"),
-            CursorEventFixture.event(cents: 1_000, kind: "USAGE_EVENT_KIND_FREE")
+            CursorEventFixture.event(cents: 1_000, kind: "USAGE_EVENT_KIND_FREE"),
         ]
         let parsed = try CursorUsageEvents.parsePage(CursorEventFixture.page(rows))
         XCTAssertEqual(parsed.events.map(\.costUSD), [0.125, 0, 0, 0, 0])
@@ -64,13 +68,14 @@ final class CursorUsageEventsTests: XCTestCase {
             var event = CursorEventFixture.event()
             event["tokenUsage"] = ["inputTokens": value]
             XCTAssertThrowsError(
-                try CursorUsageEvents.parsePage(CursorEventFixture.page([CursorEventFixture.event(), event])))
+                try CursorUsageEvents.parsePage(CursorEventFixture.page([CursorEventFixture.event(), event]))
+            )
         }
         for (field, value) in [
             ("timestamp", true), ("timestamp", "NaN"), ("timestamp", -1),
             ("kind", 7), ("model", 7), ("tokenUsage", "invalid"),
             ("chargedCents", true), ("chargedCents", -1), ("chargedCents", "inf"),
-            ("isChargeable", "false"), ("isChargeable", 0)
+            ("isChargeable", "false"), ("isChargeable", 0),
         ] as [(String, Any)] {
             var event = CursorEventFixture.event()
             event[field] = value
@@ -117,7 +122,7 @@ final class CursorUsageEventPagingTests: XCTestCase {
             try CursorEventFixture.page([CursorEventFixture.event(), CursorEventFixture.event()], total: 2),
             try CursorEventFixture.page([CursorEventFixture.event(date: now.addingTimeInterval(1))], total: 2),
             try CursorEventFixture.page([CursorEventFixture.event(date: now.addingTimeInterval(-3_601))], total: 2),
-            Data("invalid".utf8)
+            Data("invalid".utf8),
         ]
         for failure in failures {
             let http = RoutingHTTPClient { request in
@@ -161,7 +166,7 @@ final class CursorUsageEventPagingTests: XCTestCase {
     func testNumericOverflowAcrossPagesIsRejected() async throws {
         for event in [
             CursorEventFixture.event(tokens: 5_000_000_000_000_000_000),
-            CursorEventFixture.event(cents: Double.greatestFiniteMagnitude)
+            CursorEventFixture.event(cents: Double.greatestFiniteMagnitude),
         ] {
             let first = try CursorEventFixture.page([event], total: 2)
             var other = event
@@ -196,7 +201,8 @@ final class CursorUsageEventPagingTests: XCTestCase {
 
     func testInvalidSessionDoesNotSendAnyRequest() async throws {
         let http = RoutingHTTPClient { _ in
-            XCTFail("unexpected request"); throw URLError(.badURL)
+            XCTFail("unexpected request")
+            throw URLError(.badURL)
         }
         do {
             _ = try await CursorUsageClient(http: http).fetchUsageEvents(accessToken: "invalid", start: now, end: now)
@@ -207,7 +213,9 @@ final class CursorUsageEventPagingTests: XCTestCase {
 
     private func load(_ http: RoutingHTTPClient) async throws -> [CursorUsageEvent] {
         try await CursorUsageClient(http: http).fetchUsageEvents(
-            accessToken: CursorEventFixture.token, start: now.addingTimeInterval(-3_600), end: now
+            accessToken: CursorEventFixture.token,
+            start: now.addingTimeInterval(-3_600),
+            end: now
         )
     }
 }

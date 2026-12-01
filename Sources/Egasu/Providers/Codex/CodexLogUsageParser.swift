@@ -46,12 +46,13 @@ extension CodexLogUsageScanner {
             let isSessionMeta = !sawSessionMeta && line.range(of: sessionMetaMarker) != nil
             let isTaskStarted = line.range(of: taskStartedMarker) != nil
             let isThreadSettings = line.range(of: threadSettingsMarker) != nil
-            guard isTurnContext || isSessionMeta || isTaskStarted || isThreadSettings
-                || line.range(of: tokenCountMarker) != nil
-                || line.range(of: usageRecordMarker) != nil
-                || line.range(of: compactedMarker) != nil
-                || line.range(of: taskCompleteMarker) != nil
-                || line.range(of: turnAbortedMarker) != nil
+            guard
+                isTurnContext || isSessionMeta || isTaskStarted || isThreadSettings
+                    || line.range(of: tokenCountMarker) != nil
+                    || line.range(of: usageRecordMarker) != nil
+                    || line.range(of: compactedMarker) != nil
+                    || line.range(of: taskCompleteMarker) != nil
+                    || line.range(of: turnAbortedMarker) != nil
             else { continue }
             guard let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { continue }
 
@@ -79,13 +80,15 @@ extension CodexLogUsageScanner {
             // 파일 자신의 (첫) session_meta만 인정 — child 파일은 자기 것 직후에 parent의 session_meta도 replay.
             if type == "session_meta", !sawSessionMeta {
                 sawSessionMeta = true
-                sessionIdentity = (payload?["session_id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+                sessionIdentity =
+                    (payload?["session_id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
                     ?? (payload?["id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
                 if let payload, isChildSessionMeta(payload) {
                     previousTotals = nil
                     cumulativeBaselineUnknown = true
                     if let timestampRaw = (object["timestamp"] as? String)?.trimmingCharacters(in: .whitespaces),
-                       let created = EgasuISO8601.date(from: timestampRaw) {
+                        let created = EgasuISO8601.date(from: timestampRaw)
+                    {
                         replayGate = .untilStartedAt(created.timeIntervalSince1970.rounded(.down))
                     } else {
                         // 생성 timestamp가 없어도 child — replay 억제 유지.
@@ -95,7 +98,8 @@ extension CodexLogUsageScanner {
                 continue
             }
             if isThreadSettings, type == "event_msg",
-               payload?["type"] as? String == "thread_settings_applied" {
+                payload?["type"] as? String == "thread_settings_applied"
+            {
                 if let tier = serviceTier(in: payload) {
                     currentTierIsFast = tier == "fast" || tier == "priority"
                     currentTierIsUltrafast = tier == "ultrafast"
@@ -108,8 +112,9 @@ extension CodexLogUsageScanner {
                 continue
             }
             if type == "token_usage_record", let payload, replayGate == nil,
-               let timestampRaw = object["timestamp"] as? String,
-               let timestamp = EgasuISO8601.date(from: timestampRaw) {
+                let timestampRaw = object["timestamp"] as? String,
+                let timestamp = EgasuISO8601.date(from: timestampRaw)
+            {
                 let turnID = (payload["turn_id"] as? String)?.nilIfEmpty
                 let sessionID = (payload["session_id"] as? String)?.nilIfEmpty
                 let responseID = (payload["response_id"] as? String)?.nilIfEmpty
@@ -117,31 +122,52 @@ extension CodexLogUsageScanner {
                 let raw = payload["usage"] as? [String: Any]
                 let usage = RawUsage(json: raw ?? [:])
                 guard let sessionID, let responseID, turnID != nil,
-                      raw?["input_tokens"] != nil, raw?["output_tokens"] != nil,
-                      raw?["total_tokens"] != nil, !usage.invalid else {
+                    raw?["input_tokens"] != nil, raw?["output_tokens"] != nil,
+                    raw?["total_tokens"] != nil, !usage.invalid
+                else {
                     invalidBoundaries[scope, default: []].insert(usageBoundary)
-                    events.append(Event(timestamp: timestamp, model: "", input: 0, cached: 0, output: 0,
-                                        reasoning: 0, total: 0, invalidNumericValues: true))
+                    events.append(
+                        Event(
+                            timestamp: timestamp,
+                            model: "",
+                            input: 0,
+                            cached: 0,
+                            output: 0,
+                            reasoning: 0,
+                            total: 0,
+                            invalidNumericValues: true
+                        )
+                    )
                     continue
                 }
                 let recordID = sessionID + ":" + responseID
                 guard usage.total > 0, seenRecords.insert(recordID).inserted else { continue }
-                let context = turnID.flatMap { turnContexts[$0] }
+                let context =
+                    turnID.flatMap { turnContexts[$0] }
                     ?? (currentModel, currentTierIsFast, currentTierIsUltrafast)
                 let model = context.model ?? "gpt-5"
                 recordedEvents[events.count] = (scope, usageBoundary, responseID)
-                events.append(Event(
-                    timestamp: timestamp, model: model, input: usage.input, cached: min(usage.cached, usage.input),
-                    output: usage.output, reasoning: usage.reasoning, total: usage.total,
-                    isFast: context.fast, isUltrafast: context.ultrafast,
-                    pricingModel: model == autoReviewModel ? autoReviewFallback(at: timestampRaw) : nil,
-                    usageRecordID: recordID
-                ))
+                events.append(
+                    Event(
+                        timestamp: timestamp,
+                        model: model,
+                        input: usage.input,
+                        cached: min(usage.cached, usage.input),
+                        output: usage.output,
+                        reasoning: usage.reasoning,
+                        total: usage.total,
+                        isFast: context.fast,
+                        isUltrafast: context.ultrafast,
+                        pricingModel: model == autoReviewModel ? autoReviewFallback(at: timestampRaw) : nil,
+                        usageRecordID: recordID
+                    )
+                )
                 continue
             }
             guard type == "event_msg", let payload else { continue }
             if ["task_complete", "turn_aborted"].contains(payload["type"] as? String ?? ""),
-               replayGate == nil {
+                replayGate == nil
+            {
                 let turnID = (payload["turn_id"] as? String)?.nilIfEmpty ?? currentTurnID
                 let scope = turnID.map { "turn:" + $0 } ?? "context:\(contextSequence)"
                 if payload["error"] is [String: Any] { failedBoundaries[scope] = usageBoundary }
@@ -153,27 +179,30 @@ extension CodexLogUsageScanner {
             if payload["type"] as? String == "task_started" {
                 if let turnID = (payload["turn_id"] as? String)?.nilIfEmpty { currentTurnID = turnID }
                 if let gate = replayGate,
-                   let startedAt = payload["started_at"] as? NSNumber,
-                   gate.isCleared(byStartedAt: startedAt.doubleValue, lineTimestamp: object["timestamp"] as? String) {
+                    let startedAt = payload["started_at"] as? NSNumber,
+                    gate.isCleared(byStartedAt: startedAt.doubleValue, lineTimestamp: object["timestamp"] as? String)
+                {
                     replayGate = nil
                 }
                 continue
             }
             guard payload["type"] as? String == "token_count",
-                  let timestampRaw = (object["timestamp"] as? String)?.trimmingCharacters(in: .whitespaces),
-                  let timestamp = EgasuISO8601.date(from: timestampRaw)
+                let timestampRaw = (object["timestamp"] as? String)?.trimmingCharacters(in: .whitespaces),
+                let timestamp = EgasuISO8601.date(from: timestampRaw)
             else { continue }
 
             let info = payload["info"] as? [String: Any]
             let totals = (info?["total_token_usage"] as? [String: Any]).map(RawUsage.init(json:))
             let last = (info?["last_token_usage"] as? [String: Any]).map(RawUsage.init(json:))
-            let lastWasUpdated = last.map { current in
-                !current.invalid && previousLast.map { !current.equalCounts($0) } == true
-            } ?? false
+            let lastWasUpdated =
+                last.map { current in
+                    !current.invalid && previousLast.map { !current.equalCounts($0) } == true
+                } ?? false
             if info != nil { previousLast = last.flatMap { $0.invalid ? nil : $0 } }
             // live 누적값이 같은 재방출은 모델도 되돌리지 않음. replay 메타데이터는 아래에서 복원.
             if replayGate == nil, let totals, !totals.invalid,
-               let previous = previousTotals, totals.equalCounts(previous) {
+                let previous = previousTotals, totals.equalCounts(previous)
+            {
                 continue
             }
             let modelOverride = modelName(in: payload) ?? info.flatMap(modelName(in:))
@@ -216,7 +245,10 @@ extension CodexLogUsageScanner {
                 continue
             }
             if totals == nil, !usage.invalid,
-               usage.input == 0, usage.cached == 0, usage.output == 0, usage.reasoning == 0 { continue }
+                usage.input == 0, usage.cached == 0, usage.output == 0, usage.reasoning == 0
+            {
+                continue
+            }
             let boundary = usageBoundary
             if lastWasUpdated, let last { updatedLastUsages[boundary] = last }
             usageBoundary += 1
@@ -226,11 +258,22 @@ extension CodexLogUsageScanner {
                 cumulativeBaselineUnknown = false
             }
             guard !usage.invalid else {
-                legacyScopes[events.count] = (currentTurnID.map { "turn:" + $0 } ?? "context:\(contextSequence)", boundary, modelOverride, isCumulativeDelta)
-                events.append(Event(
-                    timestamp: timestamp, model: "", input: 0, cached: 0, output: 0, reasoning: 0,
-                    total: 0, invalidNumericValues: true
-                ))
+                legacyScopes[events.count] = (
+                    currentTurnID.map { "turn:" + $0 } ?? "context:\(contextSequence)", boundary, modelOverride,
+                    isCumulativeDelta
+                )
+                events.append(
+                    Event(
+                        timestamp: timestamp,
+                        model: "",
+                        input: 0,
+                        cached: 0,
+                        output: 0,
+                        reasoning: 0,
+                        total: 0,
+                        invalidNumericValues: true
+                    )
+                )
                 continue
             }
             guard usage.input > 0 || usage.cached > 0 || usage.output > 0 || usage.reasoning > 0 else { continue }
@@ -244,7 +287,10 @@ extension CodexLogUsageScanner {
                 currentModel: &currentModel
             )
 
-            legacyScopes[events.count] = (currentTurnID.map { "turn:" + $0 } ?? "context:\(contextSequence)", boundary, modelOverride, isCumulativeDelta)
+            legacyScopes[events.count] = (
+                currentTurnID.map { "turn:" + $0 } ?? "context:\(contextSequence)", boundary, modelOverride,
+                isCumulativeDelta
+            )
             events.append(
                 Event(
                     timestamp: timestamp,
@@ -258,29 +304,36 @@ extension CodexLogUsageScanner {
                     isUltrafast: currentTierIsUltrafast,
                     pricingModel: model == autoReviewModel ? autoReviewFallback(at: timestampRaw) : nil,
                     granularity: granularity
-                ))
+                )
+            )
         }
         let recordsByBoundary = Dictionary(grouping: recordedEvents.keys.sorted()) { recordedEvents[$0]!.boundary }
         var matchedRecords: Set<Int> = []
         let retainedIndices = events.indices.filter { index in
             let event = events[index]
             guard let legacy = legacyScopes[index] else { return true }
-            guard !invalidBoundaries.contains(where: { scope, boundaries in
-                (legacy.isCumulativeDelta || scope == legacy.scope) && boundaries.contains(legacy.boundary)
-            }) else { return false }
+            guard
+                !invalidBoundaries.contains(where: { scope, boundaries in
+                    (legacy.isCumulativeDelta || scope == legacy.scope) && boundaries.contains(legacy.boundary)
+                })
+            else { return false }
             guard !event.invalidNumericValues else { return true }
             var remaining = event
             var consumedRecords: [Int] = []
             let nextRecords = recordsByBoundary[legacy.boundary + 1] ?? []
-            let hasPendingRecord = invalidBoundaries[legacy.scope]?.contains(legacy.boundary + 1) == true
+            let hasPendingRecord =
+                invalidBoundaries[legacy.scope]?.contains(legacy.boundary + 1) == true
                 || nextRecords.contains { recordedEvents[$0]!.scope == legacy.scope }
             let currentRecords = recordsByBoundary[legacy.boundary] ?? []
-            if legacy.isCumulativeDelta, currentRecords.contains(where: { recordIndex in
-                let record = recordedEvents[recordIndex]!
-                return record.scope != legacy.scope && !matchedRecords.contains(recordIndex)
-                    && compactionBoundaries[record.responseID] == nil
-                    && (abortedBoundaries[record.scope] == legacy.boundary || failedBoundaries[record.scope] == legacy.boundary)
-            }) {
+            if legacy.isCumulativeDelta,
+                currentRecords.contains(where: { recordIndex in
+                    let record = recordedEvents[recordIndex]!
+                    return record.scope != legacy.scope && !matchedRecords.contains(recordIndex)
+                        && compactionBoundaries[record.responseID] == nil
+                        && (abortedBoundaries[record.scope] == legacy.boundary
+                            || failedBoundaries[record.scope] == legacy.boundary)
+                })
+            {
                 events[index].invalidMetadata = true
                 return true
             }
@@ -289,19 +342,22 @@ extension CodexLogUsageScanner {
                 let record = recordedEvents[recordIndex]!
                 let sameScope = record.scope == legacy.scope
                 guard sameScope || (legacy.isCumulativeDelta && record.boundary == legacy.boundary),
-                      !matchedRecords.contains(recordIndex) else { continue }
+                    !matchedRecords.contains(recordIndex)
+                else { continue }
                 // 원격 압축은 설치 뒤 누적값 재계산, 로컬 압축은 사용량 발행 뒤 설치.
                 let compactedAt = compactionBoundaries[record.responseID]
                 if let compactedAt, compactedAt <= legacy.boundary { continue }
                 // 실패한 압축 원장은 설치 마커가 없어 같은 구간의 중단 응답과 대응 확정 불가.
                 if compactedAt == nil, sameScope, record.boundary == legacy.boundary,
-                   failedBoundaries[legacy.scope] == legacy.boundary + 1, !hasPendingRecord {
+                    failedBoundaries[legacy.scope] == legacy.boundary + 1, !hasPendingRecord
+                {
                     // 중단 소비는 저장된 last를 갱신하지 않음. 새 last와 일치하는 원장은 정상 완료 응답.
                     let usage = events[recordIndex]
-                    let confirmed = updatedLastUsages[legacy.boundary].map {
-                        $0.input == usage.input && $0.cached == usage.cached && $0.output == usage.output
-                            && $0.reasoning == usage.reasoning && $0.total == usage.total
-                    } ?? false
+                    let confirmed =
+                        updatedLastUsages[legacy.boundary].map {
+                            $0.input == usage.input && $0.cached == usage.cached && $0.output == usage.output
+                                && $0.reasoning == usage.reasoning && $0.total == usage.total
+                        } ?? false
                     if !confirmed {
                         remaining.invalidMetadata = true
                         events[index] = remaining
@@ -309,22 +365,26 @@ extension CodexLogUsageScanner {
                     }
                 }
                 let usage = events[recordIndex]
-                let sameUsage = usage.input == remaining.input && usage.cached == remaining.cached
+                let sameUsage =
+                    usage.input == remaining.input && usage.cached == remaining.cached
                     && usage.output == remaining.output && usage.reasoning == remaining.reasoning
                     && usage.total == remaining.total
                 // 역순 원장은 같은 시각·사용량의 바로 앞 이벤트에 대응하며 한 구간에서만 차감.
-                let reversed = compactedAt == nil
+                let reversed =
+                    compactedAt == nil
                     && record.boundary == legacy.boundary + 1
                     && usage.timestamp == event.timestamp && (usage.model == event.model || legacy.modelOverride != nil)
                     && usage.isFast == event.isFast && usage.isUltrafast == event.isUltrafast
                     && sameUsage
                 guard record.boundary == legacy.boundary || reversed,
-                      remaining.input >= usage.input, remaining.cached >= usage.cached,
-                      remaining.output >= usage.output, remaining.reasoning >= usage.reasoning,
-                      remaining.total >= usage.total else { continue }
+                    remaining.input >= usage.input, remaining.cached >= usage.cached,
+                    remaining.output >= usage.output, remaining.reasoning >= usage.reasoning,
+                    remaining.total >= usage.total
+                else { continue }
                 if sameUsage, sameScope, let model = legacy.modelOverride {
                     events[recordIndex].model = model
-                    events[recordIndex].pricingModel = model == autoReviewModel
+                    events[recordIndex].pricingModel =
+                        model == autoReviewModel
                         ? autoReviewFallback(at: EgasuISO8601.string(from: usage.timestamp)) : nil
                 }
                 matchedRecords.insert(recordIndex)
@@ -344,8 +404,12 @@ extension CodexLogUsageScanner {
                 remaining.granularity = .request
             }
             let reconciliation = LegacyReconciliation(
-                snapshot: LegacySnapshot(sessionIdentity: sessionIdentity, scope: legacy.scope,
-                                         boundary: legacy.boundary, usage: EventKey(event)),
+                snapshot: LegacySnapshot(
+                    sessionIdentity: sessionIdentity,
+                    scope: legacy.scope,
+                    boundary: legacy.boundary,
+                    usage: EventKey(event)
+                ),
                 recordIDs: Set(consumedRecords.compactMap { events[$0].usageRecordID })
             )
             remaining.reconciliation = reconciliation
@@ -390,17 +454,20 @@ extension CodexLogUsageScanner {
                 return 0
             }
             guard let input = count("input_tokens", "prompt_tokens", "input"),
-                  let cached = count("cached_input_tokens", "cache_read_input_tokens", "cached_tokens"),
-                  let output = count("output_tokens", "completion_tokens", "output"),
-                  let reasoning = count("reasoning_output_tokens", "reasoning_tokens"),
-                  let reported = count("total_tokens"),
-                  let recomputed = UsageLogNumbers.sum(input, output, reasoning)
+                let cached = count("cached_input_tokens", "cache_read_input_tokens", "cached_tokens"),
+                let output = count("output_tokens", "completion_tokens", "output"),
+                let reasoning = count("reasoning_output_tokens", "reasoning_tokens"),
+                let reported = count("total_tokens"),
+                let recomputed = UsageLogNumbers.sum(input, output, reasoning)
             else {
                 self.init(input: 0, cached: 0, output: 0, reasoning: 0, total: 0, invalid: true)
                 return
             }
             self.init(
-                input: input, cached: cached, output: output, reasoning: reasoning,
+                input: input,
+                cached: cached,
+                output: output,
+                reasoning: reasoning,
                 total: (reported > 0 || recomputed == 0) ? reported : recomputed
             )
         }
@@ -465,7 +532,7 @@ extension CodexLogUsageScanner {
                 return startedAt >= gate
             case .untilSelfTimedTaskStarted:
                 guard let raw = lineTimestamp?.trimmingCharacters(in: .whitespaces),
-                      let lineDate = EgasuISO8601.date(from: raw)
+                    let lineDate = EgasuISO8601.date(from: raw)
                 else { return false }
                 return startedAt >= lineDate.timeIntervalSince1970.rounded(.down)
             }
@@ -526,7 +593,7 @@ extension CodexLogUsageScanner {
         ("2025-12-11", "gpt-5.2-codex"),
         ("2025-11-13", "gpt-5.1-codex"),
         ("2025-09-15", "gpt-5-codex"),
-        ("2025-08-07", "gpt-5")
+        ("2025-08-07", "gpt-5"),
     ]
 
     static func autoReviewFallback(at timestamp: String) -> String {

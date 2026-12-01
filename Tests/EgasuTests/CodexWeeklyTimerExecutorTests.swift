@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -22,10 +23,16 @@ final class CodexWeeklyTimerExecutorTests: XCTestCase {
             XCTAssertEqual(try permissions(authURL), 0o600)
             XCTAssertEqual(try permissions(URL(fileURLWithPath: codexHome)), 0o700)
             XCTAssertNotEqual(environment["HOME"], NSHomeDirectory())
-            XCTAssertEqual(try FileManager.default.contentsOfDirectory(
-                atPath: XCTUnwrap(request.currentDirectoryURL?.path)
-            ), [])
-            XCTAssertEqual(String(data: request.standardInput, encoding: .utf8), CodexWeeklyTimerExecutorTests.prompt + "\n")
+            XCTAssertEqual(
+                try FileManager.default.contentsOfDirectory(
+                    atPath: XCTUnwrap(request.currentDirectoryURL?.path)
+                ),
+                []
+            )
+            XCTAssertEqual(
+                String(data: request.standardInput, encoding: .utf8),
+                CodexWeeklyTimerExecutorTests.prompt + "\n"
+            )
             XCTAssertEqual(request.timeout, 60)
             XCTAssertTrue(request.captureStandardErrorSeparately)
             XCTAssertEqual(request.outputLimit, 0)
@@ -44,7 +51,9 @@ final class CodexWeeklyTimerExecutorTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: fixture.workspaceRoot.path), [])
         XCTAssertEqual(runner.requests.count, 3)
         let message = try XCTUnwrap(runner.requests.last)
-        for argument in ["--json", "--ephemeral", "--ignore-user-config", "--ignore-rules", "read-only", "--skip-git-repo-check"] {
+        for argument in [
+            "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules", "read-only", "--skip-git-repo-check",
+        ] {
             XCTAssertTrue(message.arguments.contains(argument))
         }
         XCTAssertTrue(message.arguments.contains("features.shell_tool=false"))
@@ -79,7 +88,11 @@ final class CodexWeeklyTimerExecutorTests: XCTestCase {
                 output("{\"type\":\"turn.completed\"}\n")
                 return StreamingProcessResult(exitCode: 0, output: "")
             }
-            let result = await fixture.executor(runner: runner).execute(auth: Self.auth, model: model, canLaunch: { true })
+            let result = await fixture.executor(runner: runner).execute(
+                auth: Self.auth,
+                model: model,
+                canLaunch: { true }
+            )
             XCTAssertTrue(result.launched)
             XCTAssertTrue(result.completed)
             let request = try XCTUnwrap(runner.requests.last)
@@ -109,9 +122,12 @@ final class CodexWeeklyTimerExecutorTests: XCTestCase {
         XCTAssertEqual(result.failureDescription, "Codex weekly timer credentials could not be read after the message.")
         XCTAssertFalse(result.verificationCanClearFailure)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: fixture.workspaceRoot.path), [])
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.weeklyTimer, result: .failure, category: .decoding, providerID: "codex")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.weeklyTimer, result: .failure, category: .decoding, providerID: "codex")
+            ]
+        )
     }
 
     func testMissingExecutableAndIncompatibleCLIProveNoMessageLaunch() async throws {
@@ -215,10 +231,13 @@ final class CodexWeeklyTimerExecutorTests: XCTestCase {
     func testSpawnFailureAfterCapabilitiesStillProvesNoMessageLaunch() async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
-        let result = await fixture.executor().execute(auth: Self.auth, canLaunch: {
-            try? FileManager.default.removeItem(at: fixture.executable)
-            return true
-        })
+        let result = await fixture.executor().execute(
+            auth: Self.auth,
+            canLaunch: {
+                try? FileManager.default.removeItem(at: fixture.executable)
+                return true
+            }
+        )
         XCTAssertFalse(result.launched)
         XCTAssertFalse(result.completed)
         XCTAssertEqual(result.failureDescription, "Codex weekly timer message failed.")
@@ -235,7 +254,9 @@ final class CodexWeeklyTimerExecutorTests: XCTestCase {
             auth.tokens?.accessToken = "updated-access"
             auth.tokens?.refreshToken = "updated-refresh"
             try JSONEncoder().encode(auth).write(to: authURL)
-            output("{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":\"secret-model-answer\"}}\n")
+            output(
+                "{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":\"secret-model-answer\"}}\n"
+            )
             throw StreamingProcessRunnerError.timedOut(timeout: 60)
         }
         let result = await fixture.executor(runner: runner).execute(auth: Self.auth)
@@ -256,7 +277,9 @@ final class CodexWeeklyTimerExecutorTests: XCTestCase {
     }
 
     func testFakeCLIStdoutCompletionSucceedsDespiteStderrNoise() async throws {
-        let fixture = try Fixture(script: "printf '%s\\n' 'stderr-secret' >&2\nprintf '%s\\n' '{\"type\":\"turn.completed\"}'")
+        let fixture = try Fixture(
+            script: "printf '%s\\n' 'stderr-secret' >&2\nprintf '%s\\n' '{\"type\":\"turn.completed\"}'"
+        )
         defer { fixture.remove() }
         let result = await fixture.executor().execute(auth: Self.auth)
         XCTAssertTrue(result.completed)
@@ -264,14 +287,16 @@ final class CodexWeeklyTimerExecutorTests: XCTestCase {
     }
 
     func testStartupWarningItemsDoNotCancelSuccessfulTurn() async throws {
-        let fixture = try Fixture(script: """
-        printf '%s\\n' \
-          '{"type":"item.completed","item":{"type":"error","message":"Under-development features enabled: skip_host_skill_discovery."}}' \
-          '{"type":"item.completed","item":{"type":"error","message":"Code Mode is unavailable because code-mode host is disabled."}}' \
-          '{"type":"turn.started"}' \
-          '{"type":"item.completed","item":{"type":"agent_message","text":"I do not know."}}' \
-          '{"type":"turn.completed","usage":{}}'
-        """)
+        let fixture = try Fixture(
+            script: """
+                printf '%s\\n' \
+                  '{"type":"item.completed","item":{"type":"error","message":"Under-development features enabled: skip_host_skill_discovery."}}' \
+                  '{"type":"item.completed","item":{"type":"error","message":"Code Mode is unavailable because code-mode host is disabled."}}' \
+                  '{"type":"turn.started"}' \
+                  '{"type":"item.completed","item":{"type":"agent_message","text":"I do not know."}}' \
+                  '{"type":"turn.completed","usage":{}}'
+                """
+        )
         defer { fixture.remove() }
 
         let result = await fixture.executor().execute(auth: Self.auth)
@@ -284,12 +309,14 @@ final class CodexWeeklyTimerExecutorTests: XCTestCase {
 
     func testWarningItemsDoNotHideTerminalErrors() async throws {
         for terminal in ["error", "turn.failed"] {
-            let fixture = try Fixture(script: """
-            printf '%s\\n' \
-              '{"type":"item.completed","item":{"type":"error","message":"Startup warning."}}' \
-              '{"type":"\(terminal)","message":"Request failed."}' \
-              '{"type":"turn.completed","usage":{}}'
-            """)
+            let fixture = try Fixture(
+                script: """
+                    printf '%s\\n' \
+                      '{"type":"item.completed","item":{"type":"error","message":"Startup warning."}}' \
+                      '{"type":"\(terminal)","message":"Request failed."}' \
+                      '{"type":"turn.completed","usage":{}}'
+                    """
+            )
             defer { fixture.remove() }
 
             let result = await fixture.executor().execute(auth: Self.auth)
@@ -311,7 +338,10 @@ final class CodexWeeklyTimerExecutorTests: XCTestCase {
     }
 
     func testUnexpectedToolEventCancelsFakeCLI() async throws {
-        let fixture = try Fixture(script: "printf '%s\\n' '{\"type\":\"item.started\",\"item\":{\"type\":\"command_execution\"}}'\n/bin/sleep 30")
+        let fixture = try Fixture(
+            script:
+                "printf '%s\\n' '{\"type\":\"item.started\",\"item\":{\"type\":\"command_execution\"}}'\n/bin/sleep 30"
+        )
         defer { fixture.remove() }
         let result = await fixture.executor(timeout: 5).execute(auth: Self.auth)
         XCTAssertTrue(result.launched)
@@ -355,15 +385,21 @@ final class CodexWeeklyTimerExecutorTests: XCTestCase {
         }
         var warnings: [String: String] = [:]
         let router = UsageTimerRouter(
-            providers: providers, isProviderEnabled: { $0 != "codex@disabled" }, executor: executor,
+            providers: providers,
+            isProviderEnabled: { $0 != "codex@disabled" },
+            executor: executor,
             store: UsageTimerAttemptStore(fileURL: fixture.root.appendingPathComponent("attempts.json")),
-            report: { warnings[$0] = $1?.joined(separator: " ") }, refresh: { _, _ in XCTFail("Cleanup must not refresh usage") }
+            report: { warnings[$0] = $1?.joined(separator: " ") },
+            refresh: { _, _ in XCTFail("Cleanup must not refresh usage") }
         )
 
         XCTAssertEqual(Set(warnings.keys), ["codex", "codex@second"])
         XCTAssertEqual(warnings["codex"], warnings["codex@second"])
         XCTAssertTrue(warnings["codex"]?.contains("temporary credentials") == true)
-        XCTAssertEqual(diagnostics.events, [DiagnosticEvent(.weeklyTimer, result: .failure, category: .other, providerID: "codex")])
+        XCTAssertEqual(
+            diagnostics.events,
+            [DiagnosticEvent(.weeklyTimer, result: .failure, category: .other, providerID: "codex")]
+        )
         XCTAssertFalse(router.hasPendingWork)
         XCTAssertTrue(runner.requests.isEmpty)
         XCTAssertEqual(try Data(contentsOf: fixture.workspaceRoot), Data("not-a-directory".utf8))
@@ -495,10 +531,14 @@ final class CodexWeeklyTimerExecutorTests: XCTestCase {
     }
 
     nonisolated private static let prompt = "Reply with OK. Do not use tools."
-    private static let auth = CodexAuth(tokens: CodexTokens(
-        accessToken: "original-access", refreshToken: "original-refresh",
-        idToken: "original-id", accountID: "account"
-    ))
+    private static let auth = CodexAuth(
+        tokens: CodexTokens(
+            accessToken: "original-access",
+            refreshToken: "original-refresh",
+            idToken: "original-id",
+            accountID: "account"
+        )
+    )
 }
 
 @MainActor
@@ -509,27 +549,35 @@ private struct Fixture {
     var messageStartedURL: URL { executable.appendingPathExtension("started") }
 
     init(script: String = "exit 1", workspaceName: String = "workspaces") throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("egasu.TimerExecutorTests.\(UUID().uuidString)")
+        root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "egasu.TimerExecutorTests.\(UUID().uuidString)"
+        )
         workspaceRoot = root.appendingPathComponent(workspaceName, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         executable = root.appendingPathComponent("fake-codex")
         let source = """
-        #!/bin/sh
-        if [ "$1" = "exec" ] && [ "$2" = "--help" ]; then
-          printf '%s\\n' '--json --ephemeral --ignore-user-config --ignore-rules --skip-git-repo-check'
-          exit 0
-        fi
-        if [ "$1" = "app-server" ]; then exit 0; fi
-        : > "$0.started"
-        \(script)
-        """
+            #!/bin/sh
+            if [ "$1" = "exec" ] && [ "$2" = "--help" ]; then
+              printf '%s\\n' '--json --ephemeral --ignore-user-config --ignore-rules --skip-git-repo-check'
+              exit 0
+            fi
+            if [ "$1" = "app-server" ]; then exit 0; fi
+            : > "$0.started"
+            \(script)
+            """
         try Data(source.utf8).write(to: executable)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
     }
 
-    func executor(runner: any StreamingProcessRunning = StreamingProcessRunner(), timeout: TimeInterval = 60) -> CodexWeeklyTimerExecutor {
+    func executor(
+        runner: any StreamingProcessRunning = StreamingProcessRunner(),
+        timeout: TimeInterval = 60
+    ) -> CodexWeeklyTimerExecutor {
         CodexWeeklyTimerExecutor(
-            processRunner: runner, executableResolver: { executable }, baseDirectory: workspaceRoot, timeout: timeout
+            processRunner: runner,
+            executableResolver: { executable },
+            baseDirectory: workspaceRoot,
+            timeout: timeout
         )
     }
 
@@ -551,11 +599,13 @@ private final class RecordingTimerRunner: StreamingProcessRunning, @unchecked Se
     private let lock = NSLock()
     private var captured: [StreamingProcessRequest] = []
     private let supportsRequiredFlags: Bool
-    private let message: @Sendable (StreamingProcessRequest, @Sendable (String) -> Void) throws -> StreamingProcessResult
+    private let message:
+        @Sendable (StreamingProcessRequest, @Sendable (String) -> Void) throws -> StreamingProcessResult
 
     init(
         supportsRequiredFlags: Bool = true,
-        message: @escaping @Sendable (StreamingProcessRequest, @Sendable (String) -> Void) throws -> StreamingProcessResult
+        message:
+            @escaping @Sendable (StreamingProcessRequest, @Sendable (String) -> Void) throws -> StreamingProcessResult
     ) {
         self.supportsRequiredFlags = supportsRequiredFlags
         self.message = message
@@ -563,12 +613,16 @@ private final class RecordingTimerRunner: StreamingProcessRunning, @unchecked Se
 
     var requests: [StreamingProcessRequest] { lock.withLock { captured } }
 
-    func run(_ request: StreamingProcessRequest, onOutput: @escaping @Sendable (String) -> Void) async throws -> StreamingProcessResult {
+    func run(
+        _ request: StreamingProcessRequest,
+        onOutput: @escaping @Sendable (String) -> Void
+    ) async throws -> StreamingProcessResult {
         lock.withLock { captured.append(request) }
         if request.arguments == ["exec", "--help"] {
             return StreamingProcessResult(
                 exitCode: 0,
-                output: supportsRequiredFlags ? "--json --ephemeral --ignore-user-config --ignore-rules --skip-git-repo-check" : "--json"
+                output: supportsRequiredFlags
+                    ? "--json --ephemeral --ignore-user-config --ignore-rules --skip-git-repo-check" : "--json"
             )
         }
         if request.arguments.first == "app-server" { return StreamingProcessResult(exitCode: 0, output: "") }

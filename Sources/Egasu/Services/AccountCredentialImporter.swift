@@ -91,7 +91,11 @@ struct AccountCredentialImporter {
     }
 
     /// profile의 Sign-In Workspace에서 완료된 공식 로그인 — 사용 가능한 credential 없으면 `nil`.
-    func readWorkspaceCredential(family: String, profileID: String, attemptID: String? = nil) throws -> ImportedCredential? {
+    func readWorkspaceCredential(
+        family: String,
+        profileID: String,
+        attemptID: String? = nil
+    ) throws -> ImportedCredential? {
         let home = try workspace.directory(family: family, profileID: profileID, attemptID: attemptID).path
         try workspace.assertNoSymlinkComponents(family: family, profileID: profileID, attemptID: attemptID)
         if family == "codex" {
@@ -146,7 +150,8 @@ struct AccountCredentialImporter {
             try switcher.writeWorkspaceAuthentication(credential.entry, for: staged)
             try switcher.saveSnapshot(credential.entry, for: staged)
             guard let reloaded = try switcher.loadSnapshot(for: staged),
-                  switcher.identity(of: reloaded, family: family)?.identityKey == credential.identityKey else {
+                switcher.identity(of: reloaded, family: family)?.identityKey == credential.identityKey
+            else {
                 throw ImportError.verificationFailed(family: family)
             }
             return try store.add(
@@ -208,7 +213,9 @@ struct AccountCredentialImporter {
 
     /// 현재 시도만 제거. 같은 프로필의 다른 로그인 시도와 이전 인증 파일은 보존.
     nonisolated func restoreCodexWorkspace(
-        profileID: String, attemptID: String, previousAuthentication: String?
+        profileID: String,
+        attemptID: String,
+        previousAuthentication: String?
     ) throws {
         let path = try codexWorkspaceAuthPath(profileID: profileID)
         let files = LocalTextFileAccessor()
@@ -279,15 +286,19 @@ struct AccountCredentialImporter {
         let allowInteraction = ProviderRefreshContext.isManual
         var recoveredCodexProfileID: String?
         if try await AccountSelectionSwitcher(switcher: switcher).recoverInterruptedSwitchAfterStartup(
-            in: store, allowInteraction: allowInteraction), let profileID = store.preferredProfileID(family: "claude")
-        {
+            in: store,
+            allowInteraction: allowInteraction
+        ), let profileID = store.preferredProfileID(family: "claude") {
             return .updated(profileID: profileID)
         }
         if let transaction = try store.pendingIdentityReplacement() {
             if let profile = store.profile(id: transaction.profileID) {
                 guard
                     try await recoverStartupIdentityReplacement(
-                        transaction, for: profile, in: store, allowInteraction: allowInteraction
+                        transaction,
+                        for: profile,
+                        in: store,
+                        allowInteraction: allowInteraction
                     )
                 else { return .unchanged }
                 if profile.family == "codex" { recoveredCodexProfileID = profile.id }
@@ -308,7 +319,10 @@ struct AccountCredentialImporter {
         }
         let observation = try await Task.detached(priority: .utility) {
             try await observeExternalClaudeAuthentication(
-                for: profile, profiles: profiles, allowInteraction: allowInteraction)
+                for: profile,
+                profiles: profiles,
+                allowInteraction: allowInteraction
+            )
         }.value
         guard let observation else { return recoveredCodexProfileID == nil ? .noUsableAuthentication : recoveredResult }
         guard !Task.isCancelled, registryMatches(),
@@ -329,18 +343,25 @@ struct AccountCredentialImporter {
         let transaction =
             replacesCredential
             ? try store.beginIdentityReplacement(
-                profileID: target.id, with: observation.identityKey, replacesSharedAuthentication: false,
+                profileID: target.id,
+                with: observation.identityKey,
+                replacesSharedAuthentication: false,
                 externalClaudeGeneration: .init(
-                    state: observation.sharedState, previous: observation.previousSnapshot,
-                    replacement: observation.snapshot)
+                    state: observation.sharedState,
+                    previous: observation.previousSnapshot,
+                    replacement: observation.snapshot
+                )
             ) : nil
         var appliedRevision: UInt64?
         var attemptedSelection = false
         do {
             let applied = try await loadOffMainActor {
                 try applyExternalClaudeCredentials(
-                    observation, at: familyRevision, replacesCredential: replacesCredential,
-                    allowInteraction: allowInteraction)
+                    observation,
+                    at: familyRevision,
+                    replacesCredential: replacesCredential,
+                    allowInteraction: allowInteraction
+                )
             }
             appliedRevision = applied.revision
             if let failure = applied.failure { throw failure }
@@ -352,7 +373,8 @@ struct AccountCredentialImporter {
             else { throw ClaudeAuthError.credentialsChanged }
             guard
                 try AccountCredentialMutationLock.withUnchangedRevision(
-                    applied.revision, family: "claude",
+                    applied.revision,
+                    family: "claude",
                     {
                         appliedRevision = AccountCredentialMutationLock.revision(for: "claude")
                         if let generation = transaction?.externalClaudeGeneration {
@@ -365,7 +387,8 @@ struct AccountCredentialImporter {
                         attemptedSelection = true
                         try store.commitPreferredSelection(family: "claude", profileID: target.id)
                         if let transaction { _ = try store.commitIdentityReplacement(transaction) }
-                    })
+                    }
+                )
             else { throw ClaudeAuthError.credentialsChanged }
             return .updated(profileID: target.id)
         } catch {
@@ -376,8 +399,11 @@ struct AccountCredentialImporter {
                 } catch {
                     restoredSelection = false
                     AppDiagnostics.failure(
-                        .accountRollback, error: error, providerID: "claude",
-                        localContext: "external reauthentication: restore selection")
+                        .accountRollback,
+                        error: error,
+                        providerID: "claude",
+                        localContext: "external reauthentication: restore selection"
+                    )
                 }
             }
             if let transaction, try store.pendingIdentityReplacement() == transaction {
@@ -391,8 +417,11 @@ struct AccountCredentialImporter {
                                 return
                             }
                             restored = rollbackCredentialTransaction(
-                                profile: target, previousSnapshot: observation.previousSnapshot,
-                                allowInteraction: allowInteraction, context: "external reauthentication")
+                                profile: target,
+                                previousSnapshot: observation.previousSnapshot,
+                                allowInteraction: allowInteraction,
+                                context: "external reauthentication"
+                            )
                         }
                         return restored
                     }
@@ -406,11 +435,16 @@ struct AccountCredentialImporter {
     }
 
     nonisolated private func observeExternalClaudeAuthentication(
-        for selected: AccountProfile, profiles: [AccountProfile], allowInteraction: Bool = false
+        for selected: AccountProfile,
+        profiles: [AccountProfile],
+        allowInteraction: Bool = false
     ) async throws -> ExternalClaudeObservation? {
         let selectedSnapshot = try switcher.loadSnapshot(for: selected, allowInteraction: allowInteraction)
-        guard let verified = try await switcher.readSharedClaudeExternalAuthentication(
-            comparedTo: selectedSnapshot, allowInteraction: allowInteraction)
+        guard
+            let verified = try await switcher.readSharedClaudeExternalAuthentication(
+                comparedTo: selectedSnapshot,
+                allowInteraction: allowInteraction
+            )
         else { return nil }
         let shared = verified.observed
         let identityKey = verified.identityKey
@@ -431,14 +465,18 @@ struct AccountCredentialImporter {
             throw ClaudeAuthError.credentialsChanged
         }
         return ExternalClaudeObservation(
-            previousSnapshot: previousSnapshot, sharedState: sharedState,
+            previousSnapshot: previousSnapshot,
+            sharedState: sharedState,
             snapshot: verified.snapshot,
-            identityKey: identityKey, profile: profile
+            identityKey: identityKey,
+            profile: profile
         )
     }
 
     nonisolated private func sharedLoginMatches(
-        _ entry: AccountCredentialVault.Entry, sourceID: String, allowInteraction: Bool
+        _ entry: AccountCredentialVault.Entry,
+        sourceID: String,
+        allowInteraction: Bool
     ) throws -> Bool {
         let state = try switcher.readClaudeSwitchState(allowInteraction: allowInteraction)
         return state.sourceID == sourceID && state.credentials == [entry.credential]
@@ -447,13 +485,17 @@ struct AccountCredentialImporter {
 
     /// 공유 로그인과 저장본을 같은 세대에서 확인한 뒤 계정 저장소만 갱신.
     nonisolated private func applyExternalClaudeCredentials(
-        _ observation: ExternalClaudeObservation, at revision: UInt64, replacesCredential: Bool, allowInteraction: Bool
+        _ observation: ExternalClaudeObservation,
+        at revision: UInt64,
+        replacesCredential: Bool,
+        allowInteraction: Bool
     ) throws -> (revision: UInt64, failure: (any Error)?) {
         var appliedRevision = revision
         var failure: (any Error)?
         guard
             try AccountCredentialMutationLock.withUnchangedRevision(
-                revision, family: "claude",
+                revision,
+                family: "claude",
                 {
                     guard
                         try switcher.loadSnapshot(for: observation.profile, allowInteraction: allowInteraction)
@@ -465,7 +507,10 @@ struct AccountCredentialImporter {
                         do {
                             try switcher.saveSnapshot(observation.snapshot, for: observation.profile)
                             try switcher.writeWorkspaceAuthentication(
-                                observation.snapshot, for: observation.profile, allowInteraction: allowInteraction)
+                                observation.snapshot,
+                                for: observation.profile,
+                                allowInteraction: allowInteraction
+                            )
                             guard
                                 try switcher.loadSnapshot(for: observation.profile, allowInteraction: allowInteraction)
                                     == observation.snapshot,
@@ -477,7 +522,8 @@ struct AccountCredentialImporter {
                         }
                     }
                     appliedRevision = AccountCredentialMutationLock.revision(for: "claude")
-                })
+                }
+            )
         else { throw ClaudeAuthError.credentialsChanged }
         return (appliedRevision, failure)
     }

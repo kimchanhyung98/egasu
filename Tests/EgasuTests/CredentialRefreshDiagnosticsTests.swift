@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -13,9 +14,13 @@ final class CredentialRefreshDiagnosticsTests: XCTestCase {
             _ = await fixture.provider.refresh()
 
             XCTAssertEqual(fixture.refreshRequests.count, 1, kind.rawValue)
-            XCTAssertEqual(events.events.filter { $0.operation == .credentialRefresh }, [
-                DiagnosticEvent(.credentialRefresh, result: .failure, category: .http5xx, providerID: kind.rawValue)
-            ], kind.rawValue)
+            XCTAssertEqual(
+                events.events.filter { $0.operation == .credentialRefresh },
+                [
+                    DiagnosticEvent(.credentialRefresh, result: .failure, category: .http5xx, providerID: kind.rawValue)
+                ],
+                kind.rawValue
+            )
             XCTAssertFalse(events.events.contains { $0.operation == .credentialSave }, kind.rawValue)
         }
     }
@@ -30,12 +35,24 @@ final class CredentialRefreshDiagnosticsTests: XCTestCase {
             let (_, logs) = try await captureLogs { await fixture.provider.refresh() }
 
             XCTAssertEqual(fixture.refreshRequests.count, 1, kind.rawValue)
-            XCTAssertEqual(logs.split(separator: "\n").filter { $0.contains("[WARN]") || $0.contains("[ERROR]") }.count, 1, logs)
+            XCTAssertEqual(
+                logs.split(separator: "\n").filter { $0.contains("[WARN]") || $0.contains("[ERROR]") }.count,
+                1,
+                logs
+            )
             XCTAssertFalse(logs.contains("not-json"), logs)
-            XCTAssertEqual(events.events.filter { $0.operation == .credentialRefresh }, [
-                DiagnosticEvent(.credentialRefresh, result: .failure,
-                                category: kind == .codex ? .authExpired : .decoding, providerID: kind.rawValue)
-            ], kind.rawValue)
+            XCTAssertEqual(
+                events.events.filter { $0.operation == .credentialRefresh },
+                [
+                    DiagnosticEvent(
+                        .credentialRefresh,
+                        result: .failure,
+                        category: kind == .codex ? .authExpired : .decoding,
+                        providerID: kind.rawValue
+                    )
+                ],
+                kind.rawValue
+            )
             XCTAssertFalse(events.events.contains { $0.operation == .credentialSave }, kind.rawValue)
         }
     }
@@ -49,16 +66,21 @@ final class CredentialRefreshDiagnosticsTests: XCTestCase {
         _ = await fixture.provider.refresh()
 
         XCTAssertEqual(fixture.refreshRequests.count, 2)
-        XCTAssertEqual(events.events.filter { $0.operation == .credentialRefresh }, Array(repeating:
-            DiagnosticEvent(.credentialRefresh, result: .failure, category: .http5xx, providerID: "cursor"), count: 2
-        ))
+        XCTAssertEqual(
+            events.events.filter { $0.operation == .credentialRefresh },
+            Array(
+                repeating:
+                    DiagnosticEvent(.credentialRefresh, result: .failure, category: .http5xx, providerID: "cursor"),
+                count: 2
+            )
+        )
     }
 
     func testCursorRejectedTokenPayloadPreservesExistingAuthOutcome() async {
         let cases: [(String, ErrorCategory, CursorAuthError)] = [
             (#"{"shouldLogout":true}"#, .authExpired, .sessionExpired),
             (#"{}"#, .decoding, .tokenExpired),
-            (#"{"access_token":"   "}"#, .decoding, .tokenExpired)
+            (#"{"access_token":"   "}"#, .decoding, .tokenExpired),
         ]
         for (body, category, expectedError) in cases {
             let diagnostics = DiagnosticEventRecorder()
@@ -69,10 +91,16 @@ final class CredentialRefreshDiagnosticsTests: XCTestCase {
             let snapshot = await fixture.provider.refresh()
 
             XCTAssertEqual(fixture.refreshRequests.count, 1)
-            XCTAssertEqual(snapshot.lines, ProviderSnapshot.error(provider: fixture.provider.provider, error: expectedError).lines)
-            XCTAssertEqual(diagnostics.events.filter { $0.operation == .credentialRefresh }, [
-                DiagnosticEvent(.credentialRefresh, result: .failure, category: category, providerID: "cursor")
-            ])
+            XCTAssertEqual(
+                snapshot.lines,
+                ProviderSnapshot.error(provider: fixture.provider.provider, error: expectedError).lines
+            )
+            XCTAssertEqual(
+                diagnostics.events.filter { $0.operation == .credentialRefresh },
+                [
+                    DiagnosticEvent(.credentialRefresh, result: .failure, category: category, providerID: "cursor")
+                ]
+            )
             XCTAssertFalse(diagnostics.events.contains { $0.operation == .credentialSave })
         }
     }
@@ -85,9 +113,13 @@ final class CredentialRefreshDiagnosticsTests: XCTestCase {
             _ = await fixture.provider.refresh()
 
             XCTAssertEqual(fixture.refreshRequests.count, 1, kind.rawValue)
-            XCTAssertEqual(events.events.filter { $0.operation == .credentialRefresh }, [
-                DiagnosticEvent(.credentialRefresh, result: .failure, category: .network, providerID: kind.rawValue)
-            ], kind.rawValue)
+            XCTAssertEqual(
+                events.events.filter { $0.operation == .credentialRefresh },
+                [
+                    DiagnosticEvent(.credentialRefresh, result: .failure, category: .network, providerID: kind.rawValue)
+                ],
+                kind.rawValue
+            )
         }
     }
 
@@ -101,9 +133,13 @@ final class CredentialRefreshDiagnosticsTests: XCTestCase {
                 _ = await fixture.provider.refresh()
 
                 XCTAssertEqual(fixture.refreshRequests.count, 1, kind.rawValue)
-                XCTAssertEqual(events.events.filter { $0.operation == .credentialRefresh }, [
-                    DiagnosticEvent(.credentialRefresh, result: .cancelled, providerID: kind.rawValue)
-                ], kind.rawValue)
+                XCTAssertEqual(
+                    events.events.filter { $0.operation == .credentialRefresh },
+                    [
+                        DiagnosticEvent(.credentialRefresh, result: .cancelled, providerID: kind.rawValue)
+                    ],
+                    kind.rawValue
+                )
                 XCTAssertFalse(events.events.contains { $0.operation == .credentialSave }, kind.rawValue)
             }
         }
@@ -119,12 +155,20 @@ final class CredentialRefreshDiagnosticsTests: XCTestCase {
             XCTAssertNil(snapshot.errorCategory, kind.rawValue)
             XCTAssertEqual(fixture.refreshRequests.count, 1, kind.rawValue)
             XCTAssertEqual(fixture.usageRequests.count, 2, kind.rawValue)
-            XCTAssertEqual(events.events.filter { $0.operation == .credentialRefresh }, [
-                DiagnosticEvent(.credentialRefresh, result: .success, providerID: kind.rawValue)
-            ], kind.rawValue)
-            XCTAssertEqual(events.events.filter { $0.operation == .credentialSave }, [
-                DiagnosticEvent(.credentialSave, result: .success, providerID: kind.rawValue)
-            ], kind.rawValue)
+            XCTAssertEqual(
+                events.events.filter { $0.operation == .credentialRefresh },
+                [
+                    DiagnosticEvent(.credentialRefresh, result: .success, providerID: kind.rawValue)
+                ],
+                kind.rawValue
+            )
+            XCTAssertEqual(
+                events.events.filter { $0.operation == .credentialSave },
+                [
+                    DiagnosticEvent(.credentialSave, result: .success, providerID: kind.rawValue)
+                ],
+                kind.rawValue
+            )
             XCTAssertEqual(fixture.writtenToken(), "rotated-access", kind.rawValue)
             XCTAssertEqual(fixture.keychain.values, [:], kind.rawValue)
             XCTAssertEqual(fixture.keychain.currentUserValues, [:], kind.rawValue)
@@ -137,12 +181,12 @@ final class CredentialRefreshDiagnosticsTests: XCTestCase {
         let sqliteValues = [
             CursorAuthStore.accessTokenKey: Self.jwt(1),
             CursorAuthStore.refreshTokenKey: "sqlite-account-refresh",
-            CursorAuthStore.membershipTypeKey: "free"
+            CursorAuthStore.membershipTypeKey: "free",
         ]
         let sqlite = RefreshDiagnosticSQLite(values: sqliteValues, failingWrite: false)
         let keychain = ServiceKeychain(values: [
             CursorAuthStore.keychainAccessTokenService: Self.jwt(1, subject: "keychain-account"),
-            CursorAuthStore.keychainRefreshTokenService: "selected-keychain-refresh"
+            CursorAuthStore.keychainRefreshTokenService: "selected-keychain-refresh",
         ])
         let http = RoutingHTTPClient { request in
             if Fixture.isRefresh(request) {
@@ -158,18 +202,25 @@ final class CredentialRefreshDiagnosticsTests: XCTestCase {
         }
         let provider = CursorProvider(
             authStore: CursorAuthStore(sqlite: sqlite, keychain: keychain),
-            usageClient: CursorUsageClient(http: http), pricing: { TestPricing.bundled }
+            usageClient: CursorUsageClient(http: http),
+            pricing: { TestPricing.bundled }
         )
 
         let snapshot = await provider.refresh()
 
         XCTAssertNil(snapshot.errorCategory)
         XCTAssertEqual(sqlite.values, sqliteValues)
-        XCTAssertEqual(keychain.values[CursorAuthStore.keychainAccessTokenService], Self.jwt(1, subject: "keychain-account"))
+        XCTAssertEqual(
+            keychain.values[CursorAuthStore.keychainAccessTokenService],
+            Self.jwt(1, subject: "keychain-account")
+        )
         XCTAssertEqual(keychain.values[CursorAuthStore.keychainRefreshTokenService], "selected-keychain-refresh")
-        XCTAssertEqual(diagnostics.events.filter { $0.operation == .credentialRefresh }, [
-            DiagnosticEvent(.credentialRefresh, result: .success, providerID: "cursor")
-        ])
+        XCTAssertEqual(
+            diagnostics.events.filter { $0.operation == .credentialRefresh },
+            [
+                DiagnosticEvent(.credentialRefresh, result: .success, providerID: "cursor")
+            ]
+        )
         XCTAssertTrue(diagnostics.events.filter { $0.operation == .credentialSave }.isEmpty)
     }
 
@@ -197,12 +248,25 @@ final class CredentialRefreshDiagnosticsTests: XCTestCase {
 
             XCTAssertNil(snapshot.errorCategory, kind.rawValue)
             XCTAssertEqual(snapshot.isDegraded, true, kind.rawValue)
-            XCTAssertEqual(events.events.filter { $0.operation == .credentialRefresh }, [
-                DiagnosticEvent(.credentialRefresh, result: .success, providerID: kind.rawValue)
-            ], kind.rawValue)
-            XCTAssertEqual(events.events.filter { $0.operation == .credentialSave }, [
-                DiagnosticEvent(.credentialSave, result: .degraded, category: .permission, providerID: kind.rawValue)
-            ], kind.rawValue)
+            XCTAssertEqual(
+                events.events.filter { $0.operation == .credentialRefresh },
+                [
+                    DiagnosticEvent(.credentialRefresh, result: .success, providerID: kind.rawValue)
+                ],
+                kind.rawValue
+            )
+            XCTAssertEqual(
+                events.events.filter { $0.operation == .credentialSave },
+                [
+                    DiagnosticEvent(
+                        .credentialSave,
+                        result: .degraded,
+                        category: .permission,
+                        providerID: kind.rawValue
+                    )
+                ],
+                kind.rawValue
+            )
             let persistenceLogs = logs.split(separator: "\n").filter {
                 $0.contains("credential_save") || $0.contains("failed to persist rotated")
             }
@@ -228,7 +292,8 @@ final class CredentialRefreshDiagnosticsTests: XCTestCase {
             request.url.path.hasSuffix("/oauth/token") || request.url == CursorUsageClient.refreshURL
         }
         nonisolated static func isUsage(_ request: HTTPRequest) -> Bool {
-            request.url.path.hasSuffix("/api/oauth/usage") || request.url == CodexUsageClient.usageURL || request.url == CursorUsageClient.usageURL
+            request.url.path.hasSuffix("/api/oauth/usage") || request.url == CodexUsageClient.usageURL
+                || request.url == CursorUsageClient.usageURL
         }
     }
 
@@ -260,39 +325,58 @@ final class CredentialRefreshDiagnosticsTests: XCTestCase {
         switch kind {
         case .claude:
             files.values[path + "/.claude.json"] = claudeUsageTestIdentity()
-            files.values[path + "/.credentials.json"] = #"{"claudeAiOauth":{"accessToken":"\#(access)","refreshToken":"\#(refreshToken)","expiresAt":\#(expired ? 1 : 9999999999000),"scopes":["user:profile"]}}"#
+            files.values[path + "/.credentials.json"] =
+                #"{"claudeAiOauth":{"accessToken":"\#(access)","refreshToken":"\#(refreshToken)","expiresAt":\#(expired ? 1 : 9_999_999_999_000),"scopes":["user:profile"]}}"#
             let store = ClaudeAuthStore(
-                environment: FakeEnvironment([:]), files: files, keychain: keychain,
-                scope: .configDir(path: path, keychainLiteral: path), now: { now }
+                environment: FakeEnvironment([:]),
+                files: files,
+                keychain: keychain,
+                scope: .configDir(path: path, keychainLiteral: path),
+                now: { now }
             )
             provider = ClaudeProvider(
                 provider: ClaudeProvider.makeProvider(id: "claude@fixture-account"),
-                authStore: store, usageClient: ClaudeUsageClient(httpClient: http),
- usageStateStore: isolatedClaudeUsageStore(),
-                logUsageScanner: ClaudeLogFixture.scanner(home: nil), includeSharedUsage: false,
-                now: { now }, pricing: { TestPricing.bundled }
+                authStore: store,
+                usageClient: ClaudeUsageClient(httpClient: http),
+                usageStateStore: isolatedClaudeUsageStore(),
+                logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+                includeSharedUsage: false,
+                now: { now },
+                pricing: { TestPricing.bundled }
             )
             writtenToken = { store.loadCredentialCandidates().first?.oauth.accessToken }
         case .codex:
-            files.values[path + "/auth.json"] = #"{"tokens":{"access_token":"\#(access)","refresh_token":"\#(refreshToken)","account_id":"fixture-account"}}"#
+            files.values[path + "/auth.json"] =
+                #"{"tokens":{"access_token":"\#(access)","refresh_token":"\#(refreshToken)","account_id":"fixture-account"}}"#
             let store = CodexAuthStore(
-                environment: FakeEnvironment([:]), files: files, keychain: keychain,
-                scope: .home(path: path), now: { now }
+                environment: FakeEnvironment([:]),
+                files: files,
+                keychain: keychain,
+                scope: .home(path: path),
+                now: { now }
             )
             provider = CodexProvider(
                 provider: CodexProvider.makeProvider(id: "codex@fixture-account"),
-                authStore: store, usageClient: CodexUsageClient(http: http),
-                logUsageScanner: CodexLogFixture.scanner(home: nil), includeSharedUsage: false,
-                now: { now }, pricing: { TestPricing.bundled }
+                authStore: store,
+                usageClient: CodexUsageClient(http: http),
+                logUsageScanner: CodexLogFixture.scanner(home: nil),
+                includeSharedUsage: false,
+                now: { now },
+                pricing: { TestPricing.bundled }
             )
             writtenToken = { store.loadAuthCandidates().first?.auth.tokens?.accessToken }
         case .cursor:
-            let sqlite = RefreshDiagnosticSQLite(values: [
-                CursorAuthStore.accessTokenKey: access, CursorAuthStore.refreshTokenKey: refreshToken
-            ], failingWrite: failingWrite)
+            let sqlite = RefreshDiagnosticSQLite(
+                values: [
+                    CursorAuthStore.accessTokenKey: access, CursorAuthStore.refreshTokenKey: refreshToken,
+                ],
+                failingWrite: failingWrite
+            )
             provider = CursorProvider(
                 authStore: CursorAuthStore(sqlite: sqlite, keychain: keychain, now: { now }),
-                usageClient: CursorUsageClient(http: http), now: { now }, pricing: { TestPricing.bundled }
+                usageClient: CursorUsageClient(http: http),
+                now: { now },
+                pricing: { TestPricing.bundled }
             )
             writtenToken = { sqlite.values[CursorAuthStore.accessTokenKey] }
         }
@@ -300,9 +384,13 @@ final class CredentialRefreshDiagnosticsTests: XCTestCase {
     }
 
     private nonisolated static var rotatedResponse: HTTPResponse {
-        HTTPResponse(statusCode: 200, headers: [:], body: Data(
-            #"{"access_token":"rotated-access","refresh_token":"rotated-refresh","expires_in":3600}"#.utf8
-        ))
+        HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"access_token":"rotated-access","refresh_token":"rotated-refresh","expires_in":3600}"#.utf8
+            )
+        )
     }
 
     private nonisolated static func usageBody(_ kind: Kind) -> String {
@@ -319,7 +407,9 @@ final class CredentialRefreshDiagnosticsTests: XCTestCase {
     }
 
     private func captureLogs(_ operation: () async -> ProviderSnapshot) async throws -> (ProviderSnapshot, String) {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("RefreshDiagnosticTests.\(UUID())")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "RefreshDiagnosticTests.\(UUID())"
+        )
         let sink = LogFile(directory: directory, fileName: "egasu.log")
         sink.open()
         let originalSink = AppLog.sink
@@ -371,7 +461,8 @@ private final class RefreshDiagnosticSQLite: SQLiteAccessing, @unchecked Sendabl
             throw SQLiteError.queryFailed("Expected eight Cursor credential bindings.")
         }
         guard let key = bindings[0], let value = bindings[1],
-              let accessKey = bindings[2], let refreshKey = bindings[5] else {
+            let accessKey = bindings[2], let refreshKey = bindings[5]
+        else {
             throw SQLiteError.queryFailed("Missing required Cursor credential binding.")
         }
         let currentAccess = values[accessKey]?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty

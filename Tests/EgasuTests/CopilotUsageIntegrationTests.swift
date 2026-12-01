@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -11,7 +12,7 @@ final class CopilotUsageIntegrationTests: XCTestCase {
             row(daysAgo: 0, input: 500, output: 500, nanoAIU: 50_000_000),
             row(daysAgo: 1, input: 2_000, output: 1_000, nanoAIU: 20_000_000_000),
             row(daysAgo: 30, input: 4_000, output: 1_000, nanoAIU: 100_000_000_000),
-            row(daysAgo: 31, input: 9_000, output: 1_000, nanoAIU: 900_000_000_000)
+            row(daysAgo: 31, input: 9_000, output: 1_000, nanoAIU: 900_000_000_000),
         ])
 
         await fixture.store.refreshAll(force: true)
@@ -22,7 +23,7 @@ final class CopilotUsageIntegrationTests: XCTestCase {
         XCTAssertEqual(fixture.layout.spendCapableProviders.map(\.id), ["copilot"])
         XCTAssertTrue(fixture.layout.hasSpendCapableProvider)
         let expected: [(TotalSpendPeriod, Double, Double)] = [
-            (.today, 0.003, 2_500), (.yesterday, 0.2, 3_000), (.last30, 1.203, 10_500)
+            (.today, 0.003, 2_500), (.yesterday, 0.2, 3_000), (.last30, 1.203, 10_500),
         ]
         for (period, cost, tokens) in expected {
             let total = total(fixture, period: period)
@@ -32,7 +33,11 @@ final class CopilotUsageIntegrationTests: XCTestCase {
             XCTAssertFalse(total.isEstimated)
             XCTAssertEqual(total.projection(for: .cost).centerValue, cost, accuracy: 0.0000001)
             XCTAssertEqual(total.projection(for: .tokens).centerValue, tokens)
-            XCTAssertEqual(total.projection(for: .costPerMtok).centerValue, cost / tokens * 1_000_000, accuracy: 0.0000001)
+            XCTAssertEqual(
+                total.projection(for: .costPerMtok).centerValue,
+                cost / tokens * 1_000_000,
+                accuracy: 0.0000001
+            )
         }
         XCTAssertFalse(total(fixture).projection(for: .cost).isEmpty, "Sub-cent usage must remain in Cost")
     }
@@ -41,7 +46,7 @@ final class CopilotUsageIntegrationTests: XCTestCase {
         let unavailable = RoutingHTTPClient { _ in throw URLError(.notConnectedToInternet) }
         let unauthorized = FakeHTTPClient(response: HTTPResponse(statusCode: 401, headers: [:], body: Data()))
         let cases: [(Bool, any HTTPClient, ProviderAuthenticationIssue?)] = [
-            (false, unauthorized, .signInNeeded), (true, unauthorized, .signInNeeded), (true, unavailable, nil)
+            (false, unauthorized, .signInNeeded), (true, unauthorized, .signInNeeded), (true, unavailable, nil),
         ]
         for (signedIn, http, authenticationIssue) in cases {
             let fixture = try makeFixture(rows: [row()], signedIn: signedIn, quotaHTTP: http)
@@ -64,14 +69,16 @@ final class CopilotUsageIntegrationTests: XCTestCase {
     }
 
     func testQuotaFailurePreservesQuotaAndFreshnessWhileUpdatingHistoryAcrossRestart() async throws {
-        let http = FakeHTTPClient(response: try response([
-            "copilot_plan": "pro",
-            "quota_snapshots": [
-                "premium_interactions": ["entitlement": 100, "remaining": 75],
-                "chat": ["entitlement": 100, "remaining": 80],
-                "completions": ["entitlement": 100, "remaining": 90]
-            ]
-        ]))
+        let http = FakeHTTPClient(
+            response: try response([
+                "copilot_plan": "pro",
+                "quota_snapshots": [
+                    "premium_interactions": ["entitlement": 100, "remaining": 75],
+                    "chat": ["entitlement": 100, "remaining": 80],
+                    "completions": ["entitlement": 100, "remaining": 90],
+                ],
+            ])
+        )
         let successfulQuota = http.response
         let fixture = try makeFixture(rows: [row()], quotaHTTP: http)
         var freshQuotaCallbacks = 0
@@ -107,11 +114,16 @@ final class CopilotUsageIntegrationTests: XCTestCase {
 
         let clock = fixture.clock
         let restartedCache = ProviderSnapshotCache(
-            userDefaults: fixture.defaults, storageKey: "snapshots", now: { clock.date }
+            userDefaults: fixture.defaults,
+            storageKey: "snapshots",
+            now: { clock.date }
         )
         let restarted = WidgetDataStore(
-            registry: .from([fixture.provider]), providers: [fixture.provider], cache: restartedCache,
-            defaults: fixture.defaults, now: { clock.date }
+            registry: .from([fixture.provider]),
+            providers: [fixture.provider],
+            cache: restartedCache,
+            defaults: fixture.defaults,
+            now: { clock.date }
         )
         fixture.sqlite.json = try json([row(input: 4_000, output: 2_000, nanoAIU: 1_200_000_000)])
         await restarted.refreshAll(force: true)
@@ -149,12 +161,18 @@ final class CopilotUsageIntegrationTests: XCTestCase {
         let http = FakeHTTPClient(
             response: try response([
                 "copilot_plan": "pro",
-                "quota_snapshots": ["premium_interactions": ["entitlement": 100, "remaining": 75], "chat": NSNull()]
-            ]))
+                "quota_snapshots": ["premium_interactions": ["entitlement": 100, "remaining": 75], "chat": NSNull()],
+            ])
+        )
         let fixture = try makeFixture(rows: [row()], quotaHTTP: http)
         let store = ProviderSnapshotStore(
-            registry: .from([fixture.provider]), cache: fixture.cache, identityKeys: ["copilot": "local"],
-            familyTotalHistoryCardIDs: [], isProviderEnabled: { _ in true }, now: { fixture.clock.date })
+            registry: .from([fixture.provider]),
+            cache: fixture.cache,
+            identityKeys: ["copilot": "local"],
+            familyTotalHistoryCardIDs: [],
+            isProviderEnabled: { _ in true },
+            now: { fixture.clock.date }
+        )
         let success = await fixture.provider.refresh()
         XCTAssertNotNil(success.warning)
         XCTAssertNotNil(success.liveQuotaObservedAt)
@@ -163,7 +181,10 @@ final class CopilotUsageIntegrationTests: XCTestCase {
         external.refreshedAt = now.addingTimeInterval(1)
         fixture.clock.date = external.refreshedAt
         let disk = ProviderSnapshotCache(
-            userDefaults: fixture.defaults, storageKey: "snapshots", now: { fixture.clock.date })
+            userDefaults: fixture.defaults,
+            storageKey: "snapshots",
+            now: { fixture.clock.date }
+        )
         disk.store(external, producedByIdentityKey: "external")
 
         fixture.clock.date = now.addingTimeInterval(2)
@@ -190,10 +211,12 @@ final class CopilotUsageIntegrationTests: XCTestCase {
     }
 
     func testQuotaAndHistoryFailuresBothAppearWithoutReplacingLastGoodData() async throws {
-        let http = FakeHTTPClient(response: try response([
-            "copilot_plan": "pro",
-            "quota_snapshots": ["premium_interactions": ["entitlement": 100, "remaining": 75]]
-        ]))
+        let http = FakeHTTPClient(
+            response: try response([
+                "copilot_plan": "pro",
+                "quota_snapshots": ["premium_interactions": ["entitlement": 100, "remaining": 75]],
+            ])
+        )
         let fixture = try makeFixture(rows: [row()], quotaHTTP: http)
         await fixture.store.refreshAll(force: true)
         let previous = try XCTUnwrap(fixture.store.localSnapshots["copilot"])
@@ -205,12 +228,16 @@ final class CopilotUsageIntegrationTests: XCTestCase {
         let quotaError = CopilotUsageError.requestFailed(503)
         let historyError = CopilotHistoryError.databaseUnreadable
         XCTAssertEqual(fixture.store.localSnapshots["copilot"], previous)
-        XCTAssertEqual(fixture.store.providerErrors["copilot"],
-                       quotaError.localizedDescription + " " + historyError.localizedDescription)
+        XCTAssertEqual(
+            fixture.store.providerErrors["copilot"],
+            quotaError.localizedDescription + " " + historyError.localizedDescription
+        )
         for language in [LanguageSetting.english, .korean, .japanese] {
             L10n.withLanguage(language) {
-                XCTAssertEqual(fixture.store.headerNotice(for: "copilot"),
-                               UserFacingErrors.message(quotaError) + " " + UserFacingErrors.message(historyError))
+                XCTAssertEqual(
+                    fixture.store.headerNotice(for: "copilot"),
+                    UserFacingErrors.message(quotaError) + " " + UserFacingErrors.message(historyError)
+                )
             }
         }
     }
@@ -218,7 +245,7 @@ final class CopilotUsageIntegrationTests: XCTestCase {
     func testHistoryCacheDoesNotSuppressQuotaRetryAfterFailureBackoff() async throws {
         let successfulQuota = try response([
             "copilot_plan": "pro",
-            "quota_snapshots": ["premium_interactions": ["entitlement": 100, "remaining": 75]]
+            "quota_snapshots": ["premium_interactions": ["entitlement": 100, "remaining": 75]],
         ])
         let http = FakeHTTPClient(response: successfulQuota)
         let fixture = try makeFixture(rows: [row()], quotaHTTP: http)
@@ -247,16 +274,21 @@ final class CopilotUsageIntegrationTests: XCTestCase {
     func testFailedHistoryRefreshPreservesQuotaObservationAndUnresolvedClaudeGuard() async throws {
         let fixture = try makeFixture()
         let now = now
-        let history = ProviderUsageHistory(series: DailyUsageSeries(daily: [
-            DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: now), totalTokens: 100, costUSD: 1)
-        ]))
+        let history = ProviderUsageHistory(
+            series: DailyUsageSeries(daily: [
+                DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: now), totalTokens: 100, costUSD: 1)
+            ])
+        )
         for providerID in ["copilot", "claude"] {
             let provider = Provider(id: providerID, displayName: providerID, icon: .providerMark(providerID))
             let descriptor = WidgetDescriptor.percent(id: "\(providerID).quota", provider: provider, title: "Quota")
                 .exportingHistory(scope: .machineLocal, estimatedCost: false, sourceNote: "Fixture history")
             let previous = ProviderSnapshot.make(
-                provider: provider, plan: "Pro", lines: [.progress(label: "Quota", used: 25, limit: 100, format: .percent)],
-                refreshedAt: now, liveQuotaObservedAt: now.addingTimeInterval(-60),
+                provider: provider,
+                plan: "Pro",
+                lines: [.progress(label: "Quota", used: 25, limit: 100, format: .percent)],
+                refreshedAt: now,
+                liveQuotaObservedAt: now.addingTimeInterval(-60),
                 quotaObservedAt: now.addingTimeInterval(-120)
             )
             var failed = ProviderSnapshot.error(provider: provider, message: "Fixture failure", category: .network)
@@ -265,8 +297,11 @@ final class CopilotUsageIntegrationTests: XCTestCase {
             let cache = ProviderSnapshotCache(userDefaults: fixture.defaults, storageKey: providerID, now: { now })
             cache.store(previous)
             let store = WidgetDataStore(
-                registry: .from([runtime]), providers: [runtime], cache: cache,
-                defaults: fixture.defaults, now: { now }
+                registry: .from([runtime]),
+                providers: [runtime],
+                cache: cache,
+                defaults: fixture.defaults,
+                now: { now }
             )
 
             let outcome = await store.refresh(providerID: providerID, force: true)
@@ -350,7 +385,10 @@ final class CopilotUsageIntegrationTests: XCTestCase {
 
     func testUsageHistoryDoesNotAddMetricsOrChangeExistingPlacement() throws {
         let fixture = try makeFixture()
-        let ids = ["copilot.premium", "copilot.extra", "copilot.orgCredits", "copilot.orgSpend", "copilot.chat", "copilot.completions"]
+        let ids = [
+            "copilot.premium", "copilot.extra", "copilot.orgCredits", "copilot.orgSpend", "copilot.chat",
+            "copilot.completions",
+        ]
         XCTAssertEqual(fixture.provider.widgetDescriptors.map(\.id), ids)
         XCTAssertEqual(fixture.layout.visiblePlaced.map(\.descriptorID), ids)
         XCTAssertTrue(fixture.layout.priorityPinIDs.isEmpty)
@@ -365,12 +403,17 @@ final class CopilotUsageIntegrationTests: XCTestCase {
     func testOrganizationSpendIsExcludedFromPersonalTotalSpend() async throws {
         let quota = try response([
             "copilot_plan": "business", "token_based_billing": true,
-            "quota_snapshots": ["premium_interactions": ["entitlement": 0, "remaining": 0, "credits_used": 2111]]
+            "quota_snapshots": ["premium_interactions": ["entitlement": 0, "remaining": 0, "credits_used": 2111]],
         ])
         let organizations = RoutingHTTPClient { request in
-            let body: Any = request.url.path == "/user/orgs"
+            let body: Any =
+                request.url.path == "/user/orgs"
                 ? [["login": "fixture-org"]]
-                : ["usageItems": [["product": "Copilot", "unitType": "ai-credits", "grossQuantity": 9_000, "netAmount": 12]]]
+                : [
+                    "usageItems": [
+                        ["product": "Copilot", "unitType": "ai-credits", "grossQuantity": 9_000, "netAmount": 12]
+                    ]
+                ]
             return HTTPResponse(statusCode: 200, headers: [:], body: try JSONSerialization.data(withJSONObject: body))
         }
         let fixture = try makeFixture(rows: [row()], quotaHTTP: FakeHTTPClient(response: quota), orgHTTP: organizations)
@@ -398,7 +441,9 @@ final class CopilotUsageIntegrationTests: XCTestCase {
         XCTAssertFalse(fixture.layout.hasSpendCapableProvider)
         XCTAssertTrue(total(fixture).isEmpty)
         XCTAssertNotNil(fixture.store.localSnapshots["copilot"]?.usageHistory)
-        XCTAssertNil(fixture.store.localHistoryDocument(deviceID: "local", deviceName: "Local Mac").providers["copilot"])
+        XCTAssertNil(
+            fixture.store.localHistoryDocument(deviceID: "local", deviceName: "Local Mac").providers["copilot"]
+        )
         fixture.enablement.setEnabled(true, for: "copilot")
         XCTAssertEqual(total(fixture).totalUSD, 0.003, accuracy: 0.0000001)
     }
@@ -407,12 +452,22 @@ final class CopilotUsageIntegrationTests: XCTestCase {
         let fixture = try makeFixture(rows: [row()])
         await fixture.store.refreshAll(force: true)
         let localHistory = try XCTUnwrap(fixture.store.localSnapshots["copilot"]?.usageHistory)
-        let peerHistory = ProviderUsageHistory(series: DailyUsageSeries(daily: [
-            DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: now), totalTokens: 500, costUSD: 2)
-        ]))
-        fixture.store.setPeerHistoryDocuments([
-            UsageHistoryDocument(deviceID: "peer", deviceName: "Peer Mac", updatedAt: now, providers: ["copilot": peerHistory])
-        ], ownDeviceID: "local")
+        let peerHistory = ProviderUsageHistory(
+            series: DailyUsageSeries(daily: [
+                DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: now), totalTokens: 500, costUSD: 2)
+            ])
+        )
+        fixture.store.setPeerHistoryDocuments(
+            [
+                UsageHistoryDocument(
+                    deviceID: "peer",
+                    deviceName: "Peer Mac",
+                    updatedAt: now,
+                    providers: ["copilot": peerHistory]
+                )
+            ],
+            ownDeviceID: "local"
+        )
 
         XCTAssertEqual(total(fixture).totalUSD, 2.003, accuracy: 0.0000001)
         XCTAssertEqual(total(fixture).totalTokens, 2_000)
@@ -436,8 +491,10 @@ final class CopilotUsageIntegrationTests: XCTestCase {
     }
 
     private func makeFixture(
-        rows: [[Any]] = [], signedIn: Bool = true,
-        quotaHTTP: (any HTTPClient)? = nil, orgHTTP: (any HTTPClient)? = nil
+        rows: [[Any]] = [],
+        signedIn: Bool = true,
+        quotaHTTP: (any HTTPClient)? = nil,
+        orgHTTP: (any HTTPClient)? = nil
     ) throws -> Fixture {
         let suite = "CopilotUsageIntegrationTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
@@ -445,16 +502,30 @@ final class CopilotUsageIntegrationTests: XCTestCase {
         let sqlite = CopilotIntegrationSQLite(json: try json(rows))
         let clock = CopilotIntegrationClock(date: now)
         let provider = CopilotProvider(
-            authStore: CopilotAuthStore(files: FakeFiles(signedIn ? [
-                CopilotAuthStore.editorAppsPath: #"{"github.com":{"oauth_token":"fixture-token"}}"#
-            ] : [:]), keychain: FakeKeychain()),
-            usageClient: CopilotUsageClient(http: try quotaHTTP ?? FakeHTTPClient(response: response([
-                "copilot_plan": "pro",
-                "quota_snapshots": ["premium_interactions": ["entitlement": 100, "remaining": 75]]
-            ]))),
-            orgBillingClient: CopilotOrgBillingClient(http: orgHTTP ?? FakeHTTPClient(
-                response: HTTPResponse(statusCode: 403, headers: [:], body: Data())
-            )),
+            authStore: CopilotAuthStore(
+                files: FakeFiles(
+                    signedIn
+                        ? [
+                            CopilotAuthStore.editorAppsPath: #"{"github.com":{"oauth_token":"fixture-token"}}"#
+                        ] : [:]
+                ),
+                keychain: FakeKeychain()
+            ),
+            usageClient: CopilotUsageClient(
+                http: try quotaHTTP
+                    ?? FakeHTTPClient(
+                        response: response([
+                            "copilot_plan": "pro",
+                            "quota_snapshots": ["premium_interactions": ["entitlement": 100, "remaining": 75]],
+                        ])
+                    )
+            ),
+            orgBillingClient: CopilotOrgBillingClient(
+                http: orgHTTP
+                    ?? FakeHTTPClient(
+                        response: HTTPResponse(statusCode: 403, headers: [:], body: Data())
+                    )
+            ),
             usageScanner: CopilotUsageScanner(sqlite: sqlite, databasePath: { "/fixture/copilot/session-store.db" }),
             sharedUsage: .init(collectors: []),
             defaults: defaults,
@@ -464,14 +535,28 @@ final class CopilotUsageIntegrationTests: XCTestCase {
         let enablement = ProviderEnablementStore(defaults: defaults)
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", now: { clock.date })
         let store = WidgetDataStore(
-            registry: registry, providers: [provider], cache: cache, defaults: defaults,
-            isProviderEnabled: { enablement.isEnabled($0) }, now: { clock.date }
+            registry: registry,
+            providers: [provider],
+            cache: cache,
+            defaults: defaults,
+            isProviderEnabled: { enablement.isEnabled($0) },
+            now: { clock.date }
         )
         enablement.onChange = { [weak store] in store?.providerEnablementDidChange() }
-        let layout = LayoutStore(registry: registry, defaults: defaults, isProviderEnabled: { enablement.isEnabled($0) })
+        let layout = LayoutStore(
+            registry: registry,
+            defaults: defaults,
+            isProviderEnabled: { enablement.isEnabled($0) }
+        )
         return Fixture(
-            provider: provider, sqlite: sqlite, store: store, layout: layout, enablement: enablement,
-            cache: cache, defaults: defaults, clock: clock
+            provider: provider,
+            sqlite: sqlite,
+            store: store,
+            layout: layout,
+            enablement: enablement,
+            cache: cache,
+            defaults: defaults,
+            clock: clock
         )
     }
 
@@ -489,7 +574,11 @@ final class CopilotUsageIntegrationTests: XCTestCase {
     }
 
     private func total(_ fixture: Fixture, period: TotalSpendPeriod = .today) -> TotalSpend {
-        TotalSpendAggregator.total(for: period, providers: fixture.layout.spendCapableProviders, snapshots: fixture.store.snapshots)
+        TotalSpendAggregator.total(
+            for: period,
+            providers: fixture.layout.spendCapableProviders,
+            snapshots: fixture.store.snapshots
+        )
     }
 }
 

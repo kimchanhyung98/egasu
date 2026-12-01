@@ -1,5 +1,6 @@
 import Synchronization
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -66,13 +67,16 @@ final class ShellEnvironmentSnapshotTests: XCTestCase {
 
         let snapshot = ShellEnvironmentSnapshot.current(shellEnvironment: shellEnvironment)
 
-        XCTAssertEqual(snapshot?.values, [
-            "KIMI_CODE_HOME": "/tmp/kimi-home",
-            "KIMI_CODE_BASE_URL": "https://api.kimi.example",
-            "KIMI_CODE_OAUTH_HOST": "https://code-auth.kimi.example",
-            "KIMI_OAUTH_HOST": "https://auth.kimi.example",
-            "KIMI_DISABLE_OAUTH_LOCK": "1",
-        ])
+        XCTAssertEqual(
+            snapshot?.values,
+            [
+                "KIMI_CODE_HOME": "/tmp/kimi-home",
+                "KIMI_CODE_BASE_URL": "https://api.kimi.example",
+                "KIMI_CODE_OAUTH_HOST": "https://code-auth.kimi.example",
+                "KIMI_OAUTH_HOST": "https://auth.kimi.example",
+                "KIMI_DISABLE_OAUTH_LOCK": "1",
+            ]
+        )
     }
 
     func testSnapshotPredatingKimiKeysDoesNotPinThemAsAbsent() throws {
@@ -174,7 +178,8 @@ final class ShellEnvironmentSnapshotTests: XCTestCase {
 
     func testReaderPinsIdentityKeysToTheSnapshotEvenAfterTheCaptureLands() {
         let stdout = [
-            "__EGASU_ENV_BEGIN__", "CODEX_HOME=/tmp/changed", "MY_API_KEY=sk-live", "PATH=/usr/bin", "__EGASU_ENV_END__",
+            "__EGASU_ENV_BEGIN__", "CODEX_HOME=/tmp/changed", "MY_API_KEY=sk-live", "PATH=/usr/bin",
+            "__EGASU_ENV_END__",
         ].joined(separator: "\0")
         let warm = LoginShellEnvironment(runner: FixedRunner(stdout: stdout))
         XCTAssertTrue(warm.ensureCapturedForTesting())
@@ -221,14 +226,19 @@ private final class FixedRunner: ProcessRunning, @unchecked Sendable {
 
     init(stdout: String) { self.stdout = stdout }
 
-    func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) throws -> ProcessResult {
+    func run(
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
+    ) throws -> ProcessResult {
         ProcessResult(exitCode: 0, stdout: stdout, stderr: "")
     }
 }
 
-private extension LoginShellEnvironment {
+extension LoginShellEnvironment {
     /// `ensureCaptured`가 main thread에서 spawn을 거부하므로 off-main으로 우회해 강제 capture
-    func ensureCapturedForTesting() -> Bool {
+    fileprivate func ensureCapturedForTesting() -> Bool {
         let done = DispatchSemaphore(value: 0)
         let result = Mutex(false)
         DispatchQueue.global().async {

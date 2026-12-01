@@ -26,9 +26,12 @@ final class ProviderSnapshotStore {
     private(set) var localSnapshots: [String: ProviderSnapshot]
 
     init(
-        registry: WidgetRegistry, cache: ProviderSnapshotCache,
-        identityKeys: [String: String], familyTotalHistoryCardIDs: Set<String>,
-        isProviderEnabled: @escaping @MainActor (String) -> Bool, now: @escaping () -> Date
+        registry: WidgetRegistry,
+        cache: ProviderSnapshotCache,
+        identityKeys: [String: String],
+        familyTotalHistoryCardIDs: Set<String>,
+        isProviderEnabled: @escaping @MainActor (String) -> Bool,
+        now: @escaping () -> Date
     ) {
         self.registry = registry
         self.cache = cache
@@ -36,9 +39,11 @@ final class ProviderSnapshotStore {
         self.familyTotalHistoryCardIDs = familyTotalHistoryCardIDs
         self.isProviderEnabled = isProviderEnabled
         self.now = now
-        unresolvedIdentityCacheRejections = Set(registry.providers.map(\.id).filter {
-            ProviderAccountID.family(of: $0) == "claude" && identityKeys[$0] == nil
-        })
+        unresolvedIdentityCacheRejections = Set(
+            registry.providers.map(\.id).filter {
+                ProviderAccountID.family(of: $0) == "claude" && identityKeys[$0] == nil
+            }
+        )
         localSnapshots = [:]
         localSnapshots = loadMatchingCache(providerIDs: registry.providers.map(\.id))
     }
@@ -75,15 +80,19 @@ final class ProviderSnapshotStore {
 
     /// 계정 연결을 교체하고 제거한 원본 카드 ID 반환. 영속 캐시는 삭제하지 않음.
     func replaceCatalog(
-        registry: WidgetRegistry, identityKeys: [String: String], familyTotalHistoryCardIDs: Set<String>
+        registry: WidgetRegistry,
+        identityKeys: [String: String],
+        familyTotalHistoryCardIDs: Set<String>
     ) -> Set<String> {
         let liveIDs = Set(registry.providers.map(\.id))
         let previousIdentityKeys = self.identityKeys
         unresolvedIdentityCacheRejections.formUnion(previousIdentityKeys.keys.filter { identityKeys[$0] == nil })
         unresolvedIdentityCacheRejections.subtract(identityKeys.keys)
-        unresolvedIdentityCacheRejections.formUnion(liveIDs.filter {
-            ProviderAccountID.family(of: $0) == "claude" && identityKeys[$0] == nil
-        })
+        unresolvedIdentityCacheRejections.formUnion(
+            liveIDs.filter {
+                ProviderAccountID.family(of: $0) == "claude" && identityKeys[$0] == nil
+            }
+        )
         self.registry = registry
         self.identityKeys = identityKeys
         self.familyTotalHistoryCardIDs = familyTotalHistoryCardIDs
@@ -141,16 +150,22 @@ final class ProviderSnapshotStore {
         }
         if provider.retainsDedicatedSpendOnScanFailure, snapshot.totalSpendLines == nil, snapshot.warning == nil,
             snapshot.refreshFailure == nil,
-           snapshot.isDegraded != true,
-           let previous = localSnapshots[providerID],
-           Calendar.current.isDate(previous.totalSpendRefreshedAt ?? previous.refreshedAt, inSameDayAs: snapshot.refreshedAt),
-           previous.totalSpendLines != nil {
+            snapshot.isDegraded != true,
+            let previous = localSnapshots[providerID],
+            Calendar.current.isDate(
+                previous.totalSpendRefreshedAt ?? previous.refreshedAt,
+                inSameDayAs: snapshot.refreshedAt
+            ),
+            previous.totalSpendLines != nil
+        {
             let warning = "Local usage history is unavailable. Showing the last successful totals."
             snapshot.warning = warning
             snapshot.warningPresentation = [.init(warning)]
             snapshot.isDegraded = true
             AppLog.warn(
-                .refresh, "\(AppLog.providerFamily(providerID)) local history unavailable; retained same-day totals")
+                .refresh,
+                "\(AppLog.providerFamily(providerID)) local history unavailable; retained same-day totals"
+            )
         }
         if let failure = snapshot.refreshFailure {
             invalidateLiveQuota(for: providerID, responseIdentity: snapshot.producedByIdentityKey)
@@ -168,19 +183,28 @@ final class ProviderSnapshotStore {
                 notifyHistoryChange = local?.usageHistory != retained?.usageHistory
                 localSnapshots[providerID] = retained
             } else if (snapshot.usageHistory != nil && registry.historyDescriptorsByProvider[providerID] != nil)
-                      || (provider.provider.usesDedicatedSpendLines && snapshot.totalSpendLines != nil)
-                      || (provider.retainsDedicatedSpendOnScanFailure && localSnapshots[providerID]?.totalSpendLines != nil) {
+                || (provider.provider.usesDedicatedSpendLines && snapshot.totalSpendLines != nil)
+                || (provider.retainsDedicatedSpendOnScanFailure && localSnapshots[providerID]?.totalSpendLines != nil)
+            {
                 render = true
                 // 한도 실패와 독립된 로컬 이력만 갱신. 기존 한도·플랜·조회 시각은 그대로 보존.
-                var retained = localSnapshots[providerID] ?? ProviderSnapshot.make(
-                    provider: provider.provider, plan: nil, lines: [], refreshedAt: snapshot.refreshedAt
-                )
+                var retained =
+                    localSnapshots[providerID]
+                    ?? ProviderSnapshot.make(
+                        provider: provider.provider,
+                        plan: nil,
+                        lines: [],
+                        refreshedAt: snapshot.refreshedAt
+                    )
                 if provider.provider.usesDedicatedSpendLines, let lines = snapshot.totalSpendLines {
                     retained.totalSpendLines = lines
                     retained.totalSpendRefreshedAt = snapshot.totalSpendRefreshedAt
                 } else if provider.retainsDedicatedSpendOnScanFailure,
-                          !Calendar.current.isDate(retained.totalSpendRefreshedAt ?? retained.refreshedAt,
-                                                   inSameDayAs: snapshot.refreshedAt) {
+                    !Calendar.current.isDate(
+                        retained.totalSpendRefreshedAt ?? retained.refreshedAt,
+                        inSameDayAs: snapshot.refreshedAt
+                    )
+                {
                     retained.totalSpendLines = nil
                     retained.totalSpendRefreshedAt = nil
                 }
@@ -191,18 +215,26 @@ final class ProviderSnapshotStore {
                 retained.liveQuotaObservedAt = nil
                 retained.codexResetClaimBinding = nil
                 if let history = snapshot.usageHistory,
-                   let descriptor = registry.historyDescriptorsByProvider[providerID] {
+                    let descriptor = registry.historyDescriptorsByProvider[providerID]
+                {
                     retained.usageHistory = history
                     retained = UsageHistorySnapshotRenderer.render(
-                        local: retained, history: history, descriptor: descriptor, now: now(), combined: false
+                        local: retained,
+                        history: history,
+                        descriptor: descriptor,
+                        now: now(),
+                        combined: false
                     )
                 }
                 localSnapshots[providerID] = retained
                 // 정상 캐시 없는 이력 전용 값은 저장하지 않음 — CLI가 이를 성공한 한도 조회로 오인하는 상황 방지.
                 if !cache.hasStaleAccountStamp(providerID: providerID, currentIdentityKey: identityKeys[providerID]),
-                   cache.loadSnapshots(providerIDs: [providerID])[providerID] != nil {
+                    cache.loadSnapshots(providerIDs: [providerID])[providerID] != nil
+                {
                     cache.store(
-                        retained, producedByIdentityKey: identityKeys[providerID], markSessionFresh: false
+                        retained,
+                        producedByIdentityKey: identityKeys[providerID],
+                        markSessionFresh: false
                     )
                 }
                 notifyHistoryChange = snapshot.usageHistory != nil
@@ -228,12 +260,18 @@ final class ProviderSnapshotStore {
                 combined: false
             )
             AppLog.debug(
-                .refresh, "preserved last-good history for \(AppLog.providerFamily(providerID)) after scan miss")
+                .refresh,
+                "preserved last-good history for \(AppLog.providerFamily(providerID)) after scan miss"
+            )
         }
         if provider.retainsDedicatedSpendOnScanFailure, snapshot.totalSpendLines == nil,
-           let previous = localSnapshots[providerID],
-           Calendar.current.isDate(previous.totalSpendRefreshedAt ?? previous.refreshedAt, inSameDayAs: snapshot.refreshedAt),
-           let lines = previous.totalSpendLines {
+            let previous = localSnapshots[providerID],
+            Calendar.current.isDate(
+                previous.totalSpendRefreshedAt ?? previous.refreshedAt,
+                inSameDayAs: snapshot.refreshedAt
+            ),
+            let lines = previous.totalSpendLines
+        {
             degraded = true
             snapshot.totalSpendLines = lines
             snapshot.totalSpendRefreshedAt = previous.totalSpendRefreshedAt ?? previous.refreshedAt
@@ -261,7 +299,9 @@ final class ProviderSnapshotStore {
     }
 
     func localHistoryDocument(
-        deviceID: String, deviceName: String, updatedAt: Date = Date(),
+        deviceID: String,
+        deviceName: String,
+        updatedAt: Date = Date(),
         preserving previous: UsageHistoryDocument? = nil
     ) -> UsageHistoryDocument {
         var providers: [String: ProviderUsageHistory] = [:]
@@ -295,6 +335,7 @@ final class ProviderSnapshotStore {
         )
     }
 
+    /// 피어 이력을 합산한 표시값 반환. 이 Mac의 원본·캐시·내보내기 대상은 변경하지 않음.
     func rendered(refreshResults: [String: ProviderRefreshResult]) -> Rendered {
         guard !peerHistoryDocuments.isEmpty else {
             return Rendered(snapshots: localSnapshots)
@@ -306,8 +347,11 @@ final class ProviderSnapshotStore {
             guard isProviderEnabled(entry.key) else { return }
             if ProviderAccountID.family(of: entry.key) == "claude",
                 identityKeys[entry.key] == nil,
-               localSnapshots[entry.key] == nil,
-               refreshResults[entry.key]?.failure != nil { return }
+                localSnapshots[entry.key] == nil,
+                refreshResults[entry.key]?.failure != nil
+            {
+                return
+            }
             result[entry.key] = entry.value
         }
         // 다른 Mac의 이력은 카드 ID 대신 계정 식별 정보로 연결 — 같은 계정도 Mac마다 카드 ID가 다를 수 있음.
@@ -322,9 +366,11 @@ final class ProviderSnapshotStore {
             descriptors: enabledDescriptors,
             now: renderDate
         )
-        let enabledFamilies = Set(registry.historyDescriptorsByProvider.keys
-            .filter { isProviderEnabled($0) }
-            .map { ProviderAccountID.family(of: $0) })
+        let enabledFamilies = Set(
+            registry.historyDescriptorsByProvider.keys
+                .filter { isProviderEnabled($0) }
+                .map { ProviderAccountID.family(of: $0) }
+        )
         let remoteOnlySpend = Self.renderRemoteOnlySpend(
             remapped.remoteOnly.filter { enabledFamilies.contains($0.family) },
             registry: registry,
@@ -333,14 +379,16 @@ final class ProviderSnapshotStore {
         var rendered = localSnapshots
         for (providerID, history) in merged {
             guard let descriptor = registry.historyDescriptorsByProvider[providerID],
-                  let provider = registry.provider(id: providerID)
+                let provider = registry.provider(id: providerID)
             else { continue }
-            let local = localSnapshots[providerID] ?? ProviderSnapshot(
-                providerID: providerID,
-                displayName: provider.displayName,
-                lines: [],
-                refreshedAt: peerHistoryDocuments.map(\.updatedAt).max() ?? renderDate
-            )
+            let local =
+                localSnapshots[providerID]
+                ?? ProviderSnapshot(
+                    providerID: providerID,
+                    displayName: provider.displayName,
+                    lines: [],
+                    refreshedAt: peerHistoryDocuments.map(\.updatedAt).max() ?? renderDate
+                )
             rendered[providerID] = UsageHistorySnapshotRenderer.render(
                 local: local,
                 history: history,
@@ -354,7 +402,11 @@ final class ProviderSnapshotStore {
             var snapshot =
                 rendered[family]
                 ?? ProviderSnapshot(
-                    providerID: family, displayName: provider.displayName, lines: [], refreshedAt: renderDate)
+                    providerID: family,
+                    displayName: provider.displayName,
+                    lines: [],
+                    refreshedAt: renderDate
+                )
             UsageHistorySnapshotRenderer.addInvalidHistoryWarning(to: &snapshot)
             rendered[family] = snapshot
         }
@@ -370,7 +422,7 @@ final class ProviderSnapshotStore {
     ) -> [(provider: Provider, snapshot: ProviderSnapshot)] {
         remoteOnly.compactMap { entry in
             guard let familyProvider = registry.provider(id: entry.family),
-                  let descriptor = registry.historyDescriptorsByProvider[entry.family]
+                let descriptor = registry.historyDescriptorsByProvider[entry.family]
             else { return nil }
             let history = UsageHistoryAggregator.mergeHistories(entry.histories, now: now)
             guard !history.series.daily.isEmpty || history.hasRejectedNumericContributions else { return nil }

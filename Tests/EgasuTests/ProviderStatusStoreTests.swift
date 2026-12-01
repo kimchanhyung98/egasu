@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -7,7 +8,7 @@ final class ProviderStatusStoreTests: XCTestCase {
     func testAccountAliasesShareOneFamilyRequestAndStatus() async {
         let checkedAt = Date(timeIntervalSince1970: 1_800_000_000)
         let http = ProviderStatusHTTPStub(responses: [
-            .success(Self.claudeResponse(status: "partial_outage")),
+            .success(Self.claudeResponse(status: "partial_outage"))
         ])
         let store = ProviderStatusStore(http: http, now: { checkedAt })
 
@@ -18,11 +19,13 @@ final class ProviderStatusStoreTests: XCTestCase {
         XCTAssertEqual(store.status(for: "claude"), store.status(for: "claude@work"))
         XCTAssertEqual(
             store.status(for: "claude@personal"),
-            .disrupted(ProviderServiceIssue(
-                severity: .partial,
-                componentName: "Claude API (api.anthropic.com)",
-                checkedAt: checkedAt
-            ))
+            .disrupted(
+                ProviderServiceIssue(
+                    severity: .partial,
+                    componentName: "Claude API (api.anthropic.com)",
+                    checkedAt: checkedAt
+                )
+            )
         )
     }
 
@@ -122,11 +125,13 @@ final class ProviderStatusStoreTests: XCTestCase {
     func testHTTPDateRetryAfterIsClampedToOneHour() async {
         let clock = ProviderStatusTestClock(Date(timeIntervalSince1970: 1_800_000_000))
         let http = ProviderStatusHTTPStub(responses: [
-            .success(HTTPResponse(
-                statusCode: 429,
-                headers: ["retry-after": "Fri, 15 Jan 2027 10:00:00 GMT"],
-                body: Data()
-            )),
+            .success(
+                HTTPResponse(
+                    statusCode: 429,
+                    headers: ["retry-after": "Fri, 15 Jan 2027 10:00:00 GMT"],
+                    body: Data()
+                )
+            ),
             .success(Self.claudeResponse(status: "operational")),
         ])
         let store = ProviderStatusStore(http: http, now: { clock.value })
@@ -252,10 +257,13 @@ final class ProviderStatusStoreTests: XCTestCase {
         let http = ProviderStatusGateHTTPStub()
         let didJoin = expectation(description: "Alias joined shared flight")
         var hasJoined = false
-        let store = ProviderStatusStore(http: http, onFlightJoined: { _ in
-            hasJoined = true
-            didJoin.fulfill()
-        })
+        let store = ProviderStatusStore(
+            http: http,
+            onFlightJoined: { _ in
+                hasJoined = true
+                didJoin.fulfill()
+            }
+        )
 
         let first = Task { await store.refresh(providerIDs: ["claude"]) }
         await http.waitForRequestCount(1)
@@ -317,7 +325,8 @@ final class ProviderStatusStoreTests: XCTestCase {
             statusCode: 200,
             headers: ["content-type": "application/json"],
             body: Data(
-                #"{"components":[{"id":"k8w3r06qmzrp","name":"Claude API (api.anthropic.com)","status":"\#(status)"},{"id":"yyzkbfz2thpt","name":"Claude Code","status":"operational"}]}"#.utf8
+                #"{"components":[{"id":"k8w3r06qmzrp","name":"Claude API (api.anthropic.com)","status":"\#(status)"},{"id":"yyzkbfz2thpt","name":"Claude Code","status":"operational"}]}"#
+                    .utf8
             )
         )
     }
@@ -379,13 +388,19 @@ private actor ProviderStatusGateHTTPStub: HTTPClient {
             return HTTPResponse(
                 statusCode: 200,
                 headers: ["content-type": "application/json"],
-                body: Data(#"{"components":[{"id":"rflc60xp5jp2","name":"IDE","status":"operational"},{"id":"jh0714rgjgt4","name":"cursor.com","status":"operational"}]}"#.utf8)
+                body: Data(
+                    #"{"components":[{"id":"rflc60xp5jp2","name":"IDE","status":"operational"},{"id":"jh0714rgjgt4","name":"cursor.com","status":"operational"}]}"#
+                        .utf8
+                )
             )
         }
         return HTTPResponse(
             statusCode: 200,
             headers: ["content-type": "application/json"],
-            body: Data(#"{"components":[{"id":"k8w3r06qmzrp","name":"Claude API (api.anthropic.com)","status":"operational"},{"id":"yyzkbfz2thpt","name":"Claude Code","status":"operational"}]}"#.utf8)
+            body: Data(
+                #"{"components":[{"id":"k8w3r06qmzrp","name":"Claude API (api.anthropic.com)","status":"operational"},{"id":"yyzkbfz2thpt","name":"Claude Code","status":"operational"}]}"#
+                    .utf8
+            )
         )
     }
 
@@ -440,7 +455,10 @@ private actor ProviderStatusStaleBoundaryHTTPStub: HTTPClient {
             return HTTPResponse(
                 statusCode: 200,
                 headers: ["content-type": "application/json"],
-                body: Data(#"{"components":[{"id":"k8w3r06qmzrp","name":"Claude API (api.anthropic.com)","status":"partial_outage"},{"id":"yyzkbfz2thpt","name":"Claude Code","status":"operational"}]}"#.utf8)
+                body: Data(
+                    #"{"components":[{"id":"k8w3r06qmzrp","name":"Claude API (api.anthropic.com)","status":"partial_outage"},{"id":"yyzkbfz2thpt","name":"Claude Code","status":"operational"}]}"#
+                        .utf8
+                )
             )
         }
 

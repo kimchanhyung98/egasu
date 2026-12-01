@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -83,7 +84,9 @@ final class CursorUsageHistoryRecoveryTests: XCTestCase {
             let json: String
             switch request.url.lastPathComponent {
             case "GetCurrentPeriodUsage": json = #"{"planUsage":{"totalPercentUsed":23}}"#
-            case "GetPlanInfo": json = merged ? #"{"isMerged":true,"planInfo":{"planName":"ultra"}}"# : #"{"planInfo":{"planName":"pro"}}"#
+            case "GetPlanInfo":
+                json =
+                    merged ? #"{"isMerged":true,"planInfo":{"planName":"ultra"}}"# : #"{"planInfo":{"planName":"pro"}}"#
             case "GetComplatCreditBalance": json = #"{"usdRemainingCents":"10000"}"#
             case "usage-status": json = #"{"monthlyUsage":{"limitCents":200,"usedCents":100}}"#
             case "get-filtered-usage-events":
@@ -95,7 +98,9 @@ final class CursorUsageHistoryRecoveryTests: XCTestCase {
         }
         let provider = CursorProvider(
             authStore: CursorAuthStore(sqlite: sqlite, keychain: FakeKeychain()),
-            usageClient: CursorUsageClient(http: http), pricing: { TestPricing.bundled })
+            usageClient: CursorUsageClient(http: http),
+            pricing: { TestPricing.bundled }
+        )
         let snapshot = await provider.refresh()
         XCTAssertEqual(snapshot.errorPresentation, UserFacingErrors.presentation(CursorAuthError.credentialsChanged))
         XCTAssertEqual(snapshot.producedByIdentityKey, "new-login")
@@ -111,8 +116,12 @@ final class CursorUsageHistoryRecoveryTests: XCTestCase {
         XCTAssertEqual(snapshot.liveQuotaObservedAt, fixture.clock.now)
         XCTAssertNil(
             SoftLimitObservation.project(
-                snapshot: snapshot, descriptors: CursorProvider().widgetDescriptors, window: .all,
-                now: fixture.clock.now))
+                snapshot: snapshot,
+                descriptors: CursorProvider().widgetDescriptors,
+                window: .all,
+                now: fixture.clock.now
+            )
+        )
     }
 
     func testAccountChangeDoesNotReusePreviousHistory() async throws {
@@ -159,8 +168,12 @@ final class CursorUsageHistoryRecoveryTests: XCTestCase {
             XCTAssertEqual(fixture.store.snapshots["cursor"]?.line(label: "Total usage") != nil, sameAccount)
             XCTAssertEqual(fixture.store.localSnapshots["cursor"]?.usageHistory != nil, sameAccount)
             let restarted = makeStore(
-                sqlite: fixture.sqlite, http: fixture.http, clock: fixture.clock,
-                cache: ProviderSnapshotCache(userDefaults: fixture.defaults), defaults: fixture.defaults)
+                sqlite: fixture.sqlite,
+                http: fixture.http,
+                clock: fixture.clock,
+                cache: ProviderSnapshotCache(userDefaults: fixture.defaults),
+                defaults: fixture.defaults
+            )
             XCTAssertNil(restarted.snapshots["cursor"])
             _ = await restarted.refresh(providerID: "cursor", force: true)
             XCTAssertEqual(restarted.snapshots["cursor"]?.usageHistory != nil, sameAccount)
@@ -211,16 +224,25 @@ final class CursorUsageHistoryRecoveryTests: XCTestCase {
         let fixture = try makeFixture()
         defer { fixture.defaults.removePersistentDomain(forName: fixture.suite) }
         let first = TestProviderRuntime(
-            provider: MockData.codex, descriptors: [],
-            snapshot: .make(provider: MockData.codex, plan: nil, lines: [], refreshedAt: now))
+            provider: MockData.codex,
+            descriptors: [],
+            snapshot: .make(provider: MockData.codex, plan: nil, lines: [], refreshedAt: now)
+        )
         let cursor = CursorProvider(
             authStore: CursorAuthStore(sqlite: fixture.sqlite, keychain: FakeKeychain()),
-            usageClient: CursorUsageClient(http: fixture.http), now: { [clock = fixture.clock] in clock.now },
-            pricing: { .empty })
+            usageClient: CursorUsageClient(http: fixture.http),
+            now: { [clock = fixture.clock] in clock.now },
+            pricing: { .empty }
+        )
         let queue = BackgroundWorkQueue()
         let store = WidgetDataStore(
-            registry: .from([first, cursor]), providers: [first, cursor], cache: fixture.cache,
-            defaults: fixture.defaults, now: { fixture.clock.now }, workQueue: queue)
+            registry: .from([first, cursor]),
+            providers: [first, cursor],
+            cache: fixture.cache,
+            defaults: fixture.defaults,
+            now: { fixture.clock.now },
+            workQueue: queue
+        )
         _ = await store.refresh(providerID: "cursor", force: true)
 
         let acquired = await queue.acquire("hold-first-provider")
@@ -254,10 +276,16 @@ final class CursorUsageHistoryRecoveryTests: XCTestCase {
             }
             let cursor = CursorProvider(
                 authStore: CursorAuthStore(sqlite: fixture.sqlite, keychain: FakeKeychain()),
-                usageClient: CursorUsageClient(http: delayed))
+                usageClient: CursorUsageClient(http: delayed)
+            )
             let store = WidgetDataStore(
-                registry: .from([cursor]), providers: [cursor], cache: fixture.cache, defaults: fixture.defaults,
-                providerRefreshTimeout: 1, providerIdentityKeys: ["cursor": "history-fixture"])
+                registry: .from([cursor]),
+                providers: [cursor],
+                cache: fixture.cache,
+                defaults: fixture.defaults,
+                providerRefreshTimeout: 1,
+                providerIdentityKeys: ["cursor": "history-fixture"]
+            )
             XCTAssertNotNil(store.snapshots["cursor"]?.usageHistory)
 
             let outcome = await store.refresh(providerID: "cursor", force: true)
@@ -285,8 +313,13 @@ final class CursorUsageHistoryRecoveryTests: XCTestCase {
         defer { fixture.defaults.removePersistentDomain(forName: fixture.suite) }
         let provider = CursorProvider(authStore: CursorAuthStore(sqlite: fixture.sqlite, keychain: FakeKeychain()))
         let store = ProviderSnapshotStore(
-            registry: .from([provider]), cache: fixture.cache, identityKeys: [:], familyTotalHistoryCardIDs: [],
-            isProviderEnabled: { _ in true }, now: { self.now })
+            registry: .from([provider]),
+            cache: fixture.cache,
+            identityKeys: [:],
+            familyTotalHistoryCardIDs: [],
+            isProviderEnabled: { _ in true },
+            now: { self.now }
+        )
         var old = ProviderSnapshot(providerID: "cursor", displayName: "Cursor", lines: [])
         old.producedByIdentityKey = "previous"
         XCTAssertTrue(store.useCachedSnapshot(old))
@@ -310,10 +343,16 @@ final class CursorUsageHistoryRecoveryTests: XCTestCase {
         }
         let cursor = CursorProvider(
             authStore: CursorAuthStore(sqlite: fixture.sqlite, keychain: keychain),
-            usageClient: CursorUsageClient(http: delayed))
+            usageClient: CursorUsageClient(http: delayed)
+        )
         let store = WidgetDataStore(
-            registry: .from([cursor]), providers: [cursor], cache: fixture.cache, defaults: fixture.defaults,
-            providerRefreshTimeout: 1, providerIdentityKeys: ["cursor": "history-fixture"])
+            registry: .from([cursor]),
+            providers: [cursor],
+            cache: fixture.cache,
+            defaults: fixture.defaults,
+            providerRefreshTimeout: 1,
+            providerIdentityKeys: ["cursor": "history-fixture"]
+        )
         XCTAssertNotNil(store.snapshots["cursor"]?.usageHistory)
 
         let outcome = await store.refresh(providerID: "cursor", force: true)
@@ -328,7 +367,7 @@ final class CursorUsageHistoryRecoveryTests: XCTestCase {
 
     func testCLIVerifiesCursorAccountBeforeUsingFreshCache() async throws {
         for (identity, stamp) in [
-            ("history-fixture", "history-fixture"), ("current", "old"), (nil, "old"), ("current", nil)
+            ("history-fixture", "history-fixture"), ("current", "old"), (nil, "old"), ("current", nil),
         ] as [(String?, String?)] {
             let fixture = try makeFixture()
             defer { fixture.defaults.removePersistentDomain(forName: fixture.suite) }
@@ -367,15 +406,20 @@ final class CursorUsageHistoryRecoveryTests: XCTestCase {
             await fixture.http.setFailure(500)
             let cache = ProviderSnapshotCache(userDefaults: fixture.defaults, now: { fixture.clock.now })
             let store = makeStore(
-                sqlite: fixture.sqlite, http: fixture.http, clock: fixture.clock,
-                cache: cache, defaults: fixture.defaults
+                sqlite: fixture.sqlite,
+                http: fixture.http,
+                clock: fixture.clock,
+                cache: cache,
+                defaults: fixture.defaults
             )
 
             _ = await store.refresh(providerID: "cursor", force: true)
 
             let snapshot = try XCTUnwrap(store.localSnapshots["cursor"])
             XCTAssertEqual(
-                snapshot.usageHistory?.series.daily.first?.totalTokens, identity == "history-fixture" ? 100 : nil)
+                snapshot.usageHistory?.series.daily.first?.totalTokens,
+                identity == "history-fixture" ? 100 : nil
+            )
             XCTAssertNotNil(snapshot.line(label: "Total usage"))
             XCTAssertNotNil(snapshot.warning)
             XCTAssertEqual(cache.producedByIdentityKey(providerID: "cursor"), identity)
@@ -410,8 +454,11 @@ final class CursorUsageHistoryRecoveryTests: XCTestCase {
         await fixture.http.setFailure(500)
         let cache = ProviderSnapshotCache(userDefaults: fixture.defaults, now: { fixture.clock.now })
         let store = makeStore(
-            sqlite: fixture.sqlite, http: fixture.http, clock: fixture.clock,
-            cache: cache, defaults: fixture.defaults
+            sqlite: fixture.sqlite,
+            http: fixture.http,
+            clock: fixture.clock,
+            cache: cache,
+            defaults: fixture.defaults
         )
 
         _ = await store.refresh(providerID: "cursor", force: true)
@@ -455,13 +502,16 @@ final class CursorUsageHistoryRecoveryTests: XCTestCase {
         formatter.dateFormat = "EEE',' dd MMM yyyy HH':'mm':'ss zzz"
         XCTAssertEqual(
             CursorProvider.retryDate(formatter.string(from: now.addingTimeInterval(300)), receivedAt: now),
-            now.addingTimeInterval(300))
+            now.addingTimeInterval(300)
+        )
         for invalid in [nil, "-1", "NaN", "inf", "garbage"] {
             XCTAssertEqual(CursorProvider.retryDate(invalid, receivedAt: now), now.addingTimeInterval(3_600))
         }
     }
 
-    private func makeFixture(clock: CursorHistoryClock? = nil) throws -> (
+    private func makeFixture(
+        clock: CursorHistoryClock? = nil
+    ) throws -> (
         store: WidgetDataStore, http: CursorRecoveryHTTP, cache: ProviderSnapshotCache, defaults: UserDefaults,
         suite: String,
         sqlite: CursorRecoverySQLite, clock: CursorHistoryClock
@@ -477,15 +527,24 @@ final class CursorUsageHistoryRecoveryTests: XCTestCase {
     }
 
     private func makeStore(
-        sqlite: CursorRecoverySQLite, http: CursorRecoveryHTTP, clock: CursorHistoryClock,
-        cache: ProviderSnapshotCache, defaults: UserDefaults
+        sqlite: CursorRecoverySQLite,
+        http: CursorRecoveryHTTP,
+        clock: CursorHistoryClock,
+        cache: ProviderSnapshotCache,
+        defaults: UserDefaults
     ) -> WidgetDataStore {
         let provider = CursorProvider(
             authStore: CursorAuthStore(sqlite: sqlite, keychain: FakeKeychain()),
-            usageClient: CursorUsageClient(http: http), now: { clock.now }, pricing: { TestPricing.bundled }
+            usageClient: CursorUsageClient(http: http),
+            now: { clock.now },
+            pricing: { TestPricing.bundled }
         )
         return WidgetDataStore(
-            registry: .from([provider]), providers: [provider], cache: cache, defaults: defaults, now: { clock.now }
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults,
+            now: { clock.now }
         )
     }
 
@@ -529,7 +588,10 @@ private actor CursorRecoveryHTTP: HTTPClient {
     private(set) var historyRequests = 0
     private(set) var quotaRequests = 0
 
-    init(body: Data, clock: CursorHistoryClock) { self.body = body; self.clock = clock }
+    init(body: Data, clock: CursorHistoryClock) {
+        self.body = body
+        self.clock = clock
+    }
 
     func failQuota(_ failed: Bool = true) { quotaFailed = failed }
     func setBody(_ body: Data) { self.body = body }
@@ -546,7 +608,10 @@ private actor CursorRecoveryHTTP: HTTPClient {
             if let failure {
                 clock.advance(15)
                 return HTTPResponse(
-                    statusCode: failure, headers: retryAfter.map { ["retry-after": $0] } ?? [:], body: Data())
+                    statusCode: failure,
+                    headers: retryAfter.map { ["retry-after": $0] } ?? [:],
+                    body: Data()
+                )
             }
             return HTTPResponse(statusCode: 200, headers: [:], body: self.body)
         } else if url.contains("GetCurrentPeriodUsage") {

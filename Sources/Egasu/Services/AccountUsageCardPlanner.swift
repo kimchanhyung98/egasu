@@ -19,13 +19,13 @@ enum AccountUsageCardPlanner {
     ) -> [AccountUsageSnapshotCard] {
         profiles.compactMap { profile in
             guard !profile.isArchived,
-                  availableSnapshotProfileIDs.contains(profile.id)
+                availableSnapshotProfileIDs.contains(profile.id)
             else {
                 return nil
             }
             if preferredProfileIDs[profile.family] == profile.id {
                 guard let observed = sharedHomeIdentityKeys[profile.family],
-                      observed != profile.identityKey
+                    observed != profile.identityKey
                 else { return nil }
             }
             return AccountUsageSnapshotCard(

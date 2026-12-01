@@ -47,35 +47,40 @@ struct GrokUsageClient: Sendable {
 
     func refreshToken(_ refreshToken: String, clientID: String) async throws -> HTTPResponse {
         let body =
-            "grant_type=refresh_token" +
-            "&client_id=\(clientID.urlFormEncoded)" +
-            "&refresh_token=\(refreshToken.urlFormEncoded)"
+            "grant_type=refresh_token" + "&client_id=\(clientID.urlFormEncoded)"
+            + "&refresh_token=\(refreshToken.urlFormEncoded)"
 
-        return try await httpClient.send(HTTPRequest(
-            method: "POST",
-            url: Self.refreshURL,
-            headers: ["Content-Type": "application/x-www-form-urlencoded"],
-            body: Data(body.utf8),
-            timeout: 15
-        ))
+        return try await httpClient.send(
+            HTTPRequest(
+                method: "POST",
+                url: Self.refreshURL,
+                headers: ["Content-Type": "application/x-www-form-urlencoded"],
+                body: Data(body.utf8),
+                timeout: 15
+            )
+        )
     }
 
     func fetchCreditsConfig(accessToken: String) async throws -> HTTPResponse {
-        try await httpClient.send(HTTPRequest(
-            method: "GET",
-            url: Self.creditsConfigURL,
-            headers: authHeaders(accessToken: accessToken),
-            timeout: 10
-        ))
+        try await httpClient.send(
+            HTTPRequest(
+                method: "GET",
+                url: Self.creditsConfigURL,
+                headers: authHeaders(accessToken: accessToken),
+                timeout: 10
+            )
+        )
     }
 
     func fetchSettings(accessToken: String) async throws -> HTTPResponse {
-        try await httpClient.send(HTTPRequest(
-            method: "GET",
-            url: Self.settingsURL,
-            headers: authHeaders(accessToken: accessToken),
-            timeout: 10
-        ))
+        try await httpClient.send(
+            HTTPRequest(
+                method: "GET",
+                url: Self.settingsURL,
+                headers: authHeaders(accessToken: accessToken),
+                timeout: 10
+            )
+        )
     }
 
     func decodeRefreshResponse(_ response: HTTPResponse) -> GrokRefreshResponse? {
@@ -87,8 +92,7 @@ struct GrokUsageClient: Sendable {
             "Authorization": "Bearer \(accessToken.trimmingCharacters(in: .whitespacesAndNewlines))",
             "X-XAI-Token-Auth": Self.tokenAuthHeader,
             "Accept": "application/json",
-            "User-Agent": "egasu"
+            "User-Agent": "egasu",
         ]
     }
 }
-

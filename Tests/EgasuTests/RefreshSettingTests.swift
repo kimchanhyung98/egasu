@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -20,13 +21,17 @@ final class RefreshSettingTests: XCTestCase {
 
         let runtime = makeRuntime(used: 80)
         let store = makeStore(runtime: runtime, suite: suite, now: now)
-        XCTAssertEqual(store.snapshots["test"]?.line(label: "Session"),
-                       .progress(label: "Session", used: 20, limit: 100, format: .percent))
+        XCTAssertEqual(
+            store.snapshots["test"]?.line(label: "Session"),
+            .progress(label: "Session", used: 20, limit: 100, format: .percent)
+        )
 
         await store.refreshAll()
         XCTAssertEqual(runtime.refreshCount, 1)
-        XCTAssertEqual(store.snapshots["test"]?.line(label: "Session"),
-                       .progress(label: "Session", used: 80, limit: 100, format: .percent))
+        XCTAssertEqual(
+            store.snapshots["test"]?.line(label: "Session"),
+            .progress(label: "Session", used: 80, limit: 100, format: .percent)
+        )
     }
 
     func testWithinSessionPassServedFromCacheUntilInterval() async {
@@ -35,12 +40,14 @@ final class RefreshSettingTests: XCTestCase {
 
         // cache instance 공유로 단일 session 재현 — 이번 session 4분 전 fetch라 pass short-circuit
         let cache = ProviderSnapshotCache(userDefaults: suite, storageKey: "snapshots", now: { now })
-        cache.store(ProviderSnapshot(
-            providerID: "test",
-            displayName: "Test",
-            lines: [.progress(label: "Session", used: 20, limit: 100, format: .percent)],
-            refreshedAt: now.addingTimeInterval(-240)
-        ))
+        cache.store(
+            ProviderSnapshot(
+                providerID: "test",
+                displayName: "Test",
+                lines: [.progress(label: "Session", used: 20, limit: 100, format: .percent)],
+                refreshedAt: now.addingTimeInterval(-240)
+            )
+        )
 
         let runtime = makeRuntime(used: 80)
         let store = WidgetDataStore(
@@ -76,7 +83,10 @@ final class RefreshSettingTests: XCTestCase {
             let cache = ProviderSnapshotCache(userDefaults: suite, storageKey: "snapshots", now: { clock.current() })
             let store = WidgetDataStore(
                 registry: WidgetRegistry(providers: [runtime.provider], descriptors: []),
-                providers: [runtime], cache: cache, defaults: suite, now: { clock.current() }
+                providers: [runtime],
+                cache: cache,
+                defaults: suite,
+                now: { clock.current() }
             )
             await store.refreshAll()
             clock.advance(.seconds(120))
@@ -104,7 +114,10 @@ final class RefreshSettingTests: XCTestCase {
             let cache = ProviderSnapshotCache(userDefaults: suite, storageKey: "snapshots", now: { clock.current() })
             let store = WidgetDataStore(
                 registry: WidgetRegistry(providers: [runtime.provider], descriptors: []),
-                providers: [runtime], cache: cache, defaults: suite, now: { clock.current() }
+                providers: [runtime],
+                cache: cache,
+                defaults: suite,
+                now: { clock.current() }
             )
             await store.refreshAll()
             clock.advance(.seconds(120))
@@ -124,12 +137,14 @@ final class RefreshSettingTests: XCTestCase {
 
     private func storeSnapshot(used: Double, age: TimeInterval, into suite: UserDefaults, now: Date) {
         let cache = ProviderSnapshotCache(userDefaults: suite, storageKey: "snapshots", now: { now })
-        cache.store(ProviderSnapshot(
-            providerID: "test",
-            displayName: "Test",
-            lines: [.progress(label: "Session", used: used, limit: 100, format: .percent)],
-            refreshedAt: now.addingTimeInterval(-age)
-        ))
+        cache.store(
+            ProviderSnapshot(
+                providerID: "test",
+                displayName: "Test",
+                lines: [.progress(label: "Session", used: used, limit: 100, format: .percent)],
+                refreshedAt: now.addingTimeInterval(-age)
+            )
+        )
     }
 
     private func makeRuntime(used: Double) -> CountingProviderRuntime {
@@ -181,7 +196,11 @@ private final class TimerRefreshRuntime: ProviderRuntime {
 
     func refresh() async -> ProviderSnapshot {
         refreshCount += 1
-        return ProviderSnapshot(providerID: provider.id, displayName: provider.displayName,
-                                lines: [], refreshedAt: now())
+        return ProviderSnapshot(
+            providerID: provider.id,
+            displayName: provider.displayName,
+            lines: [],
+            refreshedAt: now()
+        )
     }
 }

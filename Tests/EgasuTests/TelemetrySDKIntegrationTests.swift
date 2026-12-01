@@ -1,15 +1,20 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 @testable import PostHog
 
 @MainActor
 final class TelemetrySDKIntegrationTests: XCTestCase {
     private func makeSink(
-        enabled: Bool = false, token: String, consentStart: @escaping () -> Date = Date.init
+        enabled: Bool = false,
+        token: String,
+        consentStart: @escaping () -> Date = Date.init
     ) -> PostHogTelemetrySink {
         PostHogTelemetrySink(
-            enabled: enabled, token: token, host: "https://telemetry-fixture.invalid",
+            enabled: enabled,
+            token: token,
+            host: "https://telemetry-fixture.invalid",
             crashConsentStartedAt: consentStart,
             sessionConfiguration: {
                 let config = URLSessionConfiguration.ephemeral
@@ -24,7 +29,8 @@ final class TelemetrySDKIntegrationTests: XCTestCase {
         TelemetryFixtureURLProtocol.reset()
         var consentStart = Date().addingTimeInterval(-3600)
         let sink = makeSink(
-            enabled: true, token: "phc_fixture_" + UUID().uuidString.replacingOccurrences(of: "-", with: ""),
+            enabled: true,
+            token: "phc_fixture_" + UUID().uuidString.replacingOccurrences(of: "-", with: ""),
             consentStart: { consentStart }
         )
         defer { sink.setEnabled(false) }
@@ -68,9 +74,11 @@ final class TelemetrySDKIntegrationTests: XCTestCase {
         let events = try TelemetryFixtureURLProtocol.events()
         XCTAssertEqual(events.count, 1)
         XCTAssertEqual((events.first?["properties"] as? [String: Any])?["success_count"] as? Int, 1)
-        XCTAssertTrue(TelemetryFixtureURLProtocol.requests.allSatisfy {
-            $0.headers[TelemetryURLProtocol.sessionHeader] == nil
-        })
+        XCTAssertTrue(
+            TelemetryFixtureURLProtocol.requests.allSatisfy {
+                $0.headers[TelemetryURLProtocol.sessionHeader] == nil
+            }
+        )
     }
 
     func testActualSDKPayloadDropsAccountIDsAndUnexpectedNestedProperties() async throws {
@@ -78,12 +86,15 @@ final class TelemetrySDKIntegrationTests: XCTestCase {
         let token = "phc_fixture_" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
         let sink = makeSink(enabled: true, token: token)
         defer { sink.setEnabled(false) }
-        sink.capture("provider_refresh_daily", [
-            "provider_id": "claude@profile-private", "success_count": 1,
-            "app_version": "0.7.99", "build_channel": "beta", "day": "2026-09-01",
-            "error_categories": ["network": 1, "private@example.com": 4],
-            "error_message": "OPAQUE_PRIVATE_VALUE", "nested": ["token": "OPAQUE_PRIVATE_VALUE"],
-        ])
+        sink.capture(
+            "provider_refresh_daily",
+            [
+                "provider_id": "claude@profile-private", "success_count": 1,
+                "app_version": "0.7.99", "build_channel": "beta", "day": "2026-09-01",
+                "error_categories": ["network": 1, "private@example.com": 4],
+                "error_message": "OPAQUE_PRIVATE_VALUE", "nested": ["token": "OPAQUE_PRIVATE_VALUE"],
+            ]
+        )
         sink.flush()
         try await waitForBatch()
         let request = try XCTUnwrap(TelemetryFixtureURLProtocol.batches.first)
@@ -117,12 +128,16 @@ final class TelemetrySDKIntegrationTests: XCTestCase {
         let store = TelemetryStore(defaults: defaults)
         store.enabled = true
         let sink = makeSink(
-            enabled: true, token: "phc_fixture_" + UUID().uuidString.replacingOccurrences(of: "-", with: ""))
+            enabled: true,
+            token: "phc_fixture_" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        )
         let recorder = TelemetryRecorder(
-            sink: sink, store: store,
+            sink: sink,
+            store: store,
             snapshot: {
                 TelemetryConfigSnapshot(enabledProviders: ["claude"], enabledMetricIDs: [], pinnedMetricIDs: [])
-            })
+            }
+        )
         recorder.startDiagnostics()
         defer {
             recorder.stopDiagnostics()
@@ -131,9 +146,13 @@ final class TelemetrySDKIntegrationTests: XCTestCase {
         }
 
         AppDiagnostics.record(
-            .accountRollback, result: .failure, category: .storage, providerID: "claude@profile-private",
+            .accountRollback,
+            result: .failure,
+            category: .storage,
+            providerID: "claude@profile-private",
             error: NSError(domain: "private@example.invalid", code: 17),
-            localContext: "restore shared login")
+            localContext: "restore shared login"
+        )
         try await waitForBatch()
 
         let events = try TelemetryFixtureURLProtocol.events().filter {
@@ -147,7 +166,7 @@ final class TelemetrySDKIntegrationTests: XCTestCase {
         XCTAssertEqual(properties["provider_id"] as? String, "claude")
         let payload = String(decoding: try JSONSerialization.data(withJSONObject: events), as: UTF8.self)
         for localDetail in [
-            "profile-private", "private@example.invalid", "restore shared login", "error_domain", "error_code"
+            "profile-private", "private@example.invalid", "restore shared login", "error_domain", "error_code",
         ] {
             XCTAssertFalse(payload.contains(localDetail), localDetail)
         }
@@ -178,19 +197,31 @@ final class TelemetrySDKIntegrationTests: XCTestCase {
 
     func testExceptionPayloadIsRedactedAtTheActualSDKBoundary() async throws {
         TelemetryFixtureURLProtocol.reset()
-        let sink = makeSink(enabled: true, token: "phc_fixture_" + UUID().uuidString.replacingOccurrences(of: "-", with: ""))
+        let sink = makeSink(
+            enabled: true,
+            token: "phc_fixture_" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        )
         defer { sink.setEnabled(false) }
         let uuid = UUID().uuidString
         let frames = (0..<257).map {
-            ["instruction_addr": "0x" + String(0x1000 + $0, radix: 16),
-             "function": "OPAQUE_PRIVATE_VALUE", "abs_path": "/Users/private/file"]
+            [
+                "instruction_addr": "0x" + String(0x1000 + $0, radix: 16),
+                "function": "OPAQUE_PRIVATE_VALUE", "abs_path": "/Users/private/file",
+            ]
         }
-        sink.capture("$exception", [
-            "$exception_list": [["type": "Fatal error", "value": "OPAQUE_PRIVATE_VALUE",
-                "stacktrace": ["frames": frames]]],
-            "$debug_images": [["debug_id": uuid, "image_addr": "0x1000", "code_file": "/Users/private/egasu"]],
-            "$exception_steps": [["message": "OPAQUE_PRIVATE_VALUE"]],
-        ])
+        sink.capture(
+            "$exception",
+            [
+                "$exception_list": [
+                    [
+                        "type": "Fatal error", "value": "OPAQUE_PRIVATE_VALUE",
+                        "stacktrace": ["frames": frames],
+                    ]
+                ],
+                "$debug_images": [["debug_id": uuid, "image_addr": "0x1000", "code_file": "/Users/private/egasu"]],
+                "$exception_steps": [["message": "OPAQUE_PRIVATE_VALUE"]],
+            ]
+        )
         sink.flush()
         try await waitForBatch()
         let events = try TelemetryFixtureURLProtocol.events()
@@ -283,7 +314,10 @@ private final class TelemetryFixtureURLProtocol: URLProtocol, @unchecked Sendabl
     static var requests: [Request] { lock.withLock { recorded } }
     static var batches: [Request] { requests.filter { $0.path == "/i/v1/analytics/events" } }
     static func reset(status: Int = 200) {
-        lock.withLock { recorded = []; self.status = status }
+        lock.withLock {
+            recorded = []
+            self.status = status
+        }
     }
     static func events() throws -> [[String: Any]] {
         try batches.flatMap { request in
@@ -307,13 +341,20 @@ private final class TelemetryFixtureURLProtocol: URLProtocol, @unchecked Sendabl
             }
         }
         let status = Self.lock.withLock {
-            Self.recorded.append(Request(path: request.url!.path, body: body, headers: request.allHTTPHeaderFields ?? [:]))
+            Self.recorded.append(
+                Request(path: request.url!.path, body: body, headers: request.allHTTPHeaderFields ?? [:])
+            )
             return Self.status
         }
-        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil,
-                                       headerFields: ["Content-Type": "application/json"])!
+        let response = HTTPURLResponse(
+            url: request.url!,
+            statusCode: status,
+            httpVersion: nil,
+            headerFields: ["Content-Type": "application/json"]
+        )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        let payload = request.url?.path == "/i/v1/analytics/events"
+        let payload =
+            request.url?.path == "/i/v1/analytics/events"
             ? #"{"results":{}}"# : #"{"errorTracking":{"autocaptureExceptions":false},"status":1}"#
         client?.urlProtocol(self, didLoad: Data(payload.utf8))
         client?.urlProtocolDidFinishLoading(self)

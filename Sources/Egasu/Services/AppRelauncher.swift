@@ -13,15 +13,16 @@ final class AppRelauncher {
         scheduleRelaunch: (@MainActor () throws -> Void)? = nil,
         terminate: @escaping @MainActor () -> Void = { NSApplication.shared.terminate(nil) }
     ) {
-        self.scheduleRelaunch = scheduleRelaunch ?? {
-            guard Bundle.main.bundleURL.pathExtension == "app" else {
-                throw CocoaError(.executableNotLoadable)
+        self.scheduleRelaunch =
+            scheduleRelaunch ?? {
+                guard Bundle.main.bundleURL.pathExtension == "app" else {
+                    throw CocoaError(.executableNotLoadable)
+                }
+                try Self.makeRelaunchProcess(
+                    bundleURL: Bundle.main.bundleURL,
+                    processIdentifier: ProcessInfo.processInfo.processIdentifier
+                ).run()
             }
-            try Self.makeRelaunchProcess(
-                bundleURL: Bundle.main.bundleURL,
-                processIdentifier: ProcessInfo.processInfo.processIdentifier
-            ).run()
-        }
         self.terminate = terminate
     }
 
@@ -38,7 +39,9 @@ final class AppRelauncher {
             AppLog.info(.lifecycle, "Restart requested to apply the language change")
             terminate()
         } catch {
-            errorMessage = L10n.settings("Couldn't restart egasu. Quit and reopen the app to apply the language change.")
+            errorMessage = L10n.settings(
+                "Couldn't restart egasu. Quit and reopen the app to apply the language change."
+            )
             AppDiagnostics.failure(.appRestart, error: error)
         }
     }
@@ -55,7 +58,8 @@ final class AppRelauncher {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = [
-            "-c", """
+            "-c",
+            """
             while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 0.1; done
             "$3" -n "$2"
             status=$?

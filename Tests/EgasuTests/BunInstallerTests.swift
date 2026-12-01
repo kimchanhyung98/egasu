@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -78,7 +79,9 @@ final class BunInstallerTests: XCTestCase {
         let downloader = BunDownloadStub(download: validDownload())
         let runner = BunProcessStub()
         let installer = makeInstaller(
-            fixture: fixture, runner: runner, downloader: downloader,
+            fixture: fixture,
+            runner: runner,
+            downloader: downloader,
             processEnvironment: ["BUN_INSTALL": installRoot.path]
         )
 
@@ -109,7 +112,10 @@ final class BunInstallerTests: XCTestCase {
         guard case .available(let runtime) = try await installer.availability() else {
             return XCTFail("Discovery must not apply restrictions for writing a new installation")
         }
-        XCTAssertEqual(runtime.bunURL.resolvingSymlinksInPath(), bin.appendingPathComponent("bun").resolvingSymlinksInPath())
+        XCTAssertEqual(
+            runtime.bunURL.resolvingSymlinksInPath(),
+            bin.appendingPathComponent("bun").resolvingSymlinksInPath()
+        )
         let resolved = try await installer.install(onOutput: { _ in })
         XCTAssertEqual(resolved, runtime)
         XCTAssertEqual(downloader.callCount, 0)
@@ -124,7 +130,8 @@ final class BunInstallerTests: XCTestCase {
                 try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
             }
             try FileManager.default.createSymbolicLink(
-                at: fixture.home.appendingPathComponent(".bun"), withDestinationURL: outside
+                at: fixture.home.appendingPathComponent(".bun"),
+                withDestinationURL: outside
             )
             let downloader = BunDownloadStub(download: validDownload())
             let runner = BunProcessStub()
@@ -305,7 +312,9 @@ final class BunInstallerTests: XCTestCase {
             withDestinationURL: outside.appendingPathComponent("missing", isDirectory: true)
         )
 
-        for root in [link, link.appendingPathComponent("missing/bun"), dangling, dangling.appendingPathComponent("bun")] {
+        for root in [
+            link, link.appendingPathComponent("missing/bun"), dangling, dangling.appendingPathComponent("bun"),
+        ] {
             let downloader = BunDownloadStub(download: validDownload())
             let runner = BunProcessStub()
             let installer = makeInstaller(
@@ -350,12 +359,21 @@ final class BunInstallerTests: XCTestCase {
         let fixture = try makeFixture()
         let oversized = Data(repeating: 0x61, count: BunInstaller.maximumInstallerBytes + 1)
         let cases: [(BunInstallerDownload, BunInstallerError)] = [
-            (.init(data: validInstallerData, statusCode: 503, finalURL: BunInstaller.installerURL), .unexpectedHTTPStatus(503)),
+            (
+                .init(data: validInstallerData, statusCode: 503, finalURL: BunInstaller.installerURL),
+                .unexpectedHTTPStatus(503)
+            ),
             (.init(data: Data(), statusCode: 200, finalURL: BunInstaller.installerURL), .emptyInstaller),
             (.init(data: Data([0xFF]), statusCode: 200, finalURL: BunInstaller.installerURL), .invalidInstaller),
             (.init(data: oversized, statusCode: 200, finalURL: BunInstaller.installerURL), .installerTooLarge),
-            (.init(data: Data("plain text".utf8), statusCode: 200, finalURL: BunInstaller.installerURL), .invalidInstaller),
-            (.init(data: validInstallerData, statusCode: 200, finalURL: URL(string: "https://example.com/install")!), .disallowedRedirect),
+            (
+                .init(data: Data("plain text".utf8), statusCode: 200, finalURL: BunInstaller.installerURL),
+                .invalidInstaller
+            ),
+            (
+                .init(data: validInstallerData, statusCode: 200, finalURL: URL(string: "https://example.com/install")!),
+                .disallowedRedirect
+            ),
         ]
 
         for (download, expectedError) in cases {
@@ -632,7 +650,8 @@ private final class BunProcessStub: StreamingProcessRunning, @unchecked Sendable
             onOutput(result.output)
             return result
         }
-        let result = request.executableURL.lastPathComponent == "bunx"
+        let result =
+            request.executableURL.lastPathComponent == "bunx"
             ? bunxVerificationResult
             : verificationResult
         onOutput(result.output)

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -78,12 +79,14 @@ final class AccountCardPresentationStoreTests: XCTestCase {
             try seed(modes: [:], orders: ["claude": ["a", "b", "c", "d"]])
             let store = AccountCardPresentationStore(defaults: defaults)
 
-            XCTAssertTrue(store.reorder(
-                dragged: testCase.dragged,
-                target: testCase.target,
-                family: "claude",
-                profiles: profiles
-            ))
+            XCTAssertTrue(
+                store.reorder(
+                    dragged: testCase.dragged,
+                    target: testCase.target,
+                    family: "claude",
+                    profiles: profiles
+                )
+            )
 
             let reloaded = AccountCardPresentationStore(defaults: defaults)
             XCTAssertEqual(reloaded.orderedProfiles(profiles, family: "claude").map(\.id), testCase.expected)
@@ -129,7 +132,9 @@ final class AccountCardPresentationStoreTests: XCTestCase {
         let first = try profiles.add(family: "claude", label: "First", identityKey: "one")
         let second = try profiles.add(family: "claude", label: "Second", identityKey: "two")
         let store = AccountCardPresentationStore(defaults: defaults)
-        XCTAssertTrue(store.reorder(dragged: second.id, target: first.id, family: "claude", profiles: profiles.profiles))
+        XCTAssertTrue(
+            store.reorder(dragged: second.id, target: first.id, family: "claude", profiles: profiles.profiles)
+        )
 
         try profiles.rename(profileID: second.id, to: "Renamed")
         _ = try profiles.replaceIdentity(profileID: second.id, with: "new-identity")
@@ -149,7 +154,9 @@ final class AccountCardPresentationStoreTests: XCTestCase {
         let before = defaults.persistentDomain(forName: suiteName) ?? [:]
         let store = AccountCardPresentationStore(defaults: defaults)
 
-        XCTAssertTrue(store.reorder(dragged: second.id, target: first.id, family: "claude", profiles: registry.profiles))
+        XCTAssertTrue(
+            store.reorder(dragged: second.id, target: first.id, family: "claude", profiles: registry.profiles)
+        )
 
         var after = defaults.persistentDomain(forName: suiteName) ?? [:]
         after.removeValue(forKey: AccountCardPresentationStore.storageKey)
@@ -177,7 +184,8 @@ final class AccountCardPresentationStoreTests: XCTestCase {
 
         XCTAssertNotNil(store.errorMessage)
         XCTAssertFalse(
-            store.reorder(dragged: "b", target: "a", family: "claude", profiles: [profile("a"), profile("b")]))
+            store.reorder(dragged: "b", target: "a", family: "claude", profiles: [profile("a"), profile("b")])
+        )
         XCTAssertEqual(defaults.string(forKey: AccountCardPresentationStore.storageKey), "unexpected type")
         XCTAssertEqual(defaults.presentationWriteCount, 0)
     }
@@ -202,8 +210,9 @@ final class AccountCardPresentationStoreTests: XCTestCase {
         XCTAssertEqual(
             stored["profileOrderByFamily"] as? [String: [String]],
             [
-                "claude": ["b", "a"], "codex": ["d", "c"], "future": ["future-profile"]
-            ])
+                "claude": ["b", "a"], "codex": ["d", "c"], "future": ["future-profile"],
+            ]
+        )
         XCTAssertEqual(defaults.string(forKey: Self.legacyDisplayModeKey), "futureGlobalMode")
         XCTAssertEqual(defaults.presentationWriteCount, 1)
         XCTAssertNil(AccountCardPresentationStore(defaults: defaults).errorMessage)
@@ -214,7 +223,7 @@ final class AccountCardPresentationStoreTests: XCTestCase {
         let legacyBlobs = [
             #"{"profileOrderByFamily":{"claude":["b","a"]},"modesByFamily":{"claude":42}}"#,
             #"{"profileOrderByFamily":{"claude":["b","a"]},"modesByFamily":null}"#,
-            #"{"profileOrderByFamily":{"claude":["b","a"]}}"#
+            #"{"profileOrderByFamily":{"claude":["b","a"]}}"#,
         ]
         for json in legacyBlobs {
             let raw = Data(json.utf8)
@@ -245,7 +254,8 @@ final class AccountCardPresentationStoreTests: XCTestCase {
                 "profileOrderByFamily": {"claude":["b","a"]},
                 "modesByFamily": {"claude":"separateCards","codex":42,"future":"futureMode","cursor":null}
             }
-            """#.utf8)
+            """#.utf8
+        )
         defaults.set(raw, forKey: AccountCardPresentationStore.storageKey)
         defaults.presentationWriteCount = 0
         let profiles = [profile("a"), profile("b"), profile("c", family: "codex"), profile("d", family: "codex")]
@@ -268,7 +278,7 @@ final class AccountCardPresentationStoreTests: XCTestCase {
         let invalidBlobs = [
             #"{"profileOrderByFamily":{"claude":[42]},"modesByFamily":{"claude":"separateCards","codex":42}}"#,
             #"{"profileOrderByFamily":null,"modesByFamily":{"claude":"separateCards"}}"#,
-            #"{"modesByFamily":{"claude":"separateCards"}}"#
+            #"{"modesByFamily":{"claude":"separateCards"}}"#,
         ]
         for json in invalidBlobs {
             let raw = Data(json.utf8)
@@ -289,7 +299,13 @@ final class AccountCardPresentationStoreTests: XCTestCase {
     }
 
     private func profile(_ id: String, family: String = "claude", createdAt: TimeInterval = 0) -> AccountProfile {
-        AccountProfile(id: id, family: family, label: id, identityKey: "identity-\(id)", createdAt: Date(timeIntervalSince1970: createdAt))
+        AccountProfile(
+            id: id,
+            family: family,
+            label: id,
+            identityKey: "identity-\(id)",
+            createdAt: Date(timeIntervalSince1970: createdAt)
+        )
     }
 
     private func seed(modes: [String: String], orders: [String: [String]]) throws {

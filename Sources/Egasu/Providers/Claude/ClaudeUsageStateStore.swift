@@ -53,8 +53,10 @@ struct ClaudeUsageStateStore: Sendable {
 
         // 같은 계정의 다른 로그인·OAuth client까지 만료로 오판하지 않으며 토큰 원문은 저장하지 않음.
         private static func fingerprint(_ credentials: ClaudeOAuth, config: ClaudeOAuthConfig) -> String {
-            let values = [config.refreshURL.absoluteString, config.clientID,
-                          credentials.accessToken ?? "", credentials.refreshToken ?? ""]
+            let values = [
+                config.refreshURL.absoluteString, config.clientID,
+                credentials.accessToken ?? "", credentials.refreshToken ?? "",
+            ]
             return digest(values)
         }
 
@@ -73,6 +75,7 @@ struct ClaudeUsageStateStore: Sendable {
         var authenticationFailure: AuthenticationFailure?
         var completedAt: Date?
 
+        /// 서버 대기 시간과 연속 제한 횟수의 최소 간격 중 긴 값 적용. 마지막 정상 사용량은 보존.
         mutating func rateLimited(now: Date, retryAfterSeconds: Int?) {
             consecutiveRateLimits = min(consecutiveRateLimits + 1, 3)
             let minimum = RefreshSetting.slowInterval * pow(2, Double(consecutiveRateLimits - 1))
@@ -142,12 +145,12 @@ struct ClaudeUsageStateStore: Sendable {
                 let data = try Data(contentsOf: fileURL)
                 var record = try JSONDecoder().decode(Record.self, from: data)
                 guard record.version == 1, (0...3).contains(record.consecutiveRateLimits),
-                      (record.retryAfter == nil) == (record.consecutiveRateLimits == 0),
-                      record.retryAfter.map({ $0.timeIntervalSince1970.isFinite }) ?? true,
-                      record.completedAt.map({ $0.timeIntervalSince1970.isFinite }) ?? true,
-                      record.lastFailure == nil || record.completedAt != nil,
-                      record.authenticationFailure == nil || (record.lastFailure == nil && record.completedAt != nil),
-                      record.lastGood.map({ $0.quotaObservedAt != nil && $0.retryAfter == nil }) ?? true
+                    (record.retryAfter == nil) == (record.consecutiveRateLimits == 0),
+                    record.retryAfter.map({ $0.timeIntervalSince1970.isFinite }) ?? true,
+                    record.completedAt.map({ $0.timeIntervalSince1970.isFinite }) ?? true,
+                    record.lastFailure == nil || record.completedAt != nil,
+                    record.authenticationFailure == nil || (record.lastFailure == nil && record.completedAt != nil),
+                    record.lastGood.map({ $0.quotaObservedAt != nil && $0.retryAfter == nil }) ?? true
                 else { throw StoreError.invalidRecord }
                 switch record.lastGood?.plan {
                 case "Max 5x": record.lastGood?.plan = "Max"
@@ -234,15 +237,19 @@ struct ClaudeUsageStateStore: Sendable {
     private static func openLock(for fileURL: URL) throws -> Int32 {
         do {
             try FileManager.default.createDirectory(
-                at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true,
-                attributes: [.posixPermissions: 0o700])
+                at: fileURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
         } catch {
             AppLog.error(LogTag.plugin("claude"), "usage retry directory unavailable: \(AppLog.errorDetails(error))")
             throw StoreError.storageUnavailable
         }
         let descriptor = Darwin.open(
             fileURL.appendingPathExtension("lock").path,
-            O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, S_IRUSR | S_IWUSR)
+            O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW,
+            S_IRUSR | S_IWUSR
+        )
         guard descriptor >= 0 else {
             AppLog.error(LogTag.plugin("claude"), "usage retry lock open failed (errno=\(errno))")
             throw StoreError.storageUnavailable

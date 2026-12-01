@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class CodexCompletedUsageWarningTests: XCTestCase {
@@ -15,16 +16,28 @@ final class CodexCompletedUsageWarningTests: XCTestCase {
         let provider = CodexProvider(
             authStore: CodexAuthStore(
                 environment: FakeEnvironment(["CODEX_HOME": home.path]),
-                files: FakeFiles([home.appendingPathComponent("auth.json").path:
-                    #"{"tokens":{"access_token":"token"}}"#]), keychain: FakeKeychain()
+                files: FakeFiles([
+                    home.appendingPathComponent("auth.json").path:
+                        #"{"tokens":{"access_token":"token"}}"#
+                ]),
+                keychain: FakeKeychain()
             ),
-            usageClient: CodexUsageClient(http: FakeHTTPClient(response: .init(
-                statusCode: 200, headers: [:], body: Data(
-                    #"{"rate_limit":{"primary_window":{"used_percent":15,"reset_after_seconds":60}},"credits":[]}"#.utf8
+            usageClient: CodexUsageClient(
+                http: FakeHTTPClient(
+                    response: .init(
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data(
+                            #"{"rate_limit":{"primary_window":{"used_percent":15,"reset_after_seconds":60}},"credits":[]}"#
+                                .utf8
+                        )
+                    )
                 )
-            ))),
-            logUsageScanner: CodexLogFixture.scanner(home: home), includeSharedUsage: false,
-            now: { now }, pricing: { .empty }
+            ),
+            logUsageScanner: CodexLogFixture.scanner(home: home),
+            includeSharedUsage: false,
+            now: { now },
+            pricing: { .empty }
         )
 
         let snapshot = await provider.refresh()
@@ -34,9 +47,11 @@ final class CodexCompletedUsageWarningTests: XCTestCase {
         XCTAssertNotNil(snapshot.line(label: "Session"))
         XCTAssertEqual(snapshot.usageHistory?.series.daily.first?.totalTokens, 1_000)
         XCTAssertNil(snapshot.usageHistory?.series.daily.first?.costUSD)
-        XCTAssertTrue(diagnostics.events.contains {
-            $0.operation == .historyScan && $0.result == .degraded && $0.category == .decoding
-        })
+        XCTAssertTrue(
+            diagnostics.events.contains {
+                $0.operation == .historyScan && $0.result == .degraded && $0.category == .decoding
+            }
+        )
 
         try Data("invalid compressed log".utf8).write(to: home.appendingPathComponent("sessions/unreadable.jsonl.zst"))
         let failedRead = await provider.refresh()
@@ -68,8 +83,10 @@ final class CodexCompletedUsageWarningTests: XCTestCase {
 
     func testMissingOrInvalidPreviousLastUsageKeepsAmbiguityWarning() {
         for previousLast in [nil, ["input_tokens": -1]] as [[String: Int]?] {
-            let lines = [context(), count(last: previousLast, total: 100), record(),
-                         count(last: usage(500), total: 600), terminal("task_complete")]
+            let lines = [
+                context(), count(last: previousLast, total: 100), record(),
+                count(last: usage(500), total: 600), terminal("task_complete"),
+            ]
             XCTAssertEqual(aggregate(parse(lines)).rejectedMetadataRows, 1)
         }
     }
@@ -80,23 +97,39 @@ final class CodexCompletedUsageWarningTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: home) }
         let files = JSONLScanning.jsonlFiles(under: home.appendingPathComponent("sessions"))
         let directory = home.appendingPathComponent("cache")
-        let old = IncrementalJSONLScanner<CodexLogUsageScanner.Event>(persistence: .init(
-            namespace: "codex", schemaVersion: 19, directory: directory, writeDebounce: .milliseconds(1)
-        ))
+        let old = IncrementalJSONLScanner<CodexLogUsageScanner.Event>(
+            persistence: .init(
+                namespace: "codex",
+                schemaVersion: 19,
+                directory: directory,
+                writeDebounce: .milliseconds(1)
+            )
+        )
         let rejected = CodexLogUsageScanner.Event(
-            timestamp: try XCTUnwrap(EgasuISO8601.date(from: timestamp)), model: "gpt-5.2",
-            input: 500, cached: 0, output: 0, reasoning: 0, total: 500, invalidMetadata: true
+            timestamp: try XCTUnwrap(EgasuISO8601.date(from: timestamp)),
+            model: "gpt-5.2",
+            input: 500,
+            cached: 0,
+            output: 0,
+            reasoning: 0,
+            total: 500,
+            invalidMetadata: true
         )
         _ = await old.items(from: files, since: .distantPast, cacheIdentity: "completed") { _ in [rejected] }
         await old.waitForPendingWritesForTesting()
 
         let persistence = JSONLScanCachePersistence(
-            namespace: "codex", schemaVersion: CodexLogUsageScanner.cacheSchemaVersion,
-            directory: directory, writeDebounce: .milliseconds(1)
+            namespace: "codex",
+            schemaVersion: CodexLogUsageScanner.cacheSchemaVersion,
+            directory: directory,
+            writeDebounce: .milliseconds(1)
         )
         let rebuilt = IncrementalJSONLScanner<CodexLogUsageScanner.Event>(persistence: persistence)
         let events = await rebuilt.items(
-            from: files, since: .distantPast, cacheIdentity: "completed", parse: CodexLogUsageScanner.parseFile
+            from: files,
+            since: .distantPast,
+            cacheIdentity: "completed",
+            parse: CodexLogUsageScanner.parseFile
         )
         let scan = aggregate(try XCTUnwrap(events))
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 600)
@@ -112,9 +145,11 @@ final class CodexCompletedUsageWarningTests: XCTestCase {
     }
 
     private func rollout(initial: Int, last: Int, terminal: String = "task_complete") -> [String] {
-        [context(), count(last: usage(initial), total: initial, at: "2026-11-06T00:59:00Z"), record(),
-         count(last: usage(last), total: initial + 500),
-         count(last: usage(last), total: initial + 500), self.terminal(terminal)]
+        [
+            context(), count(last: usage(initial), total: initial, at: "2026-11-06T00:59:00Z"), record(),
+            count(last: usage(last), total: initial + 500),
+            count(last: usage(last), total: initial + 500), self.terminal(terminal),
+        ]
     }
 
     private func context() -> String {
@@ -122,9 +157,12 @@ final class CodexCompletedUsageWarningTests: XCTestCase {
     }
 
     private func record() -> String {
-        line(type: "token_usage_record", payload: [
-            "session_id": "session", "turn_id": "turn", "response_id": "response", "usage": usage(500)
-        ])
+        line(
+            type: "token_usage_record",
+            payload: [
+                "session_id": "session", "turn_id": "turn", "response_id": "response", "usage": usage(500),
+            ]
+        )
     }
 
     private func terminal(_ type: String) -> String {
@@ -140,9 +178,12 @@ final class CodexCompletedUsageWarningTests: XCTestCase {
     }
 
     private func line(type: String, payload: [String: Any]) -> String {
-        String(decoding: try! JSONSerialization.data(withJSONObject: [
-            "timestamp": timestamp, "type": type, "payload": payload
-        ]), as: UTF8.self)
+        String(
+            decoding: try! JSONSerialization.data(withJSONObject: [
+                "timestamp": timestamp, "type": type, "payload": payload,
+            ]),
+            as: UTF8.self
+        )
     }
 
     private func parse(_ lines: [String]) -> [CodexLogUsageScanner.Event] {

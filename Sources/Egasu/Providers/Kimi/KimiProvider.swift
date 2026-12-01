@@ -35,9 +35,12 @@ final class KimiProvider: ProviderRuntime {
         self.authStore = authStore
         self.usageClient = usageClient
         self.credentialLock = credentialLock
-        self.usageScanner = usageScanner ?? KimiUsageScanner(
-            environment: authStore.environment, homeDirectory: authStore.homeDirectory()
-        )
+        self.usageScanner =
+            usageScanner
+            ?? KimiUsageScanner(
+                environment: authStore.environment,
+                homeDirectory: authStore.homeDirectory()
+            )
         self.now = now
         self.terminalEnvironment = terminalEnvironment
         self.pricing = pricing
@@ -55,20 +58,25 @@ final class KimiProvider: ProviderRuntime {
                 .supportingSoftLimit(.monthly, acceptsMissingDuration: true)
                 .exportingLimit("totalUsage", unit: "percent"),
             .values(
-                id: "kimi.extra", provider: provider, title: "Extra Usage", selection: .kind(.dollars),
+                id: "kimi.extra",
+                provider: provider,
+                title: "Extra Usage",
+                selection: .kind(.dollars),
                 valueWord: "spent"
             )
             .exportingLimit("extraUsage", unit: "usd", source: .progressOrValue(kind: .dollars)),
             .dollarBalance(id: "kimi.extraBalance", provider: provider, title: "Extra Balance", valueWord: "left")
-                .exportingLimit("extraUsageBalance", kind: .balance, unit: "usd", source: .value(kind: .dollars))
+                .exportingLimit("extraUsageBalance", kind: .balance, unit: "usd", source: .value(kind: .dollars)),
         ]
     }
 
     func hasLocalCredentials() async -> Bool {
         do {
-            guard let document = try await loadOffMainActor({ [authStore] in
-                try authStore.loadCredentialDocument()
-            }) else {
+            guard
+                let document = try await loadOffMainActor({ [authStore] in
+                    try authStore.loadCredentialDocument()
+                })
+            else {
                 return false
             }
             return authStore.isUsable(document, now: now())
@@ -96,22 +104,32 @@ final class KimiProvider: ProviderRuntime {
                 if scan.hasUnpricedUsage {
                     snapshot.reportedPartialFailure = .other
                     AppDiagnostics.record(
-                        .historyScan, result: .degraded, category: .other, providerID: provider.id,
-                        localContext: "local usage contains unpriced models or cache pricing")
+                        .historyScan,
+                        result: .degraded,
+                        category: .other,
+                        providerID: provider.id,
+                        localContext: "local usage contains unpriced models or cache pricing"
+                    )
                 }
                 if scan.invalidRows > 0 {
                     snapshot.reportedPartialFailure = .decoding
                     AppDiagnostics.record(
-                        .historyScan, result: .degraded, category: .decoding, providerID: provider.id,
+                        .historyScan,
+                        result: .degraded,
+                        category: .decoding,
+                        providerID: provider.id,
                         localContext: "invalid Kimi Code usage records=\(scan.invalidRows)"
                     )
                 }
                 if let fileError = KimiHistoryError.representative(in: scan.fileErrors) {
                     snapshot.reportedPartialFailure = fileError.errorCategory
                     AppDiagnostics.record(
-                        .historyScan, result: .degraded,
+                        .historyScan,
+                        result: .degraded,
                         category: fileError.errorCategory,
-                        providerID: provider.id, localContext: scan.readWarnings.joined(separator: " "))
+                        providerID: provider.id,
+                        localContext: scan.readWarnings.joined(separator: " ")
+                    )
                 }
             }
         } catch is CancellationError {
@@ -119,7 +137,10 @@ final class KimiProvider: ProviderRuntime {
         } catch {
             snapshot.reportedPartialFailure = ErrorCategory.classify(error)
             AppDiagnostics.record(
-                .historyScan, result: .failure, providerID: provider.id, error: error
+                .historyScan,
+                result: .failure,
+                providerID: provider.id,
+                error: error
             )
             appendWarning((error as? KimiHistoryError ?? .unreadable).localizedDescription, to: &snapshot)
         }
@@ -154,7 +175,9 @@ final class KimiProvider: ProviderRuntime {
         await readQuota().snapshot
     }
 
-    func readQuota(using prepared: KimiCredentialDocument? = nil) async -> (
+    func readQuota(
+        using prepared: KimiCredentialDocument? = nil
+    ) async -> (
         snapshot: ProviderSnapshot, observation: UsageTimerObservation?, credential: KimiCredentialDocument?
     ) {
         usageTimerObservations = []
@@ -194,7 +217,7 @@ final class KimiProvider: ProviderRuntime {
                     throw KimiAuthError.apiKeyRejected
                 }
                 guard prepared == nil, case .current = document.credentials.source,
-                      authStore.oauthLockEnabled
+                    authStore.oauthLockEnabled
                 else {
                     throw KimiAuthError.authExpired
                 }
@@ -218,14 +241,18 @@ final class KimiProvider: ProviderRuntime {
             let observedAt = now()
             let observation: UsageTimerObservation?
             if !usesAPIKey,
-               let subject = ProviderParse.jwtPayload(accessToken)?["sub"] as? String, !subject.isEmpty,
-               !UsageTimerObservation.hasExhaustedQuota(mapped.lines) {
+                let subject = ProviderParse.jwtPayload(accessToken)?["sub"] as? String, !subject.isEmpty,
+                !UsageTimerObservation.hasExhaustedQuota(mapped.lines)
+            {
                 // 기존 기본 서버의 계정 키 유지, 다른 서버의 동명 계정은 분리.
-                let identity = document.service == .standard
+                let identity =
+                    document.service == .standard
                     ? subject : "\(document.service.baseURL)|\(document.service.oauthHost)|\(subject)"
                 observation = UsageTimerObservation.from(
-                    lines: mapped.lines, accountKey: UsageTimerObservation.accountKey(family: "kimi", identity: identity),
-                    timerID: "kimi.session", observedAt: observedAt
+                    lines: mapped.lines,
+                    accountKey: UsageTimerObservation.accountKey(family: "kimi", identity: identity),
+                    timerID: "kimi.session",
+                    observedAt: observedAt
                 )
             } else {
                 observation = nil
@@ -236,7 +263,8 @@ final class KimiProvider: ProviderRuntime {
                 provider: provider,
                 plan: mapped.plan,
                 lines: mapped.lines,
-                refreshedAt: observedAt, liveQuotaObservedAt: observedAt
+                refreshedAt: observedAt,
+                liveQuotaObservedAt: observedAt
             )
             return (snapshot, observation, document)
         } catch {
@@ -251,7 +279,7 @@ final class KimiProvider: ProviderRuntime {
         force: Bool
     ) async throws -> KimiCredentialDocument {
         guard case .current(_, _, let lockTarget) = original.credentials.source,
-              authStore.oauthLockEnabled
+            authStore.oauthLockEnabled
         else {
             throw KimiAuthError.authExpired
         }
@@ -273,7 +301,8 @@ final class KimiProvider: ProviderRuntime {
                 return live
             }
             if !force, !authStore.needsRefresh(live, now: now()),
-               authStore.isUsable(live, now: now()) {
+                authStore.isUsable(live, now: now())
+            {
                 guard await handle.release() else {
                     throw KimiAuthError.credentialLockCompromised
                 }

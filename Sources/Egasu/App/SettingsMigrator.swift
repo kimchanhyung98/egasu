@@ -17,7 +17,7 @@ enum SettingsSchema {
 
     /// v2 migration 출시 시점의 provider ID, 영구 동결. migration은 시점 고정 변환 — 이 목록 수정 금지.
     static let v2ProviderIDs = [
-        "antigravity", "claude", "codex", "copilot", "cursor", "devin", "grok", "openrouter", "zai"
+        "antigravity", "claude", "codex", "copilot", "cursor", "devin", "grok", "openrouter", "zai",
     ]
 
     /// 순서형 migration 목록 (v1은 baseline이라 변환 불요).
@@ -37,7 +37,7 @@ enum SettingsSchema {
             }
         },
         // v3: 신규 Reset Watch는 기존 layout에서도 On Demand 소속 + Rate Limit Resets 직전 순서로 시작.
-        SettingsMigration(version: 3, migrate: migrateResetWatchLayout)
+        SettingsMigration(version: 3, migrate: migrateResetWatchLayout),
     ]
 
     /// 동결된 v3 레이아웃 변환 — 가져온 v1 설정에도 같은 배치 규칙 적용.
@@ -46,7 +46,8 @@ enum SettingsSchema {
         let expandedKey = "openusage.layout.v1.expandedMetrics"
         let expandOnEnableKey = "openusage.layout.v1.expandOnEnable"
         let orderKey = "openusage.layout.v1.metricOrderByProvider"
-        let hasInitializedLayout = defaults.data(forKey: layoutKey) != nil
+        let hasInitializedLayout =
+            defaults.data(forKey: layoutKey) != nil
             || defaults.stringArray(forKey: expandedKey) != nil
             || defaults.stringArray(forKey: expandOnEnableKey) != nil
             || defaults.data(forKey: orderKey) != nil
@@ -54,11 +55,13 @@ enum SettingsSchema {
 
         let resetWatchID = "codex.resetWatch"
         let savedExpanded = defaults.stringArray(forKey: expandedKey) ?? []
-        let familiesWithBareEntry = Set(savedExpanded.compactMap { id -> String? in
-            let providerID = ProviderAccountID.providerID(ofMetric: id)
-            guard !ProviderAccountID.isAccountCard(providerID) else { return nil }
-            return ProviderAccountID.family(of: providerID)
-        })
+        let familiesWithBareEntry = Set(
+            savedExpanded.compactMap { id -> String? in
+                let providerID = ProviderAccountID.providerID(ofMetric: id)
+                guard !ProviderAccountID.isAccountCard(providerID) else { return nil }
+                return ProviderAccountID.family(of: providerID)
+            }
+        )
         var seenExpanded = Set<String>()
         var expanded = savedExpanded.compactMap { id -> String? in
             let providerID = ProviderAccountID.providerID(ofMetric: id)
@@ -83,7 +86,8 @@ enum SettingsSchema {
             let sourceKey = order["codex"] == nil ? codexKeys.sorted().first : "codex"
             guard let sourceKey, let savedCodex = order[sourceKey] else { return }
             var seen = Set<String>()
-            var codex = savedCodex
+            var codex =
+                savedCodex
                 .map(ProviderAccountID.canonicalMetricID)
                 .filter { seen.insert($0).inserted && $0 != resetWatchID }
             if let anchor = codex.firstIndex(of: "codex.rateLimitResets") {
@@ -97,7 +101,10 @@ enum SettingsSchema {
             order["codex"] = codex
             defaults.set(try JSONEncoder().encode(order), forKey: orderKey)
         } catch {
-            AppLog.warn(.config, "Reset Watch layout order migration skipped unreadable saved order: \(error.localizedDescription)")
+            AppLog.warn(
+                .config,
+                "Reset Watch layout order migration skipped unreadable saved order: \(error.localizedDescription)"
+            )
         }
     }
 }
@@ -138,7 +145,7 @@ enum SettingsMigrator {
                     "\(layoutKey).disabledMetrics": layout.hiddenMetricIDs ?? [],
                     "\(layoutKey).priorityPins": layout.priorityPinIDs ?? [],
                     "\(layoutKey).providerOrder": try JSONEncoder().encode(layout.providerOrder),
-                    "\(layoutKey).metricOrderByProvider": try JSONEncoder().encode(layout.metricOrderByProvider)
+                    "\(layoutKey).metricOrderByProvider": try JSONEncoder().encode(layout.metricOrderByProvider),
                 ]
             } catch {
                 AppLog.warn(.config, "upstream layout v2 import failed: \(error.localizedDescription)")
@@ -148,12 +155,14 @@ enum SettingsMigrator {
         } else {
             let suffixes = [
                 "", ".providerOrder", ".metricOrderByProvider", ".seededDefaults", ".menuBarPins",
-                ".expandedMetrics", ".expandOnEnable", ".expandedProviders"
+                ".expandedMetrics", ".expandOnEnable", ".expandedProviders",
             ]
-            values = Dictionary(uniqueKeysWithValues: suffixes.compactMap { suffix in
-                let key = layoutKey + suffix
-                return source[key].map { (key, $0) }
-            })
+            values = Dictionary(
+                uniqueKeysWithValues: suffixes.compactMap { suffix in
+                    let key = layoutKey + suffix
+                    return source[key].map { (key, $0) }
+                }
+            )
         }
         guard !values.isEmpty else { return false }
         for (key, value) in values { defaults.set(value, forKey: key) }
@@ -201,7 +210,10 @@ enum SettingsMigrator {
             do {
                 try step.migrate(defaults)
             } catch {
-                AppLog.warn(.config, "settings migration to v\(step.version) failed: \(error.localizedDescription) — will retry next launch")
+                AppLog.warn(
+                    .config,
+                    "settings migration to v\(step.version) failed: \(error.localizedDescription) — will retry next launch"
+                )
                 return version  // 마지막 성공 유지 — 다음 런치에 여기서 재개
             }
             version = step.version
@@ -227,7 +239,8 @@ enum SettingsMigrator {
         let keys = Set((defaults.persistentDomain(forName: domainName) ?? [:]).keys)
         guard keys.contains(StorageMigration.configCompletedKey) else { return keys.isEmpty }
         let cliKeys = [
-            StorageMigration.configCompletedKey, ProviderAccountsStore.storageKey, CopilotProvider.billingOrgDefaultsKey
+            StorageMigration.configCompletedKey, ProviderAccountsStore.storageKey,
+            CopilotProvider.billingOrgDefaultsKey,
         ]
         return keys.allSatisfy { cliKeys.contains($0) || $0.hasPrefix("openusage.providerSnapshots.v") }
     }

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class CursorUsageSummaryMapperTests: XCTestCase {
@@ -8,11 +9,15 @@ final class CursorUsageSummaryMapperTests: XCTestCase {
             "billingCycleEnd": "2026-02-01T00:00:00Z",
             "individualUsage": [
                 "plan": ["limit": 500],
-                "overall": ["limit": 500, "used": 100]
-            ]
+                "overall": ["limit": 500, "used": 100],
+            ],
         ]
         let mapped = try CursorUsageSummaryMapper.map(
-            summary: summary, requestUsage: nil, planName: nil, unavailableMessage: "unavailable")
+            summary: summary,
+            requestUsage: nil,
+            planName: nil,
+            unavailableMessage: "unavailable"
+        )
 
         XCTAssertNotNil(progress(mapped.lines, "Total usage"))
         XCTAssertTrue(mapped.incompleteQuotaWindows.isEmpty)
@@ -25,12 +30,18 @@ final class CursorUsageSummaryMapperTests: XCTestCase {
         XCTAssertFalse(CursorUsageSummaryMapper.hasUsableSummaryPayload(incompletePool))
         XCTAssertThrowsError(
             try CursorUsageSummaryMapper.map(
-                summary: incompletePool, requestUsage: incompleteRequests, planName: "Team",
+                summary: incompletePool,
+                requestUsage: incompleteRequests,
+                planName: "Team",
                 unavailableMessage: "unavailable"
-            ))
+            )
+        )
         let summary = incompletePool.merging(["individualUsage": ["plan": ["totalPercentUsed": 0]]]) { _, new in new }
         let measured = try CursorUsageSummaryMapper.map(
-            summary: summary, requestUsage: incompleteRequests, planName: "Team", unavailableMessage: "unavailable"
+            summary: summary,
+            requestUsage: incompleteRequests,
+            planName: "Team",
+            unavailableMessage: "unavailable"
         )
         XCTAssertEqual(measured.lines.map(\.label), ["Total usage"])
         XCTAssertEqual(progress(measured.lines, "Total usage")?.used, 0)
@@ -40,17 +51,21 @@ final class CursorUsageSummaryMapperTests: XCTestCase {
     func testDamagedRequestBucketDoesNotInvalidateACompleteWeeklyPlan() throws {
         let summary: [String: Any] = [
             "billingCycleStart": "2026-02-01T00:00:00Z", "billingCycleEnd": "2026-02-08T00:00:00Z",
-            "individualUsage": ["plan": ["autoPercentUsed": 10], "onDemand": ["limit": 200]]
+            "individualUsage": ["plan": ["autoPercentUsed": 10], "onDemand": ["limit": 200]],
         ]
         let measured = try CursorUsageSummaryMapper.map(
-            summary: summary, requestUsage: ["gpt-4": ["maxRequestUsage": 500]],
-            planName: "Team", unavailableMessage: "unavailable"
+            summary: summary,
+            requestUsage: ["gpt-4": ["maxRequestUsage": 500]],
+            planName: "Team",
+            unavailableMessage: "unavailable"
         )
         XCTAssertEqual(measured.lines.map(\.label), ["Auto usage"])
         XCTAssertEqual(measured.incompleteQuotaWindows, [.monthly])
         let noQuota = try CursorUsageSummaryMapper.map(
-            summary: summary, requestUsage: ["gpt-4": ["maxRequestUsage": 0]],
-            planName: "Team", unavailableMessage: "unavailable"
+            summary: summary,
+            requestUsage: ["gpt-4": ["maxRequestUsage": 0]],
+            planName: "Team",
+            unavailableMessage: "unavailable"
         )
         XCTAssertTrue(noQuota.incompleteQuotaWindows.isEmpty)
     }
@@ -68,17 +83,17 @@ final class CursorUsageSummaryMapperTests: XCTestCase {
                         "limit": 0,
                         "autoPercentUsed": 0,
                         "apiPercentUsed": 6.25,
-                        "totalPercentUsed": 6.25
+                        "totalPercentUsed": 6.25,
                     ],
-                    "onDemand": ["enabled": true, "used": 0, "limit": 25_000, "remaining": 25_000]
+                    "onDemand": ["enabled": true, "used": 0, "limit": 25_000, "remaining": 25_000],
                 ],
                 "teamUsage": [
                     "onDemand": ["enabled": true, "used": 75_000, "limit": 600_000, "remaining": 525_000]
-                ]
+                ],
             ],
             requestUsage: [
                 "gpt-4": ["numRequests": 37, "numRequestsTotal": 37, "maxRequestUsage": 750],
-                "startOfMonth": "2026-07-01T00:00:00.000Z"
+                "startOfMonth": "2026-07-01T00:00:00.000Z",
             ],
             planName: "Enterprise",
             unavailableMessage: "unavailable"
@@ -108,15 +123,18 @@ final class CursorUsageSummaryMapperTests: XCTestCase {
         let summary: [String: Any] = [
             "billingCycleStart": "2026-02-01T00:00:00Z",
             "billingCycleEnd": "2026-02-08T00:00:00Z",
-            "individualUsage": ["plan": ["totalPercentUsed": 92, "autoPercentUsed": 18]]
+            "individualUsage": ["plan": ["totalPercentUsed": 92, "autoPercentUsed": 18]],
         ]
         var request: [String: Any] = [
             "startOfMonth": "2026-02-01T00:00:00Z",
-            "gpt-4": ["numRequests": 2, "maxRequestUsage": 10]
+            "gpt-4": ["numRequests": 2, "maxRequestUsage": 10],
         ]
         let mapped = try CursorUsageSummaryMapper.map(
-            summary: summary, requestUsage: request,
-            planName: "Enterprise", unavailableMessage: "unavailable")
+            summary: summary,
+            requestUsage: request,
+            planName: "Enterprise",
+            unavailableMessage: "unavailable"
+        )
         XCTAssertEqual(progress(mapped.lines, "Auto usage")?.periodDurationMs, MetricPeriod.weekMs)
         XCTAssertEqual(progress(mapped.lines, "Total usage")?.used, 92)
         XCTAssertEqual(progress(mapped.lines, "Total usage")?.periodDurationMs, MetricPeriod.weekMs)
@@ -125,8 +143,11 @@ final class CursorUsageSummaryMapperTests: XCTestCase {
 
         request.removeValue(forKey: "startOfMonth")
         let partial = try CursorUsageSummaryMapper.map(
-            summary: summary, requestUsage: request,
-            planName: "Enterprise", unavailableMessage: "unavailable")
+            summary: summary,
+            requestUsage: request,
+            planName: "Enterprise",
+            unavailableMessage: "unavailable"
+        )
         XCTAssertNil(progress(partial.lines, "Requests")?.periodDurationMs)
         XCTAssertEqual(progress(partial.lines, "Requests")?.used, 2)
     }
@@ -138,8 +159,8 @@ final class CursorUsageSummaryMapperTests: XCTestCase {
                 "limitType": "team",
                 "teamUsage": [
                     "pooled": ["enabled": true, "used": 125_000, "limit": 4_000_000, "remaining": 3_875_000],
-                    "onDemand": ["enabled": true, "used": 50_000, "limit": 500_000, "remaining": 450_000]
-                ]
+                    "onDemand": ["enabled": true, "used": 50_000, "limit": 500_000, "remaining": 450_000],
+                ],
             ],
             requestUsage: nil,
             planName: nil,
@@ -158,11 +179,11 @@ final class CursorUsageSummaryMapperTests: XCTestCase {
             summary: [
                 "individualUsage": [
                     "plan": ["totalPercentUsed": 12],
-                    "onDemand": ["enabled": false, "used": 0, "limit": 0]
+                    "onDemand": ["enabled": false, "used": 0, "limit": 0],
                 ],
                 "teamUsage": [
                     "onDemand": ["enabled": true, "used": 25_000, "limit": 100_000]
-                ]
+                ],
             ],
             requestUsage: nil,
             planName: "Enterprise",
@@ -178,7 +199,7 @@ final class CursorUsageSummaryMapperTests: XCTestCase {
             summary: [
                 "individualUsage": [
                     "plan": ["totalPercentUsed": 25],
-                    "onDemand": ["enabled": true, "used": 0, "limit": 100_000, "remaining": 75_000]
+                    "onDemand": ["enabled": true, "used": 0, "limit": 100_000, "remaining": 75_000],
                 ]
             ],
             requestUsage: nil,
@@ -195,7 +216,7 @@ final class CursorUsageSummaryMapperTests: XCTestCase {
             summary: nil,
             requestUsage: [
                 "gpt-4": ["numRequests": 19, "maxRequestUsage": 300],
-                "startOfMonth": "2026-07-01T00:00:00.000Z"
+                "startOfMonth": "2026-07-01T00:00:00.000Z",
             ],
             planName: "Enterprise",
             unavailableMessage: "unavailable"
@@ -208,12 +229,14 @@ final class CursorUsageSummaryMapperTests: XCTestCase {
     }
 
     func testThrowsWhenBothFallbackPayloadsHaveNoUsableMetrics() {
-        XCTAssertThrowsError(try CursorUsageSummaryMapper.map(
-            summary: ["individualUsage": ["plan": ["limit": 0]]],
-            requestUsage: ["gpt-4": ["maxRequestUsage": 0]],
-            planName: "Enterprise",
-            unavailableMessage: "Enterprise usage unavailable"
-        )) { error in
+        XCTAssertThrowsError(
+            try CursorUsageSummaryMapper.map(
+                summary: ["individualUsage": ["plan": ["limit": 0]]],
+                requestUsage: ["gpt-4": ["maxRequestUsage": 0]],
+                planName: "Enterprise",
+                unavailableMessage: "Enterprise usage unavailable"
+            )
+        ) { error in
             XCTAssertEqual(
                 error as? CursorUsageError,
                 .requestBasedUnavailable("Enterprise usage unavailable")
@@ -225,8 +248,9 @@ final class CursorUsageSummaryMapperTests: XCTestCase {
         _ lines: [MetricLine],
         _ label: String
     ) -> (used: Double, limit: Double, format: ProgressFormat, resetsAt: Date?, periodDurationMs: Int?)? {
-        guard case .progress(_, let used, let limit, let format, let resetsAt, let periodDurationMs, _) =
-            lines.first(where: { $0.label == label })
+        guard
+            case .progress(_, let used, let limit, let format, let resetsAt, let periodDurationMs, _) =
+                lines.first(where: { $0.label == label })
         else {
             return nil
         }
@@ -247,7 +271,10 @@ final class CursorEnterpriseProviderTests: XCTestCase {
                 return HTTPResponse(
                     statusCode: 200,
                     headers: [:],
-                    body: Data(#"{"billingCycleStart":"1783923142900","billingCycleEnd":"1783923142900","displayThreshold":100}"#.utf8)
+                    body: Data(
+                        #"{"billingCycleStart":"1783923142900","billingCycleEnd":"1783923142900","displayThreshold":100}"#
+                            .utf8
+                    )
                 )
             }
             if request.url == CursorUsageClient.planURL {
@@ -262,29 +289,41 @@ final class CursorEnterpriseProviderTests: XCTestCase {
                     request.headers["Cookie"],
                     "WorkosCursorSessionToken=enterprise-user%3A%3A\(accessToken)"
                 )
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data("""
-                {
-                  "billingCycleStart": "2026-07-01T00:00:00.000Z",
-                  "billingCycleEnd": "2026-08-01T00:00:00.000Z",
-                  "membershipType": "enterprise",
-                  "limitType": "team",
-                  "individualUsage": {
-                    "plan": { "enabled": true, "autoPercentUsed": 0, "apiPercentUsed": 6.25, "totalPercentUsed": 6.25 },
-                    "onDemand": { "enabled": true, "used": 0, "limit": 25000, "remaining": 25000 }
-                  },
-                  "teamUsage": {
-                    "onDemand": { "enabled": true, "used": 75000, "limit": 600000, "remaining": 525000 }
-                  }
-                }
-                """.utf8))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        """
+                        {
+                          "billingCycleStart": "2026-07-01T00:00:00.000Z",
+                          "billingCycleEnd": "2026-08-01T00:00:00.000Z",
+                          "membershipType": "enterprise",
+                          "limitType": "team",
+                          "individualUsage": {
+                            "plan": { "enabled": true, "autoPercentUsed": 0, "apiPercentUsed": 6.25, "totalPercentUsed": 6.25 },
+                            "onDemand": { "enabled": true, "used": 0, "limit": 25000, "remaining": 25000 }
+                          },
+                          "teamUsage": {
+                            "onDemand": { "enabled": true, "used": 75000, "limit": 600000, "remaining": 525000 }
+                          }
+                        }
+                        """.utf8
+                    )
+                )
             }
             if request.url.absoluteString.hasPrefix(CursorUsageClient.restUsageURL.absoluteString) {
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data("""
-                {
-                  "gpt-4": { "numRequests": 37, "numRequestsTotal": 37, "maxRequestUsage": 750 },
-                  "startOfMonth": "2026-07-01T00:00:00.000Z"
-                }
-                """.utf8))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        """
+                        {
+                          "gpt-4": { "numRequests": 37, "numRequestsTotal": 37, "maxRequestUsage": 750 },
+                          "startOfMonth": "2026-07-01T00:00:00.000Z"
+                        }
+                        """.utf8
+                    )
+                )
             }
             if request.url.absoluteString.hasPrefix(CursorUsageClient.usageEventsURL.absoluteString) {
                 return HTTPResponse(statusCode: 200, headers: [:], body: body)
@@ -314,17 +353,21 @@ final class CursorEnterpriseProviderTests: XCTestCase {
         XCTAssertEqual(snapshot.usageHistory?.series.daily.count, 1)
         XCTAssertEqual(snapshot.usageHistory?.series.daily.first?.date, "2026-07-13")
         XCTAssertTrue(http.requests.contains { $0.url == CursorUsageClient.usageSummaryURL })
-        XCTAssertTrue(http.requests.contains { request in
-            guard request.url.path == CursorUsageClient.restUsageURL.path,
-                  let components = URLComponents(url: request.url, resolvingAgainstBaseURL: false)
-            else {
-                return false
+        XCTAssertTrue(
+            http.requests.contains { request in
+                guard request.url.path == CursorUsageClient.restUsageURL.path,
+                    let components = URLComponents(url: request.url, resolvingAgainstBaseURL: false)
+                else {
+                    return false
+                }
+                return components.queryItems?.contains {
+                    $0.name == "user" && $0.value == "enterprise-user"
+                } == true
             }
-            return components.queryItems?.contains {
-                $0.name == "user" && $0.value == "enterprise-user"
-            } == true
-        })
-        XCTAssertTrue(http.requests.contains { $0.url.absoluteString.hasPrefix(CursorUsageClient.usageEventsURL.absoluteString) })
+        )
+        XCTAssertTrue(
+            http.requests.contains { $0.url.absoluteString.hasPrefix(CursorUsageClient.usageEventsURL.absoluteString) }
+        )
 
         let descriptors = provider.widgetDescriptors
         let runtime = TestProviderRuntime(

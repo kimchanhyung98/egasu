@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -63,7 +64,9 @@ final class DesktopWidgetAccountBindingTests: XCTestCase {
             var reading = snapshot(profile.family)
             if profile.family == "claude" {
                 reading.liveQuotaAccountKey = UsageTimerObservation.accountKey(
-                    family: profile.family, identity: profile.identityKey)
+                    family: profile.family,
+                    identity: profile.identityKey
+                )
             } else {
                 reading.codexSwitchIdentity = profile.identityKey
             }

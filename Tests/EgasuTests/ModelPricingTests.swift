@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class ModelPricingTests: XCTestCase {
@@ -21,7 +22,10 @@ final class ModelPricingTests: XCTestCase {
     }
 
     private func rates(
-        _ input: Double, _ output: Double, cacheWrite: Double? = nil, cacheRead: Double? = nil,
+        _ input: Double,
+        _ output: Double,
+        cacheWrite: Double? = nil,
+        cacheRead: Double? = nil,
         fast: Double = 1
     ) -> ModelRates {
         ModelRates(
@@ -72,7 +76,7 @@ final class ModelPricingTests: XCTestCase {
     func testLongestKeyPreferred() throws {
         let pricing = try makePricing(primary: [
             "gemini-3-pro": rates(1, 2),
-            "gemini/gemini-3-pro-preview": rates(2, 12)
+            "gemini/gemini-3-pro-preview": rates(2, 12),
         ])
         XCTAssertEqual(pricing.resolve(model: "gemini-3-pro-preview")?.inputPerMillion, 2)
     }
@@ -113,11 +117,11 @@ final class ModelPricingTests: XCTestCase {
         let pricing = try makePricing(primary: [
             "ft:gpt-4.1-nano-2025-04-14": rates(3, 12),
             "gpt-4.1-nano-2025-04-14": rates(1, 4),
-            "vendor/custom": rates(2, 10)
+            "vendor/custom": rates(2, 10),
         ])
         for name in [
             "ft:gpt-4.1-nano-2025-04-14:openai::BTz2REMH",
-            "openai/ft:gpt-4.1-nano-2025-04-14:my-org:custom:identifier:ckpt-step-2000"
+            "openai/ft:gpt-4.1-nano-2025-04-14:my-org:custom:identifier:ckpt-step-2000",
         ] {
             XCTAssertEqual(pricing.resolve(model: name)?.inputPerMillion, 3, name)
         }
@@ -146,8 +150,8 @@ final class ModelPricingTests: XCTestCase {
 
     func testSupplementPricingBeatsCatalogs() throws {
         let supplement = """
-        {"pricing": {"auto": {"input_per_million": 1.25, "output_per_million": 6.0, "cache_read_per_million": 0.25}}, "alias_rules": []}
-        """
+            {"pricing": {"auto": {"input_per_million": 1.25, "output_per_million": 6.0, "cache_read_per_million": 0.25}}, "alias_rules": []}
+            """
         let pricing = try makePricing(supplementJSON: supplement, primary: ["auto": rates(99, 99)])
         XCTAssertEqual(pricing.resolve(model: "auto")?.inputPerMillion, 1.25)
         XCTAssertEqual(pricing.resolve(model: "auto")?.cacheWritePerMillion, 1.25, "cache write defaults to input")
@@ -155,10 +159,10 @@ final class ModelPricingTests: XCTestCase {
 
     func testAliasRuleRewritesSlug() throws {
         let supplement = """
-        {"pricing": {}, "alias_rules": [
-            {"pattern": "^claude-4\\\\.5-sonnet(?:-thinking)?$", "canonical": "claude-sonnet-4-5"}
-        ]}
-        """
+            {"pricing": {}, "alias_rules": [
+                {"pattern": "^claude-4\\\\.5-sonnet(?:-thinking)?$", "canonical": "claude-sonnet-4-5"}
+            ]}
+            """
         let pricing = try makePricing(supplementJSON: supplement, primary: ["claude-sonnet-4-5": rates(3, 15)])
         XCTAssertEqual(pricing.resolve(model: "claude-4.5-sonnet-thinking")?.inputPerMillion, 3)
     }
@@ -171,7 +175,7 @@ final class ModelPricingTests: XCTestCase {
             primary: PricingCatalog(entries: [
                 "gemini/gemini-4-neon": direct,
                 "databricks/system.ai.gemini-4-neon": reseller,
-                "vertex_ai/gemini-4-neon": reseller
+                "vertex_ai/gemini-4-neon": reseller,
             ]),
             secondary: PricingCatalog()
         )
@@ -200,7 +204,7 @@ final class ModelPricingTests: XCTestCase {
                     "daybreak-blue-latest",
                     "gpt-daybreak-blue-latest",
                     "openai/daybreak-blue-latest",
-                    "openai/gpt-daybreak-blue-latest"
+                    "openai/gpt-daybreak-blue-latest",
                 ]
             ),
             (
@@ -209,9 +213,9 @@ final class ModelPricingTests: XCTestCase {
                     "daybreak-red-latest",
                     "gpt-daybreak-red-latest",
                     "openai/daybreak-red-latest",
-                    "openai/gpt-daybreak-red-latest"
+                    "openai/gpt-daybreak-red-latest",
                 ]
-            )
+            ),
         ]
 
         for entry in aliasesByCanonical {
@@ -238,16 +242,16 @@ final class ModelPricingTests: XCTestCase {
 
     func testAliasMissFallsBackToRawName() throws {
         let supplement = """
-        {"pricing": {}, "alias_rules": [{"pattern": "^gpt-x$", "canonical": "key-not-anywhere"}]}
-        """
+            {"pricing": {}, "alias_rules": [{"pattern": "^gpt-x$", "canonical": "key-not-anywhere"}]}
+            """
         let pricing = try makePricing(supplementJSON: supplement, primary: ["gpt-x": rates(1, 2)])
         XCTAssertEqual(pricing.resolve(model: "gpt-x")?.inputPerMillion, 1)
     }
 
     func testFastSuffixUsesSupplementMultiplier() throws {
         let supplement = """
-        {"pricing": {}, "fast_multipliers": {"gpt-5.5": 2.5}, "alias_rules": []}
-        """
+            {"pricing": {}, "fast_multipliers": {"gpt-5.5": 2.5}, "alias_rules": []}
+            """
         let pricing = try makePricing(supplementJSON: supplement, primary: ["gpt-5.5": rates(5, 30, cacheRead: 0.5)])
         let fast = pricing.resolve(model: "gpt-5.5-fast")
         XCTAssertEqual(fast?.inputPerMillion, 12.5)
@@ -271,11 +275,21 @@ final class ModelPricingTests: XCTestCase {
         for suffix in ["-fast", ".fast", "@fast"] {
             let priced = try makePricing(primary: ["gpt-9.5": rates(5, 30, fast: 2.5)])
             XCTAssertEqual(priced.resolve(model: "gpt-9.5" + suffix)?.inputPerMillion, 12.5)
-            let pricedWithSecondary = try makePricing(primary: ["gpt-9.5": rates(5, 30, fast: 2.5)], secondary: ["gpt-9.5" + suffix: rates(7, 21)])
-            XCTAssertEqual(pricedWithSecondary.resolve(model: "gpt-9.5" + suffix)?.inputPerMillion, 12.5, "Primary pricing retains precedence when its fast multiplier is known")
+            let pricedWithSecondary = try makePricing(
+                primary: ["gpt-9.5": rates(5, 30, fast: 2.5)],
+                secondary: ["gpt-9.5" + suffix: rates(7, 21)]
+            )
+            XCTAssertEqual(
+                pricedWithSecondary.resolve(model: "gpt-9.5" + suffix)?.inputPerMillion,
+                12.5,
+                "Primary pricing retains precedence when its fast multiplier is known"
+            )
             let unknown = try makePricing(primary: ["gpt-9.5": rates(5, 30)])
             XCTAssertNil(unknown.resolve(model: "gpt-9.5" + suffix))
-            let secondary = try makePricing(primary: ["gpt-9.5": rates(5, 30)], secondary: ["gpt-9.5" + suffix: rates(7, 21)])
+            let secondary = try makePricing(
+                primary: ["gpt-9.5": rates(5, 30)],
+                secondary: ["gpt-9.5" + suffix: rates(7, 21)]
+            )
             XCTAssertEqual(secondary.resolve(model: "gpt-9.5" + suffix)?.inputPerMillion, 7)
             let exact = try makePricing(primary: ["gpt-9.5": rates(5, 30, fast: 2.5), "gpt-9.5" + suffix: rates(9, 27)])
             XCTAssertEqual(exact.resolve(model: "gpt-9.5" + suffix)?.inputPerMillion, 9)
@@ -292,26 +306,28 @@ final class ModelPricingTests: XCTestCase {
 
     func testDatedBaseKeyStillFindsFastMultiplier() throws {
         let supplement = """
-        {"pricing": {}, "fast_multipliers": {"gpt-5.5": 2.5}, "alias_rules": []}
-        """
+            {"pricing": {}, "fast_multipliers": {"gpt-5.5": 2.5}, "alias_rules": []}
+            """
         let pricing = try makePricing(supplementJSON: supplement, primary: ["gpt-5.5-20260423": rates(5, 30)])
         XCTAssertEqual(pricing.resolve(model: "gpt-5.5-fast")?.inputPerMillion, 12.5)
     }
 
     func testCatalogCodecsPreserveSynthesizedCacheReadProvenance() throws {
-        let source = Data(#"""
-        {
-            "explicit": {
-                "input_cost_per_token": 0.000005,
-                "output_cost_per_token": 0.00003,
-                "cache_read_input_token_cost": 0.0000005
-            },
-            "missing": {
-                "input_cost_per_token": 0.000005,
-                "output_cost_per_token": 0.00003
+        let source = Data(
+            #"""
+            {
+                "explicit": {
+                    "input_cost_per_token": 0.000005,
+                    "output_cost_per_token": 0.00003,
+                    "cache_read_input_token_cost": 0.0000005
+                },
+                "missing": {
+                    "input_cost_per_token": 0.000005,
+                    "output_cost_per_token": 0.00003
+                }
             }
-        }
-        """#.utf8)
+            """#.utf8
+        )
 
         let decoded = try PricingCatalogCodecs.catalogFromLiteLLM(source)
         XCTAssertTrue(try XCTUnwrap(decoded.entries["explicit"]).cacheReadIsExplicit)
@@ -335,7 +351,8 @@ final class ModelPricingTests: XCTestCase {
                 "lite-free": {"input_cost_per_token": 0, "output_cost_per_token": 0},
                 "lite-paid": {"input_cost_per_token": 0.000005, "output_cost_per_token": 0.00001}
             }
-            """.utf8)
+            """.utf8
+        )
         let modelsDev = Data(
             """
             {"provider":{"models":{
@@ -345,7 +362,8 @@ final class ModelPricingTests: XCTestCase {
                 "dev-free": {"cost":{"input":0,"output":0}},
                 "dev-paid": {"cost":{"input":2,"output":4}}
             }}}
-            """.utf8)
+            """.utf8
+        )
         let primary = try PricingCatalogCodecs.catalogFromLiteLLM(liteLLM)
         let secondary = try PricingCatalogCodecs.catalogFromModelsDev(modelsDev)
         let pricing = ModelPricing(
@@ -358,14 +376,17 @@ final class ModelPricingTests: XCTestCase {
         XCTAssertEqual(Set(pricing.secondary.entries.keys), ["dev-free", "dev-paid"])
         let tokens = TokenBreakdown(input: 1_000_000, output: 1_000_000)
         for model in [
-            "lite-bool", "lite-negative", "lite-overflow", "lite-string", "dev-bool", "dev-negative", "dev-string"
+            "lite-bool", "lite-negative", "lite-overflow", "lite-string", "dev-bool", "dev-negative", "dev-string",
         ] {
             XCTAssertNil(pricing.estimatedCostDollars(model: model, tokens: tokens), model)
         }
         XCTAssertEqual(pricing.estimatedCostDollars(model: "lite-free", tokens: tokens), 0)
         XCTAssertEqual(pricing.estimatedCostDollars(model: "dev-free", tokens: tokens), 0)
         XCTAssertEqual(
-            try XCTUnwrap(pricing.estimatedCostDollars(model: "lite-paid", tokens: tokens)), 15, accuracy: 1e-9)
+            try XCTUnwrap(pricing.estimatedCostDollars(model: "lite-paid", tokens: tokens)),
+            15,
+            accuracy: 1e-9
+        )
         XCTAssertEqual(pricing.estimatedCostDollars(model: "dev-paid", tokens: tokens), 6)
     }
 
@@ -381,17 +402,23 @@ final class ModelPricingTests: XCTestCase {
                 "cache_read_input_token_cost_above_200k_tokens":"NaN",
                 "provider_specific_entry":{"fast":-2}
             }}
-            """.utf8)
+            """.utf8
+        )
         let modelsDev = Data(
             """
             {"provider":{"models":{
                 "dev-model":{"cost":{"input":5,"output":30,"cache_write":-1,"cache_read":true}},
                 "dev-free-cache":{"cost":{"input":5,"output":30,"cache_read":0}}
             }}}
-            """.utf8)
+            """.utf8
+        )
         let expected = ModelRates(
-            inputPerMillion: 5, outputPerMillion: 30, cacheWritePerMillion: 5,
-            cacheReadPerMillion: 0.5, cacheReadIsExplicit: false)
+            inputPerMillion: 5,
+            outputPerMillion: 30,
+            cacheWritePerMillion: 5,
+            cacheReadPerMillion: 0.5,
+            cacheReadIsExplicit: false
+        )
         let liteRates = try XCTUnwrap(PricingCatalogCodecs.catalogFromLiteLLM(liteLLM).entries["lite-model"])
         let dev = try PricingCatalogCodecs.catalogFromModelsDev(modelsDev)
         let freeCache = try XCTUnwrap(dev.entries["dev-free-cache"])
@@ -409,15 +436,21 @@ final class ModelPricingTests: XCTestCase {
                 "invalid-model":{"i":-2,"o":30,"cw":5,"cr":0.5},
                 "valid-model":{"i":5,"o":30,"cw":-2,"cr":-1,"ia":-3,"oa":-4,"cwa":-2,"cra":-1,"fast":-2}
             }}
-            """.utf8)
+            """.utf8
+        )
         let catalog = try PricingCatalogCodecs.catalogFromCompact(data)
 
         XCTAssertNil(catalog.entries["invalid-model"])
         XCTAssertEqual(
             catalog.entries["valid-model"],
             ModelRates(
-                inputPerMillion: 5, outputPerMillion: 30, cacheWritePerMillion: 5,
-                cacheReadPerMillion: 0.5, cacheReadIsExplicit: false))
+                inputPerMillion: 5,
+                outputPerMillion: 30,
+                cacheWritePerMillion: 5,
+                cacheReadPerMillion: 0.5,
+                cacheReadIsExplicit: false
+            )
+        )
     }
 
     func testLegacyCompactCatalogTreatsUnmarkedCacheReadAsExplicit() throws {
@@ -433,17 +466,34 @@ final class ModelPricingTests: XCTestCase {
 
     func testCostUsesAllTokenBuckets() throws {
         let entry = ModelRates(
-            inputPerMillion: 3, outputPerMillion: 15,
-            cacheWritePerMillion: 3.75, cacheReadPerMillion: 0.3
+            inputPerMillion: 3,
+            outputPerMillion: 15,
+            cacheWritePerMillion: 3.75,
+            cacheReadPerMillion: 0.3
         )
         let pricing = try makePricing(primary: ["claude-sonnet-4-5": entry])
-        let tokens = TokenBreakdown(input: 1_000_000, cacheWrite5m: 1_000_000, cacheWrite1h: 1_000_000, cacheRead: 1_000_000, output: 1_000_000)
+        let tokens = TokenBreakdown(
+            input: 1_000_000,
+            cacheWrite5m: 1_000_000,
+            cacheWrite1h: 1_000_000,
+            cacheRead: 1_000_000,
+            output: 1_000_000
+        )
         // 계산: 입력 3 + cacheWrite5m 3.75 + cacheWrite1h(3x2=6) + cacheRead 0.3 + 출력 15 = 28.05
-        XCTAssertEqual(pricing.estimatedCostDollars(model: "claude-sonnet-4-5", tokens: tokens)!, 28.05, accuracy: 0.0001)
+        XCTAssertEqual(
+            pricing.estimatedCostDollars(model: "claude-sonnet-4-5", tokens: tokens)!,
+            28.05,
+            accuracy: 0.0001
+        )
     }
 
     func testCostAbove200kUsesHigherRateForWholeRequest() throws {
-        var entry = ModelRates(inputPerMillion: 3, outputPerMillion: 15, cacheWritePerMillion: 3.75, cacheReadPerMillion: 0.3)
+        var entry = ModelRates(
+            inputPerMillion: 3,
+            outputPerMillion: 15,
+            cacheWritePerMillion: 3.75,
+            cacheReadPerMillion: 0.3
+        )
         entry.inputAbove200kPerMillion = 6
         let pricing = try makePricing(primary: ["claude-sonnet-4-5": entry])
         let tokens = TokenBreakdown(input: 300_000)
@@ -451,7 +501,12 @@ final class ModelPricingTests: XCTestCase {
     }
 
     func testCombinedPromptBucketsSelectLongContextRatesForEveryBucket() throws {
-        var entry = ModelRates(inputPerMillion: 3, outputPerMillion: 15, cacheWritePerMillion: 3.75, cacheReadPerMillion: 0.3)
+        var entry = ModelRates(
+            inputPerMillion: 3,
+            outputPerMillion: 15,
+            cacheWritePerMillion: 3.75,
+            cacheReadPerMillion: 0.3
+        )
         entry.inputAbove200kPerMillion = 6
         entry.outputAbove200kPerMillion = 22.5
         entry.cacheWriteAbove200kPerMillion = 7.5
@@ -461,27 +516,49 @@ final class ModelPricingTests: XCTestCase {
 
         // 210k prompt는 input·cache·output 전부 상위 tier 선택
         let expected = 0.6 + 0.45 + 0.03 + 0.45
-        XCTAssertEqual(pricing.estimatedCostDollars(model: "claude-sonnet-4-5", tokens: tokens)!, expected, accuracy: 0.0001)
+        XCTAssertEqual(
+            pricing.estimatedCostDollars(model: "claude-sonnet-4-5", tokens: tokens)!,
+            expected,
+            accuracy: 0.0001
+        )
     }
 
     func testLargeOutputAloneDoesNotSelectLongContextRates() throws {
-        var entry = ModelRates(inputPerMillion: 3, outputPerMillion: 15, cacheWritePerMillion: 3.75, cacheReadPerMillion: 0.3)
+        var entry = ModelRates(
+            inputPerMillion: 3,
+            outputPerMillion: 15,
+            cacheWritePerMillion: 3.75,
+            cacheReadPerMillion: 0.3
+        )
         entry.inputAbove200kPerMillion = 6
         entry.outputAbove200kPerMillion = 22.5
         let pricing = try makePricing(primary: ["claude-sonnet-4-5": entry])
         let tokens = TokenBreakdown(input: 10_000, output: 300_000)
 
-        XCTAssertEqual(pricing.estimatedCostDollars(model: "claude-sonnet-4-5", tokens: tokens)!, 4.53, accuracy: 0.0001)
+        XCTAssertEqual(
+            pricing.estimatedCostDollars(model: "claude-sonnet-4-5", tokens: tokens)!,
+            4.53,
+            accuracy: 0.0001
+        )
     }
 
     func testExactly200kPromptKeepsBaseRates() throws {
-        var entry = ModelRates(inputPerMillion: 3, outputPerMillion: 15, cacheWritePerMillion: 3.75, cacheReadPerMillion: 0.3)
+        var entry = ModelRates(
+            inputPerMillion: 3,
+            outputPerMillion: 15,
+            cacheWritePerMillion: 3.75,
+            cacheReadPerMillion: 0.3
+        )
         entry.inputAbove200kPerMillion = 6
         entry.outputAbove200kPerMillion = 22.5
         let pricing = try makePricing(primary: ["claude-sonnet-4-5": entry])
         let tokens = TokenBreakdown(input: 200_000, output: 10_000)
 
-        XCTAssertEqual(pricing.estimatedCostDollars(model: "claude-sonnet-4-5", tokens: tokens)!, 0.75, accuracy: 0.0001)
+        XCTAssertEqual(
+            pricing.estimatedCostDollars(model: "claude-sonnet-4-5", tokens: tokens)!,
+            0.75,
+            accuracy: 0.0001
+        )
     }
 
     func testCustomLongContextThresholdUsesWholeRequestRates() {

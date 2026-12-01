@@ -1,5 +1,5 @@
-import Foundation
 import Egasu
+import Foundation
 
 /// 앱과 같은 UserDefaults 도메인에서 저장한 프로필을 읽는 `egasu account` 명령.
 /// 계정 명령은 자격 증명·Keychain·셸 설정에 접근하지 않음.

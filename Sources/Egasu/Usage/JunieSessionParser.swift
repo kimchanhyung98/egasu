@@ -7,8 +7,12 @@ struct JunieUsageCollector: UsageCollecting {
 
     init(root: URL, scanner: IncrementalJSONLScanner<UsageRecord>? = nil) {
         files = UsageFileCollector(
-            sourceID: "junie", roots: [root], version: 4, scanner: scanner,
-            includeFile: { $0.lastPathComponent == "events.jsonl" }, parse: JunieSessionParser.parse
+            sourceID: "junie",
+            roots: [root],
+            version: 4,
+            scanner: scanner,
+            includeFile: { $0.lastPathComponent == "events.jsonl" },
+            parse: JunieSessionParser.parse
         )
     }
 
@@ -26,7 +30,10 @@ struct JunieUsageCollector: UsageCollecting {
                 for index in indices { collection.records[index].issues.insert(.invalidMetadata) }
                 collection.sources[0].failedStores += 1
                 AppDiagnostics.record(
-                    .historyScan, result: .degraded, providerID: "junie", error: error,
+                    .historyScan,
+                    result: .degraded,
+                    providerID: "junie",
+                    error: error,
                     localContext: "source=junie; invalid_lineage=1"
                 )
             }
@@ -41,7 +48,8 @@ enum JunieSessionParser {
     static func parse(_ data: Data, path: String) throws -> [UsageRecord] {
         var result: [UsageRecord] = []
         let session = URL(fileURLWithPath: path).deletingLastPathComponent().lastPathComponent
-        let completeEnd = data.last == 0x0A ? data.endIndex : (data.lastIndex(of: 0x0A).map { $0 + 1 } ?? data.startIndex)
+        let completeEnd =
+            data.last == 0x0A ? data.endIndex : (data.lastIndex(of: 0x0A).map { $0 + 1 } ?? data.startIndex)
         let parseData: Data
         if completeEnd < data.endIndex, (try? UsageJSON.object(data[completeEnd..<data.endIndex])) == nil {
             parseData = data.prefix(upTo: completeEnd)
@@ -56,49 +64,75 @@ enum JunieSessionParser {
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
-                result.append(UsageRecord(
-                    sourceID: "junie", formatID: "junie-events", filePath: path, sessionID: session,
-                    kind: "invalid-line", issues: [.invalidMetadata]
-                ))
+                result.append(
+                    UsageRecord(
+                        sourceID: "junie",
+                        formatID: "junie-events",
+                        filePath: path,
+                        sessionID: session,
+                        kind: "invalid-line",
+                        issues: [.invalidMetadata]
+                    )
+                )
                 continue
             }
             guard let event = object["event"] as? [String: Any],
-                  let agent = event["agentEvent"] as? [String: Any],
-                  agent["kind"] as? String == "LlmResponseMetadataEvent",
-                  !["AgentStateUpdatedEvent", "AgentCurrentStatusUpdatedEvent", "AgentPatchCreatedEvent"]
+                let agent = event["agentEvent"] as? [String: Any],
+                agent["kind"] as? String == "LlmResponseMetadataEvent",
+                !["AgentStateUpdatedEvent", "AgentCurrentStatusUpdatedEvent", "AgentPatchCreatedEvent"]
                     .contains(object["kind"] as? String ?? ""),
-                  let usages = agent["modelUsage"] as? [Any] else { continue }
+                let usages = agent["modelUsage"] as? [Any]
+            else { continue }
             let date = UsageJSON.date(object["timestampMs"], milliseconds: true)
             for (index, value) in usages.enumerated() {
                 guard let usage = value as? [String: Any] else {
-                    result.append(UsageRecord(
-                        sourceID: "junie", formatID: "junie-events", filePath: path, sessionID: session,
-                        id: "invalid:\(index)", kind: "model-usage", timestamp: date, issues: [.invalidMetadata]
-                    ))
+                    result.append(
+                        UsageRecord(
+                            sourceID: "junie",
+                            formatID: "junie-events",
+                            filePath: path,
+                            sessionID: session,
+                            id: "invalid:\(index)",
+                            kind: "model-usage",
+                            timestamp: date,
+                            issues: [.invalidMetadata]
+                        )
+                    )
                     continue
                 }
                 var record = UsageRecord(
-                    sourceID: "junie", formatID: "junie-events", filePath: path, sessionID: session,
-                    kind: "model-usage", timestamp: date, providerID: UsageJSON.string(usage["provider"]),
-                    model: UsageJSON.string(usage["model"]), costOrigin: .estimated, zeroCostIsUnknown: true
+                    sourceID: "junie",
+                    formatID: "junie-events",
+                    filePath: path,
+                    sessionID: session,
+                    kind: "model-usage",
+                    timestamp: date,
+                    providerID: UsageJSON.string(usage["provider"]),
+                    model: UsageJSON.string(usage["model"]),
+                    costOrigin: .estimated,
+                    zeroCostIsUnknown: true
                 )
                 if date == nil { record.issues.insert(.invalidMetadata) }
                 let tokenAliases = [
                     ["inputTokens", "input"], ["outputTokens", "output"],
                     ["cacheInputTokens", "cacheReadInputTokens", "cacheRead"],
-                    ["cacheCreateTokens", "cacheCreationInputTokens", "cacheWrite"]
+                    ["cacheCreateTokens", "cacheCreationInputTokens", "cacheWrite"],
                 ]
                 let tokenValues = tokenAliases.map { keys in keys.compactMap { usage[$0] }.first { !($0 is NSNull) } }
                 if tokenValues.contains(where: { $0 != nil }) {
                     UsageJSON.tokens(
-                        into: &record, input: tokenValues[0], output: tokenValues[1],
-                        cacheRead: tokenValues[2], cacheWrite: tokenValues[3]
+                        into: &record,
+                        input: tokenValues[0],
+                        output: tokenValues[1],
+                        cacheRead: tokenValues[2],
+                        cacheWrite: tokenValues[3]
                     )
                 } else {
                     record.issues.insert(.invalidMetadata)
                 }
                 if let reasoning = ["reasoningTokens", "reasoningOutputTokens", "thinkingTokens"]
-                    .compactMap({ usage[$0] }).first(where: { !($0 is NSNull) }) {
+                    .compactMap({ usage[$0] }).first(where: { !($0 is NSNull) })
+                {
                     record.reasoningTokens = UsageLogNumbers.count(reasoning)
                     if record.reasoningTokens == nil { record.issues.insert(.invalidNumbers) }
                 }
@@ -124,7 +158,8 @@ enum JunieSessionParser {
         let object = try UsageJSON.object(data)
         guard let value = object["forkedFrom"], !(value is NSNull) else { return nil }
         guard let parent = value as? String, !parent.isEmpty, !parent.contains("/"),
-              parent != ".", parent != "..", parent != session.lastPathComponent else {
+            parent != ".", parent != "..", parent != session.lastPathComponent
+        else {
             throw CocoaError(.coderReadCorrupt)
         }
         return parent

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -14,8 +15,11 @@ final class WidgetDataStoreQueueIndicatorTests: XCTestCase {
                 let second = Runtime(provider: MockData.codex)
                 let cache = ProviderSnapshotCache(userDefaults: defaults)
                 let store = WidgetDataStore(
-                    registry: .from([first, second]), providers: [first, second],
-                    cache: cache, defaults: defaults, workQueue: queue
+                    registry: .from([first, second]),
+                    providers: [first, second],
+                    cache: cache,
+                    defaults: defaults,
+                    workQueue: queue
                 )
                 if state == "cached" {
                     let result = await store.refresh(providerID: "codex", force: true)
@@ -44,8 +48,11 @@ final class WidgetDataStoreQueueIndicatorTests: XCTestCase {
                 }
                 let expectedQueued = force && state != "suspended"
                 XCTAssertTrue(store.isRefreshQueued(for: "cursor"))
-                XCTAssertEqual(store.isRefreshQueued(for: "codex"), expectedQueued,
-                               "state=\(state), force=\(force)")
+                XCTAssertEqual(
+                    store.isRefreshQueued(for: "codex"),
+                    expectedQueued,
+                    "state=\(state), force=\(force)"
+                )
                 XCTAssertEqual(second.calls, previousCalls)
 
                 queue.finish(ticket)
@@ -55,8 +62,10 @@ final class WidgetDataStoreQueueIndicatorTests: XCTestCase {
                 XCTAssertFalse(store.isRefreshQueued(for: "codex"))
                 if state == "cached", !force {
                     let snapshot = try XCTUnwrap(cache.snapshot(providerID: "codex"))
-                    XCTAssertEqual(store.scheduledRefreshDate(for: "codex"),
-                                   snapshot.freshnessDate.addingTimeInterval(RefreshSetting.interval(for: "codex")))
+                    XCTAssertEqual(
+                        store.scheduledRefreshDate(for: "codex"),
+                        snapshot.freshnessDate.addingTimeInterval(RefreshSetting.interval(for: "codex"))
+                    )
                 }
             }
         }

@@ -104,11 +104,16 @@ struct GrokAuthStore: Sendable {
 
         let candidates = try auth.compactMap { entryKey, entry -> GrokAuthState? in
             guard isBillingCredential(entryKey: entryKey, entry: entry),
-                  let token = trimmed(entry.key),
-                  let entryObject = document[entryKey] as? [String: Any] else { return nil }
+                let token = trimmed(entry.key),
+                let entryObject = document[entryKey] as? [String: Any]
+            else { return nil }
             return GrokAuthState(
-                auth: auth, entryKey: entryKey, entry: entry, token: token,
-                entryRevision: try Self.revision(of: entryObject), authPath: path
+                auth: auth,
+                entryKey: entryKey,
+                entry: entry,
+                token: token,
+                entryRevision: try Self.revision(of: entryObject),
+                authPath: path
             )
         }
 
@@ -130,15 +135,20 @@ struct GrokAuthStore: Sendable {
         } catch {
             try ProviderAuthRetry.rethrowCancellation(error)
             AppDiagnostics.record(
-                .credentialSave, result: .failure, category: .credentialAccess, providerID: "grok", error: error,
+                .credentialSave,
+                result: .failure,
+                category: .credentialAccess,
+                providerID: "grok",
+                error: error,
                 localContext: "verify source before saving rotated credentials"
             )
             throw GrokAuthError.credentialReadFailed
         }
         guard let existingText = currentText,
-              var authObject = Self.parseJSONObject(existingText),
-              var entryObject = authObject[state.entryKey] as? [String: Any],
-              try Self.revision(of: entryObject) == expected else {
+            var authObject = Self.parseJSONObject(existingText),
+            var entryObject = authObject[state.entryKey] as? [String: Any],
+            try Self.revision(of: entryObject) == expected
+        else {
             throw GrokAuthError.credentialsChanged
         }
         entryObject["key"] = state.entry.key

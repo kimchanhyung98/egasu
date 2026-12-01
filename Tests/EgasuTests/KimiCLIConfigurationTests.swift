@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class KimiCLIConfigurationTests: XCTestCase {
@@ -12,14 +13,14 @@ final class KimiCLIConfigurationTests: XCTestCase {
         let customHome = home.appendingPathComponent("custom-kimi")
         let store = makeStore(
             config: """
-            [providers."managed:kimi-code"]
-            type = "kimi"
-            base_url = "https://api.kimi.ai/coding/v1"
-            [providers."managed:kimi-code".oauth]
-            storage = "file"
-            key = "oauth/kimi-code-env-0e4f99c69cc27850"
-            oauth_host = "https://auth.kimi.ai"
-            """,
+                [providers."managed:kimi-code"]
+                type = "kimi"
+                base_url = "https://api.kimi.ai/coding/v1"
+                [providers."managed:kimi-code".oauth]
+                storage = "file"
+                key = "oauth/kimi-code-env-0e4f99c69cc27850"
+                oauth_host = "https://auth.kimi.ai"
+                """,
             credentials: [globalCredentialName: credential("global")],
             environment: ["KIMI_CODE_HOME": "~/custom-kimi"],
             currentHome: customHome
@@ -34,7 +35,8 @@ final class KimiCLIConfigurationTests: XCTestCase {
                 home: customHome,
                 credential: customHome.appendingPathComponent("credentials/\(globalCredentialName).json"),
                 lockTarget: customHome.appendingPathComponent("oauth/\(globalCredentialName)")
-        ))
+            )
+        )
     }
 
     func testComOAuthKeepsExistingCredentialLocation() throws {
@@ -52,19 +54,20 @@ final class KimiCLIConfigurationTests: XCTestCase {
     func testDefaultModelSelectsItsCodeProviderBeforeManagedProvider() throws {
         let store = makeStore(
             config: """
-        default_model = "chosen"
-        [models.chosen]
-        provider = "selected"
-        model = "kimi-for-coding"
-        [providers.selected]
-        type = "kimi"
-        base_url = "https://api.kimi.ai/coding/v1"
-        api_key = "selected-key"
-        [providers."managed:kimi-code"]
-        type = "kimi"
-        base_url = "https://api.kimi.com/coding/v1"
-        api_key = "managed-key"
-        """)
+                default_model = "chosen"
+                [models.chosen]
+                provider = "selected"
+                model = "kimi-for-coding"
+                [providers.selected]
+                type = "kimi"
+                base_url = "https://api.kimi.ai/coding/v1"
+                api_key = "selected-key"
+                [providers."managed:kimi-code"]
+                type = "kimi"
+                base_url = "https://api.kimi.com/coding/v1"
+                api_key = "managed-key"
+                """
+        )
 
         XCTAssertEqual(try store.loadCredentialDocument()?.credentials.accessToken, "selected-key")
     }
@@ -72,19 +75,20 @@ final class KimiCLIConfigurationTests: XCTestCase {
     func testNonCodeDefaultModelDoesNotHideManagedCodeProvider() throws {
         let store = makeStore(
             config: """
-        default_model = "other"
-        [models.other]
-        provider = "anthropic"
-        model = "claude-sonnet"
-        [providers.anthropic]
-        type = "anthropic"
-        base_url = "https://api.anthropic.com"
-        api_key = "other-key"
-        [providers."managed:kimi-code"]
-        type = "kimi"
-        base_url = "https://api.kimi.ai/coding/v1"
-        api_key = "managed-key"
-        """)
+                default_model = "other"
+                [models.other]
+                provider = "anthropic"
+                model = "claude-sonnet"
+                [providers.anthropic]
+                type = "anthropic"
+                base_url = "https://api.anthropic.com"
+                api_key = "other-key"
+                [providers."managed:kimi-code"]
+                type = "kimi"
+                base_url = "https://api.kimi.ai/coding/v1"
+                api_key = "managed-key"
+                """
+        )
 
         let dashboard = try XCTUnwrap(store.loadCredentialDocument())
         XCTAssertEqual(dashboard.credentials.accessToken, "managed-key")
@@ -106,7 +110,7 @@ final class KimiCLIConfigurationTests: XCTestCase {
         let terminal = FakeEnvironment([
             "KIMI_MODEL_NAME": "claude-sonnet",
             "KIMI_MODEL_PROVIDER_TYPE": "anthropic",
-            "KIMI_MODEL_API_KEY": "temporary-key"
+            "KIMI_MODEL_API_KEY": "temporary-key",
         ])
 
         let dashboard = try XCTUnwrap(store.loadCredentialDocument())
@@ -124,14 +128,16 @@ final class KimiCLIConfigurationTests: XCTestCase {
             ("custom_headers = { 'X-Trace' = 7 }", "", false),
             ("custom_headers = 'unexpected'", "", false),
             ("", "unreadable header", false),
-            ("", "invalid name: fixture", false)
+            ("", "invalid name: fixture", false),
         ] {
             let store = terminalStore(providerFields: headers)
             let dashboard = try XCTUnwrap(store.loadCredentialDocument())
             XCTAssertEqual(dashboard.credentials.accessToken, "checked-key")
             let environment = FakeEnvironment(["KIMI_CODE_CUSTOM_HEADERS": terminalHeaders])
             XCTAssertEqual(
-                try store.matchesTerminalLogin(dashboard, environment: environment), expected, headers + terminalHeaders
+                try store.matchesTerminalLogin(dashboard, environment: environment),
+                expected,
+                headers + terminalHeaders
             )
         }
     }
@@ -143,7 +149,7 @@ final class KimiCLIConfigurationTests: XCTestCase {
             ("protocol = 'openai'\nbase_url = 'https://api.kimi.com/coding/v1/'", true),
             ("protocol = 'openai'\nbase_url = 'https://api.kimi.ai/coding/v1'", false),
             ("protocol = 'openai'\nbase_url = 'https://api.kimi.com/v1'", false),
-            ("protocol = 'openai'\nbase_url = 3", false)
+            ("protocol = 'openai'\nbase_url = 3", false),
         ] {
             let store = terminalStore(modelFields: fields)
             let dashboard = try XCTUnwrap(store.loadCredentialDocument())
@@ -162,21 +168,23 @@ final class KimiCLIConfigurationTests: XCTestCase {
                 \(modelFields)
                 \(providerConfiguration(auth: "api_key = 'checked-key'"))
                 \(providerFields)
-                """)
+                """
+        )
     }
 
     func testManagedProviderWinsWhenThereIsNoCodeDefaultModel() throws {
         let store = makeStore(
             config: """
-        [providers.other]
-        type = "kimi"
-        base_url = "https://api.kimi.ai/coding/v1"
-        api_key = "other-key"
-        [providers."managed:kimi-code"]
-        type = "kimi"
-        base_url = "https://api.kimi.com/coding/v1"
-        api_key = "managed-key"
-        """)
+                [providers.other]
+                type = "kimi"
+                base_url = "https://api.kimi.ai/coding/v1"
+                api_key = "other-key"
+                [providers."managed:kimi-code"]
+                type = "kimi"
+                base_url = "https://api.kimi.com/coding/v1"
+                api_key = "managed-key"
+                """
+        )
 
         let dashboard = try XCTUnwrap(store.loadCredentialDocument())
         XCTAssertEqual(dashboard.credentials.accessToken, "managed-key")
@@ -192,11 +200,12 @@ final class KimiCLIConfigurationTests: XCTestCase {
     func testAnthropicProtocolCodeEndpointLoadsAPIKey() throws {
         let store = makeStore(
             config: """
-        [providers.personal]
-        type = "anthropic"
-        base_url = "https://api.kimi.ai/coding/"
-        api_key = "anthropic-code-key"
-        """)
+                [providers.personal]
+                type = "anthropic"
+                base_url = "https://api.kimi.ai/coding/"
+                api_key = "anthropic-code-key"
+                """
+        )
 
         let document = try XCTUnwrap(store.loadCredentialDocument())
 
@@ -215,9 +224,11 @@ final class KimiCLIConfigurationTests: XCTestCase {
         let store = makeStore(
             config: providerConfiguration(
                 auth: """
-        api_key = "explicit-key"
-        env = { KIMI_API_KEY = "fallback-key" }
-        """))
+                    api_key = "explicit-key"
+                    env = { KIMI_API_KEY = "fallback-key" }
+                    """
+            )
+        )
 
         let document = try XCTUnwrap(store.loadCredentialDocument())
 
@@ -231,9 +242,10 @@ final class KimiCLIConfigurationTests: XCTestCase {
         let store = makeStore(
             config: providerConfiguration(
                 auth: """
-            api_key_env = "MY_KIMI_KEY"
-            env = { KIMI_API_KEY = "fallback-key" }
-            """),
+                    api_key_env = "MY_KIMI_KEY"
+                    env = { KIMI_API_KEY = "fallback-key" }
+                    """
+            ),
             environment: ["MY_KIMI_KEY": "referenced-key"]
         )
 
@@ -243,12 +255,13 @@ final class KimiCLIConfigurationTests: XCTestCase {
     func testProviderEnvironmentSuppliesAPIKeyAndCodeBaseURL() throws {
         let store = makeStore(
             config: """
-        [providers.personal]
-        type = "kimi"
-        [providers.personal.env]
-        KIMI_API_KEY = "provider-env-key"
-        KIMI_BASE_URL = "https://api.kimi.ai/coding/v1"
-        """)
+                [providers.personal]
+                type = "kimi"
+                [providers.personal.env]
+                KIMI_API_KEY = "provider-env-key"
+                KIMI_BASE_URL = "https://api.kimi.ai/coding/v1"
+                """
+        )
 
         XCTAssertEqual(try store.loadCredentialDocument()?.credentials.accessToken, "provider-env-key")
     }
@@ -258,9 +271,10 @@ final class KimiCLIConfigurationTests: XCTestCase {
             let store = makeStore(
                 config: providerConfiguration(
                     auth: """
-                api_key_env = "MY_KIMI_KEY"
-                env = { KIMI_API_KEY = "fallback-key" }
-                """),
+                        api_key_env = "MY_KIMI_KEY"
+                        env = { KIMI_API_KEY = "fallback-key" }
+                        """
+                ),
                 credentials: ["kimi-code": credential("stale")],
                 environment: environment
             )
@@ -282,9 +296,10 @@ final class KimiCLIConfigurationTests: XCTestCase {
         let store = makeStore(
             config: providerConfiguration(
                 auth: """
-            api_key = "explicit-key"
-            api_key_env = "MY_KIMI_KEY"
-            """),
+                    api_key = "explicit-key"
+                    api_key_env = "MY_KIMI_KEY"
+                    """
+            ),
             environment: ["MY_KIMI_KEY": "referenced-key"]
         )
 
@@ -324,7 +339,7 @@ final class KimiCLIConfigurationTests: XCTestCase {
         for config in [
             "[providers.\"managed:kimi-code\"\napi_key = 'key'",
             providerConfiguration(auth: "api_key = \"unterminated"),
-            providerConfiguration(auth: "api_key = 'first'\napi_key = 'second'")
+            providerConfiguration(auth: "api_key = 'first'\napi_key = 'second'"),
         ] {
             assertError(makeStore(config: config, credentials: ["kimi-code": credential("stale")]), configurationError)
         }
@@ -336,7 +351,7 @@ final class KimiCLIConfigurationTests: XCTestCase {
             "https://api.moonshot.ai/v1",
             "https://api.moonshot.cn/v1",
             "https://api.kimi.ai.example.invalid/coding/v1",
-            "https://api.kimi.ai/coding/v1?redirect=other"
+            "https://api.kimi.ai/coding/v1?redirect=other",
         ] {
             let store = makeStore(
                 config: providerConfiguration(baseURL: baseURL, auth: "api_key = 'platform-key'"),
@@ -362,7 +377,7 @@ final class KimiCLIConfigurationTests: XCTestCase {
                 credentials: [globalCredentialName: credential("global"), "kimi-code": credential("com")],
                 environment: [
                     "KIMI_CODE_BASE_URL": "https://api.kimi.ai/coding/v1",
-                    oauthVariable: "https://auth.kimi.ai"
+                    oauthVariable: "https://auth.kimi.ai",
                 ]
             )
 
@@ -424,7 +439,7 @@ final class KimiCLIConfigurationTests: XCTestCase {
             "{ key = 'oauth/kimi-code' }",
             "{ storage = 'file' }",
             "{ storage = 'file', key = '' }",
-            "{ storage = 'external', key = 'oauth/kimi-code' }"
+            "{ storage = 'external', key = 'oauth/kimi-code' }",
         ] {
             let store = makeStore(
                 config: providerConfiguration(auth: "oauth = \(reference)"),
@@ -439,19 +454,20 @@ final class KimiCLIConfigurationTests: XCTestCase {
         for baseURL in ["https://api.kimi.ai/coding/v1?account=other", "https://api.kimi.ai/wrong-path"] {
             let store = makeStore(
                 config: """
-            default_model = "chosen"
-            [models.chosen]
-            provider = "selected"
-            model = "kimi-for-coding"
-            [providers.selected]
-            type = "kimi"
-            base_url = "\(baseURL)"
-            api_key = "selected-key"
-            [providers."managed:kimi-code"]
-            type = "kimi"
-            base_url = "https://api.kimi.com/coding/v1"
-            api_key = "other-account-key"
-            """)
+                    default_model = "chosen"
+                    [models.chosen]
+                    provider = "selected"
+                    model = "kimi-for-coding"
+                    [providers.selected]
+                    type = "kimi"
+                    base_url = "\(baseURL)"
+                    api_key = "selected-key"
+                    [providers."managed:kimi-code"]
+                    type = "kimi"
+                    base_url = "https://api.kimi.com/coding/v1"
+                    api_key = "other-account-key"
+                    """
+            )
 
             assertError(store, KimiAuthError.unsupportedConfiguration.localizedDescription)
         }
@@ -461,17 +477,18 @@ final class KimiCLIConfigurationTests: XCTestCase {
         let cases = [
             ("anthropic", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "https://api.kimi.ai/coding/"),
             ("openai", "OPENAI_API_KEY", "OPENAI_BASE_URL", "https://api.kimi.ai/coding/v1"),
-            ("openai_responses", "OPENAI_API_KEY", "OPENAI_BASE_URL", "https://api.kimi.ai/coding/v1")
+            ("openai_responses", "OPENAI_API_KEY", "OPENAI_BASE_URL", "https://api.kimi.ai/coding/v1"),
         ]
         for (type, keyName, baseName, baseURL) in cases {
             let store = makeStore(
                 config: """
-            [providers.personal]
-            type = "\(type)"
-            [providers.personal.env]
-            \(keyName) = "protocol-key"
-            \(baseName) = "\(baseURL)"
-            """)
+                    [providers.personal]
+                    type = "\(type)"
+                    [providers.personal.env]
+                    \(keyName) = "protocol-key"
+                    \(baseName) = "\(baseURL)"
+                    """
+            )
 
             XCTAssertEqual(try store.loadCredentialDocument()?.credentials.accessToken, "protocol-key")
         }
@@ -480,11 +497,12 @@ final class KimiCLIConfigurationTests: XCTestCase {
     func testAnthropicProviderDoesNotReadKimiProtocolEnvironmentKey() {
         let store = makeStore(
             config: """
-        [providers.personal]
-        type = "anthropic"
-        base_url = "https://api.kimi.ai/coding/"
-        env = { KIMI_API_KEY = "wrong-protocol-key" }
-        """)
+                [providers.personal]
+                type = "anthropic"
+                base_url = "https://api.kimi.ai/coding/"
+                env = { KIMI_API_KEY = "wrong-protocol-key" }
+                """
+        )
 
         assertError(store, missingAPIKeyError)
     }
@@ -507,7 +525,9 @@ final class KimiCLIConfigurationTests: XCTestCase {
             contents[home.appendingPathComponent(".kimi/credentials/kimi-code.json").path] = legacyCredential
         }
         return KimiAuthStore(
-            files: FakeFiles(contents), environment: FakeEnvironment(environment), homeDirectory: { userHome }
+            files: FakeFiles(contents),
+            environment: FakeEnvironment(environment),
+            homeDirectory: { userHome }
         )
     }
 
@@ -533,7 +553,10 @@ final class KimiCLIConfigurationTests: XCTestCase {
     }
 
     private func assertError(
-        _ store: KimiAuthStore, _ description: String, file: StaticString = #filePath, line: UInt = #line
+        _ store: KimiAuthStore,
+        _ description: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) {
         XCTAssertThrowsError(try store.loadCredentialDocument(), file: file, line: line) { error in
             XCTAssertEqual(error.localizedDescription, description, file: file, line: line)

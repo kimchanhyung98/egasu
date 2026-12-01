@@ -1,5 +1,6 @@
 import Darwin
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -9,8 +10,10 @@ final class CodexControlSocketTests: XCTestCase {
             XCTAssertEqual(try CodexControlConnection.validateSocket(socket.path), socket.path)
             let link = directory.appendingPathComponent("control.sock")
             try FileManager.default.createSymbolicLink(at: link, withDestinationURL: socket)
-            XCTAssertEqual(try CodexControlConnection.validateSocket(link.path),
-                           "/private" + socket.path)
+            XCTAssertEqual(
+                try CodexControlConnection.validateSocket(link.path),
+                "/private" + socket.path
+            )
         }
     }
 
@@ -72,8 +75,11 @@ final class CodexControlSocketTests: XCTestCase {
     private func withSocket(_ verify: (URL, URL) throws -> Void) throws {
         let directory = URL(fileURLWithPath: "/tmp/ou-control-\(UUID().uuidString.prefix(8))")
         let target = directory.appendingPathComponent("daemon")
-        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true,
-                                                attributes: [.posixPermissions: 0o700])
+        try FileManager.default.createDirectory(
+            at: target,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
         defer { try? FileManager.default.removeItem(at: directory) }
         let path = target.appendingPathComponent("socket")
         let descriptor = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)

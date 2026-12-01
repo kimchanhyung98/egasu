@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -16,8 +17,10 @@ final class KimiRotationShutdownTests: XCTestCase {
                 for await _ in responses { break }
                 try Task.checkCancellation()
                 return HTTPResponse(
-                    statusCode: 200, headers: [:],
-                    body: Data(#"{"access_token":"new-access","refresh_token":"new-refresh","expires_in":3600}"#.utf8))
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(#"{"access_token":"new-access","refresh_token":"new-refresh","expires_in":3600}"#.utf8)
+                )
             }
             return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"usages":{}}"#.utf8))
         }
@@ -79,8 +82,10 @@ final class KimiRotationShutdownTests: XCTestCase {
         let http = RoutingAsyncHTTPClient { _ in
             try LocalTextFileAccessor().writeText(credential.path, replacement)
             return HTTPResponse(
-                statusCode: 200, headers: [:],
-                body: Data(#"{"access_token":"new-access","refresh_token":"new-refresh","expires_in":3600}"#.utf8))
+                statusCode: 200,
+                headers: [:],
+                body: Data(#"{"access_token":"new-access","refresh_token":"new-refresh","expires_in":3600}"#.utf8)
+            )
         }
         let provider = makeProvider(home: home, http: http)
 
@@ -112,9 +117,13 @@ final class KimiRotationShutdownTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 2_000)
         return KimiProvider(
             authStore: KimiAuthStore(
-                environment: FakeEnvironment(["KIMI_CODE_HOME": home.path]), homeDirectory: { home }),
+                environment: FakeEnvironment(["KIMI_CODE_HOME": home.path]),
+                homeDirectory: { home }
+            ),
             usageClient: KimiUsageClient(http: http, now: { now }),
-            now: { now }, pricing: { .empty })
+            now: { now },
+            pricing: { .empty }
+        )
     }
 }
 

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class ProviderLinksTests: XCTestCase {
@@ -14,7 +15,7 @@ final class ProviderLinksTests: XCTestCase {
     func testKeepsValidHttpsAndHttp() {
         let links = [
             ProviderLink(label: "Status", url: "https://status.example.com/"),
-            ProviderLink(label: "HTTP", url: "http://example.com/dashboard")
+            ProviderLink(label: "HTTP", url: "http://example.com/dashboard"),
         ]
         let visible = provider(links).visibleLinks
         XCTAssertEqual(visible.count, 2)
@@ -27,7 +28,7 @@ final class ProviderLinksTests: XCTestCase {
         let links = [
             ProviderLink(label: "", url: "https://example.com/"),
             ProviderLink(label: "No URL", url: ""),
-            ProviderLink(label: "Both", url: "https://example.com/")
+            ProviderLink(label: "Both", url: "https://example.com/"),
         ]
         XCTAssertEqual(provider(links).visibleLinks.map(\.label), ["Both"])
     }
@@ -36,7 +37,7 @@ final class ProviderLinksTests: XCTestCase {
         let links = [
             ProviderLink(label: "   ", url: "https://example.com/"),
             ProviderLink(label: "Spaces", url: "   "),
-            ProviderLink(label: "Kept", url: "https://example.com/")
+            ProviderLink(label: "Kept", url: "https://example.com/"),
         ]
         XCTAssertEqual(provider(links).visibleLinks.map(\.label), ["Kept"])
     }
@@ -54,7 +55,7 @@ final class ProviderLinksTests: XCTestCase {
             ProviderLink(label: "JS", url: "javascript:alert(1)"),
             ProviderLink(label: "Mail", url: "mailto:a@b.com"),
             ProviderLink(label: "No scheme", url: "example.com"),
-            ProviderLink(label: "Kept", url: "https://example.com/")
+            ProviderLink(label: "Kept", url: "https://example.com/"),
         ]
         XCTAssertEqual(provider(links).visibleLinks.map(\.label), ["Kept"])
     }
@@ -64,7 +65,7 @@ final class ProviderLinksTests: XCTestCase {
             ProviderLink(label: "Status", url: "https://status.claude.com/"),
             ProviderLink(label: "", url: "https://console.anthropic.com/"),
             ProviderLink(label: "Bad", url: "ftp://nope"),
-            ProviderLink(label: "Console", url: "https://console.anthropic.com/")
+            ProviderLink(label: "Console", url: "https://console.anthropic.com/"),
         ]
         XCTAssertEqual(provider(links).visibleLinks.map(\.label), ["Status", "Console"])
     }
@@ -78,7 +79,8 @@ final class ProviderLinksTests: XCTestCase {
         for runtime in ProviderCatalog.make(defaults: defaults) {
             let links = runtime.provider.visibleLinks
             XCTAssertLessThanOrEqual(
-                links.count, 2,
+                links.count,
+                2,
                 "\(runtime.provider.displayName) has \(links.count) quick links"
             )
             for link in links {

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class ClaudeConfigDirDiscoveryTests: XCTestCase {
@@ -27,7 +28,8 @@ final class ClaudeConfigDirDiscoveryTests: XCTestCase {
     func testAcceptsADirWithIdentityAndFileCredential() throws {
         let discovery = makeDiscovery(
             files: [
-                "/Users/dev/.claude-work/.claude.json": #"{"oauthAccount": {"accountUuid": "ACCT-2", "emailAddress": "work@example.com", "organizationName": "Company"}}"#,
+                "/Users/dev/.claude-work/.claude.json":
+                    #"{"oauthAccount": {"accountUuid": "ACCT-2", "emailAddress": "work@example.com", "organizationName": "Company"}}"#,
                 "/Users/dev/.claude-work/.credentials.json": #"{"claudeAiOauth": {"accessToken": "at-2"}}"#,
             ],
             subdirectories: ["/Users/dev/.claude-work"]
@@ -47,11 +49,12 @@ final class ClaudeConfigDirDiscoveryTests: XCTestCase {
         // Claude Code는 CLAUDE_CONFIG_DIR 문자열 리터럴을 해시 — `~` 표기도 절대 경로와 함께 probe, 일치한 리터럴을 scoped store가 재사용
         let literal = "~/.claude-alt"
         let service = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: literal, environment: FakeEnvironment([:])
+            forConfigDirLiteral: literal,
+            environment: FakeEnvironment([:])
         )
         let discovery = makeDiscovery(
             files: [
-                "/Users/dev/.claude-alt/.claude.json": #"{"oauthAccount": {"accountUuid": "ACCT-3"}}"#,
+                "/Users/dev/.claude-alt/.claude.json": #"{"oauthAccount": {"accountUuid": "ACCT-3"}}"#
             ],
             keychainServices: [service: "present"],
             subdirectories: ["/Users/dev/.claude-alt"]
@@ -135,7 +138,7 @@ final class ClaudeConfigDirDiscoveryTests: XCTestCase {
                 shared + "/.claude.json": #"{"oauthAccount":{"accountUuid":"SAME"}}"#,
                 shared + "/.credentials.json": #"{"claudeAiOauth":{"accessToken":"fixture"}}"#,
                 xdg + "/.claude.json": #"{"oauthAccount":{"accountUuid":"SAME"}}"#,
-                xdg + "/.credentials.json": #"{"claudeAiOauth":{"accessToken":"fixture"}}"#
+                xdg + "/.credentials.json": #"{"claudeAiOauth":{"accessToken":"fixture"}}"#,
             ],
             subdirectories: [shared, xdg]
         )

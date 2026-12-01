@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -70,18 +71,32 @@ final class CodexResetCreditFetchTests: XCTestCase {
 
         XCTAssertEqual(snapshot.isDegraded, true, file: file, line: line)
         XCTAssertNil(snapshot.errorCategory, file: file, line: line)
-        XCTAssertEqual(snapshot.line(label: "Session"), .progress(
-            label: "Session", used: 25, limit: 100, format: .percent,
-            periodDurationMs: CodexUsageMapper.sessionPeriodMs
-        ), file: file, line: line)
-        XCTAssertEqual(snapshot.line(label: "Rate Limit Resets"), .values(
-            label: "Rate Limit Resets",
-            values: [MetricValue(number: 3, kind: .count, label: "available")]
-        ), file: file, line: line)
+        XCTAssertEqual(
+            snapshot.line(label: "Session"),
+            .progress(
+                label: "Session",
+                used: 25,
+                limit: 100,
+                format: .percent,
+                periodDurationMs: CodexUsageMapper.sessionPeriodMs
+            ),
+            file: file,
+            line: line
+        )
+        XCTAssertEqual(
+            snapshot.line(label: "Rate Limit Resets"),
+            .values(
+                label: "Rate Limit Resets",
+                values: [MetricValue(number: 3, kind: .count, label: "available")]
+            ),
+            file: file,
+            line: line
+        )
         XCTAssertEqual(
             diagnostics.events.filter { $0.operation == .resetCreditFetch },
             [DiagnosticEvent(.resetCreditFetch, result: .degraded, category: .decoding, providerID: "codex")],
-            file: file, line: line
+            file: file,
+            line: line
         )
     }
 
@@ -98,14 +113,20 @@ final class CodexResetCreditFetchTests: XCTestCase {
 
         XCTAssertNil(snapshot.isDegraded, file: file, line: line)
         XCTAssertNil(snapshot.errorCategory, file: file, line: line)
-        XCTAssertEqual(snapshot.line(label: "Rate Limit Resets"), .values(
-            label: "Rate Limit Resets",
-            values: [MetricValue(number: count, kind: .count, label: "available")]
-        ), file: file, line: line)
+        XCTAssertEqual(
+            snapshot.line(label: "Rate Limit Resets"),
+            .values(
+                label: "Rate Limit Resets",
+                values: [MetricValue(number: count, kind: .count, label: "available")]
+            ),
+            file: file,
+            line: line
+        )
         XCTAssertEqual(
             diagnostics.events.filter { $0.operation == .resetCreditFetch },
             [DiagnosticEvent(.resetCreditFetch, result: .success, providerID: "codex")],
-            file: file, line: line
+            file: file,
+            line: line
         )
     }
 
@@ -113,9 +134,14 @@ final class CodexResetCreditFetchTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url {
             case CodexUsageClient.usageURL:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"rate_limit":{"primary_window":{"used_percent":25}},"rate_limit_reset_credits":{"available_count":3}}"#.utf8
-                ))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        #"{"rate_limit":{"primary_window":{"used_percent":25}},"rate_limit_reset_credits":{"available_count":3}}"#
+                            .utf8
+                    )
+                )
             case CodexUsageClient.resetCreditsURL:
                 return HTTPResponse(statusCode: 200, headers: [:], body: Data(resetCreditsBody.utf8))
             default:

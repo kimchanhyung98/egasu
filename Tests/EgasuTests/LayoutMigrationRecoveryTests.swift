@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -53,7 +54,8 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
             XCTAssertEqual(Array(store.metricOrder(for: "claude").prefix(2)), savedClaudeOrder)
             XCTAssertEqual(
                 store.orderedProviderIDs(),
-                (hasSavedOrder ? ["cursor", "claude"] : ["claude", "cursor"]) + ["devin", "deepseek"])
+                (hasSavedOrder ? ["cursor", "claude"] : ["claude", "cursor"]) + ["devin", "deepseek"]
+            )
 
             store.setMetricEnabled("deepseek.balanceUSD", false)
             let reloaded = LayoutStore(registry: registry, defaults: defaults, storageKey: "layout")
@@ -92,7 +94,7 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
     func testNewProviderDetectionDoesNotChangePendingLegacyVisibilityOnRelaunch() async throws {
         let providers: [any ProviderRuntime] = [
             ClaudeProvider(),
-            DeepSeekProvider(files: FakeFiles(), environment: FakeEnvironment(["DEEPSEEK_API_KEY": "fixture-key"]))
+            DeepSeekProvider(files: FakeFiles(), environment: FakeEnvironment(["DEEPSEEK_API_KEY": "fixture-key"])),
         ]
         let registry = WidgetRegistry.from(providers)
         let deepSeekIDs = registry.descriptors(for: "deepseek").map(\.id)
@@ -110,7 +112,9 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
             func launch() -> (LayoutStore, ProviderEnablementStore) {
                 let enablement = ProviderEnablementStore(defaults: defaults)
                 let layout = LayoutStore(
-                    registry: registry, defaults: defaults, storageKey: storageKey,
+                    registry: registry,
+                    defaults: defaults,
+                    storageKey: storageKey,
                     knownCardIDs: enablement.knownIDs.union(enablement.enabledIDs ?? []),
                     isProviderEnabled: { enablement.isEnabled($0) }
                 )
@@ -125,7 +129,8 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
             XCTAssertFalse(persistence.hasStoredDisabledMetrics)
 
             let detection = try XCTUnwrap(
-                NewProviderSeeder.reconcileIfNeeded(providers: providers, enablement: firstEnablement))
+                NewProviderSeeder.reconcileIfNeeded(providers: providers, enablement: firstEnablement)
+            )
             await detection.value
             firstLayout.setMetric("deepseek.balanceCNY", pinned: true)
             XCTAssertTrue(firstLayout.isMetricPinned("deepseek.balanceCNY"))
@@ -189,7 +194,9 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
 
             let restarted = LayoutStore(registry: registry, defaults: defaults, storageKey: "layout")
             XCTAssertEqual(
-                newMetrics.filter { restarted.isMetricEnabled($0) }, newMetrics.filter { $0 != editedMetric })
+                newMetrics.filter { restarted.isMetricEnabled($0) },
+                newMetrics.filter { $0 != editedMetric }
+            )
             XCTAssertFalse(restarted.isMetricEnabled("claude.weekly"))
             XCTAssertTrue(restarted.isMetricEnabled("claude.session"))
             XCTAssertTrue(restarted.isMetricPinned(pinnedMetric))
@@ -199,7 +206,9 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
                 persistence.saveMetricOrder(["claude": ["claude.weekly", "claude.session"]])
                 let repaired = LayoutStore(registry: registry, defaults: defaults, storageKey: "layout")
                 XCTAssertEqual(
-                    newMetrics.filter { repaired.isMetricEnabled($0) }, newMetrics.filter { $0 != editedMetric })
+                    newMetrics.filter { repaired.isMetricEnabled($0) },
+                    newMetrics.filter { $0 != editedMetric }
+                )
                 XCTAssertTrue(repaired.isMetricPinned(pinnedMetric))
             } else {
                 XCTAssertEqual(restarted.metricOrder(for: "claude"), initial.metricOrder(for: "claude"))
@@ -250,7 +259,7 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
             let defaults = makeDefaults()
             let persistence = LayoutPersistence(defaults: defaults, storageKey: "layout")
             persistence.savePlaced([
-                PlacedWidget(descriptorID: "claude.session"), PlacedWidget(descriptorID: "claude@absent.session")
+                PlacedWidget(descriptorID: "claude.session"), PlacedWidget(descriptorID: "claude@absent.session"),
             ])
             if seededCards { persistence.saveSeededCards(["claude"]) }
             let store = LayoutStore(registry: registry(), defaults: defaults, storageKey: "layout")
@@ -273,7 +282,11 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
         defaults.set(["claude.session"], forKey: "layout.menuBarPins")
         let registry = registry(cards: ["claude", "codex"])
         let broken = LayoutStore(
-            registry: registry, defaults: defaults, storageKey: "layout", defaultPinnedMetricIDs: [])
+            registry: registry,
+            defaults: defaults,
+            storageKey: "layout",
+            defaultPinnedMetricIDs: []
+        )
         XCTAssertTrue(broken.isMetricEnabled("claude.fable"))
         XCTAssertTrue(broken.reorderProvider(dragged: "codex", target: "claude"))
         _ = broken.migrateMenuBarStars()
@@ -285,7 +298,11 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
 
         persistence.saveMetricOrder(["claude": ["claude.fable", "claude.weekly", "claude.session"]])
         let repaired = LayoutStore(
-            registry: registry, defaults: defaults, storageKey: "layout", defaultPinnedMetricIDs: [])
+            registry: registry,
+            defaults: defaults,
+            storageKey: "layout",
+            defaultPinnedMetricIDs: []
+        )
 
         XCTAssertFalse(repaired.isMetricEnabled("claude.fable"))
         XCTAssertEqual(Array(repaired.orderedProviderIDs().prefix(2)), ["codex", "claude"])
@@ -306,8 +323,12 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
         files.savePlaced([PlacedWidget(descriptorID: "claude.session")])
         files.saveSeededDefaults(["claude.session", "claude.weekly", "claude.today"])
         func store(_ other: String, _ mapping: [String: String]) -> LayoutStore {
-            LayoutStore(registry: registry(cards: ["claude", other]), defaults: defaults, storageKey: "layout",
-                        profileIDsByCardID: mapping)
+            LayoutStore(
+                registry: registry(cards: ["claude", other]),
+                defaults: defaults,
+                storageKey: "layout",
+                profileIDsByCardID: mapping
+            )
         }
         let first = store(b, mapping)
         first.setMetricEnabled("claude.session", false)
@@ -342,7 +363,11 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
         defaults.set("unreadable-visibility", forKey: "layout.disabledMetrics")
         defaults.set(["claude.session"], forKey: "layout.menuBarPins")
         let broken = LayoutStore(
-            registry: registry(), defaults: defaults, storageKey: "layout", defaultPinnedMetricIDs: [])
+            registry: registry(),
+            defaults: defaults,
+            storageKey: "layout",
+            defaultPinnedMetricIDs: []
+        )
         _ = broken.migrateMenuBarStars()
 
         XCTAssertNil(defaults.object(forKey: "layout.priorityPins"))
@@ -350,7 +375,11 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
 
         defaults.set([String](), forKey: "layout.disabledMetrics")
         let repaired = LayoutStore(
-            registry: registry(), defaults: defaults, storageKey: "layout", defaultPinnedMetricIDs: [])
+            registry: registry(),
+            defaults: defaults,
+            storageKey: "layout",
+            defaultPinnedMetricIDs: []
+        )
         XCTAssertEqual(repaired.migrateMenuBarStars(), 1)
         XCTAssertTrue(repaired.isMetricPinned("claude.session"))
     }
@@ -365,14 +394,19 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
         persistence.savePriorityPins(["claude.session"])
         persistence.saveMetricOrder(["claude": originalOrder])
         let store = LayoutStore(
-            registry: registry(cards: ["claude", "cursor"]), defaults: defaults, storageKey: "layout",
-            profileIDsByCardID: ["claude": "new-profile"])
+            registry: registry(cards: ["claude", "cursor"]),
+            defaults: defaults,
+            storageKey: "layout",
+            profileIDsByCardID: ["claude": "new-profile"]
+        )
 
         XCTAssertTrue(store.isMetricEnabled("claude.weekly"))
         XCTAssertFalse(store.isMetricPinned("claude.session"))
         XCTAssertFalse(store.isMetricEnabled("claude.today"), "공통 지표는 계정 매핑에 의존하지 않음")
         XCTAssertEqual(
-            store.metricOrder(for: "claude").filter { !ProviderAccountID.isSharedMetric($0) }.first, "claude.session")
+            store.metricOrder(for: "claude").filter { !ProviderAccountID.isSharedMetric($0) }.first,
+            "claude.session"
+        )
         store.setMetricEnabled("cursor.weekly", false)
         XCTAssertTrue(store.undo())
         store.setMetricEnabled("cursor.weekly", false)
@@ -382,13 +416,19 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
 
         XCTAssertEqual(defaults.data(forKey: "layout.accountProfilesByCard"), badMapping)
         XCTAssertEqual(persistence.loadMetricOrder()?["claude"], originalOrder)
-        XCTAssertEqual(Set(persistence.loadDisabledMetrics() ?? []), ["claude.weekly", "claude.today", "cursor.weekly"])
+        XCTAssertEqual(
+            Set(persistence.loadDisabledMetrics() ?? []),
+            ["claude.weekly", "claude.today", "cursor.weekly"]
+        )
         XCTAssertEqual(Set(persistence.loadPriorityPins() ?? []), ["claude.session", "cursor.session"])
 
         defaults.set(try JSONEncoder().encode(["claude": "new-profile"]), forKey: "layout.accountProfilesByCard")
         let repaired = LayoutStore(
-            registry: registry(cards: ["claude", "cursor"]), defaults: defaults, storageKey: "layout",
-            profileIDsByCardID: ["claude": "new-profile"])
+            registry: registry(cards: ["claude", "cursor"]),
+            defaults: defaults,
+            storageKey: "layout",
+            profileIDsByCardID: ["claude": "new-profile"]
+        )
         XCTAssertFalse(repaired.isMetricEnabled("claude.weekly"))
         XCTAssertTrue(repaired.isMetricPinned("claude.session"))
         XCTAssertEqual(repaired.metricOrder(for: "claude").first, "claude.weekly")
@@ -448,8 +488,11 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
         defaults.set(Data("bad-mapping".utf8), forKey: "layout.accountProfilesByCard")
 
         let deferred = LayoutStore(
-            registry: registry(), defaults: defaults, storageKey: "layout",
-            profileIDsByCardID: ["claude": "profile"])
+            registry: registry(),
+            defaults: defaults,
+            storageKey: "layout",
+            profileIDsByCardID: ["claude": "profile"]
+        )
         XCTAssertTrue(deferred.isMetricEnabled("claude.weekly"))
         XCTAssertTrue(deferred.isMetricEnabled("claude.fable"))
         XCTAssertTrue(Set(persistence.loadDisabledMetrics() ?? []).contains("claude.weekly"))
@@ -469,8 +512,11 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
         persistence.saveDisabledMetrics(["claude.weekly", "codex.weekly"])
         persistence.savePriorityPins(["claude.session", "codex.session"])
         let store = LayoutStore(
-            registry: registry(cards: ["claude", "codex"]), defaults: defaults, storageKey: "layout",
-            profileIDsByCardID: ["claude": "new-profile"])
+            registry: registry(cards: ["claude", "codex"]),
+            defaults: defaults,
+            storageKey: "layout",
+            profileIDsByCardID: ["claude": "new-profile"]
+        )
 
         XCTAssertTrue(store.isMetricEnabled("claude.weekly"))
         XCTAssertFalse(store.isMetricPinned("claude.session"))
@@ -480,7 +526,7 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
 
     private func registryWithNewProviders() -> WidgetRegistry {
         WidgetRegistry.from([
-            ClaudeProvider(), CodexProvider(), DeepSeekProvider(), OpenAICostsProvider(), QwenCloudProvider()
+            ClaudeProvider(), CodexProvider(), DeepSeekProvider(), OpenAICostsProvider(), QwenCloudProvider(),
         ])
     }
 
@@ -491,10 +537,14 @@ final class LayoutMigrationRecoveryTests: XCTestCase {
             descriptors: providers.flatMap { provider in
                 ["session", "weekly", "fable", "extra", "sonnet", "today"].map { suffix in
                     WidgetDescriptor(
-                        id: provider.id + "." + suffix, providerID: provider.id, metricLabel: suffix,
-                        sample: WidgetData(title: suffix, icon: provider.icon, kind: .percent, used: 0, limit: 100))
+                        id: provider.id + "." + suffix,
+                        providerID: provider.id,
+                        metricLabel: suffix,
+                        sample: WidgetData(title: suffix, icon: provider.icon, kind: .percent, used: 0, limit: 100)
+                    )
                 }
-            })
+            }
+        )
     }
 
     private func makeDefaults() -> UserDefaults {

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -241,7 +242,10 @@ final class AccountProfilesStoreTests: XCTestCase {
         let store = AccountProfilesStore(defaults: defaults)
         let profile = try store.add(family: "claude", label: "Profile", identityKey: "old")
         let transaction = try store.beginIdentityReplacement(
-            profileID: profile.id, with: "new", replacesSharedAuthentication: true)
+            profileID: profile.id,
+            with: "new",
+            replacesSharedAuthentication: true
+        )
         let validRegistry = try XCTUnwrap(defaults.data(forKey: AccountProfilesStore.storageKey))
         let journal = try XCTUnwrap(defaults.data(forKey: AccountProfilesStore.identityReplacementKey))
         defaults.set(Data("invalid".utf8), forKey: AccountProfilesStore.storageKey)
@@ -277,12 +281,14 @@ final class AccountProfilesStoreTests: XCTestCase {
             profileJSON(id: "no-identity", family: "claude", label: "Empty", identityKey: "  "),
         ]
         for index in 0..<(AccountProfilesStore.maxProfilesPerFamily + 2) {
-            profiles.append(profileJSON(
-                id: "codex-\(index)",
-                family: "codex",
-                label: "Account \(index)",
-                identityKey: "codex-acct-\(index)"
-            ))
+            profiles.append(
+                profileJSON(
+                    id: "codex-\(index)",
+                    family: "codex",
+                    label: "Account \(index)",
+                    identityKey: "codex-acct-\(index)"
+                )
+            )
         }
         let blob: [String: Any] = ["profiles": profiles, "preferredByFamily": ["claude": "keep"]]
         let original = try JSONSerialization.data(withJSONObject: blob)

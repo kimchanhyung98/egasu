@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -11,7 +12,9 @@ final class AccountsScreenTests: XCTestCase {
         let ids = ["claude", "codex", "codex@ab12cd34", "cursor"]
         XCTAssertTrue(AccountListView.allowsProviderMove("cursor", onto: "claude", among: ids))
         XCTAssertFalse(
-            AccountListView.allowsProviderMove("cursor", onto: "codex", among: ids), "계정이 여럿인 묶음은 다른 프로바이더와 섞이지 않음")
+            AccountListView.allowsProviderMove("cursor", onto: "codex", among: ids),
+            "계정이 여럿인 묶음은 다른 프로바이더와 섞이지 않음"
+        )
         XCTAssertFalse(AccountListView.allowsProviderMove("codex@ab12cd34", onto: "claude", among: ids))
     }
 
@@ -24,8 +27,9 @@ final class AccountsScreenTests: XCTestCase {
             recorder.events,
             [
                 DiagnosticEvent(.accountSignIn, result: .success, providerID: "codex"),
-                DiagnosticEvent(.accountSignIn, result: .degraded, category: .permission, providerID: "codex")
-            ])
+                DiagnosticEvent(.accountSignIn, result: .degraded, category: .permission, providerID: "codex"),
+            ]
+        )
     }
 
     func testUnsuccessfulSignInAttemptRecordsOnlyTheFailedCleanup() {
@@ -34,10 +38,12 @@ final class AccountsScreenTests: XCTestCase {
         XCTAssertNotNil(
             AppContainer.finishSignInAttempt(family: "codex", saved: false) {
                 throw CocoaError(.fileWriteNoPermission)
-            })
+            }
+        )
         XCTAssertEqual(
             recorder.events,
-            [DiagnosticEvent(.accountRollback, result: .failure, category: .permission, providerID: "codex")])
+            [DiagnosticEvent(.accountRollback, result: .failure, category: .permission, providerID: "codex")]
+        )
     }
 
     func testClosingAndReopeningImmediatelyCancelsTheOldBrowserLogin() async throws {
@@ -56,7 +62,8 @@ final class AccountsScreenTests: XCTestCase {
                     started.fulfill()
                 }
                 if !Task.isCancelled { saved = true }
-            })
+            }
+        )
         await fulfillment(of: [started], timeout: 2)
         state.popoverShown = false
         state.show()
@@ -77,7 +84,8 @@ final class AccountsScreenTests: XCTestCase {
         XCTAssertTrue(mismatch.allowsRetry)
 
         let unverifiable = AccountReSignInIssue.failed(
-            AccountCredentialImporter.ImportError.reSignInIdentityUnavailable)
+            AccountCredentialImporter.ImportError.reSignInIdentityUnavailable
+        )
         XCTAssertEqual(unverifiable.message(concealsAccountNames: true), unverifiable.message())
         XCTAssertFalse(unverifiable.allowsRetry)
 
@@ -85,11 +93,12 @@ final class AccountsScreenTests: XCTestCase {
         XCTAssertNil(LocalizedMessage(privateName).staticText)
         XCTAssertEqual(
             CodexAuthError.tokenRevoked.presentationMessage.staticText,
-            UserFacingErrors.message(CodexAuthError.tokenRevoked))
+            UserFacingErrors.message(CodexAuthError.tokenRevoked)
+        )
         for issue in [
             AccountReSignInIssue.failed(AccountSignInWorkspace.WorkspaceError.symlinkedComponent(privateName)),
             .failed(KeychainError.readFailed(privateName)),
-            .failed(AccountCredentialImporter.ImportError.noSignIn(family: privateName))
+            .failed(AccountCredentialImporter.ImportError.noSignIn(family: privateName)),
         ] {
             XCTAssertTrue(issue.message().contains(privateName))
             XCTAssertFalse(issue.message(concealsAccountNames: true).contains(privateName))
@@ -122,7 +131,8 @@ final class AccountsScreenTests: XCTestCase {
         let keys = FakeAPIKeyProvider(status: .notSet, failsDelete: true)
         var disabled: [String] = []
         XCTAssertThrowsError(
-            try ProviderAccountRows.remove(providerID: "zai", keyProvider: keys) { _, id in disabled.append(id) })
+            try ProviderAccountRows.remove(providerID: "zai", keyProvider: keys) { _, id in disabled.append(id) }
+        )
         XCTAssertTrue(disabled.isEmpty, "키 삭제가 실패하면 끄지 않음")
     }
 
@@ -130,7 +140,9 @@ final class AccountsScreenTests: XCTestCase {
         let profile = AccountProfile(id: "a", family: "codex", label: "a", identityKey: "a", createdAt: Date())
         XCTAssertTrue(RegisteredAccountRows.blocksRemoval(of: profile, isSelected: true, familyCount: 2))
         XCTAssertFalse(
-            RegisteredAccountRows.blocksRemoval(of: profile, isSelected: true, familyCount: 1), "마지막 계정은 삭제 가능")
+            RegisteredAccountRows.blocksRemoval(of: profile, isSelected: true, familyCount: 1),
+            "마지막 계정은 삭제 가능"
+        )
         XCTAssertFalse(RegisteredAccountRows.blocksRemoval(of: profile, isSelected: false, familyCount: 3))
     }
 
@@ -153,7 +165,10 @@ final class AccountsScreenTests: XCTestCase {
         let cards = ["claude": "work", "claude@profile-home": "home"]
         func recheck(_ state: AccountSignInProbe.State?, finished: Set<String>) -> Bool {
             RegisteredAccountRows.needsSignInRecheck(
-                state: state, finishedCardIDs: finished, profileID: "work", profileIDForCard: { cards[$0] }
+                state: state,
+                finishedCardIDs: finished,
+                profileID: "work",
+                profileIDForCard: { cards[$0] }
             )
         }
         XCTAssertTrue(recheck(.readFailed("Keychain locked"), finished: ["claude"]), "Keychain 승인 뒤 화면을 다시 열지 않아도 재확인")
@@ -195,14 +210,26 @@ final class AccountsScreenTests: XCTestCase {
     func testAddingAClaudeOrCodexAccountWaitsForAReadableRegistry() {
         XCTAssertTrue(
             ManagedAccountSignInStep.blocksAdding(
-                isSwitching: false, hasUnreadableRegistry: true, activeProfileCount: 0),
-            "공유 홈 로그인을 바꾼 뒤 등록이 실패하지 않게")
+                isSwitching: false,
+                hasUnreadableRegistry: true,
+                activeProfileCount: 0
+            ),
+            "공유 홈 로그인을 바꾼 뒤 등록이 실패하지 않게"
+        )
         XCTAssertTrue(
             ManagedAccountSignInStep.blocksAdding(
-                isSwitching: true, hasUnreadableRegistry: false, activeProfileCount: 0))
+                isSwitching: true,
+                hasUnreadableRegistry: false,
+                activeProfileCount: 0
+            )
+        )
         XCTAssertFalse(
             ManagedAccountSignInStep.blocksAdding(
-                isSwitching: false, hasUnreadableRegistry: false, activeProfileCount: 0))
+                isSwitching: false,
+                hasUnreadableRegistry: false,
+                activeProfileCount: 0
+            )
+        )
     }
 
     func testAnAPIKeyProviderCanUseAKeyAlreadyOnThisMac() {
@@ -221,15 +248,18 @@ final class AccountsScreenTests: XCTestCase {
         XCTAssertEqual(inUse, ["codex"], "Claude·Codex 등록 계정 한 곳에만, 다른 프로바이더는 대상 아님")
         XCTAssertFalse(
             AccountCardPresentationPlanner.isInUse(cardID: "codex", profileID: nil, preferredProfileID: "p1"),
-            "미등록 공유 홈은 표시 안 함")
+            "미등록 공유 홈은 표시 안 함"
+        )
         let switched = mapping.keys.sorted().filter {
             AccountCardPresentationPlanner.isInUse(cardID: $0, profileID: mapping[$0], preferredProfileID: "p2")
         }
         XCTAssertEqual(switched, ["codex@profile-p2"])
         XCTAssertTrue(
-            AccountCardPresentationPlanner.isInUse(cardID: "claude", profileID: "p3", preferredProfileID: "p3"))
+            AccountCardPresentationPlanner.isInUse(cardID: "claude", profileID: "p3", preferredProfileID: "p3")
+        )
         XCTAssertFalse(
-            AccountCardPresentationPlanner.isInUse(cardID: "claude", profileID: "p3", preferredProfileID: nil))
+            AccountCardPresentationPlanner.isInUse(cardID: "claude", profileID: "p3", preferredProfileID: nil)
+        )
     }
 
     // MARK: - VoiceOver Reorder
@@ -237,7 +267,9 @@ final class AccountsScreenTests: XCTestCase {
     func testVoiceOverMovesStayAmongTheSameProvidersAccounts() {
         let ids = ["claude", "cursor", "codex", "claude@profile-home", "codex@ab12cd34"]
         XCTAssertEqual(
-            AccountListView.familySiblings(of: "claude@profile-home", among: ids), ["claude", "claude@profile-home"])
+            AccountListView.familySiblings(of: "claude@profile-home", among: ids),
+            ["claude", "claude@profile-home"]
+        )
         XCTAssertEqual(AccountListView.familySiblings(of: "codex", among: ids), ["codex", "codex@ab12cd34"])
         XCTAssertEqual(AccountListView.familySiblings(of: "cursor", among: ids), ["cursor"], "계정이 1개면 이동 동작 없음")
     }
@@ -250,8 +282,11 @@ final class AccountsScreenTests: XCTestCase {
             var names = ["work": "Work", "personal": "Personal"]
             let emails = ["work": "work@example.com", "personal": "personal@example.com"]
             let renaming = AccountRenameStore(
-                profileID: { _ in boundProfile }, label: { names[$0] }, email: { emails[$0] },
-                rename: { names[$0] = $1 })
+                profileID: { _ in boundProfile },
+                label: { names[$0] },
+                email: { emails[$0] },
+                rename: { names[$0] = $1 }
+            )
             renaming.begin("claude")
             renaming.draft = draft
 
@@ -269,13 +304,25 @@ final class AccountsScreenTests: XCTestCase {
         let maximum = AccountProfilesStore.maxProfilesPerFamily
         XCTAssertFalse(
             ManagedAccountSignInStep.blocksAdding(
-                isSwitching: false, hasUnreadableRegistry: false, activeProfileCount: maximum - 1))
+                isSwitching: false,
+                hasUnreadableRegistry: false,
+                activeProfileCount: maximum - 1
+            )
+        )
         XCTAssertTrue(
             ManagedAccountSignInStep.blocksAdding(
-                isSwitching: false, hasUnreadableRegistry: false, activeProfileCount: maximum))
+                isSwitching: false,
+                hasUnreadableRegistry: false,
+                activeProfileCount: maximum
+            )
+        )
         XCTAssertTrue(
             ManagedAccountSignInStep.blocksAdding(
-                isSwitching: false, hasUnreadableRegistry: false, activeProfileCount: maximum + 1))
+                isSwitching: false,
+                hasUnreadableRegistry: false,
+                activeProfileCount: maximum + 1
+            )
+        )
     }
 
     func testRenameCommitsTrimmedNameAndCancelKeepsTheOldOne() {
@@ -305,7 +352,9 @@ final class AccountsScreenTests: XCTestCase {
         var names = ["claude@profile-work": "Work"]
         let renaming = AccountRenameStore(
             profileID: { $0 },
-            label: { names[$0] }, email: { _ in "me@example.com" }, rename: { names[$0] = $1 }
+            label: { names[$0] },
+            email: { _ in "me@example.com" },
+            rename: { names[$0] = $1 }
         )
 
         renaming.begin("claude@profile-work")
@@ -321,7 +370,9 @@ final class AccountsScreenTests: XCTestCase {
         var saves = 0
         let renaming = AccountRenameStore(
             profileID: { $0 },
-            label: { _ in "me@example.com" }, email: { _ in "me@example.com" }, rename: { _, _ in saves += 1 }
+            label: { _ in "me@example.com" },
+            email: { _ in "me@example.com" },
+            rename: { _, _ in saves += 1 }
         )
 
         renaming.begin("claude@profile-work")
@@ -335,7 +386,9 @@ final class AccountsScreenTests: XCTestCase {
         struct Failure: Error {}
         let renaming = AccountRenameStore(
             profileID: { $0 },
-            label: { _ in "Work" }, email: { _ in "me@example.com" }, rename: { _, _ in throw Failure() }
+            label: { _ in "Work" },
+            email: { _ in "me@example.com" },
+            rename: { _, _ in throw Failure() }
         )
 
         renaming.begin("claude@profile-work")
@@ -349,7 +402,9 @@ final class AccountsScreenTests: XCTestCase {
         var renamed: [String] = []
         let renaming = AccountRenameStore(
             profileID: { $0 },
-            label: { $0 == "cursor" ? nil : "Work" }, rename: { id, _ in renamed.append(id) })
+            label: { $0 == "cursor" ? nil : "Work" },
+            rename: { id, _ in renamed.append(id) }
+        )
 
         renaming.begin("cursor")
         XCTAssertNil(renaming.edit, "이름이 없는 카드는 편집 불가")
@@ -366,7 +421,10 @@ final class AccountsScreenTests: XCTestCase {
     func testRenameFailureIsReported() {
         struct Failure: Error {}
         let renaming = AccountRenameStore(
-            profileID: { $0 }, label: { _ in "Work" }, rename: { _, _ in throw Failure() })
+            profileID: { $0 },
+            label: { _ in "Work" },
+            rename: { _, _ in throw Failure() }
+        )
         renaming.begin("claude@profile-work")
         renaming.draft = "Office"
         renaming.commit()
@@ -380,7 +438,8 @@ final class AccountsScreenTests: XCTestCase {
             label: { names[$0] },
             rename: { _, name in
                 throw AccountProfileError.duplicateLabel(name)
-            })
+            }
+        )
         renaming.begin("claude@profile-work")
         renaming.draft = "Home"
         renaming.begin("claude@profile-home")
@@ -400,7 +459,8 @@ final class AccountsScreenTests: XCTestCase {
             label: { _ in "Work" },
             rename: { _, name in
                 throw AccountProfileError.duplicateLabel(name)
-            })
+            }
+        )
         func content(shown: Bool) -> some View {
             Color.clear
                 .frame(width: 340, height: 100)
@@ -409,7 +469,9 @@ final class AccountsScreenTests: XCTestCase {
         let host = NSHostingView(rootView: content(shown: false))
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 340, height: 100),
-            styleMask: [.titled], backing: .buffered, defer: false
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
         )
         window.isReleasedWhenClosed = false
         window.contentView = host

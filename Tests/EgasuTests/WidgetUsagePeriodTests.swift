@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -12,10 +13,18 @@ final class WidgetUsagePeriodTests: XCTestCase {
     }
 
     func testValuesAndCombinedDefaultToNotUsagePeriod() {
-        let resets = WidgetDescriptor.values(id: "codex.rateLimitResets", provider: provider,
-                                             title: "Rate Limit Resets", metricLabel: "Rate Limit Resets")
-        let credits = WidgetDescriptor.combined(id: "codex.credits", provider: provider,
-                                                title: "Extra Usage", metricLabel: "Credits")
+        let resets = WidgetDescriptor.values(
+            id: "codex.rateLimitResets",
+            provider: provider,
+            title: "Rate Limit Resets",
+            metricLabel: "Rate Limit Resets"
+        )
+        let credits = WidgetDescriptor.combined(
+            id: "codex.credits",
+            provider: provider,
+            title: "Extra Usage",
+            metricLabel: "Credits"
+        )
         XCTAssertFalse(resets.sample.isUsagePeriod)
         XCTAssertFalse(credits.sample.isUsagePeriod)
     }
@@ -28,27 +37,48 @@ final class WidgetUsagePeriodTests: XCTestCase {
     }
 
     func testZeroBalanceRowIsGatedOutOfTheNote() {
-        var row = WidgetData(title: "Rate Limit Resets", icon: .providerMark("codex"), kind: .count, used: 0,
-                             limit: nil, values: [MetricValue(number: 0, kind: .count)])
+        var row = WidgetData(
+            title: "Rate Limit Resets",
+            icon: .providerMark("codex"),
+            kind: .count,
+            used: 0,
+            limit: nil,
+            values: [MetricValue(number: 0, kind: .count)]
+        )
         row.isUsagePeriod = false
         XCTAssertTrue(row.isZeroUsage)
         XCTAssertFalse(row.isZeroUsage && row.isUsagePeriod)
     }
 
     func testZeroSpendPeriodKeepsTheNote() {
-        var row = WidgetData(title: "Today", icon: .providerMark("codex"), kind: .dollars, used: 0, limit: nil,
-                             values: [MetricValue(number: 0, kind: .dollars),
-                                      MetricValue(number: 0, kind: .count)])
+        var row = WidgetData(
+            title: "Today",
+            icon: .providerMark("codex"),
+            kind: .dollars,
+            used: 0,
+            limit: nil,
+            values: [
+                MetricValue(number: 0, kind: .dollars),
+                MetricValue(number: 0, kind: .count),
+            ]
+        )
         row.isUsagePeriod = true
         XCTAssertTrue(row.isZeroUsage)
         XCTAssertTrue(row.isZeroUsage && row.isUsagePeriod)
     }
 
     func testZeroSpendPeriodWithSourceNoteOnlyShowsItsValues() {
-        var row = WidgetData(title: "Last 30 Days", icon: .providerMark("cursor"), kind: .dollars, used: 0,
-                             limit: nil,
-                             values: [MetricValue(number: 0, kind: .dollars),
-                                      MetricValue(number: 0, kind: .count, label: "tokens")])
+        var row = WidgetData(
+            title: "Last 30 Days",
+            icon: .providerMark("cursor"),
+            kind: .dollars,
+            used: 0,
+            limit: nil,
+            values: [
+                MetricValue(number: 0, kind: .dollars),
+                MetricValue(number: 0, kind: .count, label: "tokens"),
+            ]
+        )
         row.isUsagePeriod = true
         row.valueTooltipNote = WidgetData.cursorUsageHistoryNote
 

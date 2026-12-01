@@ -1,6 +1,7 @@
 import Observation
-import os
 import XCTest
+import os
+
 @testable import Egasu
 
 @MainActor
@@ -32,7 +33,10 @@ final class WidgetDataStorePipelineTests: XCTestCase {
         let rendered = observe { _ = fixture.store.snapshots }
         let notice = observe { _ = fixture.store.headerNotice(for: "codex") }
         fixture.runtime.snapshot = .error(
-            provider: fixture.runtime.provider, message: "Fixture failure", category: .network)
+            provider: fixture.runtime.provider,
+            message: "Fixture failure",
+            category: .network
+        )
 
         let outcome = await fixture.store.refresh(providerID: "codex", force: true)
 
@@ -52,10 +56,15 @@ final class WidgetDataStorePipelineTests: XCTestCase {
         store.setPeerHistoryDocuments(
             [
                 UsageHistoryDocument(
-                    deviceID: "peer", deviceName: "Peer Mac", updatedAt: fixture.date,
+                    deviceID: "peer",
+                    deviceName: "Peer Mac",
+                    updatedAt: fixture.date,
                     providers: ["codex": history(tokens: 50, date: fixture.date)],
-                    identities: ["codex": "account-A"])
-            ], ownDeviceID: "local")
+                    identities: ["codex": "account-A"]
+                )
+            ],
+            ownDeviceID: "local"
+        )
         XCTAssertEqual(tokens(in: store.snapshots["codex"]), 150)
 
         fixture.runtime.snapshot.usageHistory = history(tokens: 200, date: fixture.date)
@@ -64,7 +73,10 @@ final class WidgetDataStorePipelineTests: XCTestCase {
         XCTAssertEqual(tokens(in: fresh.last), 200)
 
         var failure = ProviderSnapshot.error(
-            provider: fixture.runtime.provider, message: "Quota unavailable", category: .network)
+            provider: fixture.runtime.provider,
+            message: "Quota unavailable",
+            category: .network
+        )
         failure.refreshedAt = fixture.date.addingTimeInterval(60)
         failure.usageHistory = history(tokens: 300, date: fixture.date)
         fixture.runtime.snapshot = failure
@@ -92,9 +104,12 @@ final class WidgetDataStorePipelineTests: XCTestCase {
         let ownID = "a1234567-b123-c123-d123-e123456789ab"
         let peerID = "b1234567-b123-c123-d123-e123456789ab"
         let oldPeer = UsageHistoryDocument(
-            deviceID: peerID, deviceName: "Peer Mac", updatedAt: fixture.date,
+            deviceID: peerID,
+            deviceName: "Peer Mac",
+            updatedAt: fixture.date,
             providers: ["codex": history(tokens: 100, date: fixture.date)],
-            identities: ["codex": "account-A"])
+            identities: ["codex": "account-A"]
+        )
         var newestPeer = oldPeer
         newestPeer.deviceID = peerID.uppercased()
         newestPeer.updatedAt = fixture.date.addingTimeInterval(1)
@@ -102,9 +117,12 @@ final class WidgetDataStorePipelineTests: XCTestCase {
         newestPeer.providers["codex"]?.series.daily[0].costUSD = 1.5
         for (ownDocumentID, ownDeviceID) in [(ownID.uppercased(), ownID), (ownID, ownID.uppercased())] {
             let own = UsageHistoryDocument(
-                deviceID: ownDocumentID, deviceName: "This Mac", updatedAt: fixture.date,
+                deviceID: ownDocumentID,
+                deviceName: "This Mac",
+                updatedAt: fixture.date,
                 providers: ["codex": history(tokens: 9_000, date: fixture.date)],
-                identities: ["codex": "account-A"])
+                identities: ["codex": "account-A"]
+            )
 
             store.setPeerHistoryDocuments([own, oldPeer, newestPeer], ownDeviceID: ownDeviceID)
 
@@ -160,8 +178,10 @@ final class WidgetDataStorePipelineTests: XCTestCase {
         let replacement = Runtime(date: fixture.date)
         replacement.snapshot.plan = "New account"
         fixture.store.replaceProviderCatalog(
-            registry: .from([replacement]), providers: [replacement],
-            identityKeys: ["codex": "account-B"])
+            registry: .from([replacement]),
+            providers: [replacement],
+            identityKeys: ["codex": "account-B"]
+        )
         fixture.queue.finish(ticket)
         let discarded = await oldRefresh.value
         let accepted = await fixture.store.refresh(providerID: "codex", force: true)
@@ -192,9 +212,15 @@ final class WidgetDataStorePipelineTests: XCTestCase {
         runtime.snapshot.usageHistory = history(tokens: 100, date: date)
         let cache = ProviderSnapshotCache(userDefaults: defaults, now: { date })
         let queue = BackgroundWorkQueue()
-        let store = WidgetDataStore(registry: .from([runtime]), providers: [runtime], cache: cache,
-            defaults: defaults, now: { date }, providerIdentityKeys: ["codex": "account-A"],
-            workQueue: queue)
+        let store = WidgetDataStore(
+            registry: .from([runtime]),
+            providers: [runtime],
+            cache: cache,
+            defaults: defaults,
+            now: { date },
+            providerIdentityKeys: ["codex": "account-A"],
+            workQueue: queue
+        )
         return Fixture(store: store, runtime: runtime, cache: cache, queue: queue, date: date)
     }
 
@@ -202,7 +228,8 @@ final class WidgetDataStorePipelineTests: XCTestCase {
         ProviderUsageHistory(
             series: DailyUsageSeries(daily: [
                 DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: date), totalTokens: tokens, costUSD: 1)
-            ]))
+            ])
+        )
     }
 
     private func tokens(in snapshot: ProviderSnapshot?) -> Double? {
@@ -231,9 +258,12 @@ final class WidgetDataStorePipelineTests: XCTestCase {
 
         init(date: Date) {
             snapshot = .make(
-                provider: provider, plan: "Pro",
+                provider: provider,
+                plan: "Pro",
                 lines: [.progress(label: "Session", used: 25, limit: 100, format: .percent)],
-                refreshedAt: date, liveQuotaObservedAt: date)
+                refreshedAt: date,
+                liveQuotaObservedAt: date
+            )
         }
 
         func refresh() async -> ProviderSnapshot {
@@ -241,7 +271,8 @@ final class WidgetDataStorePipelineTests: XCTestCase {
             var result = snapshot
             if result.errorCategory == nil, let tokens = result.usageHistory?.series.daily.first?.totalTokens {
                 result.lines.append(
-                    .values(label: "Today", values: [.init(number: Double(tokens), kind: .count, label: "tokens")]))
+                    .values(label: "Today", values: [.init(number: Double(tokens), kind: .count, label: "tokens")])
+                )
             }
             return result
         }

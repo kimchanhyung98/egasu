@@ -11,23 +11,35 @@ final class MenuBarTextLabelTests: XCTestCase {
             let id = "claude@account\(index)"
             let provider = Provider(id: id, displayName: "Claude", icon: .providerMark("claude"))
             let data = WidgetData(
-                title: "Weekly", icon: provider.icon, kind: .percent, used: 80, limit: 100,
+                title: "Weekly",
+                icon: provider.icon,
+                kind: .percent,
+                used: 80,
+                limit: 100,
                 periodDurationMs: MetricPeriod.weekMs
             )
             let descriptor = WidgetDescriptor(id: "\(id).weekly", providerID: id, metricLabel: "Weekly", sample: data)
             return DashboardAccount(
-                provider: provider, providerName: "Claude", name: name,
+                provider: provider,
+                providerName: "Claude",
+                name: name,
                 lines: [.init(descriptor: descriptor, data: data)]
             )
         }
         let board = PriorityBoard.make(
-            accounts: accounts, pinned: Set(accounts.flatMap { $0.lines.map(\.id) }), now: Date()
+            accounts: accounts,
+            pinned: Set(accounts.flatMap { $0.lines.map(\.id) }),
+            now: Date()
         )
         func render(metrics: Bool, names: Bool, privacy: Bool = false) -> MenuBarContent {
             MenuBarContentBuilder.build(
-                board: board, limit: .upToTwo, selection: .pinnedOnly,
-                multiAccountFamilies: MenuBarContentBuilder.multiAccountFamilies(accounts), showMetricLabels: metrics,
-                showAccountNames: names, hideAccountNames: privacy
+                board: board,
+                limit: .upToTwo,
+                selection: .pinnedOnly,
+                multiAccountFamilies: MenuBarContentBuilder.multiAccountFamilies(accounts),
+                showMetricLabels: metrics,
+                showAccountNames: names,
+                hideAccountNames: privacy
             )
         }
         let metrics = render(metrics: true, names: false)
@@ -64,8 +76,14 @@ final class MenuBarTextLabelTests: XCTestCase {
         let names = ["North", "South"].map { "same.long.account@example.invalid (\($0))" }
         let images = try names.map { name in
             var item = MenuBarContent.Item(
-                id: "claude.weekly", icon: .providerMark("claude"), providerName: "Claude — \(name)",
-                badge: "RT", label: "Weekly", shortLabel: "Weekly", value: "50%", fraction: 0.5
+                id: "claude.weekly",
+                icon: .providerMark("claude"),
+                providerName: "Claude — \(name)",
+                badge: "RT",
+                label: "Weekly",
+                shortLabel: "Weekly",
+                value: "50%",
+                fraction: 0.5
             )
             item.configureText(showMetric: true, accountName: name, periodMs: MetricPeriod.weekMs)
             let content = MenuBarContent(items: [item])

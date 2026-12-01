@@ -10,7 +10,7 @@ final class CodexProvider: ProviderRuntime {
             icon: .providerMark("codex"),
             links: [
                 .init(label: "Status", url: "https://status.openai.com/"),
-                .init(label: "Dashboard", url: "https://chatgpt.com/codex/settings/usage")
+                .init(label: "Dashboard", url: "https://chatgpt.com/codex/settings/usage"),
             ]
         )
     }
@@ -55,9 +55,14 @@ final class CodexProvider: ProviderRuntime {
             .percent(id: "\(provider.id).monthly", provider: provider, title: "Monthly")
                 .supportingSoftLimit(.monthly)
                 .exportingLimit("monthly", unit: "percent"),
-            .boundedCount(id: "\(provider.id).individualCredits", provider: provider, title: "Individual Credits",
-                          limit: 1, suffix: "credits")
-                .exportingLimit("individualCredits", unit: "credits"),
+            .boundedCount(
+                id: "\(provider.id).individualCredits",
+                provider: provider,
+                title: "Individual Credits",
+                limit: 1,
+                suffix: "credits"
+            )
+            .exportingLimit("individualCredits", unit: "credits"),
             .usageTrend(provider: provider)
                 .exportingHistory(
                     scope: .machineLocal,
@@ -67,9 +72,21 @@ final class CodexProvider: ProviderRuntime {
                         : "From your Codex logs (estimated)"
                 ),
             .forecast(id: "\(provider.id).resetWatch", provider: provider, title: "Reset Watch"),
-            .values(id: "\(provider.id).rateLimitResets", provider: provider, title: "Rate Limit Resets", metricLabel: "Rate Limit Resets", traySuffix: "resets", showsResetExpiries: true)
-                .exportingLimit("rateLimitResets", kind: .balance, unit: "resets", source: .value(kind: .count, label: "available")),
-            // `additional_rate_limits`의 Spark 전용 limit (GPT-5.3-Codex-Spark) — `DefaultLayout`에서 On Demand·비활성·unpinned로 seed.
+            .values(
+                id: "\(provider.id).rateLimitResets",
+                provider: provider,
+                title: "Rate Limit Resets",
+                metricLabel: "Rate Limit Resets",
+                traySuffix: "resets",
+                showsResetExpiries: true
+            )
+            .exportingLimit(
+                "rateLimitResets",
+                kind: .balance,
+                unit: "resets",
+                source: .value(kind: .count, label: "available")
+            ),
+            // 기본 계정 한도와 별도로 보고되는 Spark 모델 한도.
             .percent(id: "\(provider.id).spark", provider: provider, title: "Spark")
                 .exportingLimit("spark", unit: "percent"),
             .percent(id: "\(provider.id).sparkWeekly", provider: provider, title: "Spark Weekly")
@@ -79,13 +96,19 @@ final class CodexProvider: ProviderRuntime {
                 .supportingSoftLimit(.monthly)
                 .exportingLimit("sparkMonthly", unit: "percent"),
             .combined(id: "\(provider.id).credits", provider: provider, title: "Extra Usage", metricLabel: "Credits")
-                .exportingLimit("credits", kind: .balance, unit: "credits", source: .value(kind: .count, label: "credits"))
-                .exportingLimit("creditValue", kind: .balance, unit: "usd", source: .value(kind: .dollars))
+                .exportingLimit(
+                    "credits",
+                    kind: .balance,
+                    unit: "credits",
+                    source: .value(kind: .count, label: "credits")
+                )
+                .exportingLimit("creditValue", kind: .balance, unit: "usd", source: .value(kind: .dollars)),
         ] + WidgetDescriptor.spendTiles(provider: provider)
     }
 
     func hasLocalCredentials() async -> Bool {
         if case .accountSnapshot(let profileID) = authStore.scope {
+            // 등록 계정은 Keychain 접근 상태가 불확실해도 감지 대상 유지. 실제 조회에서 접근 실패 안내.
             return await loadOffMainActor { [authStore] in
                 authStore.keychain.genericPasswordExists(
                     service: AccountCredentialVault.service(family: "codex", profileID: profileID)
@@ -111,6 +134,7 @@ final class CodexProvider: ProviderRuntime {
     }
     private var weeklyTimerCredentialSelection: CodexWeeklyTimerCredentialSelection?
 
+    /// 조회와 타이머 준비를 직렬화해 토큰 교체와 실행용 관측이 서로 덮어쓰지 않도록 보호.
     func refresh() async -> ProviderSnapshot {
         guard await operationGate.acquire() else {
             return ProviderSnapshot.error(provider: provider, error: CancellationError())
@@ -129,22 +153,36 @@ final class CodexProvider: ProviderRuntime {
         }
     }
 
-    func prepareWeeklyTimerSession(expectedAccountKey: String, timerID: String = "codex.default.weekly") async throws -> CodexWeeklyTimerSession {
+    /// 직전 조회의 인증 출처가 있으면 재검증하고, 지정 계정의 최신 한도로 실행 세션 구성.
+    func prepareWeeklyTimerSession(
+        expectedAccountKey: String,
+        timerID: String = "codex.default.weekly"
+    ) async throws -> CodexWeeklyTimerSession {
         guard await operationGate.acquire() else { throw CancellationError() }
         defer { operationGate.release() }
         try UsageTimerReadContext.check()
         usageTimerObservations = []
         do {
             if let selection = weeklyTimerCredentialSelection {
-                guard selection.accountKey == expectedAccountKey else { throw CodexWeeklyTimerProviderError.accountChanged }
+                guard selection.accountKey == expectedAccountKey else {
+                    throw CodexWeeklyTimerProviderError.accountChanged
+                }
                 try await validatePrecedingSources(selection)
                 guard let state = try await reloadLiveAuth(source: selection.source) else {
                     throw CodexWeeklyTimerProviderError.credentialsChanged
                 }
-                return try await prepareWeeklyTimerSession(state: state, expectedAccountKey: expectedAccountKey, timerID: timerID)
+                return try await prepareWeeklyTimerSession(
+                    state: state,
+                    expectedAccountKey: expectedAccountKey,
+                    timerID: timerID
+                )
             }
             return try await withAuthCandidates {
-                try await self.prepareWeeklyTimerSession(state: $0, expectedAccountKey: expectedAccountKey, timerID: timerID)
+                try await self.prepareWeeklyTimerSession(
+                    state: $0,
+                    expectedAccountKey: expectedAccountKey,
+                    timerID: timerID
+                )
             }
         } catch {
             usageTimerObservations = []
@@ -156,6 +194,7 @@ final class CodexProvider: ProviderRuntime {
         try await prepareWeeklyTimerSession(expectedAccountKey: expectedAccountKey).observation
     }
 
+    /// 전송 직전 인증 출처·계정·토큰 유효 기간을 재확인. 준비 이후 로그인 교체 시 실행 차단.
     func validateWeeklyTimerSession(_ session: CodexWeeklyTimerSession) async throws {
         guard await operationGate.acquire() else { throw CancellationError() }
         defer { operationGate.release() }
@@ -165,15 +204,17 @@ final class CodexProvider: ProviderRuntime {
         }
         try validateTimerIdentity(session.authState.auth, expectedAccountKey: session.observation.accountKey)
         guard let token = session.authState.auth.tokens?.accessToken,
-              let expiresAt = authStore.accessTokenExpiresAt(token),
-              expiresAt.timeIntervalSince(now()) > 60 else { throw CodexAuthError.tokenExpired }
+            let expiresAt = authStore.accessTokenExpiresAt(token),
+            expiresAt.timeIntervalSince(now()) > 60
+        else { throw CodexAuthError.tokenExpired }
     }
 
     func persistUpdatedWeeklyTimerAuth(_ auth: CodexAuth, original: CodexAuthState) async throws {
         guard await operationGate.acquire() else { throw CancellationError() }
         defer { operationGate.release() }
         guard let expected = CodexWeeklyTimerIdentity.accountKey(for: original.auth),
-              CodexWeeklyTimerIdentity.accountKey(for: auth) == expected else {
+            CodexWeeklyTimerIdentity.accountKey(for: auth) == expected
+        else {
             throw CodexWeeklyTimerProviderError.accountChanged
         }
         var updated = original
@@ -181,6 +222,7 @@ final class CodexProvider: ProviderRuntime {
         try await saveTimerAuth(updated, replacing: original)
     }
 
+    /// 대체 가능한 인증 실패에만 다음 출처 시도. 통신 실패나 다른 계정의 인증은 그대로 오류 전달.
     private func withAuthCandidates<T>(_ operation: (CodexAuthState) async throws -> T) async throws -> T {
         let allowInteraction = ProviderRefreshContext.isManual
         let fileCandidates = try await loadOffMainActor { [authStore] in
@@ -212,12 +254,19 @@ final class CodexProvider: ProviderRuntime {
         throw lastFallbackError ?? CodexAuthError.notLoggedIn
     }
 
-    private func prepareWeeklyTimerSession(state: CodexAuthState, expectedAccountKey: String, timerID: String) async throws -> CodexWeeklyTimerSession {
+    private func prepareWeeklyTimerSession(
+        state: CodexAuthState,
+        expectedAccountKey: String,
+        timerID: String
+    ) async throws -> CodexWeeklyTimerSession {
         let quota = try await fetchQuota(authState: state, expectedAccountKey: expectedAccountKey)
-        guard let observation = usageTimerObservations.first(where: { $0.timerID == timerID }) else { throw CodexWeeklyTimerProviderError.weeklyQuotaUnavailable }
+        guard let observation = usageTimerObservations.first(where: { $0.timerID == timerID }) else {
+            throw CodexWeeklyTimerProviderError.weeklyQuotaUnavailable
+        }
         guard let token = quota.authState.auth.tokens?.accessToken,
-              let expiresAt = authStore.accessTokenExpiresAt(token),
-              expiresAt.timeIntervalSince(now()) > 60 else { throw CodexAuthError.tokenExpired }
+            let expiresAt = authStore.accessTokenExpiresAt(token),
+            expiresAt.timeIntervalSince(now()) > 60
+        else { throw CodexAuthError.tokenExpired }
         return CodexWeeklyTimerSession(observation: observation, authState: quota.authState, authStore: authStore)
     }
 
@@ -228,8 +277,11 @@ final class CodexProvider: ProviderRuntime {
             accountKey: observation.accountKey,
             source: source,
             precedingSources: preceding.map { source in
-                .init(source: source, generation: fileCandidates.first { $0.source == source }
-                    .flatMap { CodexWeeklyTimerIdentity.generationFingerprint(for: $0.auth) })
+                .init(
+                    source: source,
+                    generation: fileCandidates.first { $0.source == source }
+                        .flatMap { CodexWeeklyTimerIdentity.generationFingerprint(for: $0.auth) }
+                )
             }
         )
     }
@@ -237,7 +289,9 @@ final class CodexProvider: ProviderRuntime {
     private func validatePrecedingSources(_ selection: CodexWeeklyTimerCredentialSelection) async throws {
         for previous in selection.precedingSources {
             let current = try await reloadLiveAuth(source: previous.source)
-            guard current.flatMap({ CodexWeeklyTimerIdentity.generationFingerprint(for: $0.auth) }) == previous.generation else {
+            guard
+                current.flatMap({ CodexWeeklyTimerIdentity.generationFingerprint(for: $0.auth) }) == previous.generation
+            else {
                 throw CodexWeeklyTimerProviderError.credentialsChanged
             }
         }
@@ -267,16 +321,21 @@ final class CodexProvider: ProviderRuntime {
         }
 
         if authStore.needsRefresh(authState.auth),
-           let refreshToken = authState.auth.tokens?.refreshToken,
-           !refreshToken.isEmpty, try allowsCredentialRefresh() {
+            let refreshToken = authState.auth.tokens?.refreshToken,
+            !refreshToken.isEmpty, try allowsCredentialRefresh()
+        {
             let refreshed = try await refreshAccessToken(
-                authState: &authState, refreshToken: refreshToken, expectedAccountKey: expectedAccountKey
+                authState: &authState,
+                refreshToken: refreshToken,
+                expectedAccountKey: expectedAccountKey
             )
             accessToken = refreshed
         }
 
         let response = try await fetchUsageWithRetry(
-            accessToken: accessToken, authState: &authState, expectedAccountKey: expectedAccountKey
+            accessToken: accessToken,
+            authState: &authState,
+            expectedAccountKey: expectedAccountKey
         )
         let quotaObservedAt = now()
         _ = try CodexUsageMapper.mapUsageResponse(response, now: quotaObservedAt)
@@ -286,7 +345,9 @@ final class CodexProvider: ProviderRuntime {
         }
         if let accountKey = CodexWeeklyTimerIdentity.accountKey(for: authState.auth) {
             usageTimerObservations = CodexUsageMapper.timerObservations(
-                response: response, accountKey: accountKey, observedAt: quotaObservedAt
+                response: response,
+                accountKey: accountKey,
+                observedAt: quotaObservedAt
             )
         }
         return (response, authState, quotaObservedAt)
@@ -306,8 +367,13 @@ final class CodexProvider: ProviderRuntime {
 
         // Codex 원장과 공유 도구 사용량 병합. 두 스캔 모두 전용 액터에서 실행.
         let pricing = await pricing()
-        let nativeScan = await logUsageScanner.scan(now: now(), pricing: pricing, includeSharedHomes: includeSharedUsage)
-        let sharedScan = includeSharedUsage
+        let nativeScan = await logUsageScanner.scan(
+            now: now(),
+            pricing: pricing,
+            includeSharedHomes: includeSharedUsage
+        )
+        let sharedScan =
+            includeSharedUsage
             ? await UsageCollectionCoordinator.shared.scan(providerID: provider.id, now: now(), pricing: pricing)
             : nil
         var usageHistory: ProviderUsageHistory?
@@ -315,7 +381,8 @@ final class CodexProvider: ProviderRuntime {
         var warningPresentation: [LocalizedMessage] = []
         // 두 스캔 사이에 취소되면 부분 결과로 마지막 정상 이력을 교체하지 않음.
         if !Task.isCancelled, let scan = DailyUsageAccumulator.merged([nativeScan, sharedScan]) {
-            let note = sharedScan == nil
+            let note =
+                sharedScan == nil
                 ? "From your Codex logs (estimated)"
                 : "From your Codex logs and local tools (estimated)"
             warning = scan.readWarning
@@ -323,7 +390,9 @@ final class CodexProvider: ProviderRuntime {
             usageHistory = scan.usageHistory
             if usageHistory != nil {
                 SpendTileMapper.appendTokenUsage(
-                    scan.series, to: &mapped.lines, now: now(),
+                    scan.series,
+                    to: &mapped.lines,
+                    now: now(),
                     unknownModelsByDay: scan.unknownModelsByDay,
                     modelUsage: scan.modelUsage,
                     modelSourceNote: note
@@ -380,19 +449,34 @@ final class CodexProvider: ProviderRuntime {
             if (200..<300).contains(response.statusCode) {
                 guard CodexUsageMapper.resetCreditsPayload(response) != nil else {
                     refreshIsDegraded = true
-                    AppDiagnostics.record(.resetCreditFetch, result: .degraded, category: .decoding, providerID: provider.id)
+                    AppDiagnostics.record(
+                        .resetCreditFetch,
+                        result: .degraded,
+                        category: .decoding,
+                        providerID: provider.id
+                    )
                     return nil
                 }
                 AppDiagnostics.record(.resetCreditFetch, result: .success, providerID: provider.id)
             } else {
                 refreshIsDegraded = true
-                AppDiagnostics.record(.resetCreditFetch, result: .degraded, category: .http(response.statusCode), providerID: provider.id)
+                AppDiagnostics.record(
+                    .resetCreditFetch,
+                    result: .degraded,
+                    category: .http(response.statusCode),
+                    providerID: provider.id
+                )
             }
             return response
         } catch {
             refreshIsDegraded = true
-            AppDiagnostics.record(.resetCreditFetch, result: .degraded, providerID: provider.id, error: error,
-                                  localContext: "reset-credit fetch failed; using usage-body count")
+            AppDiagnostics.record(
+                .resetCreditFetch,
+                result: .degraded,
+                providerID: provider.id,
+                error: error,
+                localContext: "reset-credit fetch failed; using usage-body count"
+            )
             return nil
         }
     }
@@ -410,7 +494,9 @@ final class CodexProvider: ProviderRuntime {
             attempt: { token in
                 try UsageTimerReadContext.check()
                 return try await self.usageClient.fetchUsage(
-                    accessToken: token, accountID: working.auth.tokens?.accountID)
+                    accessToken: token,
+                    accountID: working.auth.tokens?.accountID
+                )
             },
             refreshAccessToken: {
                 try UsageTimerReadContext.check()
@@ -436,7 +522,9 @@ final class CodexProvider: ProviderRuntime {
                 }
                 do {
                     return try await self.refreshAccessToken(
-                        authState: &working, refreshToken: refreshToken, expectedAccountKey: expectedAccountKey
+                        authState: &working,
+                        refreshToken: refreshToken,
+                        expectedAccountKey: expectedAccountKey
                     )
                 } catch let error as CodexWeeklyTimerProviderError {
                     throw error
@@ -491,7 +579,12 @@ final class CodexProvider: ProviderRuntime {
                 try await usageClient.refreshToken(refreshToken)
             }.value
         } catch {
-            AppDiagnostics.failure(.credentialRefresh, error: error, providerID: provider.id, localContext: "token refresh request failed")
+            AppDiagnostics.failure(
+                .credentialRefresh,
+                error: error,
+                providerID: provider.id,
+                localContext: "token refresh request failed"
+            )
             throw error
         }
         AppDiagnostics.record(.credentialRefresh, result: .success, providerID: provider.id)
@@ -520,21 +613,38 @@ final class CodexProvider: ProviderRuntime {
             refreshIsDegraded = true
             sharedCredentialWarning = error.localizedDescription
             sharedCredentialWarningPresentation = UserFacingErrors.presentation(error)
-            AppDiagnostics.record(.credentialSave, result: .degraded, providerID: provider.id, error: error.underlyingError,
-                                  localContext: "rotated snapshot saved but shared sign-in synchronization failed")
+            AppDiagnostics.record(
+                .credentialSave,
+                result: .degraded,
+                providerID: provider.id,
+                error: error.underlyingError,
+                localContext: "rotated snapshot saved but shared sign-in synchronization failed"
+            )
         } catch CodexAuthError.credentialsChanged {
-            AppDiagnostics.failure(.credentialSave, error: CodexAuthError.credentialsChanged, providerID: provider.id,
-                                   localContext: "sign-in changed during token refresh; stopping shared-source writeback")
+            AppDiagnostics.failure(
+                .credentialSave,
+                error: CodexAuthError.credentialsChanged,
+                providerID: provider.id,
+                localContext: "sign-in changed during token refresh; stopping shared-source writeback"
+            )
             throw CodexAuthError.credentialsChanged
         } catch let error as CodexCredentialSourceReadError {
             AppDiagnostics.failure(
-                .credentialSave, error: error.underlyingError, providerID: provider.id,
-                localContext: "could not verify sign-in before saving rotated credentials")
+                .credentialSave,
+                error: error.underlyingError,
+                providerID: provider.id,
+                localContext: "could not verify sign-in before saving rotated credentials"
+            )
             throw error
         } catch {
             refreshIsDegraded = true
-            AppDiagnostics.record(.credentialSave, result: .degraded, providerID: provider.id, error: error,
-                                  localContext: "failed to persist rotated credentials; using the refreshed token for this session only")
+            AppDiagnostics.record(
+                .credentialSave,
+                result: .degraded,
+                providerID: provider.id,
+                error: error,
+                localContext: "failed to persist rotated credentials; using the refreshed token for this session only"
+            )
         }
         return response.accessToken
     }
@@ -547,7 +657,10 @@ final class CodexProvider: ProviderRuntime {
     }
 
     @discardableResult
-    private func saveTimerAuth(_ updated: CodexAuthState, replacing original: CodexAuthState) async throws -> CodexAuthState {
+    private func saveTimerAuth(
+        _ updated: CodexAuthState,
+        replacing original: CodexAuthState
+    ) async throws -> CodexAuthState {
         let allowInteraction = ProviderRefreshContext.isManual
         do {
             let saved = try await loadOffMainActor { [authStore] in
@@ -562,8 +675,12 @@ final class CodexProvider: ProviderRuntime {
             AppDiagnostics.record(.credentialSave, result: .success, providerID: provider.id)
             return saved
         } catch {
-            AppDiagnostics.failure(.credentialSave, error: error, providerID: provider.id,
-                                   localContext: "weekly timer credential generation changed or could not be saved")
+            AppDiagnostics.failure(
+                .credentialSave,
+                error: error,
+                providerID: provider.id,
+                localContext: "weekly timer credential generation changed or could not be saved"
+            )
             throw error
         }
     }

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class ClaudeSharedLoginCredentialTests: XCTestCase {
@@ -11,7 +12,7 @@ final class ClaudeSharedLoginCredentialTests: XCTestCase {
     func testLegacyWrapperUsesItsCurrentUserLoginAndOwnIdentityBeforeAndAfterRegistration() throws {
         let otherHome = "/other-claude"
         let environment = FakeEnvironment([
-            "SHELL": "/bin/zsh", "CLAUDE_CONFIG_DIR": otherHome, "CLAUDE_CODE_OAUTH_TOKEN": "ambient"
+            "SHELL": "/bin/zsh", "CLAUDE_CONFIG_DIR": otherHome, "CLAUDE_CODE_OAUTH_TOKEN": "ambient",
         ])
         let files = FakeFiles([
             home.appendingPathComponent(".zshrc").path: legacyClaudeZshBlock(home: home),
@@ -19,17 +20,27 @@ final class ClaudeSharedLoginCredentialTests: XCTestCase {
             home.appendingPathComponent(".claude.json").path: claudeUsageTestIdentity("stale"),
             file: stale,
             otherHome + "/.claude.json": claudeUsageTestIdentity("other"),
-            otherHome + "/.credentials.json": stale
+            otherHome + "/.credentials.json": stale,
         ])
         let base = ClaudeAuthStore.baseKeychainServiceName(environment: environment)
         let scoped = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: home.appendingPathComponent(".claude").path, environment: environment)
+            forConfigDirLiteral: home.appendingPathComponent(".claude").path,
+            environment: environment
+        )
         for managed in [false, true] {
             let keychain = ServiceKeychain(values: [scoped: stale], currentUserValues: [base: stale, scoped: latest])
             let auth = ClaudeAuthStore(
-                environment: environment, files: files, keychain: keychain, pinsSharedHome: managed)
+                environment: environment,
+                files: files,
+                keychain: keychain,
+                pinsSharedHome: managed
+            )
             let observer = DefaultAccountObserver(
-                environment: environment, files: files, keychain: keychain, pinsClaudeSharedHome: managed)
+                environment: environment,
+                files: files,
+                keychain: keychain,
+                pinsClaudeSharedHome: managed
+            )
             guard case .resolved(let observed, _, _) = observer.observeClaude() else {
                 return XCTFail("Expected wrapper identity")
             }
@@ -52,8 +63,11 @@ final class ClaudeSharedLoginCredentialTests: XCTestCase {
             XCTAssertTrue(auth.loadCredentialSet().candidates.isEmpty)
         }
         let explicit = ClaudeAuthStore(
-            environment: environment, files: files, keychain: ServiceKeychain(),
-            scope: .configDir(path: otherHome, keychainLiteral: otherHome))
+            environment: environment,
+            files: files,
+            keychain: ServiceKeychain(),
+            scope: .configDir(path: otherHome, keychainLiteral: otherHome)
+        )
         let explicitLogin = try XCTUnwrap(explicit.loadCredentialSet().candidates.first)
         XCTAssertEqual(explicitLogin.accountIdentityKey, "other|test-org")
         XCTAssertEqual(explicitLogin.oauth.accessToken, "old-copy")
@@ -69,19 +83,29 @@ final class ClaudeSharedLoginCredentialTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: userHome) }
         let otherHome = try ClaudeLogFixture.makeHome(files: [
             "other.jsonl": ClaudeLogFixture.usageLine(
-                timestamp: stamp, input: 30, costUSD: 5, messageID: "msg_other", requestID: "req_other")
+                timestamp: stamp,
+                input: 30,
+                costUSD: 5,
+                messageID: "msg_other",
+                requestID: "req_other"
+            )
         ])
         defer { try? FileManager.default.removeItem(at: otherHome) }
         let environment = FakeEnvironment(["SHELL": "/bin/zsh", "CLAUDE_CONFIG_DIR": otherHome.path])
         let files = FakeFiles([
             home.appendingPathComponent(".zshrc").path: legacyClaudeZshBlock(home: home),
-            home.appendingPathComponent(".claude/.claude.json").path: claudeUsageTestIdentity("active")
+            home.appendingPathComponent(".claude/.claude.json").path: claudeUsageTestIdentity("active"),
         ])
         let service = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: home.appendingPathComponent(".claude").path, environment: environment)
+            forConfigDirLiteral: home.appendingPathComponent(".claude").path,
+            environment: environment
+        )
         let provider = ClaudeProvider(
             authStore: ClaudeAuthStore(
-                environment: environment, files: files, keychain: ServiceKeychain(currentUserValues: [service: latest])),
+                environment: environment,
+                files: files,
+                keychain: ServiceKeychain(currentUserValues: [service: latest])
+            ),
             usageClient: ClaudeUsageClient(
                 httpClient: RoutingHTTPClient { request in
                     XCTAssertEqual(request.headers["Authorization"], "Bearer current-cli")
@@ -90,18 +114,26 @@ final class ClaudeSharedLoginCredentialTests: XCTestCase {
                         ? #"{"account":{"uuid":"active"},"organization":{"uuid":"test-org"}}"#
                         : #"{"five_hour":{"utilization":10}}"#
                     return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
-                }),
+                }
+            ),
             usageStateStore: isolatedClaudeUsageStore(),
             logUsageScanner: ClaudeLogUsageScanner(
-                environment: environment, homeDirectory: { userHome }, incrementalScanner: IncrementalJSONLScanner()),
-            includeSharedUsage: false, now: { now }, pricing: { TestPricing.bundled })
+                environment: environment,
+                homeDirectory: { userHome },
+                incrementalScanner: IncrementalJSONLScanner()
+            ),
+            includeSharedUsage: false,
+            now: { now },
+            pricing: { TestPricing.bundled }
+        )
         let snapshot = await provider.refresh()
         guard case .values(_, let amounts, _, _, _, _) = snapshot.lines.first(where: { $0.label == "Today" }) else {
             return XCTFail("Missing daily spend")
         }
         XCTAssertEqual(
             amounts,
-            [.init(number: 0.25, kind: .dollars, estimated: true), .init(number: 15, kind: .count, label: "tokens")])
+            [.init(number: 0.25, kind: .dollars, estimated: true), .init(number: 15, kind: .count, label: "tokens")]
+        )
     }
 
     @MainActor
@@ -109,23 +141,34 @@ final class ClaudeSharedLoginCredentialTests: XCTestCase {
         let files = FakeFiles([
             home.appendingPathComponent(".zshrc").path: legacyClaudeZshBlock(home: home),
             home.appendingPathComponent(".claude/.claude.json").path: claudeUsageTestIdentity("work"),
-            home.appendingPathComponent(".claude.json").path: claudeUsageTestIdentity("other")
+            home.appendingPathComponent(".claude.json").path: claudeUsageTestIdentity("other"),
         ])
         let service = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: home.appendingPathComponent(".claude").path, environment: environment)
+            forConfigDirLiteral: home.appendingPathComponent(".claude").path,
+            environment: environment
+        )
         let auth = ClaudeAuthStore(
-            environment: environment, files: files, keychain: ServiceKeychain(currentUserValues: [service: latest]))
+            environment: environment,
+            files: files,
+            keychain: ServiceKeychain(currentUserValues: [service: latest])
+        )
         let http = RoutingHTTPClient { request in
             XCTAssertEqual(request.headers["Authorization"], "Bearer current-cli")
             return HTTPResponse(
-                statusCode: 200, headers: [:],
+                statusCode: 200,
+                headers: [:],
                 body: Data(
-                    #"{"account":{"uuid":"other"},"organization":{"uuid":"test-org"}}"#.utf8))
+                    #"{"account":{"uuid":"other"},"organization":{"uuid":"test-org"}}"#.utf8
+                )
+            )
         }
         let provider = ClaudeProvider(
-            authStore: auth, usageClient: ClaudeUsageClient(httpClient: http),
-            usageStateStore: isolatedClaudeUsageStore(), logUsageScanner: ClaudeLogFixture.scanner(home: nil),
-            includeSharedUsage: false, pricing: { TestPricing.bundled }
+            authStore: auth,
+            usageClient: ClaudeUsageClient(httpClient: http),
+            usageStateStore: isolatedClaudeUsageStore(),
+            logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+            includeSharedUsage: false,
+            pricing: { TestPricing.bundled }
         )
 
         let snapshot = await provider.refresh()
@@ -136,14 +179,20 @@ final class ClaudeSharedLoginCredentialTests: XCTestCase {
 
     func testWrapperObserverIgnoresOtherKeychainAccountsWhenTheIdentityFileIsMissing() {
         let files = FakeFiles([
-            home.appendingPathComponent(".zshrc").path: legacyClaudeZshBlock(home: home), file: stale
+            home.appendingPathComponent(".zshrc").path: legacyClaudeZshBlock(home: home), file: stale,
         ])
         let service = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: home.appendingPathComponent(".claude").path, environment: environment)
+            forConfigDirLiteral: home.appendingPathComponent(".claude").path,
+            environment: environment
+        )
         let keychain = ServiceKeychain(values: [service: stale])
         keychain.modificationDates[service] = Date()
         let observer = DefaultAccountObserver(
-            environment: environment, files: files, keychain: keychain, pinsClaudeSharedHome: true)
+            environment: environment,
+            files: files,
+            keychain: keychain,
+            pinsClaudeSharedHome: true
+        )
 
         XCTAssertEqual(observer.observeClaude(), .absent)
         keychain.currentUserModificationDates[service] = Date()
@@ -154,7 +203,11 @@ final class ClaudeSharedLoginCredentialTests: XCTestCase {
         let profilePath = home.appendingPathComponent(".zshrc").path
         let files = FakeFiles([profilePath: ClaudeLegacyShellProfile.startMarker, file: stale])
         let auth = ClaudeAuthStore(
-            environment: environment, files: files, keychain: DeniedClaudeSharedKeychain(), pinsSharedHome: true)
+            environment: environment,
+            files: files,
+            keychain: DeniedClaudeSharedKeychain(),
+            pinsSharedHome: true
+        )
         XCTAssertTrue(auth.loadCredentialSet().credentialError is ClaudeSharedLoginRoute.UnrecognizedSetup)
 
         files.files.removeValue(forKey: profilePath)

@@ -1,12 +1,12 @@
 import Foundation
 
-/// 계정 전환에 쓰이는 인증 snapshot의 전용 Keychain 저장소 — 앱 구현 세부사항.
-/// profile metadata·로그·UI 상태에 값 포함 금지.
+/// 계정 전환에 사용하는 인증 스냅샷의 전용 Keychain 저장소.
+/// 인증 원문은 프로필 메타데이터·로그·UI 상태에 포함 금지.
 struct AccountCredentialVault {
     struct Entry: Codable, Equatable, Sendable {
         var credential: String
         var claudeOAuthAccount: String?
-        /// 연속 동기화 실패로 공유 홈에 남을 수 있는 이전 Codex 인증 후보 — 갱신된 snapshot의 역덮어쓰기 방지.
+        /// 동기화 실패로 공유 홈에 남을 수 있는 이전 Codex 인증 지문 — 갱신된 스냅샷의 역덮어쓰기 방지.
         var codexStaleSharedCredentialFingerprints: Set<String>? = nil
     }
 
@@ -26,12 +26,13 @@ struct AccountCredentialVault {
         self.namespace = namespace
     }
 
-    /// 등록 계정의 snapshot은 존재 확인 실패만으로 제외하지 않음.
+    /// Keychain 존재 확인에 실패한 등록 계정도 유지. 인증 내용의 유효성 검사는 수행하지 않음.
     func contains(profile: AccountProfile) -> Bool {
         if keychain.genericPasswordExists(service: service(for: profile)) != false { return true }
         return pendingMigration.contains(family: profile.family, profileID: profile.id)
             && keychain.genericPasswordExists(
-                service: Self.legacyService(family: profile.family, profileID: profile.id)) != false
+                service: Self.legacyService(family: profile.family, profileID: profile.id)
+            ) != false
     }
 
     func load(profile: AccountProfile, allowInteraction: Bool = false) throws -> Entry? {
@@ -41,20 +42,24 @@ struct AccountCredentialVault {
     /// 1.0.0에서 옮기지 못한(승인이 필요했던) 계정만 옛 이름을 읽어 새 이름으로 저장 — 옛 항목은 지우지 않음.
     func load(family: String, profileID: String, allowInteraction: Bool = false) throws -> Entry? {
         if let entry = try read(
-            service: serviceName(family: family, profileID: profileID), allowInteraction: allowInteraction)
-        {
+            service: serviceName(family: family, profileID: profileID),
+            allowInteraction: allowInteraction
+        ) {
             return entry
         }
         guard pendingMigration.contains(family: family, profileID: profileID) else { return nil }
         let legacy = try read(
-            service: Self.legacyService(family: family, profileID: profileID), allowInteraction: allowInteraction)
+            service: Self.legacyService(family: family, profileID: profileID),
+            allowInteraction: allowInteraction
+        )
         let lock = mutationLock(family: family, profileID: profileID)
         lock.lock()
         defer { lock.unlock() }
         // 승인 대기 중 완료된 저장·삭제 우선 — 계정별 잠금 안에서 이전 조건 재확인.
         if let entry = try read(
-            service: serviceName(family: family, profileID: profileID), allowInteraction: allowInteraction)
-        {
+            service: serviceName(family: family, profileID: profileID),
+            allowInteraction: allowInteraction
+        ) {
             return entry
         }
         guard pendingMigration.contains(family: family, profileID: profileID) else { return nil }
@@ -69,11 +74,17 @@ struct AccountCredentialVault {
     private func read(service: String, allowInteraction: Bool) throws -> Entry? {
         let value: String?
         do {
-            value = try keychain.readAppOwnedPassword(
-                service: service, forCurrentUser: true, allowInteraction: allowInteraction
-            ) ?? keychain.readAppOwnedPassword(
-                service: service, forCurrentUser: false, allowInteraction: allowInteraction
-            )
+            value =
+                try keychain.readAppOwnedPassword(
+                    service: service,
+                    forCurrentUser: true,
+                    allowInteraction: allowInteraction
+                )
+                ?? keychain.readAppOwnedPassword(
+                    service: service,
+                    forCurrentUser: false,
+                    allowInteraction: allowInteraction
+                )
         } catch KeychainError.invalidData {
             throw AccountCredentialVaultError.missingEntry
         }
@@ -104,7 +115,10 @@ struct AccountCredentialVault {
     }
 
     func replaceCredential(
-        _ credential: String, family: String, profileID: String, allowInteraction: Bool = false,
+        _ credential: String,
+        family: String,
+        profileID: String,
+        allowInteraction: Bool = false,
         codexStaleSharedCredentialFingerprints: Set<String>? = nil
     ) throws {
         AccountCredentialMutationLock.acquire(family: family)
@@ -233,7 +247,9 @@ enum AccountCredentialMutationLock {
     }
 
     static func withUnchangedRevision(
-        _ expected: UInt64, family: String = "codex", _ operation: () throws -> Void
+        _ expected: UInt64,
+        family: String = "codex",
+        _ operation: () throws -> Void
     ) rethrows -> Bool {
         let lock = family == "claude" ? claudeLock : codexLock
         lock.lock()

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -47,7 +48,7 @@ final class TokenRotationShutdownGuardTests: XCTestCase {
             """
         let files = FakeFiles([
             "/tmp/claude/.claude.json": claudeUsageTestIdentity(),
-            "/tmp/claude/.credentials.json": credential
+            "/tmp/claude/.credentials.json": credential,
         ])
         let httpClient = RoutingHTTPClient { request in
             if request.url.absoluteString.hasSuffix("/api/oauth/usage") {
@@ -84,7 +85,8 @@ final class TerminationSignalHandlerTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let executable = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "egasu-quit-\(UUID().uuidString)")
+            "egasu-quit-\(UUID().uuidString)"
+        )
         defer { try? FileManager.default.removeItem(at: executable) }
 
         let compiler = Process()
@@ -92,7 +94,8 @@ final class TerminationSignalHandlerTests: XCTestCase {
         compiler.arguments = [
             "swiftc", "-swift-version", "6",
             root.appendingPathComponent("Sources/Egasu/Services/TokenRotationShutdownGuard.swift").path,
-            root.appendingPathComponent("script/fixtures/claude_rotation_termination.swift").path, "-o", executable.path
+            root.appendingPathComponent("script/fixtures/claude_rotation_termination.swift").path, "-o",
+            executable.path,
         ]
         try compiler.run()
         compiler.waitUntilExit()
@@ -107,7 +110,9 @@ final class TerminationSignalHandlerTests: XCTestCase {
         XCTAssertEqual(fixture.terminationReason, .exit)
         XCTAssertEqual(fixture.terminationStatus, 0)
         XCTAssertEqual(
-            String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self), "rotation saved\n")
+            String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self),
+            "rotation saved\n"
+        )
     }
 
     func testSpawnedChildStillStopsOnSIGTERMAfterInstallation() throws {
@@ -122,7 +127,11 @@ final class TerminationSignalHandlerTests: XCTestCase {
         posix_spawnattr_init(&attributes)
         defer { posix_spawnattr_destroy(&attributes) }
         let arguments: [UnsafeMutablePointer<CChar>?] = [strdup("/bin/sleep"), strdup("5"), nil]
-        defer { arguments.forEach { free($0) } }
+        defer {
+            for argument in arguments {
+                free(argument)
+            }
+        }
         var pid: pid_t = 0
         let spawnResult = posix_spawn(&pid, "/bin/sleep", nil, &attributes, arguments, environ)
         guard spawnResult == 0, pid > 0 else { return XCTFail("posix_spawn failed: \(spawnResult)") }

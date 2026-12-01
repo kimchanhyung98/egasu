@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -15,13 +16,15 @@ final class KimiProviderTests: XCTestCase {
         XCTAssertEqual(
             provider.widgetDescriptors.map(\.id),
             [
-                "kimi.session", "kimi.weekly", "kimi.total", "kimi.extra", "kimi.extraBalance"
-        ])
+                "kimi.session", "kimi.weekly", "kimi.total", "kimi.extra", "kimi.extraBalance",
+            ]
+        )
         XCTAssertEqual(
             provider.widgetDescriptors.map(\.metricLabel),
             [
-                "Session", "Weekly", "Total Usage", "Extra Usage", "Extra Balance"
-        ])
+                "Session", "Weekly", "Total Usage", "Extra Usage", "Extra Balance",
+            ]
+        )
         XCTAssertNil(provider.widgetDescriptors[0].sample.sessionStartSignal)
         XCTAssertEqual(provider.widgetDescriptors[0].limitResources.first?.key, "session")
         XCTAssertEqual(provider.widgetDescriptors[1].limitResources.first?.key, "weekly")
@@ -38,7 +41,11 @@ final class KimiProviderTests: XCTestCase {
         let fixture = try makeFixture()
         defer { try? FileManager.default.removeItem(at: fixture.root) }
         let files = FakeFiles([
-            fixture.credential.path: credentialJSON(access: "valid", refresh: nil, expiresAt: now.addingTimeInterval(3_600))
+            fixture.credential.path: credentialJSON(
+                access: "valid",
+                refresh: nil,
+                expiresAt: now.addingTimeInterval(3_600)
+            )
         ])
         let http = KimiRecordingHTTPClient { _ in
             HTTPResponse(statusCode: 500, headers: [:], body: Data())
@@ -129,8 +136,13 @@ final class KimiProviderTests: XCTestCase {
         let files = KimiProviderFiles(
             files: [
                 fixture.credential.path: credentialJSON(
-                    access: "account-before", refresh: "refresh-before", expiresAt: nil)
-            ], failWrites: false)
+                    access: "account-before",
+                    refresh: "refresh-before",
+                    expiresAt: nil
+                )
+            ],
+            failWrites: false
+        )
         let changed = credentialJSON(access: "account-after", refresh: "refresh-after", expiresAt: nil)
         let http = KimiRecordingHTTPClient { request in
             XCTAssertEqual(request.headers["Authorization"], "Bearer account-before")
@@ -152,8 +164,10 @@ final class KimiProviderTests: XCTestCase {
         let files = KimiProviderFiles(
             files: [
                 fixture.root.appendingPathComponent("config.toml").path: Self.terminalOAuthConfiguration,
-                fixture.credential.path: credentialJSON(access: "current", refresh: nil, expiresAt: nil)
-            ], failWrites: false)
+                fixture.credential.path: credentialJSON(access: "current", refresh: nil, expiresAt: nil),
+            ],
+            failWrites: false
+        )
         let switched = credentialJSON(access: "terminal", refresh: nil, expiresAt: nil)
         let http = KimiRecordingHTTPClient { request in
             XCTAssertEqual(request.headers["Authorization"], "Bearer current")
@@ -187,7 +201,7 @@ final class KimiProviderTests: XCTestCase {
             """
         let files = FakeFiles([
             fixture.root.appendingPathComponent("config.toml").path: config,
-            fixture.credential.path: credentialJSON(access: "current", refresh: nil, expiresAt: nil)
+            fixture.credential.path: credentialJSON(access: "current", refresh: nil, expiresAt: nil),
         ])
         let http = KimiRecordingHTTPClient { _ in
             HTTPResponse(statusCode: 200, headers: [:], body: Self.usageBody)
@@ -217,7 +231,7 @@ final class KimiProviderTests: XCTestCase {
                 expiresAt: now.addingTimeInterval(60),
                 expiresIn: 3_600,
                 extra: ["custom": "keep"]
-            )
+            ),
         ])
         let http = KimiRecordingHTTPClient { request in
             if request.url == KimiUsageClient.refreshURL {
@@ -397,7 +411,11 @@ final class KimiProviderTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: fixture.root) }
         let legacy = fixture.root.appendingPathComponent(".kimi/credentials/kimi-code.json")
         let files = FakeFiles([
-            legacy.path: credentialJSON(access: "legacy-access", refresh: "legacy-refresh", expiresAt: now.addingTimeInterval(7_200))
+            legacy.path: credentialJSON(
+                access: "legacy-access",
+                refresh: "legacy-refresh",
+                expiresAt: now.addingTimeInterval(7_200)
+            )
         ])
         let http = KimiRecordingHTTPClient { request in
             XCTAssertEqual(request.url, KimiUsageClient.usageURL)
@@ -407,7 +425,8 @@ final class KimiProviderTests: XCTestCase {
             fixture: fixture,
             files: files,
             http: http,
-            environment: FakeEnvironment(["KIMI_CODE_HOME": fixture.root.appendingPathComponent("missing-current").path]),
+            environment: FakeEnvironment(["KIMI_CODE_HOME": fixture.root.appendingPathComponent("missing-current").path]
+            ),
             homeDirectory: { fixture.root }
         )
 
@@ -415,11 +434,14 @@ final class KimiProviderTests: XCTestCase {
 
         XCTAssertEqual(snapshot.errorCategory, .authExpired)
         XCTAssertEqual(http.requests.map(\.url), [KimiUsageClient.usageURL])
-        XCTAssertEqual(files.files[legacy.path], credentialJSON(
-            access: "legacy-access",
-            refresh: "legacy-refresh",
-            expiresAt: now.addingTimeInterval(7_200)
-        ))
+        XCTAssertEqual(
+            files.files[legacy.path],
+            credentialJSON(
+                access: "legacy-access",
+                refresh: "legacy-refresh",
+                expiresAt: now.addingTimeInterval(7_200)
+            )
+        )
     }
 
     func testNonAuthFailureDoesNotRefresh() async throws {
@@ -475,12 +497,14 @@ final class KimiProviderTests: XCTestCase {
         let fixture = try makeFixture()
         defer { try? FileManager.default.removeItem(at: fixture.root) }
         let files = KimiProviderFiles(
-            files: [fixture.credential.path: credentialJSON(
-                access: "expiring-access",
-                refresh: "fake-refresh",
-                expiresAt: now.addingTimeInterval(60),
-                expiresIn: 3_600
-            )],
+            files: [
+                fixture.credential.path: credentialJSON(
+                    access: "expiring-access",
+                    refresh: "fake-refresh",
+                    expiresAt: now.addingTimeInterval(60),
+                    expiresIn: 3_600
+                )
+            ],
             failWrites: true
         )
         let http = KimiRecordingHTTPClient { request in
@@ -513,13 +537,17 @@ final class KimiProviderTests: XCTestCase {
                 homeDirectory: homeDirectory ?? { fixture.root }
             ),
             usageClient: KimiUsageClient(http: http, now: { fixedNow }),
-            credentialLock: KimiCredentialLock(configuration: KimiCredentialLock.Configuration(
-                staleInterval: 1,
-                heartbeatInterval: 0.05,
-                acquisitionBudget: 0.3,
-                retryDelay: 0.005
-            )),
-            now: { fixedNow }, terminalEnvironment: terminalEnvironment, pricing: { .empty }
+            credentialLock: KimiCredentialLock(
+                configuration: KimiCredentialLock.Configuration(
+                    staleInterval: 1,
+                    heartbeatInterval: 0.05,
+                    acquisitionBudget: 0.3,
+                    retryDelay: 0.005
+                )
+            ),
+            now: { fixedNow },
+            terminalEnvironment: terminalEnvironment,
+            pricing: { .empty }
         )
     }
 
@@ -548,7 +576,10 @@ final class KimiProviderTests: XCTestCase {
         if let refresh { object["refresh_token"] = refresh }
         if let expiresAt { object["expires_at"] = expiresAt.timeIntervalSince1970 }
         if let expiresIn { object["expires_in"] = expiresIn }
-        return String(decoding: try! JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]), as: UTF8.self)
+        return String(
+            decoding: try! JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]),
+            as: UTF8.self
+        )
     }
 
     private static let terminalOAuthConfiguration = """
@@ -567,13 +598,15 @@ final class KimiProviderTests: XCTestCase {
         oauth = { storage = "file", key = "oauth/kimi-code" }
         """
 
-    private static let usageBody = Data(#"""
-    {
-      "user":{"membership":{"level":"LEVEL_ADVANCED"}},
-      "limits":[{"window":{"duration":300,"timeUnit":"TIME_UNIT_MINUTE"},"detail":{"limit":100,"used":25}}],
-      "usage":{"limit":100,"used":60}
-    }
-    """#.utf8)
+    private static let usageBody = Data(
+        #"""
+        {
+          "user":{"membership":{"level":"LEVEL_ADVANCED"}},
+          "limits":[{"window":{"duration":300,"timeUnit":"TIME_UNIT_MINUTE"},"detail":{"limit":100,"used":25}}],
+          "usage":{"limit":100,"used":60}
+        }
+        """#.utf8
+    )
 
     private static func refreshResponse(access: String, refresh: String) -> HTTPResponse {
         HTTPResponse(

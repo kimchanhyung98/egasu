@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -29,7 +30,7 @@ final class ProviderAccountsStoreTests: XCTestCase {
         let store = ProviderAccountsStore(defaults: makeScratchDefaults())
 
         let records = store.reconcile(with: [
-            defaultHomeObservation(family: "claude", identityKey: "acct-a", label: "a@example.com"),
+            defaultHomeObservation(family: "claude", identityKey: "acct-a", label: "a@example.com")
         ])
 
         XCTAssertEqual(records.count, 1)
@@ -73,10 +74,18 @@ final class ProviderAccountsStoreTests: XCTestCase {
                 identityKey: "acct-a",
                 label: nil,
                 sources: [
-                    ProviderAccountSource(kind: .managedProfile, anchor: "/Users/dev/.codex-alpha", holdsDefaultSource: false),
-                    ProviderAccountSource(kind: .configDir, anchor: "/Users/dev/.codex-side", holdsDefaultSource: false),
+                    ProviderAccountSource(
+                        kind: .managedProfile,
+                        anchor: "/Users/dev/.codex-alpha",
+                        holdsDefaultSource: false
+                    ),
+                    ProviderAccountSource(
+                        kind: .configDir,
+                        anchor: "/Users/dev/.codex-side",
+                        holdsDefaultSource: false
+                    ),
                 ]
-            ),
+            )
         ])
 
         store.reconcile(with: [
@@ -85,9 +94,13 @@ final class ProviderAccountsStoreTests: XCTestCase {
                 identityKey: "acct-b",
                 label: nil,
                 sources: [
-                    ProviderAccountSource(kind: .managedProfile, anchor: "/Users/dev/.codex-alpha", holdsDefaultSource: false),
+                    ProviderAccountSource(
+                        kind: .managedProfile,
+                        anchor: "/Users/dev/.codex-alpha",
+                        holdsDefaultSource: false
+                    )
                 ]
-            ),
+            )
         ])
 
         let old = store.records.first { $0.identityKey == "acct-a" }
@@ -105,7 +118,7 @@ final class ProviderAccountsStoreTests: XCTestCase {
         XCTAssertEqual(records[0].label, "a@example.com", "a label-less observation must not erase the known label")
 
         records = store.reconcile(with: [
-            defaultHomeObservation(family: "claude", identityKey: "acct-a", label: "a@new.example.com"),
+            defaultHomeObservation(family: "claude", identityKey: "acct-a", label: "a@new.example.com")
         ])
         XCTAssertEqual(records[0].label, "a@new.example.com")
     }
@@ -121,7 +134,7 @@ final class ProviderAccountsStoreTests: XCTestCase {
 
         let reloaded = ProviderAccountsStore(defaults: defaults)
         let after = reloaded.reconcile(with: [
-            defaultHomeObservation(family: "claude", identityKey: "acct-a", label: "new"),
+            defaultHomeObservation(family: "claude", identityKey: "acct-a", label: "new")
         ])
 
         XCTAssertEqual(after.count, 1)
@@ -168,7 +181,7 @@ final class ProviderAccountsStoreTests: XCTestCase {
         store.reconcile(with: [defaultHomeObservation(family: "claude", identityKey: "acct-a", label: "old")])
 
         let records = store.reconcile(with: [
-            defaultHomeObservation(family: "claude", identityKey: "acct-a", label: "new"),
+            defaultHomeObservation(family: "claude", identityKey: "acct-a", label: "new")
         ])
 
         XCTAssertEqual(records[0].label, "new", "rescans update the account label")

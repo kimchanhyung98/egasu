@@ -21,28 +21,40 @@ enum SpendTileMapper {
         let yesterday = calendar.date(byAdding: .day, value: -1, to: now).map(dayKey(from:))
 
         if let entry = usage.daily.first(where: { dayKey(fromUsageDate: $0.date) == today }), hasUsage(entry) {
-            lines.append(dayUsageLine(label: "Today", entry: entry, estimated: estimatedDays?.contains(today) ?? estimated,
-                                      unknownModels: sortedModels(unknownModelsByDay[today]),
-                                      modelBreakdown: modelBreakdown(
-                                        modelUsage,
-                                        days: [today],
-                                        totalTokens: entry.totalTokens,
-                                        totalCostUSD: entry.costUSD,
-                                        sourceNote: modelSourceNote,
-                                        period: ModelUsagePeriod(window: .today, asOf: asOf, calendar: calendar)
-                                      )))
+            lines.append(
+                dayUsageLine(
+                    label: "Today",
+                    entry: entry,
+                    estimated: estimatedDays?.contains(today) ?? estimated,
+                    unknownModels: sortedModels(unknownModelsByDay[today]),
+                    modelBreakdown: modelBreakdown(
+                        modelUsage,
+                        days: [today],
+                        totalTokens: entry.totalTokens,
+                        totalCostUSD: entry.costUSD,
+                        sourceNote: modelSourceNote,
+                        period: ModelUsagePeriod(window: .today, asOf: asOf, calendar: calendar)
+                    )
+                )
+            )
         }
         if let entry = usage.daily.first(where: { dayKey(fromUsageDate: $0.date) == yesterday }), hasUsage(entry) {
-            lines.append(dayUsageLine(label: "Yesterday", entry: entry, estimated: yesterday.map { estimatedDays?.contains($0) ?? estimated } ?? estimated,
-                                      unknownModels: sortedModels(yesterday.flatMap { unknownModelsByDay[$0] }),
-                                      modelBreakdown: modelBreakdown(
-                                        modelUsage,
-                                        days: Set([yesterday].compactMap { $0 }),
-                                        totalTokens: entry.totalTokens,
-                                        totalCostUSD: entry.costUSD,
-                                        sourceNote: modelSourceNote,
-                                        period: ModelUsagePeriod(window: .yesterday, asOf: asOf, calendar: calendar)
-                                      )))
+            lines.append(
+                dayUsageLine(
+                    label: "Yesterday",
+                    entry: entry,
+                    estimated: yesterday.map { estimatedDays?.contains($0) ?? estimated } ?? estimated,
+                    unknownModels: sortedModels(yesterday.flatMap { unknownModelsByDay[$0] }),
+                    modelBreakdown: modelBreakdown(
+                        modelUsage,
+                        days: Set([yesterday].compactMap { $0 }),
+                        totalTokens: entry.totalTokens,
+                        totalCostUSD: entry.costUSD,
+                        sourceNote: modelSourceNote,
+                        period: ModelUsagePeriod(window: .yesterday, asOf: asOf, calendar: calendar)
+                    )
+                )
+            )
         }
 
         let totalTokens = usage.daily.reduce(0) { $0 + $1.totalTokens }
@@ -51,18 +63,25 @@ enum SpendTileMapper {
         }.value
         if totalTokens > 0 || (totalCost ?? 0) > 0 {
             let allUnknown = unknownModelsByDay.values.reduce(into: Set<String>()) { $0.formUnion($1) }
-            lines.append(.values(label: "Last 30 Days",
-                                 values: spendValues(tokens: totalTokens, costUSD: totalCost,
-                                                     estimated: estimatedDays.map { !$0.isEmpty } ?? estimated),
-                                 unknownModels: sortedModels(allUnknown),
-                                 modelBreakdown: modelBreakdown(
-                                    modelUsage,
-                                    days: Set(usage.daily.compactMap { dayKey(fromUsageDate: $0.date) }),
-                                    totalTokens: totalTokens,
-                                    totalCostUSD: totalCost,
-                                    sourceNote: modelSourceNote,
-                                    period: ModelUsagePeriod(window: .last30, asOf: asOf, calendar: calendar)
-                                 )))
+            lines.append(
+                .values(
+                    label: "Last 30 Days",
+                    values: spendValues(
+                        tokens: totalTokens,
+                        costUSD: totalCost,
+                        estimated: estimatedDays.map { !$0.isEmpty } ?? estimated
+                    ),
+                    unknownModels: sortedModels(allUnknown),
+                    modelBreakdown: modelBreakdown(
+                        modelUsage,
+                        days: Set(usage.daily.compactMap { dayKey(fromUsageDate: $0.date) }),
+                        totalTokens: totalTokens,
+                        totalCostUSD: totalCost,
+                        sourceNote: modelSourceNote,
+                        period: ModelUsagePeriod(window: .last30, asOf: asOf, calendar: calendar)
+                    )
+                )
+            )
         }
     }
 
@@ -73,7 +92,12 @@ enum SpendTileMapper {
 
     /// Usage Trend chart line 추가: window 안 하루당 막대 하나, 값은 그날 사용 tokens.
     /// window 전체가 idle이면 아무것도 추가하지 않음 — 0 막대 행 대신 "No data".
-    static func appendUsageTrend(_ usage: DailyUsageSeries, to lines: inout [MetricLine], now: Date = Date(), note: String) {
+    static func appendUsageTrend(
+        _ usage: DailyUsageSeries,
+        to lines: inout [MetricLine],
+        now: Date = Date(),
+        note: String
+    ) {
         let points = trendPoints(usage, now: now)
         guard !points.isEmpty else { return }
         lines.append(.chart(label: "Usage Trend", points: points, note: note))
@@ -149,8 +173,12 @@ enum SpendTileMapper {
         unknownModels: [String],
         modelBreakdown: ModelUsageBreakdown?
     ) -> MetricLine {
-        .values(label: label, values: spendValues(tokens: entry.totalTokens, costUSD: entry.costUSD, estimated: estimated),
-                unknownModels: unknownModels, modelBreakdown: modelBreakdown)
+        .values(
+            label: label,
+            values: spendValues(tokens: entry.totalTokens, costUSD: entry.costUSD, estimated: estimated),
+            unknownModels: unknownModels,
+            modelBreakdown: modelBreakdown
+        )
     }
 
     /// 기간의 unknown-model 이름의 안정적·중복 제거된 표시 순서 (집합은 무순서).
@@ -204,7 +232,9 @@ enum SpendTileMapper {
         /// 같은 모델의 day entry 병합 — variant(raw slug)는 line 단위로 합쳐 여러 날 기간에도 slug당 한 line 유지.
         mutating func add(_ entry: ModelUsageEntry, spelledAs name: String) {
             addTotals(of: entry, spelledAs: name)
-            for variant in entry.variants ?? [ModelUsageVariant(model: name, totalTokens: entry.totalTokens, costUSD: entry.costUSD)] {
+            for variant in entry.variants ?? [
+                ModelUsageVariant(model: name, totalTokens: entry.totalTokens, costUSD: entry.costUSD)
+            ] {
                 mergeVariant(variant.model, tokens: variant.totalTokens, costUSD: variant.costUSD)
             }
         }
@@ -225,17 +255,24 @@ enum SpendTileMapper {
         }
 
         func entry(model: String) -> ModelUsageEntry {
-            let list = variants
+            let list =
+                variants
                 .map { key, value in
-                    ModelUsageVariant(model: value.vote.best ?? key, totalTokens: value.tokens,
-                                      costUSD: value.cost.value.map(SpendTileMapper.roundToCents))
+                    ModelUsageVariant(
+                        model: value.vote.best ?? key,
+                        totalTokens: value.tokens,
+                        costUSD: value.cost.value.map(SpendTileMapper.roundToCents)
+                    )
                 }
                 .sorted(by: variantSortPrecedes)
             // 행 자신의 이름만 실은 variant 하나는 breakdown이 아님 — nil로 tooltip을 수치만으로 유지.
             let isTrivial = list.count == 1 && list[0].model.lowercased() == model.lowercased()
-            return ModelUsageEntry(model: model, totalTokens: tokens,
-                                   costUSD: costUSD.map(SpendTileMapper.roundToCents),
-                                   variants: isTrivial ? nil : list)
+            return ModelUsageEntry(
+                model: model,
+                totalTokens: tokens,
+                costUSD: costUSD.map(SpendTileMapper.roundToCents),
+                variants: isTrivial ? nil : list
+            )
         }
     }
 

@@ -133,7 +133,8 @@ struct StreamingProcessRunner: StreamingProcessRunning {
         let stderrRead = StreamingFileHandleBox(stderrPipe.fileHandleForReading)
 
         let output = StreamingProcessOutput(limit: request.outputLimit, onOutput: onOutput)
-        let standardError = request.captureStandardErrorSeparately
+        let standardError =
+            request.captureStandardErrorSeparately
             ? StreamingProcessOutput(limit: request.outputLimit, onOutput: { _ in }) : output
         let drains = DrainCompletion(count: 2)
         Self.startDrain(
@@ -162,9 +163,11 @@ struct StreamingProcessRunner: StreamingProcessRunning {
                 try Task.checkCancellation()
                 let pid = try owner.withLaunchPermission {
                     try Self.spawn(
-                        executable: request.executableURL.path, arguments: request.arguments,
+                        executable: request.executableURL.path,
+                        arguments: request.arguments,
                         environment: request.environment,
-                        currentDirectoryURL: request.currentDirectoryURL, stdinPipe: stdinPipe,
+                        currentDirectoryURL: request.currentDirectoryURL,
+                        stdinPipe: stdinPipe,
                         stdoutPipe: stdoutPipe,
                         stderrPipe: stderrPipe
                     )
@@ -232,17 +235,21 @@ struct StreamingProcessRunner: StreamingProcessRunning {
             throw StreamingProcessRunnerError.executableMustBeAbsolute
         }
         if let currentDirectoryURL = request.currentDirectoryURL,
-           (!currentDirectoryURL.isFileURL || !currentDirectoryURL.path.hasPrefix("/")) {
+            !currentDirectoryURL.isFileURL || !currentDirectoryURL.path.hasPrefix("/")
+        {
             throw StreamingProcessRunnerError.currentDirectoryMustBeAbsolute
         }
         guard !request.executableURL.path.contains("\0"),
-              request.arguments.allSatisfy({ !$0.contains("\0") }),
-              request.currentDirectoryURL?.path.contains("\0") != true else {
+            request.arguments.allSatisfy({ !$0.contains("\0") }),
+            request.currentDirectoryURL?.path.contains("\0") != true
+        else {
             throw StreamingProcessRunnerError.invalidArgument
         }
-        guard request.environment.allSatisfy({ key, value in
-            !key.isEmpty && !key.contains("=") && !key.contains("\0") && !value.contains("\0")
-        }) else {
+        guard
+            request.environment.allSatisfy({ key, value in
+                !key.isEmpty && !key.contains("=") && !key.contains("\0") && !value.contains("\0")
+            })
+        else {
             throw StreamingProcessRunnerError.invalidEnvironment
         }
         guard request.timeout.isFinite, request.timeout > 0 else {
@@ -294,8 +301,14 @@ struct StreamingProcessRunner: StreamingProcessRunning {
     }
 
     static func spawn(
-        executable path: String, arguments: [String], environment: [String: String], currentDirectoryURL: URL? = nil,
-        stdinPipe: Pipe? = nil, stdoutPipe: Pipe? = nil, stderrPipe: Pipe? = nil, resetSignalState: Bool = false
+        executable path: String,
+        arguments: [String],
+        environment: [String: String],
+        currentDirectoryURL: URL? = nil,
+        stdinPipe: Pipe? = nil,
+        stdoutPipe: Pipe? = nil,
+        stderrPipe: Pipe? = nil,
+        resetSignalState: Bool = false
     ) throws -> pid_t {
         var fileActions: posix_spawn_file_actions_t?
         try requireSpawnSuccess(posix_spawn_file_actions_init(&fileActions))
@@ -323,7 +336,8 @@ struct StreamingProcessRunner: StreamingProcessRunning {
                 }
             } else {
                 try requireSpawnSuccess(
-                    posix_spawn_file_actions_addopen(&fileActions, target, "/dev/null", O_WRONLY, 0))
+                    posix_spawn_file_actions_addopen(&fileActions, target, "/dev/null", O_WRONLY, 0)
+                )
             }
         }
         if let directory = currentDirectoryURL {

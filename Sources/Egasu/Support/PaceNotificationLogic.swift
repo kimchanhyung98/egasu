@@ -41,7 +41,8 @@ extension PaceMilestone {
         case .closeToRunningOut: return L10n.metrics("A limit may run out before its reset")
         case .quotaRecovered:
             return L10n.metrics(
-                "Notify when fresh Claude, Codex, or Cursor usage confirms the same account has quota again")
+                "Notify when fresh Claude, Codex, or Cursor usage confirms the same account has quota again"
+            )
         case .useItOrLoseIt: return L10n.metrics("Over 50% left a day before its reset")
         }
     }
@@ -163,7 +164,11 @@ enum PaceNotificationLogic {
     }
 
     static func windowChange(
-        from previous: NotificationState, used: Double, resetsAt: Date?, period: TimeInterval?, now: Date
+        from previous: NotificationState,
+        used: Double,
+        resetsAt: Date?,
+        period: TimeInterval?,
+        now: Date
     ) -> WindowChange {
         guard let oldReset = previous.resetsAt, let resetsAt else { return .unchanged }
         if let recovery = previous.pendingRecovery, let period,
@@ -183,7 +188,11 @@ enum PaceNotificationLogic {
     }
 
     static func carriedOver(
-        _ previous: NotificationState, used: Double, resetsAt: Date?, change: WindowChange, now: Date
+        _ previous: NotificationState,
+        used: Double,
+        resetsAt: Date?,
+        change: WindowChange,
+        now: Date
     ) -> NotificationState {
         var next = previous
         switch change {
@@ -212,7 +221,8 @@ enum PaceNotificationLogic {
     /// 세션과 달러 상한은 제외 — 지출 상한은 초기화 때 잃는 것이 없음.
     static func isUnusedNearReset(_ data: WidgetData, now: Date) -> Bool {
         guard data.hasData, !data.isForecast, data.kind != .dollars, let resetsAt = data.resetsAt,
-              let periodDurationMs = data.periodDurationMs, periodDurationMs > MetricPeriod.dayMs else { return false }
+            let periodDurationMs = data.periodDurationMs, periodDurationMs > MetricPeriod.dayMs
+        else { return false }
         let untilReset = resetsAt.timeIntervalSince(now)
         return untilReset > 0 && untilReset <= useItOrLoseItLead && Int((data.remainingFraction * 100).rounded()) > 50
     }
@@ -221,7 +231,8 @@ enum PaceNotificationLogic {
     static let resetWindowJitterTolerance: TimeInterval = 1
 
     /// 시각만 밀리면 기존 주기 유지. 실제 0 회복과 시각 전진이 함께 관측되면 조기 초기화 허용.
-    static func resetWindowAdvanced(resetsAt: Date?, previousReset: Date?, now: Date, usageReset: Bool = false) -> Bool {
+    static func resetWindowAdvanced(resetsAt: Date?, previousReset: Date?, now: Date, usageReset: Bool = false) -> Bool
+    {
         guard let resetsAt else { return false }
         guard let previousReset else { return true }
         return resetsAt.timeIntervalSince(previousReset) > resetWindowJitterTolerance

@@ -33,11 +33,11 @@ enum OpenRouterAnalytics {
 
     static func parse(_ data: [String: Any]) throws -> Parsed {
         guard let metadata = data["metadata"] as? [String: Any],
-              let truncated = metadata["truncated"] as? NSNumber,
-              CFGetTypeID(truncated) == CFBooleanGetTypeID(), !truncated.boolValue,
-              UsageLogNumbers.count(metadata["row_count"]) == 1,
-              let rows = data["data"] as? [[String: Any]], rows.count == 1,
-              let row = rows.first
+            let truncated = metadata["truncated"] as? NSNumber,
+            CFGetTypeID(truncated) == CFBooleanGetTypeID(), !truncated.boolValue,
+            UsageLogNumbers.count(metadata["row_count"]) == 1,
+            let rows = data["data"] as? [[String: Any]], rows.count == 1,
+            let row = rows.first
         else {
             throw OpenRouterUsageError.invalidResponse
         }

@@ -1,6 +1,7 @@
 import Foundation
-import os
 import XCTest
+import os
+
 @testable import Egasu
 
 final class ProviderStatusHTTPClientTests: XCTestCase {
@@ -69,12 +70,14 @@ final class ProviderStatusHTTPClientTests: XCTestCase {
         let redirectURL = try XCTUnwrap(URL(string: "https://redirect.example.com/components.json"))
         let session = URLSession(configuration: .ephemeral)
         let task = session.dataTask(with: originalURL)
-        let response = try XCTUnwrap(HTTPURLResponse(
-            url: originalURL,
-            statusCode: 302,
-            httpVersion: nil,
-            headerFields: ["Location": redirectURL.absoluteString]
-        ))
+        let response = try XCTUnwrap(
+            HTTPURLResponse(
+                url: originalURL,
+                statusCode: 302,
+                httpVersion: nil,
+                headerFields: ["Location": redirectURL.absoluteString]
+            )
+        )
         var followedRequest: URLRequest? = URLRequest(url: redirectURL)
 
         ProviderStatusRedirectDelegate().urlSession(
@@ -91,12 +94,14 @@ final class ProviderStatusHTTPClientTests: XCTestCase {
     func testResponsePreservesStatusAndBodyWhileNormalizingHeaderNames() throws {
         let url = try XCTUnwrap(URL(string: "https://status.example.com/components.json"))
         let body = Data("rate limited".utf8)
-        let response = try XCTUnwrap(HTTPURLResponse(
-            url: url,
-            statusCode: 429,
-            httpVersion: "HTTP/1.1",
-            headerFields: ["Content-Type": "application/json", "Retry-After": "120"]
-        ))
+        let response = try XCTUnwrap(
+            HTTPURLResponse(
+                url: url,
+                statusCode: 429,
+                httpVersion: "HTTP/1.1",
+                headerFields: ["Content-Type": "application/json", "Retry-After": "120"]
+            )
+        )
 
         let result = try ProviderStatusHTTPClient.response(from: response, data: body)
 

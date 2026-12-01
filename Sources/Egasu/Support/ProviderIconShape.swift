@@ -45,7 +45,8 @@ struct ProviderIconShape: Shape {
         let scale = min(target.width / bounds.width, target.height / bounds.height)
         let dx = target.midX - bounds.midX * scale
         let dy = target.midY - bounds.midY * scale
-        return raw
+        return
+            raw
             .applying(CGAffineTransform(scaleX: scale, y: scale))
             .applying(CGAffineTransform(translationX: dx, y: dy))
     }
@@ -132,17 +133,27 @@ enum SVGPath {
         func readNumber() -> CGFloat? {
             skipSeparators()
             var s = ""
-            if i < n, chars[i] == "+" || chars[i] == "-" { s.append(chars[i]); i += 1 }
+            if i < n, chars[i] == "+" || chars[i] == "-" {
+                s.append(chars[i])
+                i += 1
+            }
             var sawDot = false
             while i < n {
                 let c = chars[i]
                 if c.isNumber {
-                    s.append(c); i += 1
+                    s.append(c)
+                    i += 1
                 } else if c == "." && !sawDot {
-                    sawDot = true; s.append(c); i += 1
+                    sawDot = true
+                    s.append(c)
+                    i += 1
                 } else if c == "e" || c == "E" {
-                    s.append(c); i += 1
-                    if i < n, chars[i] == "+" || chars[i] == "-" { s.append(chars[i]); i += 1 }
+                    s.append(c)
+                    i += 1
+                    if i < n, chars[i] == "+" || chars[i] == "-" {
+                        s.append(chars[i])
+                        i += 1
+                    }
                 } else {
                     break
                 }
@@ -182,56 +193,86 @@ enum SVGPath {
                     current = p
                     subpathStart = p
                     lastCommand = (cmd == "m") ? "l" : "L"
-                } else { failed = true }
+                } else {
+                    failed = true
+                }
 
             case "L", "l":
                 if let p = readPoint(relative: cmd == "l") {
-                    path.addLine(to: p); current = p
-                } else { failed = true }
+                    path.addLine(to: p)
+                    current = p
+                } else {
+                    failed = true
+                }
 
             case "H", "h":
                 if let x = readNumber() {
                     let nx = (cmd == "h") ? current.x + x : x
                     let p = CGPoint(x: nx, y: current.y)
-                    path.addLine(to: p); current = p
-                } else { failed = true }
+                    path.addLine(to: p)
+                    current = p
+                } else {
+                    failed = true
+                }
 
             case "V", "v":
                 if let y = readNumber() {
                     let ny = (cmd == "v") ? current.y + y : y
                     let p = CGPoint(x: current.x, y: ny)
-                    path.addLine(to: p); current = p
-                } else { failed = true }
+                    path.addLine(to: p)
+                    current = p
+                } else {
+                    failed = true
+                }
 
             case "C", "c":
                 if let c1 = readPoint(relative: cmd == "c"),
-                   let c2 = readPoint(relative: cmd == "c"),
-                   let end = readPoint(relative: cmd == "c") {
+                    let c2 = readPoint(relative: cmd == "c"),
+                    let end = readPoint(relative: cmd == "c")
+                {
                     path.addCurve(to: end, control1: c1, control2: c2)
-                    current = end; lastControl = c2; isCubic = true
-                } else { failed = true }
+                    current = end
+                    lastControl = c2
+                    isCubic = true
+                } else {
+                    failed = true
+                }
 
             case "S", "s":
                 if let c2 = readPoint(relative: cmd == "s"),
-                   let end = readPoint(relative: cmd == "s") {
+                    let end = readPoint(relative: cmd == "s")
+                {
                     let c1 = prevWasCubic ? reflected() : current
                     path.addCurve(to: end, control1: c1, control2: c2)
-                    current = end; lastControl = c2; isCubic = true
-                } else { failed = true }
+                    current = end
+                    lastControl = c2
+                    isCubic = true
+                } else {
+                    failed = true
+                }
 
             case "Q", "q":
                 if let c = readPoint(relative: cmd == "q"),
-                   let end = readPoint(relative: cmd == "q") {
+                    let end = readPoint(relative: cmd == "q")
+                {
                     path.addQuadCurve(to: end, control: c)
-                    current = end; lastControl = c; isQuad = true
-                } else { failed = true }
+                    current = end
+                    lastControl = c
+                    isQuad = true
+                } else {
+                    failed = true
+                }
 
             case "T", "t":
                 if let end = readPoint(relative: cmd == "t") {
                     let c = prevWasQuad ? reflected() : current
                     path.addQuadCurve(to: end, control: c)
-                    current = end; lastControl = c; isQuad = true
-                } else { failed = true }
+                    current = end
+                    lastControl = c
+                    isQuad = true
+                } else {
+                    failed = true
+                }
 
             case "Z", "z":
                 path.closeSubpath()

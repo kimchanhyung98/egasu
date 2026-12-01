@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 extension AccountCredentialSwitcherTests {
@@ -42,11 +43,14 @@ extension AccountCredentialSwitcherTests {
 
     func credentialWithExtras(token: String, marker: String) throws -> String {
         var fields = try XCTUnwrap(
-            JSONSerialization.jsonObject(with: Data(claudeCredential(token: token).utf8)) as? [String: Any])
+            JSONSerialization.jsonObject(with: Data(claudeCredential(token: token).utf8)) as? [String: Any]
+        )
         fields["mcpOAuth"] = ["server": marker]
         fields["unknownField"] = marker
         return String(
-            decoding: try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]), as: UTF8.self)
+            decoding: try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]),
+            as: UTF8.self
+        )
     }
 
     func profile(id: String, family: String, label: String, identityKey: String) -> AccountProfile {
@@ -76,13 +80,13 @@ extension AccountCredentialSwitcherTests {
         let defaultState: [String: Any] = [
             "memory": "keep",
             "hasCompletedOnboarding": true,
-            "oauthAccount": accountObject
+            "oauthAccount": accountObject,
         ]
         try JSONSerialization.data(withJSONObject: defaultState, options: [.sortedKeys])
             .write(to: fixture.home.appendingPathComponent(".claude.json"))
         let localState: [String: Any] = [
             "projects": ["/tmp/project": ["allowedTools": [String]()]],
-            "oauthAccount": accountObject
+            "oauthAccount": accountObject,
         ]
         try JSONSerialization.data(withJSONObject: localState, options: [.sortedKeys])
             .write(to: sharedHome.appendingPathComponent(".claude.json"))

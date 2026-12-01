@@ -23,7 +23,7 @@ final class TelemetryTransport: @unchecked Sendable {
             return pending
         }
         TelemetryURLProtocol.unregister(id)
-        pending.forEach { $0.cancel() }
+        for task in pending { task.cancel() }
         session.invalidateAndCancel()
         AppLog.info(.config, "telemetry transport revoked; pending requests cancelled")
     }
@@ -50,12 +50,18 @@ final class TelemetryTransport: @unchecked Sendable {
                 return
             }
             if let error {
-                AppLog.warn(.config, "telemetry \(endpoint) transport failed (code=\((error as NSError).code)); SDK retry policy applies")
+                AppLog.warn(
+                    .config,
+                    "telemetry \(endpoint) transport failed (code=\((error as NSError).code)); SDK retry policy applies"
+                )
             } else if let http = response as? HTTPURLResponse {
                 if (200..<300).contains(http.statusCode) || http.statusCode == 304 {
                     AppLog.info(.config, "telemetry \(endpoint) HTTP response (status=\(http.statusCode))")
                 } else {
-                    AppLog.warn(.config, "telemetry \(endpoint) transport rejected (status=\(http.statusCode)); SDK retry policy applies")
+                    AppLog.warn(
+                        .config,
+                        "telemetry \(endpoint) transport rejected (status=\(http.statusCode)); SDK retry policy applies"
+                    )
                 }
             }
             completion(data, response, error)
@@ -96,7 +102,8 @@ final class TelemetryURLProtocol: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         guard let id = request.value(forHTTPHeaderField: Self.sessionHeader),
-              let transport = Self.registryLock.withLock({ Self.transports[id] }) else {
+            let transport = Self.registryLock.withLock({ Self.transports[id] })
+        else {
             client?.urlProtocol(self, didFailWithError: URLError(.cancelled))
             return
         }

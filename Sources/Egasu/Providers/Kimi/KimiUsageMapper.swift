@@ -13,7 +13,7 @@ enum KimiUsageMapper {
         "LEVEL_BASIC": "Moderato",
         "LEVEL_INTERMEDIATE": "Allegretto",
         "LEVEL_ADVANCED": "Allegro",
-        "LEVEL_STANDARD": "Vivace"
+        "LEVEL_STANDARD": "Vivace",
     ]
 
     static func map(_ data: Data) throws -> KimiMappedUsage {
@@ -36,16 +36,21 @@ enum KimiUsageMapper {
             let windows: [(String, String, Int?)] = [
                 ("limit_5h", "Session", sessionPeriodMs),
                 ("limit_7d", "Weekly", weeklyPeriodMs),
-                ("limit_month_total", "Total Usage", nil)
+                ("limit_month_total", "Total Usage", nil),
             ]
             for (key, label, duration) in windows {
                 guard let value = usages[key], !(value is NSNull) else { continue }
                 let quota = try currentQuota(value)
-                lines.append(.progress(
-                    label: label, used: quota.used, limit: 100, format: .percent,
-                    resetsAt: quota.reset,
-                    periodDurationMs: duration
-                ))
+                lines.append(
+                    .progress(
+                        label: label,
+                        used: quota.used,
+                        limit: 100,
+                        format: .percent,
+                        resetsAt: quota.reset,
+                        periodDurationMs: duration
+                    )
+                )
             }
             return lines
         }
@@ -88,8 +93,9 @@ enum KimiUsageMapper {
 
     private static func currentQuota(_ value: Any) throws -> (used: Double, reset: Date?) {
         guard let quota = value as? [String: Any],
-              let ratio = ProviderParse.number(quota["used_ratio"]), ratio >= 0,
-              (ratio * 100).isFinite else { throw KimiUsageError.invalidResponse }
+            let ratio = ProviderParse.number(quota["used_ratio"]), ratio >= 0,
+            (ratio * 100).isFinite
+        else { throw KimiUsageError.invalidResponse }
         return (ratio * 100, (quota["reset_time"] as? String).flatMap(EgasuISO8601.date(from:)))
     }
 
@@ -204,7 +210,7 @@ enum KimiUsageMapper {
     private static func windowDurationMs(_ value: Any?) throws -> Int? {
         guard let window = value as? [String: Any] else { return nil }
         guard let duration = ProviderParse.number(window["duration"]), duration > 0,
-              let rawUnit = window["timeUnit"] as? String
+            let rawUnit = window["timeUnit"] as? String
         else {
             throw KimiUsageError.invalidResponse
         }
@@ -223,9 +229,9 @@ enum KimiUsageMapper {
 
     private static func plan(_ root: [String: Any]) -> String? {
         guard let user = root["user"] as? [String: Any],
-              let membership = user["membership"] as? [String: Any],
-              let raw = (membership["level"] as? String)?
-                  .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+            let membership = user["membership"] as? [String: Any],
+            let raw = (membership["level"] as? String)?
+                .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         else {
             return nil
         }

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -10,11 +11,12 @@ final class FirstRunSeederTests: XCTestCase {
             stub("codex", hasCredentials: false),
             stub("cursor", hasCredentials: false),
             stub("kimi", hasCredentials: false),
-            stub("grok", hasCredentials: true)
+            stub("grok", hasCredentials: true),
         ]
 
         let task = FirstRunSeeder.seedIfNeeded(
-            isFreshInstall: true, providers: providers,
+            isFreshInstall: true,
+            providers: providers,
             enablement: enablement
         )
 
@@ -43,8 +45,10 @@ final class FirstRunSeederTests: XCTestCase {
         let environment = StorageMigration.Environment(
             namespace: StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage"),
             applicationSupportRoot: root.appendingPathComponent("support"),
-            configRoot: root.appendingPathComponent("config"), defaults: defaults,
-            pending: PendingKeychainMigration(defaults: defaults))
+            configRoot: root.appendingPathComponent("config"),
+            defaults: defaults,
+            pending: PendingKeychainMigration(defaults: defaults)
+        )
         XCTAssertTrue(SettingsMigrator.isFreshInstall(defaults: defaults, domainName: domain))
         XCTAssertThrowsError(try StorageMigration.runIfNeeded(environment))
         XCTAssertTrue(SettingsMigrator.isFreshInstall(defaults: defaults, domainName: domain))
@@ -61,7 +65,8 @@ final class FirstRunSeederTests: XCTestCase {
         let task = FirstRunSeeder.seedIfNeeded(
             isFreshInstall: captured,
             providers: [stub("claude", hasCredentials: false), stub("grok", hasCredentials: true)],
-            enablement: enablement)
+            enablement: enablement
+        )
         XCTAssertNotNil(task)
         await task?.value
         XCTAssertEqual(enablement.enabledIDs, ["grok"])
@@ -78,12 +83,17 @@ final class FirstRunSeederTests: XCTestCase {
         let config = root.appendingPathComponent("config")
         let legacy = config.appendingPathComponent("openusage/openrouter.json")
         try FileManager.default.createDirectory(
-            at: legacy.deletingLastPathComponent(), withIntermediateDirectories: true)
+            at: legacy.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try Data("key".utf8).write(to: legacy)
         let environment = StorageMigration.Environment(
             namespace: StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage"),
             applicationSupportRoot: root.appendingPathComponent("support"),
-            configRoot: config, defaults: defaults, pending: PendingKeychainMigration(defaults: defaults))
+            configRoot: config,
+            defaults: defaults,
+            pending: PendingKeychainMigration(defaults: defaults)
+        )
         try StorageMigration.runForCLI(environment)
         let target = config.appendingPathComponent("egasu/openrouter.json")
         XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "key")
@@ -110,7 +120,8 @@ final class FirstRunSeederTests: XCTestCase {
         let task = FirstRunSeeder.seedIfNeeded(
             isFreshInstall: captured,
             providers: [stub("claude", hasCredentials: false), stub("grok", hasCredentials: true)],
-            enablement: enablement)
+            enablement: enablement
+        )
         XCTAssertNotNil(task)
         await task?.value
         XCTAssertEqual(enablement.enabledIDs, ["grok"])
@@ -122,7 +133,8 @@ final class FirstRunSeederTests: XCTestCase {
         let providers = ["claude", "codex", "kimi", "grok"].map { stub($0, hasCredentials: false) }
 
         let task = FirstRunSeeder.seedIfNeeded(
-            isFreshInstall: true, providers: providers,
+            isFreshInstall: true,
+            providers: providers,
             enablement: enablement
         )
         await task?.value
@@ -134,7 +146,8 @@ final class FirstRunSeederTests: XCTestCase {
         let enablement = ProviderEnablementStore(defaults: makeDefaults("existing"))
 
         let task = FirstRunSeeder.seedIfNeeded(
-            isFreshInstall: false, providers: [stub("claude", hasCredentials: true)],
+            isFreshInstall: false,
+            providers: [stub("claude", hasCredentials: true)],
             enablement: enablement
         )
 
@@ -150,7 +163,8 @@ final class FirstRunSeederTests: XCTestCase {
         enablement.seedEnabledProviders(["grok"])
 
         let task = FirstRunSeeder.seedIfNeeded(
-            isFreshInstall: true, providers: [stub("claude", hasCredentials: true)],
+            isFreshInstall: true,
+            providers: [stub("claude", hasCredentials: true)],
             enablement: enablement
         )
 
@@ -160,11 +174,14 @@ final class FirstRunSeederTests: XCTestCase {
 
     func testUserToggleDuringDetectionWins() async {
         let enablement = ProviderEnablementStore(defaults: makeDefaults("toggle-wins"))
-        let providers = [stub("claude", hasCredentials: true), stub("codex", hasCredentials: false),
-                         stub("kimi", hasCredentials: false), stub("devin", hasCredentials: true)]
+        let providers = [
+            stub("claude", hasCredentials: true), stub("codex", hasCredentials: false),
+            stub("kimi", hasCredentials: false), stub("devin", hasCredentials: true),
+        ]
 
         let task = FirstRunSeeder.seedIfNeeded(
-            isFreshInstall: true, providers: providers,
+            isFreshInstall: true,
+            providers: providers,
             enablement: enablement
         )
         // probe 진행 중 사용자 toggle — 사용자 선택 우선
@@ -178,11 +195,12 @@ final class FirstRunSeederTests: XCTestCase {
         let enablement = ProviderEnablementStore(defaults: makeDefaults("toggle-back"))
         let providers = [
             stub("claude", hasCredentials: true), stub("codex", hasCredentials: false),
-            stub("devin", hasCredentials: true)
+            stub("devin", hasCredentials: true),
         ]
 
         let task = FirstRunSeeder.seedIfNeeded(
-            isFreshInstall: true, providers: providers,
+            isFreshInstall: true,
+            providers: providers,
             enablement: enablement
         )
         // 켰다가 다시 끄면 목록은 초기 조합과 같지만 사용자가 고른 목록.
@@ -199,11 +217,12 @@ final class FirstRunSeederTests: XCTestCase {
         let enablement = ProviderEnablementStore(defaults: makeDefaults("unchanged-enable"))
         let providers = [
             stub("claude", hasCredentials: true), stub("codex", hasCredentials: false),
-            stub("devin", hasCredentials: true)
+            stub("devin", hasCredentials: true),
         ]
 
         let task = FirstRunSeeder.seedIfNeeded(
-            isFreshInstall: true, providers: providers,
+            isFreshInstall: true,
+            providers: providers,
             enablement: enablement
         )
         // 이미 켜진 프로바이더를 다시 켜는 조작은 목록이 그대로라 사용자 변경으로 보지 않음.
@@ -221,13 +240,16 @@ final class FirstRunSeederTests: XCTestCase {
         let ticket = try XCTUnwrap(acquired)
         let providers = [
             stub("claude", hasCredentials: false), stub("codex", hasCredentials: false),
-            stub("cursor", hasCredentials: true)
+            stub("cursor", hasCredentials: true),
         ]
         let first = try XCTUnwrap(
             FirstRunSeeder.seedIfNeeded(
-                isFreshInstall: true, providers: providers, enablement: enablement,
+                isFreshInstall: true,
+                providers: providers,
+                enablement: enablement,
                 workQueue: queue
-            ))
+            )
+        )
         enablement.setEnabledByUser(true, for: "cursor")
         enablement.setEnabledByUser(false, for: "cursor")
         first.cancel()
@@ -238,9 +260,12 @@ final class FirstRunSeederTests: XCTestCase {
         XCTAssertTrue(restarted.hasUserChangeDuringInitialDetection)
         let retry = try XCTUnwrap(
             FirstRunSeeder.seedIfNeeded(
-                isFreshInstall: false, providers: providers, enablement: restarted,
+                isFreshInstall: false,
+                providers: providers,
+                enablement: restarted,
                 workQueue: queue
-            ))
+            )
+        )
         await retry.value
 
         let completed = ProviderEnablementStore(defaults: defaults)
@@ -260,7 +285,7 @@ final class FirstRunSeederTests: XCTestCase {
             stub("codex", hasCredentials: false),
             stub("cursor", hasCredentials: false),
             stub("kimi", hasCredentials: false),
-            stub("grok", hasCredentials: true)
+            stub("grok", hasCredentials: true),
         ]
 
         let task = FirstRunSeeder.reseed(providers: providers, enablement: enablement)
@@ -285,8 +310,10 @@ final class FirstRunSeederTests: XCTestCase {
 
     func testReseedUserToggleDuringDetectionWins() async {
         let enablement = ProviderEnablementStore(defaults: makeDefaults("reseed-toggle"))
-        let providers = [stub("claude", hasCredentials: true), stub("codex", hasCredentials: false),
-                         stub("kimi", hasCredentials: false), stub("devin", hasCredentials: true)]
+        let providers = [
+            stub("claude", hasCredentials: true), stub("codex", hasCredentials: false),
+            stub("kimi", hasCredentials: false), stub("devin", hasCredentials: true),
+        ]
 
         let task = FirstRunSeeder.reseed(providers: providers, enablement: enablement)
         // probe 진행 중 사용자 toggle — 사용자 선택 우선
@@ -305,10 +332,12 @@ final class FirstRunSeederTests: XCTestCase {
         let providers: [ProviderRuntime] = [
             GatedCredentialProvider(id: "cursor", gate: gate),
             stub("claude", hasCredentials: true),
-            stub("codex", hasCredentials: true)
+            stub("codex", hasCredentials: true),
         ]
         let task = FirstRunSeeder.seedIfNeeded(
-            isFreshInstall: true, providers: providers, enablement: enablement
+            isFreshInstall: true,
+            providers: providers,
+            enablement: enablement
         )
         await fulfillment(of: [first], timeout: 2)
         task?.cancel()
@@ -327,12 +356,18 @@ final class FirstRunSeederTests: XCTestCase {
             let queue = BackgroundWorkQueue()
             let acquired = await queue.acquire("test:block-first-detection")
             let ticket = try XCTUnwrap(acquired)
-            let providers = [stub("claude", hasCredentials: false), stub("codex", hasCredentials: false),
-                             stub("cursor", hasCredentials: true)]
-            let first = try XCTUnwrap(FirstRunSeeder.seedIfNeeded(
-                isFreshInstall: true, providers: providers, enablement: enablement,
-                workQueue: queue
-            ))
+            let providers = [
+                stub("claude", hasCredentials: false), stub("codex", hasCredentials: false),
+                stub("cursor", hasCredentials: true),
+            ]
+            let first = try XCTUnwrap(
+                FirstRunSeeder.seedIfNeeded(
+                    isFreshInstall: true,
+                    providers: providers,
+                    enablement: enablement,
+                    workQueue: queue
+                )
+            )
             XCTAssertTrue(enablement.isInitialDetectionPending)
             XCTAssertNil(NewProviderSeeder.reconcileIfNeeded(providers: providers, enablement: enablement))
             if changedSelection { enablement.setEnabled(false, for: "codex") }
@@ -342,10 +377,14 @@ final class FirstRunSeederTests: XCTestCase {
 
             let restarted = ProviderEnablementStore(defaults: defaults)
             XCTAssertTrue(restarted.isInitialDetectionPending)
-            let retry = try XCTUnwrap(FirstRunSeeder.seedIfNeeded(
-                isFreshInstall: false, providers: providers, enablement: restarted,
-                workQueue: queue
-            ))
+            let retry = try XCTUnwrap(
+                FirstRunSeeder.seedIfNeeded(
+                    isFreshInstall: false,
+                    providers: providers,
+                    enablement: restarted,
+                    workQueue: queue
+                )
+            )
             let previousSelection: Set<String> = changedSelection ? ["claude"] : ["claude", "codex"]
             XCTAssertEqual(restarted.enabledIDs, previousSelection)
             XCTAssertNil(NewProviderSeeder.reconcileIfNeeded(providers: providers, enablement: restarted))
@@ -355,9 +394,13 @@ final class FirstRunSeederTests: XCTestCase {
             let expected: Set<String> = changedSelection ? ["claude"] : ["cursor"]
             XCTAssertEqual(completed.enabledIDs, expected)
             XCTAssertFalse(completed.isInitialDetectionPending)
-            XCTAssertNil(FirstRunSeeder.seedIfNeeded(
-                isFreshInstall: false, providers: providers, enablement: completed,
-            ))
+            XCTAssertNil(
+                FirstRunSeeder.seedIfNeeded(
+                    isFreshInstall: false,
+                    providers: providers,
+                    enablement: completed,
+                )
+            )
             XCTAssertNil(NewProviderSeeder.reconcileIfNeeded(providers: providers, enablement: completed))
         }
     }
@@ -375,8 +418,6 @@ final class FirstRunSeederTests: XCTestCase {
         XCTAssertEqual(detected, Set(ids))
         XCTAssertEqual(gate.arrivals, ids)
     }
-
-
 
     // MARK: - Helpers
 

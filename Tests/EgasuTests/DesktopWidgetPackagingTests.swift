@@ -11,7 +11,8 @@ final class DesktopWidgetPackagingTests: XCTestCase {
                         "collectionSizes":{"sizes":{"*":{"min":1,"max":9223372036854775807}}}
                     }]
                 }]}}}
-                """)
+                """
+        )
 
         XCTAssertNotEqual(result.status, 0)
         XCTAssertEqual(result.output, "")
@@ -24,7 +25,8 @@ final class DesktopWidgetPackagingTests: XCTestCase {
                 {"actions":{"ConfigureUsageWidget":{"parameters":[{
                     "name":"items","typeSpecificMetadata":[]
                 }]}}}
-                """)
+                """
+        )
 
         XCTAssertEqual(result.status, 0, result.error)
         XCTAssertEqual(result.output, result.productPath + "\n")
@@ -43,9 +45,13 @@ final class DesktopWidgetPackagingTests: XCTestCase {
             for (bundle, id) in [(host, bundleID), (widget, bundleID + ".widgets")] {
                 let file = bundle.appendingPathComponent(directory)
                 try FileManager.default.createDirectory(
-                    at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    at: file.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
                 try write(
-                    ["CFBundleIdentifier": id, "CFBundleShortVersionString": "1.0", "CFBundleVersion": "42"], to: file)
+                    ["CFBundleIdentifier": id, "CFBundleShortVersionString": "1.0", "CFBundleVersion": "42"],
+                    to: file
+                )
             }
 
             let rights = staging.appendingPathComponent("host.entitlements")
@@ -68,10 +74,10 @@ final class DesktopWidgetPackagingTests: XCTestCase {
             let process = Process()
             process.executableURL = root.appendingPathComponent("script/embed_widget_extension.sh")
             process.arguments = [
-                host.path, widget.path, "Test Identity", rights.path, development ? "development" : "release"
+                host.path, widget.path, "Test Identity", rights.path, development ? "development" : "release",
             ]
             process.environment = [
-                "PATH": staging.path + ":/usr/bin:/bin", "WIDGET_ENTITLEMENTS": signedRights.path
+                "PATH": staging.path + ":/usr/bin:/bin", "WIDGET_ENTITLEMENTS": signedRights.path,
             ]
             try process.run()
             process.waitUntilExit()
@@ -96,7 +102,9 @@ final class DesktopWidgetPackagingTests: XCTestCase {
         }
     }
 
-    private func runWidgetBuild(metadata: String) throws -> (
+    private func runWidgetBuild(
+        metadata: String
+    ) throws -> (
         status: Int32, output: String, error: String, productPath: String
     ) {
         let staging = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -107,17 +115,22 @@ final class DesktopWidgetPackagingTests: XCTestCase {
             .deletingLastPathComponent()
         let script = scripts.appendingPathComponent("build_widget_extension.sh")
         try FileManager.default.copyItem(
-            at: root.appendingPathComponent("script/build_widget_extension.sh"), to: script)
+            at: root.appendingPathComponent("script/build_widget_extension.sh"),
+            to: script
+        )
 
         let product = staging.appendingPathComponent(
-            ".build/widget-extension/com.example.egasu/Build/Products/Release/EgasuWidgets.appex")
+            ".build/widget-extension/com.example.egasu/Build/Products/Release/EgasuWidgets.appex"
+        )
         let metadataFile = product.appendingPathComponent("Contents/Resources/Metadata.appintents/extract.actionsdata")
         try FileManager.default.createDirectory(
-            at: metadataFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+            at: metadataFile.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try metadata.write(to: metadataFile, atomically: true, encoding: .utf8)
         for (name, body) in [
             ("xcodebuild", "#!/bin/sh\nexit 0\n"),
-            ("lipo", "#!/bin/sh\nprintf '%s\\n' 'arm64 x86_64'\n")
+            ("lipo", "#!/bin/sh\nprintf '%s\\n' 'arm64 x86_64'\n"),
         ] {
             let command = staging.appendingPathComponent(name)
             try body.write(to: command, atomically: true, encoding: .utf8)
@@ -148,6 +161,7 @@ final class DesktopWidgetPackagingTests: XCTestCase {
 
     private func read(_ url: URL) throws -> [String: Any] {
         try XCTUnwrap(
-            PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any])
+            PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any]
+        )
     }
 }

@@ -19,7 +19,7 @@ final class SoftLimitSettingsStore {
     var enabled: Bool {
         get { storedEnabled }
         set {
-            guard (!newValue || labsAvailable), newValue != storedEnabled else { return }
+            guard !newValue || labsAvailable, newValue != storedEnabled else { return }
             storedEnabled = newValue
             defaults.set(newValue, forKey: Self.enabledKey)
             onChange?()
@@ -77,7 +77,8 @@ final class SoftLimitSettingsStore {
 
     func setThreshold(from text: String) -> Bool {
         guard let percent = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)),
-              Self.thresholdRange.contains(percent) else {
+            Self.thresholdRange.contains(percent)
+        else {
             AppLog.warn(.config, "Invalid Soft Limit threshold: expected a whole percentage from 1 to 100")
             return false
         }

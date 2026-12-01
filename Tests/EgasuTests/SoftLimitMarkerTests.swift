@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class SoftLimitMarkerTests: XCTestCase {
@@ -105,7 +106,11 @@ final class SoftLimitMarkerTests: XCTestCase {
         for kind in [MetricKind.percent, .dollars, .count] {
             for (used, reached) in [(94.49, false), (94.5, false), (94.99, false), (95.0, true), (95.01, true)] {
                 var data = WidgetData(
-                    title: "Monthly", icon: .providerMark("cursor"), kind: kind, used: used, limit: 100
+                    title: "Monthly",
+                    icon: .providerMark("cursor"),
+                    kind: kind,
+                    used: used,
+                    limit: 100
                 )
                 data.softLimitUsedFraction = 0.95
                 data.softLimitReadingExpiresAt = .distantFuture
@@ -123,8 +128,11 @@ final class SoftLimitMarkerTests: XCTestCase {
                 for (delta, reached) in [(-0.49, false), (-0.01, false), (0.0, true), (0.01, true)] {
                     for mode in [WidgetDisplayMode.used, .remaining] {
                         var data = WidgetData(
-                            title: "Quota", icon: .providerMark("cursor"), kind: .dollars,
-                            used: limit * (Double(threshold) + delta) / 100, limit: limit
+                            title: "Quota",
+                            icon: .providerMark("cursor"),
+                            kind: .dollars,
+                            used: limit * (Double(threshold) + delta) / 100,
+                            limit: limit
                         )
                         data.displayMode = mode
                         data.softLimitUsedFraction = Double(threshold) / 100
@@ -134,7 +142,8 @@ final class SoftLimitMarkerTests: XCTestCase {
                             ? "Soft limit reached at \(threshold)% used"
                             : "Soft limit at \(threshold)% used"
                         XCTAssertEqual(
-                            data.softLimitStatusText, expected,
+                            data.softLimitStatusText,
+                            expected,
                             "Limit: \(limit), threshold: \(threshold), used: \(data.used), mode: \(mode)"
                         )
                     }

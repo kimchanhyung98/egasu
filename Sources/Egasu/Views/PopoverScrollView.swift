@@ -36,9 +36,11 @@ private struct PanelBars<Top: View, Bottom: View>: ViewModifier {
     @State private var isResizing = false
 
     func body(content: Content) -> some View {
-        let barred = content
+        let barred =
+            content
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                let below = geometry.contentSize.height + geometry.contentInsets.bottom
+                let below =
+                    geometry.contentSize.height + geometry.contentInsets.bottom
                     - geometry.containerSize.height - geometry.contentOffset.y
                 return min(max(below / Self.fullFrost, 0), 1)
             } action: { _, under in
@@ -128,7 +130,9 @@ private struct FooterFrost: NSViewRepresentable {
                 wash.backgroundColor = Theme.panelBodyNSColor.withAlphaComponent(0.5).cgColor
             }
             let fadeLength = FooterFrost.reach + 4
-            fade.locations = [0, NSNumber(value: Double(max(bounds.height - fadeLength, 0) / max(bounds.height, 1))), 1]
+            fade.locations = [
+                0, NSNumber(value: Double(max(bounds.height - fadeLength, 0) / max(bounds.height, 1))), 1,
+            ]
             CATransaction.commit()
         }
     }

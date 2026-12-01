@@ -1,11 +1,14 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
 final class CodexCredentialPreservationTests: XCTestCase {
     private nonisolated static let path = "/credential-preservation/auth.json"
-    private nonisolated static let original = #"{"auth_mode":"chatgpt","root_sentinel":{"keep":true},"tokens":{"access_token":"old","refresh_token":"refresh-A","account_id":"A","token_sentinel":[1,2]},"last_refresh":"2020-01-01T00:00:00Z"}"#
-    private nonisolated static let replacement = #"{"auth_mode":"chatgpt","tokens":{"access_token":"new-login","refresh_token":"refresh-B","account_id":"B"}}"#
+    private nonisolated static let original =
+        #"{"auth_mode":"chatgpt","root_sentinel":{"keep":true},"tokens":{"access_token":"old","refresh_token":"refresh-A","account_id":"A","token_sentinel":[1,2]},"last_refresh":"2020-01-01T00:00:00Z"}"#
+    private nonisolated static let replacement =
+        #"{"auth_mode":"chatgpt","tokens":{"access_token":"new-login","refresh_token":"refresh-B","account_id":"B"}}"#
 
     func testDelayedRefreshDoesNotOverwriteANewFileLogin() async throws {
         let files = FakeFiles([Self.path: Self.original])
@@ -13,8 +16,13 @@ final class CodexCredentialPreservationTests: XCTestCase {
             files.files[Self.path] = Self.replacement
         }
         let provider = makeProvider(
-            store: CodexAuthStore(environment: FakeEnvironment(), files: files, keychain: FakeKeychain(),
-                                  scope: .home(path: "/credential-preservation")), http: http
+            store: CodexAuthStore(
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: FakeKeychain(),
+                scope: .home(path: "/credential-preservation")
+            ),
+            http: http
         )
 
         let snapshot = await provider.refresh()
@@ -28,9 +36,14 @@ final class CodexCredentialPreservationTests: XCTestCase {
     func testDelayedRefreshDoesNotOverwriteANewKeychainLogin() async {
         let keychain = FakeKeychain(Self.original)
         let http = PreservationHTTP { keychain.value = Self.replacement }
-        let provider = makeProvider(store: CodexAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain
-        ), http: http)
+        let provider = makeProvider(
+            store: CodexAuthStore(
+                environment: FakeEnvironment(),
+                files: FakeFiles(),
+                keychain: keychain
+            ),
+            http: http
+        )
 
         let snapshot = await provider.refresh()
 
@@ -45,10 +58,15 @@ final class CodexCredentialPreservationTests: XCTestCase {
         let replacementEntry = try entry(Self.replacement)
         let keychain = ServiceKeychain(currentUserValues: [service: originalEntry])
         let http = PreservationHTTP { keychain.currentUserValues[service] = replacementEntry }
-        let provider = makeProvider(store: CodexAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-            scope: .accountSnapshot(profileID: "saved")
-        ), http: http)
+        let provider = makeProvider(
+            store: CodexAuthStore(
+                environment: FakeEnvironment(),
+                files: FakeFiles(),
+                keychain: keychain,
+                scope: .accountSnapshot(profileID: "saved")
+            ),
+            http: http
+        )
 
         let snapshot = await provider.refresh()
 
@@ -58,13 +76,20 @@ final class CodexCredentialPreservationTests: XCTestCase {
     }
 
     func testSourceRemovalOrUnknownFieldChangeDuringRefreshIsPreserved() async {
-        for replacement in [nil, Self.original.replacingOccurrences(of: "true", with: "false"), "invalid-json"] as [String?] {
+        for replacement in [nil, Self.original.replacingOccurrences(of: "true", with: "false"), "invalid-json"]
+            as [String?]
+        {
             let files = FakeFiles([Self.path: Self.original])
             let http = PreservationHTTP { files.files[Self.path] = replacement }
-            let provider = makeProvider(store: CodexAuthStore(
-                environment: FakeEnvironment(), files: files, keychain: FakeKeychain(),
-                scope: .home(path: "/credential-preservation")
-            ), http: http)
+            let provider = makeProvider(
+                store: CodexAuthStore(
+                    environment: FakeEnvironment(),
+                    files: files,
+                    keychain: FakeKeychain(),
+                    scope: .home(path: "/credential-preservation")
+                ),
+                http: http
+            )
 
             let snapshot = await provider.refresh()
 
@@ -75,13 +100,21 @@ final class CodexCredentialPreservationTests: XCTestCase {
     }
 
     func testUnauthorizedRetryCannotOverwriteANewLogin() async {
-        let fresh = Self.original.replacingOccurrences(of: "2020-01-01T00:00:00Z", with: EgasuISO8601.string(from: Date()))
+        let fresh = Self.original.replacingOccurrences(
+            of: "2020-01-01T00:00:00Z",
+            with: EgasuISO8601.string(from: Date())
+        )
         let files = FakeFiles([Self.path: fresh])
         let http = PreservationHTTP(rejectFirstUsage: true) { files.files[Self.path] = Self.replacement }
-        let provider = makeProvider(store: CodexAuthStore(
-            environment: FakeEnvironment(), files: files, keychain: FakeKeychain(),
-            scope: .home(path: "/credential-preservation")
-        ), http: http)
+        let provider = makeProvider(
+            store: CodexAuthStore(
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: FakeKeychain(),
+                scope: .home(path: "/credential-preservation")
+            ),
+            http: http
+        )
 
         let snapshot = await provider.refresh()
 
@@ -97,12 +130,15 @@ final class CodexCredentialPreservationTests: XCTestCase {
         let scenarios: [(name: String, replacement: String?)] = [
             ("OAuth login removed", nil),
             ("OAuth login replaced by API key", #"{"OPENAI_API_KEY":"fixture-key"}"#),
-            ("OAuth access token emptied", #"{"tokens":{"access_token":"","refresh_token":"refresh-0"}}"#)
+            ("OAuth access token emptied", #"{"tokens":{"access_token":"","refresh_token":"refresh-0"}}"#),
         ]
         for (name, replacement) in scenarios {
             let files = FakeFiles([path: original.text])
             let store = CodexAuthStore(
-                environment: FakeEnvironment(), files: files, keychain: FakeKeychain(), scope: .home(path: home),
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: FakeKeychain(),
+                scope: .home(path: home),
                 now: {
                     // 첫 만료 확인은 초기 인증 읽기와 출처 재확인 사이에 실행.
                     files.files[path] = replacement
@@ -111,16 +147,22 @@ final class CodexCredentialPreservationTests: XCTestCase {
             )
             let http = RoutingHTTPClient { _ in
                 HTTPResponse(
-                    statusCode: 200, headers: [:],
+                    statusCode: 200,
+                    headers: [:],
                     body: Data(
-                        #"{"access_token":"rotated-access","refresh_token":"rotated-refresh"}"#.utf8))
+                        #"{"access_token":"rotated-access","refresh_token":"rotated-refresh"}"#.utf8
+                    )
+                )
             }
 
             let snapshot = await makeProvider(store: store, http: http).refresh()
 
             XCTAssertEqual(http.requests.map { "\($0.method) \($0.url)" }, [], name)
             XCTAssertEqual(
-                snapshot.errorPresentation, UserFacingErrors.presentation(CodexAuthError.credentialsChanged), name)
+                snapshot.errorPresentation,
+                UserFacingErrors.presentation(CodexAuthError.credentialsChanged),
+                name
+            )
             XCTAssertNil(snapshot.liveQuotaObservedAt, name)
             XCTAssertEqual(files.files[path], replacement, name)
         }
@@ -133,8 +175,11 @@ final class CodexCredentialPreservationTests: XCTestCase {
         for status in [401, 403] {
             let files = FakeFiles([Self.path: original.text])
             let store = CodexAuthStore(
-                environment: FakeEnvironment(), files: files, keychain: FakeKeychain(),
-                scope: .home(path: "/credential-preservation"), now: { Self.retryInstant }
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: FakeKeychain(),
+                scope: .home(path: "/credential-preservation"),
+                now: { Self.retryInstant }
             )
             let http = RoutingHTTPClient { request in
                 if request.url == CodexUsageClient.usageURL,
@@ -153,7 +198,8 @@ final class CodexCredentialPreservationTests: XCTestCase {
             XCTAssertNotNil(snapshot.line(label: "Session"), "HTTP \(status)")
             XCTAssertEqual(
                 http.requests.filter { $0.url == CodexUsageClient.usageURL }.map { $0.headers["Authorization"] },
-                ["Bearer \(original.token)", "Bearer \(rotated.token)"], "HTTP \(status)"
+                ["Bearer \(original.token)", "Bearer \(rotated.token)"],
+                "HTTP \(status)"
             )
             XCTAssertFalse(http.requests.contains { $0.method == "POST" }, "HTTP \(status)")
             XCTAssertEqual(files.files[Self.path].map { Data($0.utf8) }, Data(rotated.text.utf8))
@@ -169,12 +215,15 @@ final class CodexCredentialPreservationTests: XCTestCase {
             ("different user in the same workspace", otherUser.text, nil),
             ("same user in a different workspace", otherWorkspace.text, nil),
             ("deleted login", nil, nil),
-            ("login moved to a different source", nil, rotated.text)
+            ("login moved to a different source", nil, rotated.text),
         ]
         for scenario in cases {
             let files = FakeFiles()
             let store = CodexAuthStore(
-                environment: FakeEnvironment(), files: files, keychain: FakeKeychain(), now: { Self.retryInstant }
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: FakeKeychain(),
+                now: { Self.retryInstant }
             )
             let originalPath = try XCTUnwrap(store.authPaths().first)
             let alternatePath = try XCTUnwrap(store.authPaths().dropFirst().first)
@@ -206,11 +255,14 @@ final class CodexCredentialPreservationTests: XCTestCase {
         let rotated = try retryCredential(version: 2)
         let files = FakeFiles([Self.path: original.text])
         let store = CodexAuthStore(
-            environment: FakeEnvironment(), files: files, keychain: FakeKeychain(),
-            scope: .home(path: "/credential-preservation"), now: { Self.retryInstant }
+            environment: FakeEnvironment(),
+            files: files,
+            keychain: FakeKeychain(),
+            scope: .home(path: "/credential-preservation"),
+            now: { Self.retryInstant }
         )
         let rotatedResponse = try JSONEncoder().encode([
-            "access_token": rotated.token, "refresh_token": "refresh-2"
+            "access_token": rotated.token, "refresh_token": "refresh-2",
         ])
         let http = RoutingHTTPClient { request in
             if request.url == CodexUsageClient.usageURL,
@@ -231,7 +283,7 @@ final class CodexCredentialPreservationTests: XCTestCase {
             http.requests.map(\.url),
             [
                 CodexUsageClient.usageURL, CodexUsageClient.refreshURL,
-                CodexUsageClient.usageURL, CodexUsageClient.resetCreditsURL
+                CodexUsageClient.usageURL, CodexUsageClient.resetCreditsURL,
             ]
         )
         XCTAssertEqual(
@@ -248,10 +300,10 @@ final class CodexCredentialPreservationTests: XCTestCase {
         let firstRotation = try retryCredential(version: 1)
         let secondRotation = try retryCredential(version: 2)
         let firstResponse = try JSONEncoder().encode([
-            "access_token": firstRotation.token, "refresh_token": "refresh-1"
+            "access_token": firstRotation.token, "refresh_token": "refresh-1",
         ])
         let secondResponse = try JSONEncoder().encode([
-            "access_token": secondRotation.token, "refresh_token": "refresh-2"
+            "access_token": secondRotation.token, "refresh_token": "refresh-2",
         ])
         let keychain = SwitchRecoveryKeychain()
         let service = CodexAuthStore.keychainService
@@ -262,7 +314,10 @@ final class CodexCredentialPreservationTests: XCTestCase {
             }
         }
         let store = CodexAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain, now: { Self.retryInstant }
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
+            keychain: keychain,
+            now: { Self.retryInstant }
         )
         let http = RoutingHTTPClient { request in
             if request.url == CodexUsageClient.refreshURL {
@@ -291,7 +346,7 @@ final class CodexCredentialPreservationTests: XCTestCase {
             http.requests.filter { $0.url != CodexUsageClient.resetCreditsURL }.map(\.url),
             [
                 CodexUsageClient.refreshURL, CodexUsageClient.usageURL,
-                CodexUsageClient.refreshURL, CodexUsageClient.usageURL
+                CodexUsageClient.refreshURL, CodexUsageClient.usageURL,
             ]
         )
         XCTAssertEqual(
@@ -327,18 +382,28 @@ final class CodexCredentialPreservationTests: XCTestCase {
 
     func testKeychainAndSnapshotSavePreserveCredentialEnvelope() throws {
         let service = AccountCredentialVault.service(family: "codex", profileID: "saved")
-        let keychain = ServiceKeychain(values: [CodexAuthStore.keychainService: Self.original],
-                                      currentUserValues: [service: try entry(Self.original)])
+        let keychain = ServiceKeychain(
+            values: [CodexAuthStore.keychainService: Self.original],
+            currentUserValues: [service: try entry(Self.original)]
+        )
         let standard = CodexAuthStore(environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain)
-        let snapshot = CodexAuthStore(environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-                                      scope: .accountSnapshot(profileID: "saved"))
-        for (store, loaded) in [(standard, standard.loadKeychainAuth()),
-                               (snapshot, try snapshot.loadAccountSnapshot(profileID: "saved"))] {
+        let snapshot = CodexAuthStore(
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
+            keychain: keychain,
+            scope: .accountSnapshot(profileID: "saved")
+        )
+        for (store, loaded) in [
+            (standard, standard.loadKeychainAuth()),
+            (snapshot, try snapshot.loadAccountSnapshot(profileID: "saved")),
+        ] {
             var state = try XCTUnwrap(loaded)
             state.auth.tokens?.accessToken = "rotated"
             try store.save(state)
         }
-        let savedSnapshot = try XCTUnwrap(AccountCredentialVault(keychain: keychain).load(family: "codex", profileID: "saved"))
+        let savedSnapshot = try XCTUnwrap(
+            AccountCredentialVault(keychain: keychain).load(family: "codex", profileID: "saved")
+        )
         XCTAssertEqual(savedSnapshot.claudeOAuthAccount, "wrapper-sentinel")
         for text in [try XCTUnwrap(keychain.values[CodexAuthStore.keychainService]), savedSnapshot.credential] {
             let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
@@ -353,8 +418,10 @@ final class CodexCredentialPreservationTests: XCTestCase {
     func testSaveWithoutALoadedSourceRevisionCannotWrite() throws {
         let files = FakeFiles([Self.path: Self.replacement])
         let store = CodexAuthStore(environment: FakeEnvironment(), files: files, keychain: FakeKeychain())
-        let state = CodexAuthState(auth: try XCTUnwrap(CodexAuthStore.parseAuth(Self.original)),
-                                  source: .file(path: Self.path))
+        let state = CodexAuthState(
+            auth: try XCTUnwrap(CodexAuthStore.parseAuth(Self.original)),
+            source: .file(path: Self.path)
+        )
 
         XCTAssertThrowsError(try store.save(state))
 
@@ -381,7 +448,8 @@ final class CodexCredentialPreservationTests: XCTestCase {
     }
 
     func testUnchangedNullFieldsRemainInTheDocument() throws {
-        let raw = #"{"OPENAI_API_KEY":null,"tokens":{"access_token":"old","refresh_token":null,"id_token":null,"account_id":"A","extra":null},"future":{"list":[true,null,{"nested":"keep"}]}}"#
+        let raw =
+            #"{"OPENAI_API_KEY":null,"tokens":{"access_token":"old","refresh_token":null,"id_token":null,"account_id":"A","extra":null},"future":{"list":[true,null,{"nested":"keep"}]}}"#
         let files = FakeFiles([Self.path: raw])
         let store = CodexAuthStore(environment: FakeEnvironment(), files: files, keychain: FakeKeychain())
         var state = try XCTUnwrap(store.loadAuth(at: Self.path))
@@ -404,10 +472,15 @@ final class CodexCredentialPreservationTests: XCTestCase {
     func testUnchangedRefreshPersistsTokensAndRetainsEnvelope() async throws {
         let files = FakeFiles([Self.path: Self.original])
         let http = PreservationHTTP {}
-        let provider = makeProvider(store: CodexAuthStore(
-            environment: FakeEnvironment(), files: files, keychain: FakeKeychain(),
-            scope: .home(path: "/credential-preservation")
-        ), http: http)
+        let provider = makeProvider(
+            store: CodexAuthStore(
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: FakeKeychain(),
+                scope: .home(path: "/credential-preservation")
+            ),
+            http: http
+        )
 
         let snapshot = await provider.refresh()
 
@@ -417,13 +490,22 @@ final class CodexCredentialPreservationTests: XCTestCase {
         XCTAssertEqual(object["auth_mode"] as? String, "chatgpt")
         XCTAssertEqual(object["root_sentinel"] as? [String: Bool], ["keep": true])
         XCTAssertEqual(CodexAuthStore.parseAuth(text)?.tokens?.accessToken, "rotated-A")
-        XCTAssertEqual(http.requests.map(\.url), [CodexUsageClient.refreshURL, CodexUsageClient.usageURL, CodexUsageClient.resetCreditsURL])
+        XCTAssertEqual(
+            http.requests.map(\.url),
+            [CodexUsageClient.refreshURL, CodexUsageClient.usageURL, CodexUsageClient.resetCreditsURL]
+        )
     }
 
     private func entry(_ credential: String) throws -> String {
-        String(decoding: try JSONEncoder().encode(AccountCredentialVault.Entry(
-            credential: credential, claudeOAuthAccount: "wrapper-sentinel"
-        )), as: UTF8.self)
+        String(
+            decoding: try JSONEncoder().encode(
+                AccountCredentialVault.Entry(
+                    credential: credential,
+                    claudeOAuthAccount: "wrapper-sentinel"
+                )
+            ),
+            as: UTF8.self
+        )
     }
 
     nonisolated static let retryInstant = Date(timeIntervalSince1970: 1_800_000_000)
@@ -441,12 +523,15 @@ final class CodexCredentialPreservationTests: XCTestCase {
     }
 
     func retryCredential(
-        version: Int, subject: String = "user", workspace: String = "workspace", expiresIn: TimeInterval = 7_200
+        version: Int,
+        subject: String = "user",
+        workspace: String = "workspace",
+        expiresIn: TimeInterval = 7_200
     ) throws -> (token: String, text: String) {
         let payload = try JSONSerialization.data(withJSONObject: [
             "sub": subject, "exp": Self.retryInstant.addingTimeInterval(expiresIn).timeIntervalSince1970,
             "version": version,
-            "https://api.openai.com/auth": ["chatgpt_account_id": workspace]
+            "https://api.openai.com/auth": ["chatgpt_account_id": workspace],
         ]).base64EncodedString().replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
         let token = "e30.\(payload).signature"
@@ -457,9 +542,14 @@ final class CodexCredentialPreservationTests: XCTestCase {
 
     func makeProvider(store: CodexAuthStore, http: any HTTPClient) -> CodexProvider {
         CodexProvider(
-            authStore: store, usageClient: CodexUsageClient(http: http),
-            logUsageScanner: CodexLogUsageScanner(environment: FakeEnvironment(),
-                cacheIdentityOverride: "credential-preservation", rootsOverride: []), includeSharedUsage: false,
+            authStore: store,
+            usageClient: CodexUsageClient(http: http),
+            logUsageScanner: CodexLogUsageScanner(
+                environment: FakeEnvironment(),
+                cacheIdentityOverride: "credential-preservation",
+                rootsOverride: []
+            ),
+            includeSharedUsage: false,
             pricing: { .empty }
         )
     }
@@ -481,12 +571,20 @@ private final class PreservationHTTP: HTTPClient, @unchecked Sendable {
         }
         if request.method == "POST" {
             onRefresh()
-            return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                #"{"access_token":"rotated-A","refresh_token":"rotated-refresh-A"}"#.utf8
-            ))
+            return HTTPResponse(
+                statusCode: 200,
+                headers: [:],
+                body: Data(
+                    #"{"access_token":"rotated-A","refresh_token":"rotated-refresh-A"}"#.utf8
+                )
+            )
         }
-        return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-            #"{"rate_limit":{"primary_window":{"used_percent":10,"limit_window_seconds":18000}},"credits":[]}"#.utf8
-        ))
+        return HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"rate_limit":{"primary_window":{"used_percent":10,"limit_window_seconds":18000}},"credits":[]}"#.utf8
+            )
+        )
     }
 }

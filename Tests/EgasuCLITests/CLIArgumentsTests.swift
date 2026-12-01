@@ -1,5 +1,6 @@
-import XCTest
 import Egasu
+import XCTest
+
 @testable import EgasuCLI
 
 final class CLIArgumentsTests: XCTestCase {
@@ -21,7 +22,7 @@ final class CLIArgumentsTests: XCTestCase {
         for arguments in [
             ["soft-limit"], ["soft-limit", "check"], ["soft-limit", "start", "codex"],
             ["soft-limit", "check", ""], ["soft-limit", "check", "--force"],
-            ["soft-limit", "check", "codex", "--force"]
+            ["soft-limit", "check", "codex", "--force"],
         ] {
             XCTAssertThrowsError(try CLIArguments.parse(arguments))
         }
@@ -32,7 +33,8 @@ final class CLIArgumentsTests: XCTestCase {
         for (status, code) in results {
             let result = SoftLimitCheckOutput(cardId: "codex", status: status)
             let json = try XCTUnwrap(
-                JSONSerialization.jsonObject(with: JSONEncoder().encode(result)) as? [String: String])
+                JSONSerialization.jsonObject(with: JSONEncoder().encode(result)) as? [String: String]
+            )
             XCTAssertEqual(json, ["cardId": "codex", "status": status.rawValue])
             XCTAssertEqual(result.exitCode, code)
         }

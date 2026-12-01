@@ -1,5 +1,6 @@
-import XCTest
 import Testing
+import XCTest
+
 @testable import Egasu
 
 /// 테스트 로그 격리와 single-archive rotation·launch trim 검증 — 파일 쓰기는 임시 폴더 한정.
@@ -97,10 +98,10 @@ final class LogFileTests: XCTestCase {
         let cap = 200
         let log = LogFile(directory: tempDir, fileName: "egasu.log", maxBytes: cap)
         log.open()
-        let line = String(repeating: "a", count: 80) // newline 포함 81 bytes
+        let line = String(repeating: "a", count: 80)  // newline 포함 81 bytes
         log.append(line)
         log.append(line)
-        log.append(line) // 243 > 200 → rotate 후 새 file에 기록
+        log.append(line)  // 243 > 200 → rotate 후 새 file에 기록
 
         let mainURL = tempDir.appendingPathComponent("egasu.log")
         let archiveURL = tempDir.appendingPathComponent("egasu.1.log")
@@ -137,7 +138,10 @@ final class LogFileTests: XCTestCase {
         log.open()
 
         let archiveURL = tempDir.appendingPathComponent("egasu.1.log")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: archiveURL.path), "oversize file should be rotated on open")
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: archiveURL.path),
+            "oversize file should be rotated on open"
+        )
         let mainSize = (try FileManager.default.attributesOfItem(atPath: mainURL.path)[.size] as? Int) ?? -1
         XCTAssertEqual(mainSize, 0, "fresh main file starts empty after launch trim")
     }

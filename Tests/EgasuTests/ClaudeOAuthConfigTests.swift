@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -9,7 +10,7 @@ final class ClaudeOAuthConfigTests: XCTestCase {
         XCTAssertEqual(production.refreshURL.absoluteString, "https://platform.claude.com/v1/oauth/token")
 
         let staging = try store([
-            "USER_TYPE": "ant", "USE_STAGING_OAUTH": "1", "CLAUDE_CODE_OAUTH_CLIENT_ID": "fixture-client"
+            "USER_TYPE": "ant", "USE_STAGING_OAUTH": "1", "CLAUDE_CODE_OAUTH_CLIENT_ID": "fixture-client",
         ]).oauthConfig()
         XCTAssertEqual(staging.usageURL.absoluteString, "https://api-staging.anthropic.com/api/oauth/usage")
         XCTAssertEqual(staging.refreshURL.absoluteString, "https://platform.staging.ant.dev/v1/oauth/token")
@@ -20,7 +21,7 @@ final class ClaudeOAuthConfigTests: XCTestCase {
         let auth = store([
             "USER_TYPE": "ant", "USE_LOCAL_OAUTH": "1",
             "CLAUDE_LOCAL_OAUTH_API_BASE": "http://remote.example",
-            "CLAUDE_CODE_CUSTOM_OAUTH_URL": "https://custom.example/prefix/"
+            "CLAUDE_CODE_CUSTOM_OAUTH_URL": "https://custom.example/prefix/",
         ])
         let config = try auth.oauthConfig()
 
@@ -56,7 +57,7 @@ final class ClaudeOAuthConfigTests: XCTestCase {
             "http://localhost.", "http://127.1", "http://2130706433",
             "http://fixture-secret:fixture-secret@remote.example/fixture-secret?fixture-secret#fixture-secret",
             "http://fixture-secret:fixture-secret@exa mple.test?fixture-secret",
-            "ftp://localhost", "file:///tmp/oauth", "/relative/oauth", "https:///missing-host"
+            "ftp://localhost", "file:///tmp/oauth", "/relative/oauth", "https:///missing-host",
         ]
         for base in bases {
             for environment in endpointEnvironments(base) {
@@ -77,19 +78,27 @@ final class ClaudeOAuthConfigTests: XCTestCase {
         for environment in endpointEnvironments("http://remote.example") {
             for (expiresAt, hasIdentity) in [(4_102_444_800_000, true), (1, true), (1, false)] {
                 var fixtureFiles = [
-                    "/tmp/claude/.credentials.json": #"{"claudeAiOauth":{"accessToken":"fixture-access","refreshToken":"fixture-refresh","expiresAt":\#(expiresAt),"scopes":["user:profile"]}}"#
+                    "/tmp/claude/.credentials.json":
+                        #"{"claudeAiOauth":{"accessToken":"fixture-access","refreshToken":"fixture-refresh","expiresAt":\#(expiresAt),"scopes":["user:profile"]}}"#
                 ]
                 if hasIdentity { fixtureFiles["/tmp/claude/.claude.json"] = claudeUsageTestIdentity() }
                 let files = FakeFiles(fixtureFiles)
                 let http = FakeHTTPClient(response: HTTPResponse(statusCode: 503, headers: [:], body: Data()))
                 let auth = ClaudeAuthStore(
-                    environment: FakeEnvironment(environment.merging(["CLAUDE_CONFIG_DIR": "/tmp/claude"]) { _, value in value }),
-                    files: files, keychain: FakeKeychain(), allowsDesktopFallback: false
+                    environment: FakeEnvironment(
+                        environment.merging(["CLAUDE_CONFIG_DIR": "/tmp/claude"]) { _, value in value }
+                    ),
+                    files: files,
+                    keychain: FakeKeychain(),
+                    allowsDesktopFallback: false
                 )
                 let provider = ClaudeProvider(
-                    authStore: auth, usageClient: ClaudeUsageClient(httpClient: http),
-                    usageStateStore: isolatedClaudeUsageStore(), logUsageScanner: ClaudeLogFixture.scanner(home: nil),
-                    includeSharedUsage: false, pricing: { TestPricing.bundled }
+                    authStore: auth,
+                    usageClient: ClaudeUsageClient(httpClient: http),
+                    usageStateStore: isolatedClaudeUsageStore(),
+                    logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+                    includeSharedUsage: false,
+                    pricing: { TestPricing.bundled }
                 )
 
                 let result = await provider.refresh()
@@ -109,7 +118,7 @@ final class ClaudeOAuthConfigTests: XCTestCase {
     private func endpointEnvironments(_ base: String) -> [[String: String]] {
         [
             ["CLAUDE_CODE_CUSTOM_OAUTH_URL": base],
-            ["USER_TYPE": "ant", "USE_LOCAL_OAUTH": "1", "CLAUDE_LOCAL_OAUTH_API_BASE": base]
+            ["USER_TYPE": "ant", "USE_LOCAL_OAUTH": "1", "CLAUDE_LOCAL_OAUTH_API_BASE": base],
         ]
     }
 }
@@ -121,7 +130,7 @@ extension ClaudeDesktopAuthStoreTests {
             ["CLAUDE_CODE_CUSTOM_OAUTH_URL": "https://custom.example"],
             ["CLAUDE_CODE_CUSTOM_OAUTH_URL": "https://api.anthropic.com"],
             ["USER_TYPE": "ant", "USE_LOCAL_OAUTH": "1"],
-            ["USER_TYPE": "ant", "USE_STAGING_OAUTH": "1"]
+            ["USER_TYPE": "ant", "USE_STAGING_OAUTH": "1"],
         ]
         for environment in environments {
             let fixture = try makeFixture(
@@ -132,21 +141,29 @@ extension ClaudeDesktopAuthStoreTests {
             )
             let now = now
             let auth = ClaudeAuthStore(
-                environment: FakeEnvironment(environment), files: fixture.files,
-                keychain: FakeKeychain(), desktop: fixture.store, now: { now }
+                environment: FakeEnvironment(environment),
+                files: fixture.files,
+                keychain: FakeKeychain(),
+                desktop: fixture.store,
+                now: { now }
             )
             for forceDesktopFallback in [false, true] {
                 let load = auth.loadCredentialSet(
-                    allowDesktopInteraction: true, forceDesktopFallback: forceDesktopFallback
+                    allowDesktopInteraction: true,
+                    forceDesktopFallback: forceDesktopFallback
                 )
                 XCTAssertTrue(load.candidates.isEmpty)
                 XCTAssertEqual(load.desktopStatus, forceDesktopFallback ? .notFound : .notChecked)
             }
             let http = FakeHTTPClient(response: HTTPResponse(statusCode: 401, headers: [:], body: Data()))
             let provider = ClaudeProvider(
-                authStore: auth, usageClient: ClaudeUsageClient(httpClient: http),
-                usageStateStore: isolatedClaudeUsageStore(), logUsageScanner: ClaudeLogFixture.scanner(home: nil),
-                includeSharedUsage: false, now: { now }, pricing: { TestPricing.bundled }
+                authStore: auth,
+                usageClient: ClaudeUsageClient(httpClient: http),
+                usageStateStore: isolatedClaudeUsageStore(),
+                logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+                includeSharedUsage: false,
+                now: { now },
+                pricing: { TestPricing.bundled }
             )
 
             let hasCredentials = await provider.hasLocalCredentials()
@@ -167,7 +184,7 @@ extension ClaudeDesktopAuthStoreTests {
             ["USER_TYPE": "ant", "USE_LOCAL_OAUTH": "0", "USE_STAGING_OAUTH": "0"],
             ["CLAUDE_LOCAL_OAUTH_API_BASE": "http://localhost:8000"],
             ["CLAUDE_CODE_CUSTOM_OAUTH_URL": "  "],
-            ["CLAUDE_CODE_OAUTH_CLIENT_ID": "fixture-client"]
+            ["CLAUDE_CODE_OAUTH_CLIENT_ID": "fixture-client"],
         ]
         for environment in environments {
             let fixture = try makeFixture(
@@ -177,18 +194,27 @@ extension ClaudeDesktopAuthStoreTests {
             )
             let now = now
             let auth = ClaudeAuthStore(
-                environment: FakeEnvironment(environment), files: fixture.files,
-                keychain: FakeKeychain(), desktop: fixture.store, now: { now }
+                environment: FakeEnvironment(environment),
+                files: fixture.files,
+                keychain: FakeKeychain(),
+                desktop: fixture.store,
+                now: { now }
             )
             let http = FakeHTTPClient(
                 response: HTTPResponse(
-                    statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":42}}"#.utf8)
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(#"{"five_hour":{"utilization":42}}"#.utf8)
                 )
             )
             let provider = ClaudeProvider(
-                authStore: auth, usageClient: ClaudeUsageClient(httpClient: http),
-                usageStateStore: isolatedClaudeUsageStore(), logUsageScanner: ClaudeLogFixture.scanner(home: nil),
-                includeSharedUsage: false, now: { now }, pricing: { TestPricing.bundled }
+                authStore: auth,
+                usageClient: ClaudeUsageClient(httpClient: http),
+                usageStateStore: isolatedClaudeUsageStore(),
+                logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+                includeSharedUsage: false,
+                now: { now },
+                pricing: { TestPricing.bundled }
             )
 
             let hasCredentials = await provider.hasLocalCredentials()
@@ -206,7 +232,7 @@ extension ClaudeDesktopAuthStoreTests {
     func testCustomOAuthPreservesCLIFailureAndInvalidURLErrorWithoutDesktopFallback() async throws {
         let cases: [(String, ClaudeAuthError, Int)] = [
             ("https://custom.example", .tokenExpired, 1),
-            ("https://exa mple.com", .invalidOAuthURL, 0)
+            ("https://exa mple.com", .invalidOAuthURL, 0),
         ]
         for (baseURL, expectedError, expectedRequests) in cases {
             let fixture = try makeFixture(
@@ -220,15 +246,22 @@ extension ClaudeDesktopAuthStoreTests {
             let now = now
             let auth = ClaudeAuthStore(
                 environment: FakeEnvironment([
-                    "CLAUDE_CONFIG_DIR": "/tmp/claude", "CLAUDE_CODE_CUSTOM_OAUTH_URL": baseURL
+                    "CLAUDE_CONFIG_DIR": "/tmp/claude", "CLAUDE_CODE_CUSTOM_OAUTH_URL": baseURL,
                 ]),
-                files: fixture.files, keychain: FakeKeychain(), desktop: fixture.store, now: { now }
+                files: fixture.files,
+                keychain: FakeKeychain(),
+                desktop: fixture.store,
+                now: { now }
             )
             let http = FakeHTTPClient(response: HTTPResponse(statusCode: 401, headers: [:], body: Data()))
             let provider = ClaudeProvider(
-                authStore: auth, usageClient: ClaudeUsageClient(httpClient: http),
-                usageStateStore: isolatedClaudeUsageStore(), logUsageScanner: ClaudeLogFixture.scanner(home: nil),
-                includeSharedUsage: false, now: { now }, pricing: { TestPricing.bundled }
+                authStore: auth,
+                usageClient: ClaudeUsageClient(httpClient: http),
+                usageStateStore: isolatedClaudeUsageStore(),
+                logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+                includeSharedUsage: false,
+                now: { now },
+                pricing: { TestPricing.bundled }
             )
 
             let snapshot = await ProviderRefreshContext.$isManual.withValue(true) { await provider.refresh() }

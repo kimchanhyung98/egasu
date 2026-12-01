@@ -27,7 +27,10 @@ final class ClaudeKeychainPersistenceTests: XCTestCase {
                 let output = try fixture.cliPasswordOutput()
                 let encoded = value.utf8.map { String(format: "%02X", $0) }.joined()
                 // -g의 명시적 hex 출력으로 실제 바이트 검증 — 원문 hex 문자열의 잘못된 저장도 구분.
-                XCTAssertEqual(output.split(whereSeparator: \.isWhitespace).prefix(2).joined(separator: " "), "password: 0x" + encoded)
+                XCTAssertEqual(
+                    output.split(whereSeparator: \.isWhitespace).prefix(2).joined(separator: " "),
+                    "password: 0x" + encoded
+                )
             }
             XCTAssertEqual(runner.arguments, [["-i", "-q"], ["-i", "-q"]])
         }
@@ -42,7 +45,9 @@ final class ClaudeKeychainPersistenceTests: XCTestCase {
 
             XCTAssertThrowsError(
                 try writer.write(
-                    service: fixture.service, account: fixture.account, value: Data(repeating: 65, count: 4096)
+                    service: fixture.service,
+                    account: fixture.account,
+                    value: Data(repeating: 65, count: 4096)
                 )
             ) { error in
                 guard case KeychainError.toolInputLimitExceeded = error else {
@@ -66,7 +71,9 @@ final class ClaudeKeychainPersistenceTests: XCTestCase {
 
             XCTAssertThrowsError(
                 try writer.write(
-                    service: fixture.service, account: fixture.account, value: Data("replacement".utf8)
+                    service: fixture.service,
+                    account: fixture.account,
+                    value: Data("replacement".utf8)
                 )
             ) { error in
                 guard case KeychainError.toolWriteFailed(let exitCode) = error else {
@@ -85,14 +92,18 @@ final class ClaudeKeychainPersistenceTests: XCTestCase {
             let fixture = try SharedCredentialFixture(account: "First")
             let before = try fixture.cliPasswordOutput()
             try SecurityFrameworkGenericPasswordWriter(keychainPath: fixture.path).write(
-                service: fixture.service, account: "Second", value: Data("fixture-second".utf8)
+                service: fixture.service,
+                account: "Second",
+                value: Data("fixture-second".utf8)
             )
             let runner = RecordingWriterRunner()
             let writer = SecurityToolGenericPasswordWriter(keychainPath: fixture.path, processRunner: runner)
 
             XCTAssertThrowsError(
                 try writer.write(
-                    service: fixture.service, account: nil, value: Data("replacement".utf8)
+                    service: fixture.service,
+                    account: nil,
+                    value: Data("replacement".utf8)
                 )
             ) { error in
                 XCTAssertEqual(error as? GenericPasswordWriteError, .ambiguousService)
@@ -115,7 +126,9 @@ final class ClaudeKeychainPersistenceTests: XCTestCase {
             sharedPasswordWriter: SecurityToolGenericPasswordWriter(keychainPath: fixture.path)
         )
         let store = ClaudeAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: accessor,
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
+            keychain: accessor,
             allowsDesktopFallback: false
         )
         let expectedSource: ClaudeCredentialState.Source =
@@ -151,13 +164,19 @@ private final class RecordingWriterRunner: ProcessRunning, @unchecked Sendable {
     }
 
     func run(
-        executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
     ) throws -> ProcessResult {
         throw FixtureError.unexpectedCommand
     }
 
     func run(
-        executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval,
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval,
         standardInput: Data
     ) throws -> ProcessResult {
         self.arguments.append(arguments)
@@ -165,7 +184,10 @@ private final class RecordingWriterRunner: ProcessRunning, @unchecked Sendable {
         XCTAssertEqual(arguments, ["-i", "-q"])
         if let fixedResult { return fixedResult }
         return try SystemProcessRunner().run(
-            executable: executable, arguments: arguments, environment: environment, timeout: timeout,
+            executable: executable,
+            arguments: arguments,
+            environment: environment,
+            timeout: timeout,
             standardInput: standardInput
         )
     }
@@ -175,10 +197,16 @@ private struct FixtureReader: ProcessRunning {
     let path: String
 
     func run(
-        executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
     ) throws -> ProcessResult {
         try SystemProcessRunner().run(
-            executable: executable, arguments: arguments + [path], environment: environment, timeout: timeout
+            executable: executable,
+            arguments: arguments + [path],
+            environment: environment,
+            timeout: timeout
         )
     }
 }
@@ -206,7 +234,9 @@ private final class SharedCredentialFixture {
         do {
             let value = #"{"claudeAiOauth":{"accessToken":"fixture-access","refreshToken":"fixture-refresh"}}"#
             try SecurityFrameworkGenericPasswordWriter(keychainPath: path).write(
-                service: service, account: account, value: Data(value.utf8)
+                service: service,
+                account: account,
+                value: Data(value.utf8)
             )
             let original = try partitions()
             XCTAssertFalse(original.isEmpty, "Fixture must use the modern partition ACL format")
@@ -217,7 +247,8 @@ private final class SharedCredentialFixture {
                     "set-generic-password-partition-list", "-s", service, "-a", account,
                     "-S", approved.joined(separator: ","), "-k", password, path,
                 ],
-                environment: [:], timeout: 5
+                environment: [:],
+                timeout: 5
             )
             guard result.succeeded, try partitions().contains("apple-tool:") else {
                 throw FixtureError.approvalSetupFailed
@@ -237,7 +268,8 @@ private final class SharedCredentialFixture {
         let result = try SystemProcessRunner().run(
             executable: "/usr/bin/security",
             arguments: ["find-generic-password", "-s", service, "-a", account, "-g", path],
-            environment: [:], timeout: 5
+            environment: [:],
+            timeout: 5
         )
         guard result.succeeded else { throw FixtureError.unexpectedCommand }
         return result.stderr

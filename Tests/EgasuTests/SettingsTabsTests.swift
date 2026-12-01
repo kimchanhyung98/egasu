@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Vision
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -29,7 +30,9 @@ final class SettingsTabsTests: XCTestCase {
                     let host = NSHostingView(rootView: view)
                     let window = NSWindow(
                         contentRect: .init(x: 0, y: 0, width: PanelMetrics.width, height: 220),
-                        styleMask: .borderless, backing: .buffered, defer: false
+                        styleMask: .borderless,
+                        backing: .buffered,
+                        defer: false
                     )
                     window.isReleasedWhenClosed = false
                     window.appearance = NSAppearance(named: appearance == .dark ? .darkAqua : .aqua)
@@ -125,7 +128,7 @@ final class SettingsTabsTests: XCTestCase {
         let cases: [(LanguageSetting, [String])] = [
             (.english, ["Weekly", "Session", "Weekly", "Extra", "Session"]),
             (.korean, ["주간", "세션", "주간", "추가 사용량", "세션"]),
-            (.japanese, ["週間", "セッション", "週間", "追加使用量", "セッション"])
+            (.japanese, ["週間", "セッション", "週間", "追加使用量", "セッション"]),
         ]
         for (language, expected) in cases {
             L10n.withLanguage(language) {
@@ -156,7 +159,10 @@ final class SettingsTabsTests: XCTestCase {
                             let image = try XCTUnwrap(renderer.cgImage)
                             let bounds = try XCTUnwrap(MenuBarStripRenderer.visibleBounds(of: image))
                             XCTAssertLessThan(
-                                bounds.width, rowWidth * renderer.scale, "\(style) \(limit) extras=\(extras)")
+                                bounds.width,
+                                rowWidth * renderer.scale,
+                                "\(style) \(limit) extras=\(extras)"
+                            )
                             XCTAssertLessThan(bounds.height, CGFloat(image.height))
                             return bounds.width
                         }
@@ -181,11 +187,17 @@ final class SettingsTabsTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let dataStore = WidgetDataStore(
-            registry: .mock, providers: [], cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults
+            registry: .mock,
+            providers: [],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults
         )
         let iCloudSync = ICloudUsageSyncStore(
-            dataStore: dataStore, defaults: defaults, fileStore: ICloudUsageHistoryFileStore(containerURL: { nil }),
-            deviceIDStore: SettingsTestDeviceID(), observesMetadataChanges: false
+            dataStore: dataStore,
+            defaults: defaults,
+            fileStore: ICloudUsageHistoryFileStore(containerURL: { nil }),
+            deviceIDStore: SettingsTestDeviceID(),
+            observesMetadataChanges: false
         )
         var systemEnabled = true
         var requestedValues: [Bool] = []
@@ -228,7 +240,9 @@ final class SettingsTabsTests: XCTestCase {
         )
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: .borderless, backing: .buffered, defer: false
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
         )
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .aqua)
@@ -338,11 +352,18 @@ func settingsBitmap(in host: NSView, scale: CGFloat = 2) throws -> NSBitmapImage
     let bounds = host.bounds
     let bitmap = try XCTUnwrap(
         NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: Int(ceil(bounds.width * scale)),
+            bitmapDataPlanes: nil,
+            pixelsWide: Int(ceil(bounds.width * scale)),
             pixelsHigh: Int(ceil(bounds.height * scale)),
-            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-        ))
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        )
+    )
     bitmap.size = bounds.size
     host.cacheDisplay(in: bounds, to: bitmap)
     return bitmap

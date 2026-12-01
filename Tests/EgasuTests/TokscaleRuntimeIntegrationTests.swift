@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -145,7 +146,8 @@ final class TokscaleRuntimeIntegrationTests: XCTestCase {
         let bunx = bin.appendingPathComponent("bunx")
         for name in ["bun", "bunx"] {
             try FileManager.default.createSymbolicLink(
-                at: bin.appendingPathComponent(name), withDestinationURL: executable
+                at: bin.appendingPathComponent(name),
+                withDestinationURL: executable
             )
         }
 
@@ -238,66 +240,66 @@ final class TokscaleRuntimeIntegrationTests: XCTestCase {
     }
 
     private static let commandScript = #"""
-    #!/bin/sh
-    set -e
-    case "$0" in */bunx) ;; *) exit 70 ;; esac
-    test "$#" -eq 2
-    test "$1" = "tokscale@latest"
-    test "$HOME" = "$PWD"
-    test "$TOKSCALE_API_TOKEN" = "synthetic-token"
-    test "$CODEX_HOME" = "$HOME/fixture-source"
-    test -z "$OPENAI_API_KEY$GH_TOKEN$ANTHROPIC_API_KEY$UNREGISTERED_SECRET"
-    printf '%s\n' "$2" >> "$HOME/calls"
-    case "$2" in
-      submit)
-        if test -f "$HOME/ask-to-star"; then
-          printf 'Fixture submission prepared.\n'
-          while test ! -f "$HOME/show-star-prompt"; do /bin/sleep 0.02; done
-          printf 'Would you like to star the project on GitHub? (Y/n) '
-        fi
-        answer=
-        if ! IFS= read -r answer; then
-          printf 'Expected an explicit no response, received EOF.\n' >&2
-          exit 72
-        fi
-        if test "$answer" != n; then
-          printf 'Expected an explicit no response.\n' >&2
-          exit 73
-        fi
-        extra=
-        if IFS= read -r extra || test -n "$extra"; then
-          printf 'Expected EOF after the no response.\n' >&2
-          exit 74
-        fi
-        printf 'submit:%s:EOF\n' "$answer" >> "$HOME/input-events"
-        if test ! -f "$HOME/authenticated"; then
-          printf '\033[31mNot logged in.\033[0m\n' >&2
-          exit 1
-        fi
-        test "$TOKSCALE_DEVICE_NAME" = "fixture-mac"
-        if test -f "$HOME/ask-to-star"; then
-          printf '%s\n' "$answer" > "$HOME/star-answer"
-          printf 'Star skipped.\nFixture submission completed.\n'
-        else
-          printf 'No data to submit.\n'
-        fi
-        ;;
-      login)
-        test -z "$TOKSCALE_DEVICE_NAME"
-        answer=
-        if IFS= read -r answer || test -n "$answer"; then
-          printf 'Expected immediate EOF for login.\n' >&2
-          exit 75
-        fi
-        printf 'login:EOF\n' >> "$HOME/input-events"
-        /bin/sleep 30 &
-        printf '%s\n' "$!" > "$HOME/child.pid"
-        printf 'Visit https://example.invalid/verify FIXTURE-CODE\n'
-        while test ! -f "$HOME/approve"; do /bin/sleep 0.02; done
-        /usr/bin/touch "$HOME/authenticated"
-        printf 'Login complete.\n'
-        ;;
-      *) exit 71 ;;
-    esac
-    """#
+        #!/bin/sh
+        set -e
+        case "$0" in */bunx) ;; *) exit 70 ;; esac
+        test "$#" -eq 2
+        test "$1" = "tokscale@latest"
+        test "$HOME" = "$PWD"
+        test "$TOKSCALE_API_TOKEN" = "synthetic-token"
+        test "$CODEX_HOME" = "$HOME/fixture-source"
+        test -z "$OPENAI_API_KEY$GH_TOKEN$ANTHROPIC_API_KEY$UNREGISTERED_SECRET"
+        printf '%s\n' "$2" >> "$HOME/calls"
+        case "$2" in
+          submit)
+            if test -f "$HOME/ask-to-star"; then
+              printf 'Fixture submission prepared.\n'
+              while test ! -f "$HOME/show-star-prompt"; do /bin/sleep 0.02; done
+              printf 'Would you like to star the project on GitHub? (Y/n) '
+            fi
+            answer=
+            if ! IFS= read -r answer; then
+              printf 'Expected an explicit no response, received EOF.\n' >&2
+              exit 72
+            fi
+            if test "$answer" != n; then
+              printf 'Expected an explicit no response.\n' >&2
+              exit 73
+            fi
+            extra=
+            if IFS= read -r extra || test -n "$extra"; then
+              printf 'Expected EOF after the no response.\n' >&2
+              exit 74
+            fi
+            printf 'submit:%s:EOF\n' "$answer" >> "$HOME/input-events"
+            if test ! -f "$HOME/authenticated"; then
+              printf '\033[31mNot logged in.\033[0m\n' >&2
+              exit 1
+            fi
+            test "$TOKSCALE_DEVICE_NAME" = "fixture-mac"
+            if test -f "$HOME/ask-to-star"; then
+              printf '%s\n' "$answer" > "$HOME/star-answer"
+              printf 'Star skipped.\nFixture submission completed.\n'
+            else
+              printf 'No data to submit.\n'
+            fi
+            ;;
+          login)
+            test -z "$TOKSCALE_DEVICE_NAME"
+            answer=
+            if IFS= read -r answer || test -n "$answer"; then
+              printf 'Expected immediate EOF for login.\n' >&2
+              exit 75
+            fi
+            printf 'login:EOF\n' >> "$HOME/input-events"
+            /bin/sleep 30 &
+            printf '%s\n' "$!" > "$HOME/child.pid"
+            printf 'Visit https://example.invalid/verify FIXTURE-CODE\n'
+            while test ! -f "$HOME/approve"; do /bin/sleep 0.02; done
+            /usr/bin/touch "$HOME/authenticated"
+            printf 'Login complete.\n'
+            ;;
+          *) exit 71 ;;
+        esac
+        """#
 }

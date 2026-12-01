@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -68,7 +69,8 @@ final class MetricVisibilityTests: XCTestCase {
         XCTAssertTrue(makeStore(defaults).placed.isEmpty)
         XCTAssertEqual(
             Set(defaults.stringArray(forKey: "layout.disabledMetrics") ?? []),
-            Set(WidgetRegistry.mock.descriptors.map(\.id)))
+            Set(WidgetRegistry.mock.descriptors.map(\.id))
+        )
     }
 
     func testEmptyDisabledListOverridesStaleLegacyLayout() {
@@ -138,7 +140,9 @@ final class MetricVisibilityTests: XCTestCase {
 
             XCTAssertEqual(defaults.stringArray(forKey: "layout.disabledMetrics"), [])
             XCTAssertEqual(
-                Set(makeStore(defaults).placed.map(\.descriptorID)), Set(WidgetRegistry.mock.descriptors.map(\.id)))
+                Set(makeStore(defaults).placed.map(\.descriptorID)),
+                Set(WidgetRegistry.mock.descriptors.map(\.id))
+            )
             if key == "layout" { XCTAssertEqual(defaults.string(forKey: key), "invalid visibility") }
         }
     }

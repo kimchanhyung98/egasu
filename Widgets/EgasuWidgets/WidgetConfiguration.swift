@@ -9,7 +9,7 @@ enum UsageWidgetMode: String, AppEnum {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Display Mode"
     static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
         .priority: "Priority",
-        .allUsage: "All Usage"
+        .allUsage: "All Usage",
     ]
 }
 

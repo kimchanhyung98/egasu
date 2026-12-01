@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class KiroUsageMapperTests: XCTestCase {
@@ -64,32 +65,38 @@ final class KiroUsageMapperTests: XCTestCase {
     }
 
     func testMapsBreakdownResetThenTopLevelResetFallback() throws {
-        let breakdownReset = try KiroUsageMapper.map(kiroUsageData(
-            topLevelReset: 1_700_000_000,
-            breakdown: [
-                "resourceType": "CREDIT",
-                "currentUsage": 1,
-                "usageLimit": 50,
-                "nextDateReset": 1_800_000_000,
-            ]
-        ))
-        let fallbackReset = try KiroUsageMapper.map(kiroUsageData(
-            topLevelReset: 1_700_000_000,
-            breakdown: [
-                "resourceType": "CREDIT",
-                "currentUsage": 1,
-                "usageLimit": 50,
-            ]
-        ))
-        let nullReset = try KiroUsageMapper.map(kiroUsageData(
-            topLevelReset: 1_700_000_000,
-            breakdown: [
-                "resourceType": "CREDIT",
-                "currentUsage": 1,
-                "usageLimit": 50,
-                "nextDateReset": NSNull(),
-            ]
-        ))
+        let breakdownReset = try KiroUsageMapper.map(
+            kiroUsageData(
+                topLevelReset: 1_700_000_000,
+                breakdown: [
+                    "resourceType": "CREDIT",
+                    "currentUsage": 1,
+                    "usageLimit": 50,
+                    "nextDateReset": 1_800_000_000,
+                ]
+            )
+        )
+        let fallbackReset = try KiroUsageMapper.map(
+            kiroUsageData(
+                topLevelReset: 1_700_000_000,
+                breakdown: [
+                    "resourceType": "CREDIT",
+                    "currentUsage": 1,
+                    "usageLimit": 50,
+                ]
+            )
+        )
+        let nullReset = try KiroUsageMapper.map(
+            kiroUsageData(
+                topLevelReset: 1_700_000_000,
+                breakdown: [
+                    "resourceType": "CREDIT",
+                    "currentUsage": 1,
+                    "usageLimit": 50,
+                    "nextDateReset": NSNull(),
+                ]
+            )
+        )
 
         XCTAssertEqual(progress(breakdownReset.lines, label: "Credits")?.resetsAt?.timeIntervalSince1970, 1_800_000_000)
         XCTAssertEqual(progress(fallbackReset.lines, label: "Credits")?.resetsAt?.timeIntervalSince1970, 1_700_000_000)
@@ -160,9 +167,17 @@ final class KiroUsageMapperTests: XCTestCase {
         _ lines: [MetricLine],
         label: String
     ) -> (used: Double, limit: Double, format: ProgressFormat, resetsAt: Date?, periodDurationMs: Int?)? {
-        guard case .progress(
-            _, let used, let limit, let format, let resetsAt, let periodDurationMs, _
-        ) = lines.first(where: { $0.label == label }) else {
+        guard
+            case .progress(
+                _,
+                let used,
+                let limit,
+                let format,
+                let resetsAt,
+                let periodDurationMs,
+                _
+            ) = lines.first(where: { $0.label == label })
+        else {
             return nil
         }
         return (used, limit, format, resetsAt, periodDurationMs)

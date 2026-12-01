@@ -1,6 +1,7 @@
 import DesktopWidgetSupport
 import Observation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -15,7 +16,8 @@ final class DesktopWidgetPublisherTests: XCTestCase {
                     DesktopWidgetAccount(id: $0, providerID: "codex", name: $0, state: .waiting, metrics: [])
                 },
                 priority: DesktopWidgetPriority(state: .waitingForUsage, rows: []),
-                language: "en")
+                language: "en"
+            )
         }
     }
 
@@ -27,18 +29,21 @@ final class DesktopWidgetPublisherTests: XCTestCase {
         let state = State()
         let started = expectation(description: "Initial snapshot")
         let renamed = expectation(description: "Renamed account")
-        let publisher = DesktopWidgetPublisher(content: { state.content }) { content in
-            do {
-                try store.write(content)
-                switch content.accounts.first?.name {
-                case "Personal": started.fulfill()
-                case "Work": renamed.fulfill()
-                default: break
+        let publisher = DesktopWidgetPublisher(
+            content: { state.content },
+            publish: { content in
+                do {
+                    try store.write(content)
+                    switch content.accounts.first?.name {
+                    case "Personal": started.fulfill()
+                    case "Work": renamed.fulfill()
+                    default: break
+                    }
+                } catch {
+                    XCTFail("Snapshot write failed: \(error)")
                 }
-            } catch {
-                XCTFail("Snapshot write failed: \(error)")
             }
-        }
+        )
         await fulfillment(of: [started], timeout: 5)
         state.names = ["Work"]
         await fulfillment(of: [renamed], timeout: 5)

@@ -23,7 +23,8 @@ enum MetricFormatter {
         case .dollars:
             // tray·row는 네 자리 이상 축약("$1.2M", "$2.1K"); full은 항상 그룹화된 센트 유지.
             if abs(value) >= 1000, style != .full {
-                return "$" + value.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)).locale(locale))
+                return "$"
+                    + value.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)).locale(locale))
             }
             switch style {
             case .tray:
@@ -44,7 +45,8 @@ enum MetricFormatter {
 
     static func utilization(_ fraction: Double) -> String {
         fraction.formatted(
-            .percent.precision(.fractionLength(0)).rounded(rule: .toNearestOrAwayFromZero).locale(locale))
+            .percent.precision(.fractionLength(0)).rounded(rule: .toNearestOrAwayFromZero).locale(locale)
+        )
     }
 
     /// 단위 라벨이 붙은 값(예: "772 credits"). token·dollar·percent 값은 의도적으로 라벨 없이 bare 렌더("56.9M", "$4.08", "95%").
@@ -94,7 +96,10 @@ enum MetricFormatter {
         switch metric {
         case .cost:
             // `$` 유지 — unit 줄은 명확성을 위해 "dollars" 표기.
-            return TotalSpendRingCenter(primary: number(value, kind: .dollars, style: .tray), unit: L10n.metrics("dollars"))
+            return TotalSpendRingCenter(
+                primary: number(value, kind: .dollars, style: .tray),
+                unit: L10n.metrics("dollars")
+            )
         case .tokens:
             return tokenRingCenter(value)
         case .costPerMtok:
@@ -106,7 +111,8 @@ enum MetricFormatter {
     /// Cost/MTok hole용 달러 수치 — `$` + $1k 미만 소수 두 자리, 이상 축약.
     private static func costPerMtokRingPrimary(_ value: Double) -> String {
         if abs(value) >= 1000 {
-            return "$" + value.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)).locale(locale))
+            return "$"
+                + value.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)).locale(locale))
         }
         return Formatters.currency(value, fractionDigits: 2)
     }

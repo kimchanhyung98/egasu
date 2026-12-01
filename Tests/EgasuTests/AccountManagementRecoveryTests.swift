@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -11,7 +12,9 @@ final class AccountManagementRecoveryTests: XCTestCase {
             let mapping = [family: selected.id]
 
             let providers = AccountCardPresentationPlanner.managementProviders(
-                registry.providers, profiles: [selected, missing], profileIDsByCardID: mapping
+                registry.providers,
+                profiles: [selected, missing],
+                profileIDsByCardID: mapping
             )
             let missingID = cardID(missing)
 
@@ -21,13 +24,19 @@ final class AccountManagementRecoveryTests: XCTestCase {
             XCTAssertNil(registry.provider(id: missingID), "Accounts에서만 관리 행을 보완")
             XCTAssertTrue(
                 AccountUsageCardPlanner.snapshotCards(
-                    profiles: [selected, missing], preferredProfileIDs: [family: selected.id],
+                    profiles: [selected, missing],
+                    preferredProfileIDs: [family: selected.id],
                     availableSnapshotProfileIDs: []
-                ).isEmpty, "저장 인증 없는 계정의 조회 runtime은 만들지 않음")
+                ).isEmpty,
+                "저장 인증 없는 계정의 조회 runtime은 만들지 않음"
+            )
             XCTAssertFalse(
                 AccountCardPresentationPlanner.isInUse(
-                    cardID: missingID, profileID: missing.id, preferredProfileID: selected.id
-                ))
+                    cardID: missingID,
+                    profileID: missing.id,
+                    preferredProfileID: selected.id
+                )
+            )
         }
     }
 
@@ -40,8 +49,12 @@ final class AccountManagementRecoveryTests: XCTestCase {
             let order = AccountCardPresentationStore(defaults: defaults)
             XCTAssertTrue(
                 order.reorder(
-                    dragged: missing.id, target: selected.id, family: family, profiles: profiles.profiles
-                ))
+                    dragged: missing.id,
+                    target: selected.id,
+                    family: family,
+                    profiles: profiles.profiles
+                )
+            )
             try profiles.rename(profileID: missing.id, to: "Office")
             let mapping = [family: selected.id]
             let missingID = cardID(missing)
@@ -49,10 +62,15 @@ final class AccountManagementRecoveryTests: XCTestCase {
             state.openAccounts(missingID)
 
             let before = orderedManagementIDs(
-                registry([family]).providers, profiles: profiles, order: order, mapping: mapping
+                registry([family]).providers,
+                profiles: profiles,
+                order: order,
+                mapping: mapping
             )
             state.reconcileAccountDetail(
-                in: registry([family]), previousProfileIDsByCard: mapping, nextProfileIDsByCard: mapping,
+                in: registry([family]),
+                previousProfileIDsByCard: mapping,
+                nextProfileIDsByCard: mapping,
                 registeredProfiles: profiles.profiles
             )
             XCTAssertEqual(state.accountDetailID, missingID, "다른 카탈로그 변경에도 복구 상세 유지")
@@ -60,10 +78,15 @@ final class AccountManagementRecoveryTests: XCTestCase {
             let restored = [family: selected.id, missingID: missing.id]
             let restoredRegistry = registry([family, missingID])
             let after = orderedManagementIDs(
-                restoredRegistry.providers, profiles: profiles, order: order, mapping: restored
+                restoredRegistry.providers,
+                profiles: profiles,
+                order: order,
+                mapping: restored
             )
             state.reconcileAccountDetail(
-                in: restoredRegistry, previousProfileIDsByCard: mapping, nextProfileIDsByCard: restored,
+                in: restoredRegistry,
+                previousProfileIDsByCard: mapping,
+                nextProfileIDsByCard: restored,
                 registeredProfiles: profiles.profiles
             )
 
@@ -74,7 +97,9 @@ final class AccountManagementRecoveryTests: XCTestCase {
             XCTAssertEqual(profiles.preferredProfileID(family: family), selected.id)
             XCTAssertEqual(
                 AccountCardPresentationStore(defaults: defaults)
-                    .orderedProfiles(profiles.profiles, family: family).map(\.id), [missing.id, selected.id])
+                    .orderedProfiles(profiles.profiles, family: family).map(\.id),
+                [missing.id, selected.id]
+            )
         }
     }
 
@@ -122,18 +147,25 @@ final class AccountManagementRecoveryTests: XCTestCase {
 
         let mapping = ["codex": selected.id]
         state.reconcileAccountDetail(
-            in: registry(["codex"]), previousProfileIDsByCard: mapping, nextProfileIDsByCard: mapping,
+            in: registry(["codex"]),
+            previousProfileIDsByCard: mapping,
+            nextProfileIDsByCard: mapping,
             registeredProfiles: profiles.profiles
         )
 
         XCTAssertNil(state.accountDetailID)
         XCTAssertEqual(state.screen, .accounts)
         XCTAssertNil(
-            AccountCardPresentationPlanner.snapshotProfileID(for: cardID(missing), profiles: profiles.profiles))
+            AccountCardPresentationPlanner.snapshotProfileID(for: cardID(missing), profiles: profiles.profiles)
+        )
         XCTAssertEqual(
             AccountCardPresentationPlanner.managementProviders(
-                registry(["codex"]).providers, profiles: profiles.profiles, profileIDsByCardID: mapping
-            ).map(\.id), ["codex"])
+                registry(["codex"]).providers,
+                profiles: profiles.profiles,
+                profileIDsByCardID: mapping
+            ).map(\.id),
+            ["codex"]
+        )
     }
 
     func testRemovingTheLastProfileClosesItsDetailDespiteTheOldSharedCardMapping() {
@@ -143,7 +175,9 @@ final class AccountManagementRecoveryTests: XCTestCase {
         let mapping = ["codex": removed.id]
 
         state.reconcileAccountDetail(
-            in: registry(["codex"]), previousProfileIDsByCard: mapping, nextProfileIDsByCard: mapping,
+            in: registry(["codex"]),
+            previousProfileIDsByCard: mapping,
+            nextProfileIDsByCard: mapping,
             registeredProfiles: []
         )
 
@@ -158,8 +192,12 @@ final class AccountManagementRecoveryTests: XCTestCase {
 
         XCTAssertEqual(
             AccountCardPresentationPlanner.managementProviders(
-                providers, profiles: profiles, profileIDsByCardID: [:]
-            ), providers)
+                providers,
+                profiles: profiles,
+                profileIDsByCardID: [:]
+            ),
+            providers
+        )
         XCTAssertNil(AccountCardPresentationPlanner.snapshotProfileID(for: cardID(archived), profiles: profiles))
         XCTAssertNil(AccountCardPresentationPlanner.snapshotProfileID(for: "claude@unknown", profiles: profiles))
     }
@@ -173,29 +211,41 @@ final class AccountManagementRecoveryTests: XCTestCase {
 
         XCTAssertEqual(
             AccountCardPresentationPlanner.managementProviders(
-                providers, profiles: profiles.profiles, profileIDsByCardID: [:]
-            ), providers)
+                providers,
+                profiles: profiles.profiles,
+                profileIDsByCardID: [:]
+            ),
+            providers
+        )
         XCTAssertTrue(profiles.hasUnreadableRegistry, "Accounts 목록의 기존 오류 안내 조건 유지")
         XCTAssertEqual(defaults.data(forKey: AccountProfilesStore.storageKey), invalid)
     }
 
     private func orderedManagementIDs(
-        _ providers: [Provider], profiles: AccountProfilesStore,
-        order: AccountCardPresentationStore, mapping: [String: String]
+        _ providers: [Provider],
+        profiles: AccountProfilesStore,
+        order: AccountCardPresentationStore,
+        mapping: [String: String]
     ) -> [String] {
         let management = AccountCardPresentationPlanner.managementProviders(
-            providers, profiles: profiles.profiles, profileIDsByCardID: mapping
+            providers,
+            profiles: profiles.profiles,
+            profileIDsByCardID: mapping
         )
         let resolved = Dictionary(
             uniqueKeysWithValues: management.compactMap { provider in
                 profileID(provider.id, mapping: mapping, profiles: profiles.profiles).map { (provider.id, $0) }
-            })
+            }
+        )
         return AccountCardPresentationPlanner.orderedCardIDs(
-            management.map(\.id), familyOrder: providers.map(\.id),
+            management.map(\.id),
+            familyOrder: providers.map(\.id),
             orderedProfileIDsByFamily: Dictionary(
                 uniqueKeysWithValues: AccountProfilesStore.supportedFamilies.map {
                     ($0, order.orderedProfiles(profiles.profiles, family: $0).map(\.id))
-                }), profileIDsByCardID: resolved
+                }
+            ),
+            profileIDsByCardID: resolved
         )
     }
 
@@ -215,7 +265,9 @@ final class AccountManagementRecoveryTests: XCTestCase {
         WidgetRegistry(
             providers: ids.map {
                 Provider(id: $0, displayName: $0, icon: .providerMark(ProviderAccountID.family(of: $0)))
-            }, descriptors: [])
+            },
+            descriptors: []
+        )
     }
 
     private func makeDefaults() -> UserDefaults {

@@ -1,11 +1,12 @@
 import XCTest
+
 @testable import Egasu
 
 final class CursorSpendScopeTests: XCTestCase {
     func testCompletePersonalZeroTakesPrecedenceOverTeamUsage() throws {
         let mapped = try map([
             "individualLimit": 1000, "individualUsed": 0, "individualRemaining": 1000,
-            "pooledLimit": 10000, "pooledUsed": 6000, "pooledRemaining": 4000
+            "pooledLimit": 10000, "pooledUsed": 6000, "pooledRemaining": 4000,
         ])
         guard
             case .progress(_, let used, let limit, .dollars, _, _, _) = mapped.lines.first(where: {
@@ -46,6 +47,9 @@ final class CursorSpendScopeTests: XCTestCase {
     private func map(_ usage: [String: Int]) throws -> CursorMappedUsage {
         try CursorUsageMapper.mapUsage(
             usage: ["enabled": true, "planUsage": ["totalPercentUsed": 30], "spendLimitUsage": usage],
-            planName: "team", creditGrants: nil, stripeBalanceCents: 0)
+            planName: "team",
+            creditGrants: nil,
+            stripeBalanceCents: 0
+        )
     }
 }

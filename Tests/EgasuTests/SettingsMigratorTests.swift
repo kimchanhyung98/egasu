@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class SettingsMigratorTests: XCTestCase {
@@ -9,7 +10,10 @@ final class SettingsMigratorTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: domain) }
 
         let result = SettingsMigrator.migrate(
-            defaults: defaults, domainName: domain, current: 3, migrations: recording(1, 2, 3)
+            defaults: defaults,
+            domainName: domain,
+            current: 3,
+            migrations: recording(1, 2, 3)
         )
 
         XCTAssertEqual(result, 3)
@@ -23,7 +27,10 @@ final class SettingsMigratorTests: XCTestCase {
         defaults.set("custom", forKey: "openusage.layout.v1")  // 기존 설정 존재, schema version 없음
 
         let result = SettingsMigrator.migrate(
-            defaults: defaults, domainName: domain, current: 3, migrations: recording(1, 2, 3)
+            defaults: defaults,
+            domainName: domain,
+            current: 3,
+            migrations: recording(1, 2, 3)
         )
 
         XCTAssertEqual(result, 3)
@@ -39,8 +46,10 @@ final class SettingsMigratorTests: XCTestCase {
         defaults.set(7, forKey: SettingsMigrator.schemaVersionKey)
 
         let result = SettingsMigrator.migrate(
-            defaults: defaults, domainName: domain,
-            current: 13, migrations: recording(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
+            defaults: defaults,
+            domainName: domain,
+            current: 13,
+            migrations: recording(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
         )
 
         XCTAssertEqual(result, 13)
@@ -53,8 +62,10 @@ final class SettingsMigratorTests: XCTestCase {
         defaults.set(0, forKey: SettingsMigrator.schemaVersionKey)
 
         SettingsMigrator.migrate(
-            defaults: defaults, domainName: domain,
-            current: 3, migrations: [recordingStep(3), recordingStep(1), recordingStep(2)]
+            defaults: defaults,
+            domainName: domain,
+            current: 3,
+            migrations: [recordingStep(3), recordingStep(1), recordingStep(2)]
         )
 
         XCTAssertEqual(ranVersions(defaults), [1, 2, 3])
@@ -66,7 +77,10 @@ final class SettingsMigratorTests: XCTestCase {
         defaults.set(3, forKey: SettingsMigrator.schemaVersionKey)
 
         let result = SettingsMigrator.migrate(
-            defaults: defaults, domainName: domain, current: 3, migrations: recording(1, 2, 3)
+            defaults: defaults,
+            domainName: domain,
+            current: 3,
+            migrations: recording(1, 2, 3)
         )
 
         XCTAssertEqual(result, 3)
@@ -79,7 +93,10 @@ final class SettingsMigratorTests: XCTestCase {
         defaults.set(5, forKey: SettingsMigrator.schemaVersionKey)
 
         let result = SettingsMigrator.migrate(
-            defaults: defaults, domainName: domain, current: 3, migrations: recording(1, 2, 3)
+            defaults: defaults,
+            domainName: domain,
+            current: 3,
+            migrations: recording(1, 2, 3)
         )
 
         XCTAssertEqual(result, 5)
@@ -93,7 +110,10 @@ final class SettingsMigratorTests: XCTestCase {
         defaults.set(0, forKey: SettingsMigrator.schemaVersionKey)
 
         let result = SettingsMigrator.migrate(
-            defaults: defaults, domainName: domain, current: 5, migrations: recording(1, 2)
+            defaults: defaults,
+            domainName: domain,
+            current: 5,
+            migrations: recording(1, 2)
         )
 
         XCTAssertEqual(result, 5)
@@ -109,8 +129,10 @@ final class SettingsMigratorTests: XCTestCase {
         defaults.set(0, forKey: SettingsMigrator.schemaVersionKey)
 
         let result = SettingsMigrator.migrate(
-            defaults: defaults, domainName: domain,
-            current: 3, migrations: [recordingStep(1), failingStep(2), recordingStep(3)]
+            defaults: defaults,
+            domainName: domain,
+            current: 3,
+            migrations: [recordingStep(1), failingStep(2), recordingStep(3)]
         )
 
         XCTAssertEqual(result, 1, "stops at the last successful step")
@@ -119,7 +141,10 @@ final class SettingsMigratorTests: XCTestCase {
 
         // 다음 launch: v1 replay 없이 v2부터 재개
         let resumed = SettingsMigrator.migrate(
-            defaults: defaults, domainName: domain, current: 3, migrations: recording(1, 2, 3)
+            defaults: defaults,
+            domainName: domain,
+            current: 3,
+            migrations: recording(1, 2, 3)
         )
         XCTAssertEqual(resumed, 3)
         XCTAssertEqual(ranVersions(defaults), [1, 2, 3], "resumes at v2; v1 not replayed")
@@ -250,7 +275,10 @@ final class SettingsMigratorTests: XCTestCase {
             migratedOrder["codex"],
             ["codex.session", "codex.resetWatch", "codex.rateLimitResets", "codex.today"]
         )
-        XCTAssertEqual(try JSONDecoder().decode([PlacedWidget].self, from: defaults.data(forKey: "openusage.layout.v1")!), placed)
+        XCTAssertEqual(
+            try JSONDecoder().decode([PlacedWidget].self, from: defaults.data(forKey: "openusage.layout.v1")!),
+            placed
+        )
     }
 
     func testV3IsIdempotent() throws {
@@ -356,7 +384,8 @@ final class SettingsMigratorTests: XCTestCase {
         let versions = SettingsSchema.migrations.map(\.version)
         XCTAssertEqual(Set(versions).count, versions.count, "migration versions must be unique")
         XCTAssertGreaterThanOrEqual(
-            SettingsSchema.current, versions.max() ?? SettingsSchema.current,
+            SettingsSchema.current,
+            versions.max() ?? SettingsSchema.current,
             "bump SettingsSchema.current when you add a migration"
         )
         for version in versions {

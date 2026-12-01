@@ -44,7 +44,8 @@ struct ShellEnvironmentSnapshot: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         values = try container.decode([String: String].self, forKey: .values)
         capturedAt = try container.decode(Date.self, forKey: .capturedAt)
-        pinnedKeys = try container.decodeIfPresent(Set<String>.self, forKey: .pinnedKeys)
+        pinnedKeys =
+            try container.decodeIfPresent(Set<String>.self, forKey: .pinnedKeys)
             ?? Set(Self.capturedKeys)
     }
 
@@ -116,7 +117,7 @@ final class ShellEnvironmentSnapshotStore: @unchecked Sendable {
     func startRefreshTask(shellEnvironment: LoginShellEnvironment = .shared) -> Task<Void, Never> {
         Task.detached(priority: .utility) { [self] in
             guard shellEnvironment.ensureCaptured(),
-                  let snapshot = ShellEnvironmentSnapshot.current(shellEnvironment: shellEnvironment)
+                let snapshot = ShellEnvironmentSnapshot.current(shellEnvironment: shellEnvironment)
             else {
                 AppLog.warn(.config, "login-shell capture failed; keeping the previous shell-environment snapshot")
                 return
@@ -124,7 +125,10 @@ final class ShellEnvironmentSnapshotStore: @unchecked Sendable {
             let previous = load()
             save(snapshot)
             if let previous, previous.values != snapshot.values {
-                AppLog.info(.config, "shell-environment snapshot changed since the last capture; launch-time readers pick it up next launch")
+                AppLog.info(
+                    .config,
+                    "shell-environment snapshot changed since the last capture; launch-time readers pick it up next launch"
+                )
             }
         }
     }

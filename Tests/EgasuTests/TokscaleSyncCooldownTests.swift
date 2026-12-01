@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -32,7 +33,7 @@ final class TokscaleSyncCooldownTests: XCTestCase {
             .init(
                 result: TokscaleCommandResult(exitCode: 0, output: "submit output\n"),
                 output: ["submit output\n"]
-            ),
+            )
         ])
         let store = TokscaleSyncStore(
             defaults: makeDefaults(),
@@ -107,7 +108,7 @@ final class TokscaleSyncCooldownTests: XCTestCase {
     func testCooldownStartsWhenResultIsDismissedAndRepeatedDismissalKeepsDeadline() async throws {
         let clock = TokscaleTestClock(Date(timeIntervalSince1970: 1_000_000))
         let runner = TokscaleStoreTestCommandRunner(responses: [
-            .init(result: TokscaleCommandResult(exitCode: 0, output: "No data to submit.")),
+            .init(result: TokscaleCommandResult(exitCode: 0, output: "No data to submit."))
         ])
         let store = TokscaleSyncStore(
             defaults: makeDefaults(),
@@ -134,7 +135,7 @@ final class TokscaleSyncCooldownTests: XCTestCase {
     func testCooldownExpiresWithoutInteractionOrAutomaticSubmission() async throws {
         let timer = TokscaleTestSleeper()
         let runner = TokscaleStoreTestCommandRunner(responses: [
-            .init(result: TokscaleCommandResult(exitCode: 0, output: "done")),
+            .init(result: TokscaleCommandResult(exitCode: 0, output: "done"))
         ])
         let store = TokscaleSyncStore(
             defaults: makeDefaults(),
@@ -244,7 +245,7 @@ final class TokscaleSyncCooldownTests: XCTestCase {
             .init(
                 result: TokscaleCommandResult(exitCode: 1, output: "error\n"),
                 output: ["error\n"]
-            ),
+            )
         ])
         let store = TokscaleSyncStore(
             defaults: makeDefaults(),
@@ -268,7 +269,7 @@ final class TokscaleSyncCooldownTests: XCTestCase {
                 result: TokscaleCommandResult(exitCode: 0, output: "late result"),
                 output: ["early output"],
                 isSuspended: true
-            ),
+            )
         ])
         let store = TokscaleSyncStore(
             defaults: makeDefaults(),

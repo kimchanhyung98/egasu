@@ -41,7 +41,9 @@ public struct DesktopWidgetPage: Sendable {
 extension DesktopWidgetContent {
     /// 계정 순서는 위젯 선택, 지표 순서는 앱 설정 기준. 누락된 계정도 원래 자리에 표시.
     public func selectedAccounts(
-        _ selections: [DesktopWidgetSelection], maximumAccounts: Int, maximumMetrics: Int
+        _ selections: [DesktopWidgetSelection],
+        maximumAccounts: Int,
+        maximumMetrics: Int
     ) -> DesktopWidgetPage {
         var accountIDs = [String]()
         var metricsByAccount = [String: Set<String>]()
@@ -60,7 +62,9 @@ extension DesktopWidgetContent {
             return DesktopSelectedAccount(id: id, account: account, metrics: visible)
         }
         return DesktopWidgetPage(
-            accounts: page, remainingAccounts: accountIDs.count - page.count, remainingMetrics: remainingMetrics
+            accounts: page,
+            remainingAccounts: accountIDs.count - page.count,
+            remainingMetrics: remainingMetrics
         )
     }
 }

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class OpenCodeAuthStoreTests: XCTestCase {
@@ -20,7 +21,8 @@ final class OpenCodeAuthStoreTests: XCTestCase {
 
     func testToleratesNonObjectSiblingEntries() throws {
         // opencode-go 옆의 schema marker(string)·array entry가 key를 가리지 않아야 함
-        let json = #"{"$schema":"https://opencode.ai/auth.json","opencode-go":{"type":"api","key":"sk-xyz"},"weird":["a","b"]}"#
+        let json =
+            #"{"$schema":"https://opencode.ai/auth.json","opencode-go":{"type":"api","key":"sk-xyz"},"weird":["a","b"]}"#
         XCTAssertEqual(try store(json).goAPIKey(), "sk-xyz")
     }
 
@@ -33,7 +35,7 @@ final class OpenCodeAuthStoreTests: XCTestCase {
         XCTAssertNil(try store(#"{"opencode-go":{"type":"api"}}"#).goAPIKey())
         XCTAssertNil(try store(#"{"opencode-go":{"type":"api","key":"   "}}"#).goAPIKey())
         XCTAssertNil(try store(#"{"openai":{"type":"oauth"}}"#).goAPIKey())
-        XCTAssertNil(try store(files: FakeFiles()).goAPIKey()) // file 부재 = 미로그인
+        XCTAssertNil(try store(files: FakeFiles()).goAPIKey())  // file 부재 = 미로그인
     }
 
     func testMalformedJSONThrowsCredentialsUnreadable() {
@@ -62,15 +64,21 @@ final class OpenCodeAuthStoreTests: XCTestCase {
             try Data().write(to: data.appendingPathComponent(name))
         }
         let environment = FakeEnvironment(["XDG_DATA_HOME": home.appendingPathComponent("data").path])
-        XCTAssertEqual(try OpenCodePaths.databaseFiles(environment: environment, homeDirectory: home), [
-            data.appendingPathComponent("opencode-next.db").path, data.appendingPathComponent("opencode.db").path
-        ])
+        XCTAssertEqual(
+            try OpenCodePaths.databaseFiles(environment: environment, homeDirectory: home),
+            [
+                data.appendingPathComponent("opencode-next.db").path, data.appendingPathComponent("opencode.db").path,
+            ]
+        )
         let overridden = FakeEnvironment([
-            "XDG_DATA_HOME": home.appendingPathComponent("data").path, "OPENCODE_DB": "usage.sqlite"
+            "XDG_DATA_HOME": home.appendingPathComponent("data").path, "OPENCODE_DB": "usage.sqlite",
         ])
-        XCTAssertEqual(try OpenCodePaths.databaseFiles(environment: overridden, homeDirectory: home), [
-            data.appendingPathComponent("usage.sqlite").path
-        ])
+        XCTAssertEqual(
+            try OpenCodePaths.databaseFiles(environment: overridden, homeDirectory: home),
+            [
+                data.appendingPathComponent("usage.sqlite").path
+            ]
+        )
         let auth = OpenCodeAuthStore(files: FakeFiles(), environment: overridden, homeDirectory: { home })
         XCTAssertEqual(auth.authFilePath, data.appendingPathComponent("auth.json").path)
     }
@@ -80,24 +88,39 @@ final class OpenCodeAuthStoreTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: home) }
         let database = home.appendingPathComponent("custom-store")
         try Data().write(to: database)
-        XCTAssertEqual(try OpenCodePaths.databaseFiles(
-            environment: FakeEnvironment(["OPENCODE_DB": database.path]), homeDirectory: home
-        ), [database.path])
+        XCTAssertEqual(
+            try OpenCodePaths.databaseFiles(
+                environment: FakeEnvironment(["OPENCODE_DB": database.path]),
+                homeDirectory: home
+            ),
+            [database.path]
+        )
         for path in [":memory:", "missing.sqlite"] {
-            XCTAssertTrue(try OpenCodePaths.databaseFiles(
-                environment: FakeEnvironment(["OPENCODE_DB": path]), homeDirectory: home
-            ).isEmpty)
+            XCTAssertTrue(
+                try OpenCodePaths.databaseFiles(
+                    environment: FakeEnvironment(["OPENCODE_DB": path]),
+                    homeDirectory: home
+                ).isEmpty
+            )
         }
     }
 
     func testTildeDataOverridesUseTheInjectedHome() {
         let home = URL(fileURLWithPath: "/fixture-home")
-        XCTAssertEqual(OpenCodePaths.dataDirectory(
-            environment: FakeEnvironment(["XDG_DATA_HOME": "~/data"]), homeDirectory: home
-        ), "/fixture-home/data/opencode")
-        XCTAssertEqual(OpenCodePaths.dataDirectory(
-            environment: FakeEnvironment(["OPENCODE_DATA_DIR": "~/custom"]), homeDirectory: home
-        ), "/fixture-home/custom")
+        XCTAssertEqual(
+            OpenCodePaths.dataDirectory(
+                environment: FakeEnvironment(["XDG_DATA_HOME": "~/data"]),
+                homeDirectory: home
+            ),
+            "/fixture-home/data/opencode"
+        )
+        XCTAssertEqual(
+            OpenCodePaths.dataDirectory(
+                environment: FakeEnvironment(["OPENCODE_DATA_DIR": "~/custom"]),
+                homeDirectory: home
+            ),
+            "/fixture-home/custom"
+        )
     }
 }
 

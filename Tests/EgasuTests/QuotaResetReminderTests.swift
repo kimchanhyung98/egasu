@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -7,21 +8,35 @@ final class QuotaResetReminderTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func reminders(
-        id: String = "codex", label: String = "Weekly", used: Double = 0,
-        duration: Int? = MetricPeriod.weekMs, remainingHours: Int? = 48
+        id: String = "codex",
+        label: String = "Weekly",
+        used: Double = 0,
+        duration: Int? = MetricPeriod.weekMs,
+        remainingHours: Int? = 48
     ) -> [ScheduledReminder] {
         let provider = CodexProvider.makeProvider(id: id)
         let snapshot = ProviderSnapshot.make(
-            provider: provider, plan: nil,
+            provider: provider,
+            plan: nil,
             lines: [
                 .progress(
-                    label: label, used: used, limit: 100, format: .percent,
+                    label: label,
+                    used: used,
+                    limit: 100,
+                    format: .percent,
                     resetsAt: remainingHours.map { now.addingTimeInterval(Double($0 * 3600)) },
-                    periodDurationMs: duration)
-            ], refreshedAt: now)
+                    periodDurationMs: duration
+                )
+            ],
+            refreshedAt: now
+        )
         return QuotaResetReminders.reminders(
-            for: snapshot, descriptors: CodexProvider(provider: provider).widgetDescriptors,
-            account: "Account A", now: now, accountIdentity: id)
+            for: snapshot,
+            descriptors: CodexProvider(provider: provider).widgetDescriptors,
+            account: "Account A",
+            now: now,
+            accountIdentity: id
+        )
     }
 
     func testEachEligibleAccountAndLimitReceivesTwoSpecificFutureReminders() {
@@ -33,7 +48,8 @@ final class QuotaResetReminderTests: XCTestCase {
             XCTAssertEqual(weekly.map(\.body), ["This limit resets in 24 hours.", "This limit resets in 12 hours."])
             XCTAssertTrue(weekly.allSatisfy { $0.title == "Weekly Limit Reset" && $0.subtitle == "Account A Weekly" })
             XCTAssertTrue(
-                monthly.allSatisfy { $0.title == "Monthly Limit Reset" && $0.subtitle == "Account A Monthly" })
+                monthly.allSatisfy { $0.title == "Monthly Limit Reset" && $0.subtitle == "Account A Monthly" }
+            )
             XCTAssertEqual(Set((weekly + monthly + reminders(id: "codex@second")).map(\.id)).count, 6)
             XCTAssertTrue(reminders(label: "Session", duration: MetricPeriod.sessionMs).isEmpty)
             XCTAssertTrue(reminders(duration: 2 * MetricPeriod.dayMs).isEmpty)
@@ -51,14 +67,17 @@ final class QuotaResetReminderTests: XCTestCase {
         var pending: [String: ScheduledReminder] = [:]
         var writes: [String: Int] = [:]
         let scheduler = ScheduledReminders(
-            prefix: QuotaResetReminders.prefix, now: { self.now }, pending: { Array(pending.values) },
+            prefix: QuotaResetReminders.prefix,
+            now: { self.now },
+            pending: { Array(pending.values) },
             schedule: { item, isCurrent in
                 guard isCurrent() else { return }
                 writes[item.id, default: 0] += 1
                 if writes[item.id] == 1 && a.contains(item) { return }
                 pending[item.id] = item
             },
-            remove: { for id in $0 { pending[id] = nil } })
+            remove: { for id in $0 { pending[id] = nil } }
+        )
         await scheduler.reconcile(a + b).value
         XCTAssertEqual(Set(pending.keys), Set(b.map(\.id)))
         await scheduler.reconcile(a + b).value
@@ -72,16 +91,28 @@ final class QuotaResetReminderTests: XCTestCase {
     func testCursorRequiresTheReadingAccountForRemindersIncludingAfterRelaunch() throws {
         let runtime = CursorProvider()
         var reading = ProviderSnapshot.make(
-            provider: runtime.provider, plan: nil,
+            provider: runtime.provider,
+            plan: nil,
             lines: [
                 .progress(
-                    label: "Total usage", used: 3, limit: 100, format: .percent,
-                    resetsAt: now.addingTimeInterval(48 * 3600), periodDurationMs: MetricPeriod.monthMs)
-            ], refreshedAt: now)
+                    label: "Total usage",
+                    used: 3,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: now.addingTimeInterval(48 * 3600),
+                    periodDurationMs: MetricPeriod.monthMs
+                )
+            ],
+            refreshedAt: now
+        )
         func scheduled(_ snapshot: ProviderSnapshot) -> [ScheduledReminder] {
             QuotaResetReminders.reminders(
-                for: snapshot, descriptors: runtime.widgetDescriptors, account: "Cursor", now: now,
-                accountIdentity: "account-a")
+                for: snapshot,
+                descriptors: runtime.widgetDescriptors,
+                account: "Cursor",
+                now: now,
+                accountIdentity: "account-a"
+            )
         }
         XCTAssertTrue(scheduled(reading).isEmpty)
         reading.producedByIdentityKey = "account-b"
@@ -98,8 +129,12 @@ final class QuotaResetReminderTests: XCTestCase {
         func relaunch(identity: String?) -> ProviderSnapshot? {
             let reader = ProviderSnapshotCache(userDefaults: defaults, storageDomainName: suite)
             let store = WidgetDataStore(
-                registry: WidgetRegistry.from([runtime]), providers: [runtime], cache: reader, defaults: defaults,
-                providerIdentityKeys: identity.map { ["cursor": $0] } ?? [:])
+                registry: WidgetRegistry.from([runtime]),
+                providers: [runtime],
+                cache: reader,
+                defaults: defaults,
+                providerIdentityKeys: identity.map { ["cursor": $0] } ?? [:]
+            )
             return store.localSnapshots["cursor"]
         }
         XCTAssertNil(relaunch(identity: nil))
@@ -114,16 +149,27 @@ final class QuotaResetReminderTests: XCTestCase {
             summary: nil,
             requestUsage: [
                 "startOfMonth": now.addingTimeInterval(-28 * 86_400).ISO8601Format(),
-                "gpt-4": ["maxRequestUsage": 100, "numRequests": 2]
+                "gpt-4": ["maxRequestUsage": 100, "numRequests": 2],
             ],
-            planName: nil, unavailableMessage: "")
+            planName: nil,
+            unavailableMessage: ""
+        )
         XCTAssertNotNil(mapped.lines.first { $0.label == "Total usage" })
         XCTAssertNotNil(mapped.lines.first { $0.label == "Requests" })
         var snapshot = ProviderSnapshot.make(
-            provider: runtime.provider, plan: nil, lines: mapped.lines, refreshedAt: now)
+            provider: runtime.provider,
+            plan: nil,
+            lines: mapped.lines,
+            refreshedAt: now
+        )
         snapshot.producedByIdentityKey = "account-a"
         let requests = QuotaResetReminders.reminders(
-            for: snapshot, descriptors: runtime.widgetDescriptors, account: "A", now: now, accountIdentity: "account-a")
+            for: snapshot,
+            descriptors: runtime.widgetDescriptors,
+            account: "A",
+            now: now,
+            accountIdentity: "account-a"
+        )
         XCTAssertEqual(requests.count, 2)
         XCTAssertTrue(requests.allSatisfy { $0.id.hasPrefix("openusage.quota-reset.cursor.requests.") })
     }
@@ -146,33 +192,53 @@ final class QuotaResetReminderTests: XCTestCase {
         let now = Date.now
         let reset = now.addingTimeInterval(172_800)
         var snapshot = ProviderSnapshot.make(
-            provider: runtime.provider, plan: nil,
+            provider: runtime.provider,
+            plan: nil,
             lines: [
                 .progress(
-                    label: "Weekly", used: 3, limit: 100, format: .percent, resetsAt: reset,
-                    periodDurationMs: MetricPeriod.weekMs)
-            ], refreshedAt: now, liveQuotaObservedAt: now, liveQuotaAccountKey: "verified-user")
+                    label: "Weekly",
+                    used: 3,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: reset,
+                    periodDurationMs: MetricPeriod.weekMs
+                )
+            ],
+            refreshedAt: now,
+            liveQuotaObservedAt: now,
+            liveQuotaAccountKey: "verified-user"
+        )
         snapshot.codexSwitchIdentity = "previous"
         let writer = ProviderSnapshotCache(userDefaults: defaults, storageDomainName: suite)
         writer.store(snapshot, producedByIdentityKey: "previous")
         let reader = ProviderSnapshotCache(userDefaults: defaults, storageDomainName: suite)
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([runtime]), providers: [runtime], cache: reader, defaults: defaults,
-            providerIdentityKeys: catalogIdentity.map { ["codex": $0] } ?? [:])
+            registry: WidgetRegistry.from([runtime]),
+            providers: [runtime],
+            cache: reader,
+            defaults: defaults,
+            providerIdentityKeys: catalogIdentity.map { ["codex": $0] } ?? [:]
+        )
         XCTAssertNotNil(store.localSnapshots["codex"])
         XCTAssertNil(store.localSnapshots["codex"]?.liveQuotaAccountKey)
         let pending = QuotaResetReminders.reminders(
-            for: snapshot, descriptors: runtime.widgetDescriptors, account: "Codex", now: now,
-            accountIdentity: "previous")
+            for: snapshot,
+            descriptors: runtime.widgetDescriptors,
+            account: "Codex",
+            now: now,
+            accountIdentity: "previous"
+        )
         XCTAssertEqual(pending.count, 2)
         let cancelled = expectation(description: "이전 계정의 예약 취소")
         let scheduler = ScheduledReminders(
-            prefix: QuotaResetReminders.prefix, pending: { pending },
+            prefix: QuotaResetReminders.prefix,
+            pending: { pending },
             schedule: { _, _ in XCTFail("이전 계정의 알림을 예약했습니다.") },
             remove: { ids in
                 XCTAssertEqual(Set(ids), Set(pending.map(\.id)))
                 cancelled.fulfill()
-            })
+            }
+        )
         let observer = QuotaResetReminders(scheduler: scheduler, defaults: defaults)
         observer.observe(settings: settings, dataStore: store, enablement: ProviderEnablementStore(defaults: defaults))
         await fulfillment(of: [cancelled], timeout: 3)
@@ -199,30 +265,48 @@ final class QuotaResetReminderTests: XCTestCase {
         let provider = CodexProvider.makeProvider()
         func snapshot(reset: Date, used: Double) -> ProviderSnapshot {
             var snapshot = ProviderSnapshot.make(
-                provider: provider, plan: nil,
+                provider: provider,
+                plan: nil,
                 lines: [
                     .progress(
-                        label: "Weekly", used: used, limit: 100, format: .percent, resetsAt: reset,
-                        periodDurationMs: MetricPeriod.weekMs)
-                ], refreshedAt: now, liveQuotaObservedAt: now, liveQuotaAccountKey: "verified-account-a")
+                        label: "Weekly",
+                        used: used,
+                        limit: 100,
+                        format: .percent,
+                        resetsAt: reset,
+                        periodDurationMs: MetricPeriod.weekMs
+                    )
+                ],
+                refreshedAt: now,
+                liveQuotaObservedAt: now,
+                liveQuotaAccountKey: "verified-account-a"
+            )
             snapshot.codexSwitchIdentity = "account-a"
             return snapshot
         }
         let first = snapshot(reset: oldReset, used: 40)
         let second = snapshot(reset: newReset, used: earlyReset ? 0 : 40)
         let runtime = TogglingProviderRuntime(
-            provider: provider, descriptors: CodexProvider(provider: provider).widgetDescriptors,
-            first: first, second: second)
+            provider: provider,
+            descriptors: CodexProvider(provider: provider).widgetDescriptors,
+            first: first,
+            second: second
+        )
         let cache = ProviderSnapshotCache(userDefaults: defaults, persistsWrites: false)
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([runtime]), providers: [runtime], cache: cache, defaults: defaults,
-            providerIdentityKeys: ["codex": "account-a"])
+            registry: WidgetRegistry.from([runtime]),
+            providers: [runtime],
+            cache: cache,
+            defaults: defaults,
+            providerIdentityKeys: ["codex": "account-a"]
+        )
         var pending: [String: ScheduledReminder] = [:]
         var attempts: [ScheduledReminder] = []
         let firstScheduled = expectation(description: "기존 12시간 전 예약")
         let secondScheduled = expectation(description: "연장된 12시간 전 예약")
         let scheduler = ScheduledReminders(
-            prefix: QuotaResetReminders.prefix, pending: { Array(pending.values) },
+            prefix: QuotaResetReminders.prefix,
+            pending: { Array(pending.values) },
             schedule: { item, isCurrent in
                 guard isCurrent() else { return }
                 pending[item.id] = item
@@ -234,7 +318,12 @@ final class QuotaResetReminderTests: XCTestCase {
                     secondScheduled.fulfill()
                 }
             },
-            remove: { ids in ids.forEach { pending[$0] = nil } })
+            remove: { ids in
+                for id in ids {
+                    pending[id] = nil
+                }
+            }
+        )
         var observer: QuotaResetReminders? = QuotaResetReminders(scheduler: scheduler, defaults: defaults)
         observer?.observe(settings: settings, dataStore: store, enablement: enablement)
         await store.refresh(providerID: "codex", force: true)
@@ -276,38 +365,63 @@ final class QuotaResetReminderTests: XCTestCase {
             let source: CodexAuthState.Source = provider.id == saved.id ? .accountSnapshot(profileID: "a") : .keychain
             let binding = CodexResetClaimBinding(authState: CodexAuthState(auth: auth, source: source))
             var snapshot = ProviderSnapshot.make(
-                provider: provider, plan: nil,
+                provider: provider,
+                plan: nil,
                 lines: [
                     .progress(
-                        label: "Weekly", used: 40, limit: 100, format: .percent, resetsAt: reset,
-                        periodDurationMs: MetricPeriod.weekMs)
-                ], refreshedAt: now, liveQuotaObservedAt: now, liveQuotaAccountKey: binding?.verifiedAccountKey,
-                codexResetClaimBinding: binding)
+                        label: "Weekly",
+                        used: 40,
+                        limit: 100,
+                        format: .percent,
+                        resetsAt: reset,
+                        periodDurationMs: MetricPeriod.weekMs
+                    )
+                ],
+                refreshedAt: now,
+                liveQuotaObservedAt: now,
+                liveQuotaAccountKey: binding?.verifiedAccountKey,
+                codexResetClaimBinding: binding
+            )
             snapshot.codexSwitchIdentity = workspace
             return snapshot
         }
         let sharedDescriptors = CodexProvider(provider: shared).widgetDescriptors
         let accountA = TestProviderRuntime(
-            provider: shared, descriptors: sharedDescriptors,
-            snapshot: snapshot(shared, oldReset, workspace: "account-a"))
+            provider: shared,
+            descriptors: sharedDescriptors,
+            snapshot: snapshot(shared, oldReset, workspace: "account-a")
+        )
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([accountA]), providers: [accountA],
+            registry: WidgetRegistry.from([accountA]),
+            providers: [accountA],
             cache: ProviderSnapshotCache(userDefaults: defaults, persistsWrites: false),
-            defaults: defaults, providerIdentityKeys: [shared.id: "account-a"],
-            resolveDisplayName: { _ in "Shared A" })
+            defaults: defaults,
+            providerIdentityKeys: [shared.id: "account-a"],
+            resolveDisplayName: { _ in "Shared A" }
+        )
         let savedA = TogglingProviderRuntime(
-            provider: saved, descriptors: CodexProvider(provider: saved).widgetDescriptors,
+            provider: saved,
+            descriptors: CodexProvider(provider: saved).widgetDescriptors,
             first: snapshot(saved, sameResetOnFirstRefresh ? oldReset : extendedReset, workspace: "account-a"),
-            second: snapshot(saved, extendedReset, workspace: "account-a"))
+            second: snapshot(saved, extendedReset, workspace: "account-a")
+        )
         let sharedB = TestProviderRuntime(
-            provider: shared, descriptors: sharedDescriptors,
-            snapshot: snapshot(shared, extendedReset, workspace: "account-b"))
+            provider: shared,
+            descriptors: sharedDescriptors,
+            snapshot: snapshot(shared, extendedReset, workspace: "account-b")
+        )
 
         var pending: [String: ScheduledReminder] = [:]
         let scheduler = ScheduledReminders(
-            prefix: QuotaResetReminders.prefix, pending: { Array(pending.values) },
+            prefix: QuotaResetReminders.prefix,
+            pending: { Array(pending.values) },
             schedule: { item, isCurrent in if isCurrent() { pending[item.id] = item } },
-            remove: { ids in ids.forEach { pending[$0] = nil } })
+            remove: { ids in
+                for id in ids {
+                    pending[id] = nil
+                }
+            }
+        )
         let observer = QuotaResetReminders(scheduler: scheduler, defaults: defaults)
         observer.observe(settings: settings, dataStore: store, enablement: enablement)
         store.onFreshSnapshot = { [weak observer] snapshot, _, _ in observer?.receivedSnapshot(snapshot) }
@@ -328,8 +442,10 @@ final class QuotaResetReminderTests: XCTestCase {
 
         store.resolveDisplayName = { $0 == saved.id ? "Saved A" : "Shared B" }
         store.replaceProviderCatalog(
-            registry: WidgetRegistry.from([sharedB, savedA]), providers: [sharedB, savedA],
-            identityKeys: [shared.id: "account-b", saved.id: "account-a"])
+            registry: WidgetRegistry.from([sharedB, savedA]),
+            providers: [sharedB, savedA],
+            identityKeys: [shared.id: "account-b", saved.id: "account-a"]
+        )
         await store.refresh(providerID: saved.id, force: true)
         if sameResetOnFirstRefresh {
             await waitFor { requests(for: "Saved A").count == 1 }
@@ -344,43 +460,66 @@ final class QuotaResetReminderTests: XCTestCase {
         }
         XCTAssertEqual(requests(for: "Saved A").map(\.date), [updatedFire])
         XCTAssertEqual(
-            Set(requests(for: "Codex").map(\.date)), [extendedReset.addingTimeInterval(-86_400), updatedFire])
+            Set(requests(for: "Codex").map(\.date)),
+            [extendedReset.addingTimeInterval(-86_400), updatedFire]
+        )
     }
 
     func testVerifiedMonthlyWindowCanOmitDurationAndEstimatedUsageIsIgnored() {
         let provider = CodexProvider.makeProvider()
         let line = MetricLine.progress(
-            label: "Credits", used: 3, limit: 5, format: .percent, resetsAt: now.addingTimeInterval(100_000))
+            label: "Credits",
+            used: 3,
+            limit: 5,
+            format: .percent,
+            resetsAt: now.addingTimeInterval(100_000)
+        )
         let snapshot = ProviderSnapshot.make(provider: provider, plan: nil, lines: [line], refreshedAt: now)
         let verified = WidgetDescriptor.percent(id: "codex.credits", provider: provider, title: "Credits")
             .supportingSoftLimit(.monthly, acceptsMissingDuration: true)
         let projected = QuotaResetReminders.reminders(
-            for: snapshot, descriptors: [verified.exportingLimit("credits", unit: "percent")], account: "A", now: now,
-            accountIdentity: "account-a")
+            for: snapshot,
+            descriptors: [verified.exportingLimit("credits", unit: "percent")],
+            account: "A",
+            now: now,
+            accountIdentity: "account-a"
+        )
         XCTAssertEqual(projected.count, 2)
         XCTAssertTrue(
             QuotaResetReminders.reminders(
-                for: snapshot, descriptors: [verified.exportingLimit("credits", unit: "percent", estimated: true)],
-                account: "A", now: now, accountIdentity: "account-a"
-            ).isEmpty)
+                for: snapshot,
+                descriptors: [verified.exportingLimit("credits", unit: "percent", estimated: true)],
+                account: "A",
+                now: now,
+                accountIdentity: "account-a"
+            ).isEmpty
+        )
     }
 
     func testRelaunchReusesPendingRequestsAndMovingResetOnlyUpdatesOwnedRequests() async {
         var requests: [String: ScheduledReminder] = [:]
         var writes = 0
         let unrelated = ScheduledReminder(
-            id: "other.credit-reminder", date: now.addingTimeInterval(200_000), title: "", subtitle: "", body: "")
+            id: "other.credit-reminder",
+            date: now.addingTimeInterval(200_000),
+            title: "",
+            subtitle: "",
+            body: ""
+        )
         requests[unrelated.id] = unrelated
         func scheduler() -> ScheduledReminders {
             ScheduledReminders(
-                prefix: QuotaResetReminders.prefix, now: { self.now }, pending: { Array(requests.values) },
+                prefix: QuotaResetReminders.prefix,
+                now: { self.now },
+                pending: { Array(requests.values) },
                 schedule: { item, isCurrent in
                     if isCurrent() {
                         requests[item.id] = item
                         writes += 1
                     }
                 },
-                remove: { for id in $0 { requests[id] = nil } })
+                remove: { for id in $0 { requests[id] = nil } }
+            )
         }
         let previous = reminders()
         await scheduler().reconcile(previous).value

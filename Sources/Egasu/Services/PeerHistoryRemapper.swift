@@ -40,9 +40,14 @@ enum PeerHistoryRemapper {
         var result = Remapped()
         var remoteByIdentity: [String: RemoteOnlyHistory] = [:]
         func collectRemoteOnly(identity: String, family: String, cardID: String, history: ProviderUsageHistory) {
-            var entry = remoteByIdentity[identity] ?? RemoteOnlyHistory(
-                identityKey: identity, family: family, cardID: cardID, histories: []
-            )
+            var entry =
+                remoteByIdentity[identity]
+                ?? RemoteOnlyHistory(
+                    identityKey: identity,
+                    family: family,
+                    cardID: cardID,
+                    histories: []
+                )
             entry.histories.append(history)
             remoteByIdentity[identity] = entry
         }

@@ -15,12 +15,16 @@ final class OpenAICostsTests: XCTestCase {
     }
 
     private func makeProvider(
-        http: any HTTPClient, keychain: any KeychainAccessing = FakeKeychain("test-admin-key"),
+        http: any HTTPClient,
+        keychain: any KeychainAccessing = FakeKeychain("test-admin-key"),
         defaults: UserDefaults? = nil
     ) -> OpenAICostsProvider {
         OpenAICostsProvider(
-            defaults: defaults ?? makeDefaults(), keys: .init(keychain: keychain),
-            client: .init(http: http), now: { [date] in date })
+            defaults: defaults ?? makeDefaults(),
+            keys: .init(keychain: keychain),
+            client: .init(http: http),
+            now: { [date] in date }
+        )
     }
 
     func testAllPagesKeepQueryScopeAndPreserveSubCentAmountByCurrency() async throws {
@@ -54,16 +58,21 @@ final class OpenAICostsTests: XCTestCase {
         XCTAssertEqual(
             snapshot.line(label: "Last 30 Days"),
             .badge(
-                label: "Last 30 Days", text: "EUR -1.2 · USD 0.008000000000000004",
-                subtitle: "2024-10-03 – 2024-11-01 UTC"))
+                label: "Last 30 Days",
+                text: "EUR -1.2 · USD 0.008000000000000004",
+                subtitle: "2024-10-03 – 2024-11-01 UTC"
+            )
+        )
         XCTAssertEqual(http.requests.count, 2)
         let descriptor = try XCTUnwrap(provider.widgetDescriptors.first { $0.id == "openai-api.costs" })
         let card = WidgetDataResolver.resolve(descriptor, snapshot: snapshot, codexResetWatch: .init())
         XCTAssertEqual(card.dashboardRow().mark, .value("EUR -1.2", detail: "USD 0.008000000000000004"))
         let id = provider.provider.id
         let wire = LocalUsageAPI.respond(
-            method: "GET", path: "/v1/usage/openai-api",
-            state: .init(enabledOrderedIDs: [id], knownIDs: [id], snapshots: [id: snapshot]))
+            method: "GET",
+            path: "/v1/usage/openai-api",
+            state: .init(enabledOrderedIDs: [id], knownIDs: [id], snapshots: [id: snapshot])
+        )
         let json = String(decoding: try XCTUnwrap(wire.body), as: UTF8.self)
         XCTAssertTrue(json.contains("proj_A, proj_B"))
         XCTAssertTrue(json.contains("USD 0.008000000000000004"))
@@ -80,7 +89,8 @@ final class OpenAICostsTests: XCTestCase {
         guard case let .badge(_, text, _, _) = empty.line(label: "Last 30 Days") else { return XCTFail() }
         XCTAssertEqual(text, "No costs reported")
         http.response = Self.response(
-            #"{"data":[{"results":[{"amount":{"value":0,"currency":"usd"}}]}],"has_more":false}"#)
+            #"{"data":[{"results":[{"amount":{"value":0,"currency":"usd"}}]}],"has_more":false}"#
+        )
         let zero = await provider.refresh()
         guard case let .badge(_, value, _, _) = zero.line(label: "Last 30 Days") else { return XCTFail() }
         XCTAssertEqual(value, "USD 0")
@@ -93,7 +103,7 @@ final class OpenAICostsTests: XCTestCase {
             #"{"data":[{"results":[{"amount":{"currency":"usd","value":4.75}}]}],"has_more":true}"#,
             #"{"data":[],"has_more":true,"next_page":"repeated"}"#,
             #"{"data":[{"results":[{"amount":{"currency":"usd"}}]}],"has_more":false}"#,
-            #"{"data":[{"results":[{"amount":{"currency":"usd","value":1e38}},{"amount":{"currency":"usd","value":1e-40}}]}],"has_more":false}"#
+            #"{"data":[{"results":[{"amount":{"currency":"usd","value":1e38}},{"amount":{"currency":"usd","value":1e-40}}]}],"has_more":false}"#,
         ] {
             let http = FakeHTTPClient(response: Self.response(body))
             let snapshot = await makeProvider(http: http).refresh()
@@ -107,15 +117,22 @@ final class OpenAICostsTests: XCTestCase {
         let defaults = makeDefaults()
         let http = FakeHTTPClient(
             response: Self.response(
-                #"{"data":[{"results":[{"amount":{"value":1.2,"currency":"usd"}}]}],"has_more":false}"#))
+                #"{"data":[{"results":[{"amount":{"value":1.2,"currency":"usd"}}]}],"has_more":false}"#
+            )
+        )
         let provider = makeProvider(http: http, defaults: defaults)
         let store = WidgetDataStore(
-            registry: .from([provider]), providers: [provider],
-            cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults)
+            registry: .from([provider]),
+            providers: [provider],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults
+        )
         _ = await store.refresh(providerID: provider.provider.id, force: true)
         let previous = try XCTUnwrap(store.localSnapshots[provider.provider.id])
         XCTAssertEqual(
-            previous.line(label: "Last Updated"), .badge(label: "Last Updated", text: "2024-11-01 01:00:00 UTC"))
+            previous.line(label: "Last Updated"),
+            .badge(label: "Last Updated", text: "2024-11-01 01:00:00 UTC")
+        )
         http.response = HTTPResponse(statusCode: 403, headers: [:], body: Data("private response".utf8))
         _ = await store.refresh(providerID: provider.provider.id, force: true)
         XCTAssertEqual(store.localSnapshots[provider.provider.id]?.lines, previous.lines)
@@ -128,15 +145,23 @@ final class OpenAICostsTests: XCTestCase {
     func testConnectionChangesDiscardPreviousCostsInAppAndPersistedCLICache() async throws {
         let defaults = makeDefaults()
         let success = Self.response(
-            #"{"data":[{"results":[{"amount":{"value":1.2,"currency":"usd"}}]}],"has_more":false}"#)
+            #"{"data":[{"results":[{"amount":{"value":1.2,"currency":"usd"}}]}],"has_more":false}"#
+        )
         let http = FakeHTTPClient(response: success)
         let provider = makeProvider(http: http, keychain: ServiceKeychain(), defaults: defaults)
         try provider.saveConnection(key: "test-admin-key", projects: "proj_old")
         let cache = ProviderSnapshotCache(
-            userDefaults: defaults, allowsPersistedFreshness: true, now: { [date] in date })
+            userDefaults: defaults,
+            allowsPersistedFreshness: true,
+            now: { [date] in date }
+        )
         let id = provider.provider.id
         let store = WidgetDataStore(
-            registry: .from([provider]), providers: [provider], cache: cache, defaults: defaults)
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults
+        )
         for (key, projects) in [("", "proj_new"), ("new-test-admin-key", "proj_new")] {
             http.response = success
             _ = await store.refresh(providerID: id, force: true)
@@ -150,7 +175,8 @@ final class OpenAICostsTests: XCTestCase {
             XCTAssertNil(cache.snapshot(providerID: id, currentIdentityKey: changedIdentity))
             let relaunched = ProviderSnapshotCache(userDefaults: defaults, allowsPersistedFreshness: true)
             XCTAssertNil(
-                relaunched.loadSnapshots(providerIDs: [id], identityKeys: [id: try XCTUnwrap(changedIdentity)])[id])
+                relaunched.loadSnapshots(providerIDs: [id], identityKeys: [id: try XCTUnwrap(changedIdentity)])[id]
+            )
             http.response = HTTPResponse(statusCode: 403, headers: [:], body: Data())
             await store.refreshAfterCredentialChange(providerID: id, credentialGeneration: generation)
             XCTAssertNil(store.snapshots[id])
@@ -191,7 +217,10 @@ final class OpenAICostsTests: XCTestCase {
         let defaults = makeDefaults()
         let keys = ServiceKeychain()
         let editor = makeProvider(
-            http: FakeHTTPClient(response: Self.response("{}")), keychain: keys, defaults: defaults)
+            http: FakeHTTPClient(response: Self.response("{}")),
+            keychain: keys,
+            defaults: defaults
+        )
         try editor.saveConnection(key: "removed-key", projects: "proj_old")
         let http = RoutingHTTPClient { request in
             if URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: {
@@ -205,22 +234,31 @@ final class OpenAICostsTests: XCTestCase {
         }
         let reader = makeProvider(http: http, keychain: keys, defaults: defaults)
         let result = try await UsageReader(userDefaults: defaults, providers: [reader]).read(
-            providerID: reader.provider.id, force: true)
+            providerID: reader.provider.id,
+            force: true
+        )
         let output = try XCTUnwrap(JSONSerialization.jsonObject(with: result.data) as? [String: Any])
         XCTAssertTrue(try XCTUnwrap(output["providers"] as? [String: Any]).isEmpty)
         XCTAssertEqual(
-            result.warnings, ["openai-api: The OpenAI billing connection changed during refresh. Refresh again."])
+            result.warnings,
+            ["openai-api: The OpenAI billing connection changed during refresh. Refresh again."]
+        )
         XCTAssertEqual(http.requests.count, 1)
         XCTAssertNil(
             ProviderSnapshotCache(userDefaults: defaults).loadSnapshots(providerIDs: [reader.provider.id])[
-                reader.provider.id])
+                reader.provider.id
+            ]
+        )
     }
 
     func testSavingOnlyProjectsChecksThatThePreviouslyDisplayedKeyStillExists() async throws {
         let defaults = makeDefaults()
         let keychain = ServiceKeychain()
         let provider = makeProvider(
-            http: FakeHTTPClient(response: Self.response("{}")), keychain: keychain, defaults: defaults)
+            http: FakeHTTPClient(response: Self.response("{}")),
+            keychain: keychain,
+            defaults: defaults
+        )
         try provider.saveConnection(key: "fixture-key", projects: "proj_A")
         XCTAssertEqual(provider.apiKeyStatus, .saved)
         let revision = await provider.currentIdentityKey(allowKeychainInteraction: false)
@@ -239,7 +277,9 @@ final class OpenAICostsTests: XCTestCase {
         let keys = ServiceKeychain()
         let http = FakeHTTPClient(
             response: Self.response(
-                #"{"data":[{"results":[{"amount":{"value":0.005,"currency":"usd"}}]}],"has_more":false}"#))
+                #"{"data":[{"results":[{"amount":{"value":0.005,"currency":"usd"}}]}],"has_more":false}"#
+            )
+        )
         let provider = OpenAICostsProvider(defaults: defaults, keys: .init(keychain: keys), client: .init(http: http))
         try provider.saveConnection(key: "fixture-key", projects: "proj_A")
         let id = provider.provider.id
@@ -249,7 +289,10 @@ final class OpenAICostsTests: XCTestCase {
         let current = await provider.currentIdentityKey(allowKeychainInteraction: false)
         let stored = try XCTUnwrap(
             ProviderSnapshotCache(userDefaults: defaults).loadSnapshots(
-                providerIDs: [id], identityKeys: [id: try XCTUnwrap(current)])[id])
+                providerIDs: [id],
+                identityKeys: [id: try XCTUnwrap(current)]
+            )[id]
+        )
         guard case .badge(_, let price, _, _) = stored.line(label: "Last 30 Days") else { return XCTFail() }
         XCTAssertEqual(price, "USD 0.005")
         http.response = HTTPResponse(statusCode: 403, headers: [:], body: Data())
@@ -268,21 +311,29 @@ final class OpenAICostsTests: XCTestCase {
             let keys = OpenAIAdminKeyStore(keychain: ServiceKeychain())
             let http = FakeHTTPClient(
                 response: Self.response(
-                    #"{"data":[{"results":[{"amount":{"value":82,"currency":"usd"}}]}],"has_more":false}"#))
+                    #"{"data":[{"results":[{"amount":{"value":82,"currency":"usd"}}]}],"has_more":false}"#
+                )
+            )
             let provider = OpenAICostsProvider(defaults: defaults, keys: keys, client: .init(http: http))
             let id = provider.provider.id
             try provider.saveConnection(key: "first-organization", projects: "proj_A")
             let store = WidgetDataStore(
-                registry: .from([provider]), providers: [provider],
-                cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults)
+                registry: .from([provider]),
+                providers: [provider],
+                cache: ProviderSnapshotCache(userDefaults: defaults),
+                defaults: defaults
+            )
             _ = await store.refresh(providerID: id, force: true)
             XCTAssertNotNil(store.snapshots[id]?.line(label: "Last 30 Days"))
 
             // 앱 밖에서 키를 바꾸거나, 앱이 Keychain 쓰기 후 설정 저장 전에 종료된 상태.
             if removed { try keys.remove() } else { try keys.save("other-organization") }
             let relaunched = WidgetDataStore(
-                registry: .from([provider]), providers: [provider],
-                cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults)
+                registry: .from([provider]),
+                providers: [provider],
+                cache: ProviderSnapshotCache(userDefaults: defaults),
+                defaults: defaults
+            )
             XCTAssertNil(relaunched.snapshots[id])
             http.response = HTTPResponse(statusCode: 403, headers: [:], body: Data())
             let result = try await UsageReader(userDefaults: defaults, providers: [provider]).read(providerID: id)

@@ -35,7 +35,8 @@ struct UsageBreakdown: Equatable {
             return variants.map { variant in
                 let cost = variant.costUSD.map { MetricFormatter.number($0, kind: .dollars, style: .full) } ?? "—"
                 let tokens = MetricFormatter.string(
-                    for: MetricValue(number: Double(variant.totalTokens), kind: .count, label: "tokens"), style: .full
+                    for: MetricValue(number: Double(variant.totalTokens), kind: .count, label: "tokens"),
+                    style: .full
                 )
                 return "\(UsageBreakdown.displayName(variant.model)): \(cost) · \(tokens)"
             }.joined(separator: "\n")
@@ -58,9 +59,13 @@ struct UsageBreakdown: Equatable {
             ? period.calendar.startOfDay(for: period.asOf).addingTimeInterval(-1) : period.asOf
         let date = end.formatted(
             Date.FormatStyle(
-                date: .abbreviated, time: .omitted, locale: L10n.locale,
-                calendar: period.calendar, timeZone: period.calendar.timeZone
-            ))
+                date: .abbreviated,
+                time: .omitted,
+                locale: L10n.locale,
+                calendar: period.calendar,
+                timeZone: period.calendar.timeZone
+            )
+        )
         return period.window == .last30 ? L10n.metrics("30 Days Ending %@", date) : date
     }
 
@@ -80,7 +85,8 @@ struct UsageBreakdown: Equatable {
                 MetricFormatter.string(
                     for: MetricValue(number: Double(breakdown.totalTokens), kind: .count, label: "tokens"),
                     style: .row
-                ))
+                )
+            )
         }
         return result
     }
@@ -125,7 +131,8 @@ struct UsageBreakdown: Equatable {
                 shareValue / shareTotal >= Self.minVisibleShare
             {
                 rows.append(
-                    Row(name: Self.displayName(model.model), number: value(model), variants: model.variants ?? []))
+                    Row(name: Self.displayName(model.model), number: value(model), variants: model.variants ?? [])
+                )
             } else {
                 rest.append(model)
             }

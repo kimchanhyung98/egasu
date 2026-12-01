@@ -76,13 +76,17 @@ struct AccountSignInLauncher: Sendable {
         }
         var environment = Self.loginEnvironment(family: family, home: loginHome, base: baseEnvironment)
         if usesLoginShellPATH,
-           let shellPATH = LoginShellEnvironment.shared.value(for: "PATH")?.nilIfEmpty {
+            let shellPATH = LoginShellEnvironment.shared.value(for: "PATH")?.nilIfEmpty
+        {
             environment["PATH"] = shellPATH
         }
         AppLog.debug(.subprocess, "account sign-in launch \(family) login")
         let pid = try StreamingProcessRunner.spawn(
-            executable: "/usr/bin/env", arguments: [family] + Self.loginArguments(family: family),
-            environment: environment, resetSignalState: true)
+            executable: "/usr/bin/env",
+            arguments: [family] + Self.loginArguments(family: family),
+            environment: environment,
+            resetSignalState: true
+        )
         let ownsChild = OSAllocatedUnfairLock(initialState: true)
         let exit = ProcessExitSignal()
         StreamingProcessRunner.startWait(pid: pid, signal: exit) { _ in

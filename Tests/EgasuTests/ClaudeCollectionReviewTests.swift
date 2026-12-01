@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class ClaudeCollectionReviewTests: XCTestCase {
@@ -9,8 +10,10 @@ final class ClaudeCollectionReviewTests: XCTestCase {
         let expected = ClaudeLogUsageScanner.parseFile(Data(line.utf8))
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
         var message = try XCTUnwrap(object["message"] as? [String: Any])
-        let fields = ["id", "model", "cwd", "version", "sessionId", "requestId", "costUSD", "speed",
-                      "isApiErrorMessage", "cache_read_input_tokens", "cache_creation_input_tokens"]
+        let fields = [
+            "id", "model", "cwd", "version", "sessionId", "requestId", "costUSD", "speed",
+            "isApiErrorMessage", "cache_read_input_tokens", "cache_creation_input_tokens",
+        ]
         let payload = Dictionary(uniqueKeysWithValues: fields.map { ($0, NSNull()) })
         message["content"] = [
             ["type": "tool_use", "id": "tool-1", "name": "lookup", "input": ["nested": [payload]]],
@@ -41,14 +44,20 @@ final class ClaudeCollectionReviewTests: XCTestCase {
     }
 
     func testCompactionTokensAreAdditionalUnattributedUsageAndDeduplicate() throws {
-        let line = #"{"timestamp":"2026-10-30T12:00:00Z","requestId":"request","costUSD":0.25,"message":{"id":"parent","model":"fixture-parent","usage":{"input_tokens":10,"output_tokens":5,"iterations":[{"type":"message","input_tokens":10,"output_tokens":5},{"type":"compaction","input_tokens":100,"output_tokens":20},{"type":"advisor_message","model":"fixture-advisor","input_tokens":3,"output_tokens":2}]}}}"#
+        let line =
+            #"{"timestamp":"2026-10-30T12:00:00Z","requestId":"request","costUSD":0.25,"message":{"id":"parent","model":"fixture-parent","usage":{"input_tokens":10,"output_tokens":5,"iterations":[{"type":"message","input_tokens":10,"output_tokens":5},{"type":"compaction","input_tokens":100,"output_tokens":20},{"type":"advisor_message","model":"fixture-advisor","input_tokens":3,"output_tokens":2}]}}}"#
         let entries = ClaudeLogUsageScanner.parseFile(Data(line.utf8))
         let deduped = ClaudeLogUsageScanner.dedup(entries + entries)
         let pricing = ModelPricing(
             supplement: PricingSupplement(),
-            primary: PricingCatalog(entries: ["fixture-advisor": ModelRates(
-                inputPerMillion: 10, outputPerMillion: 20, cacheWritePerMillion: 12.5, cacheReadPerMillion: 1
-            )]),
+            primary: PricingCatalog(entries: [
+                "fixture-advisor": ModelRates(
+                    inputPerMillion: 10,
+                    outputPerMillion: 20,
+                    cacheWritePerMillion: 12.5,
+                    cacheReadPerMillion: 1
+                )
+            ]),
             secondary: PricingCatalog(entries: [:])
         )
         let scan = ClaudeLogUsageScanner.aggregate(entries: deduped, since: .distantPast, pricing: pricing)
@@ -63,17 +72,22 @@ final class ClaudeCollectionReviewTests: XCTestCase {
         XCTAssertNotNil(scan.pricingWarning)
         XCTAssertTrue(scan.unknownModelsByDay.isEmpty)
         let models = scan.modelUsage?.daily.first?.models ?? []
-        XCTAssertEqual(models.first { $0.model == ModelUsageEntry.unattributedModelName },
-                       ModelUsageEntry(model: ModelUsageEntry.unattributedModelName, totalTokens: 120, costUSD: nil))
+        XCTAssertEqual(
+            models.first { $0.model == ModelUsageEntry.unattributedModelName },
+            ModelUsageEntry(model: ModelUsageEntry.unattributedModelName, totalTokens: 120, costUSD: nil)
+        )
         XCTAssertEqual(models.first { $0.model == "fixture-parent" }?.costUSD, 0.25)
         XCTAssertEqual(try XCTUnwrap(models.first { $0.model == "fixture-advisor" }?.costUSD), 0.00007, accuracy: 1e-12)
     }
 
     func testSeparateCompactionsKeepIndependentTokensAndInvalidNumbersRemainRejected() {
-        let line = #"{"timestamp":"2026-10-30T12:00:00Z","costUSD":0.25,"message":{"id":"parent","model":"fixture-parent","usage":{"input_tokens":10,"output_tokens":5,"iterations":[{"type":"compaction","input_tokens":100,"output_tokens":20},{"type":"compaction","input_tokens":30,"output_tokens":4},{"type":"compaction","input_tokens":-1,"output_tokens":2}]}}}"#
+        let line =
+            #"{"timestamp":"2026-10-30T12:00:00Z","costUSD":0.25,"message":{"id":"parent","model":"fixture-parent","usage":{"input_tokens":10,"output_tokens":5,"iterations":[{"type":"compaction","input_tokens":100,"output_tokens":20},{"type":"compaction","input_tokens":30,"output_tokens":4},{"type":"compaction","input_tokens":-1,"output_tokens":2}]}}}"#
         let entries = ClaudeLogUsageScanner.parseFile(Data(line.utf8))
         let scan = ClaudeLogUsageScanner.aggregate(
-            entries: ClaudeLogUsageScanner.dedup(entries + entries), since: .distantPast, pricing: .empty
+            entries: ClaudeLogUsageScanner.dedup(entries + entries),
+            since: .distantPast,
+            pricing: .empty
         )
 
         XCTAssertEqual(entries.count, 4)
@@ -88,8 +102,10 @@ final class ClaudeCollectionReviewTests: XCTestCase {
         let fixture = try makeHome(files: ["p/session.jsonl": usageLine(now: now)])
         let directory = fixture.appendingPathComponent("team,inc")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try FileManager.default.moveItem(at: fixture.appendingPathComponent("projects"),
-                                         to: directory.appendingPathComponent("projects"))
+        try FileManager.default.moveItem(
+            at: fixture.appendingPathComponent("projects"),
+            to: directory.appendingPathComponent("projects")
+        )
         let scanner = ClaudeLogFixture.scanner(home: directory)
 
         for _ in 0..<2 {
@@ -167,8 +183,13 @@ final class ClaudeCollectionReviewTests: XCTestCase {
     }
 
     private func usageLine(now: Date, id: String = "fixture") -> String {
-        ClaudeLogFixture.usageLine(timestamp: EgasuISO8601.string(from: now), input: 10, output: 5,
-                                   costUSD: 0.25, messageID: id)
+        ClaudeLogFixture.usageLine(
+            timestamp: EgasuISO8601.string(from: now),
+            input: 10,
+            output: 5,
+            costUSD: 0.25,
+            messageID: id
+        )
     }
 
     private func makeHome(files: [String: String]) throws -> URL {

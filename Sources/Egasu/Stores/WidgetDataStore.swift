@@ -35,7 +35,8 @@ final class WidgetDataStore {
     private static let resetDisplayModeKey = "resetDisplayMode"
     private static let showsAccountEmailsKey = "showsAccountEmails"
     private static let sharedCodexHome = URL(
-        fileURLWithPath: AccountCredentialSwitcher().sharedHomePath(family: "codex"))
+        fileURLWithPath: AccountCredentialSwitcher().sharedHomePath(family: "codex")
+    )
     static let defaultSlowProviderRefreshThreshold: TimeInterval = 10
     static let defaultProviderRefreshTimeout: TimeInterval = 120
 
@@ -162,17 +163,29 @@ final class WidgetDataStore {
         self.now = now
         self.notificationSettings = notificationSettings
         self.softLimitSettings = softLimitSettings
-        self.postNotification = postNotification
+        self.postNotification =
+            postNotification
             ?? { idPrefix, title, subtitle, body, isCurrent in
                 await AppNotifications.shared.post(
-                    idPrefix: idPrefix, title: title, subtitle: subtitle, body: body, isCurrent: isCurrent
+                    idPrefix: idPrefix,
+                    title: title,
+                    subtitle: subtitle,
+                    body: body,
+                    isCurrent: isCurrent
                 )
             }
         self.refreshCoordinator = ProviderRefreshCoordinator(
-            registry: registry, providers: providers, cache: cache, isProviderEnabled: isProviderEnabled,
-            now: now, monotonicNow: monotonicNow, slowProviderRefreshThreshold: slowProviderRefreshThreshold,
-            providerRefreshTimeout: providerRefreshTimeout, providerIdentityKeys: providerIdentityKeys,
-            familyTotalHistoryCardIDs: familyTotalHistoryCardIDs, workQueue: workQueue
+            registry: registry,
+            providers: providers,
+            cache: cache,
+            isProviderEnabled: isProviderEnabled,
+            now: now,
+            monotonicNow: monotonicNow,
+            slowProviderRefreshThreshold: slowProviderRefreshThreshold,
+            providerRefreshTimeout: providerRefreshTimeout,
+            providerIdentityKeys: providerIdentityKeys,
+            familyTotalHistoryCardIDs: familyTotalHistoryCardIDs,
+            workQueue: workQueue
         )
         self.resolveDisplayName = resolveDisplayName
         self.meterStyle = defaults.enumValue(forKey: Self.meterStyleKey, default: .used)
@@ -230,20 +243,34 @@ final class WidgetDataStore {
         case .credit(let credit, let expiries):
             guard let account = credit.binding.verifiedAccountKey else { return }
             creditExpiryReminders.consumed(
-                account: account, expiry: credit.expiry, creditID: credit.creditID,
-                remaining: credit.remainingAtExpiry, confirmedExpiries: expiries,
-                snapshots: codexSnapshots(for: account), at: now())
+                account: account,
+                expiry: credit.expiry,
+                creditID: credit.creditID,
+                remaining: credit.remainingAtExpiry,
+                confirmedExpiries: expiries,
+                snapshots: codexSnapshots(for: account),
+                at: now()
+            )
         case .replayed(let credit, let expiries):
             guard let account = credit.binding.verifiedAccountKey else { return }
             if let expiries {
                 creditExpiryReminders.confirmedInventory(
-                    account: account, expiries: expiries, selectedExpiry: credit.expiry, consumedID: credit.creditID,
-                    snapshots: codexSnapshots(for: account), at: now())
+                    account: account,
+                    expiries: expiries,
+                    selectedExpiry: credit.expiry,
+                    consumedID: credit.creditID,
+                    snapshots: codexSnapshots(for: account),
+                    at: now()
+                )
             } else {
                 // 재고가 불명확하면 사용 전 목록으로 입증한 상한까지만 예약.
                 creditExpiryReminders.consumed(
-                    account: account, expiry: credit.expiry, creditID: credit.creditID,
-                    remaining: credit.remainingAtExpiry ?? 0, at: now())
+                    account: account,
+                    expiry: credit.expiry,
+                    creditID: credit.creditID,
+                    remaining: credit.remainingAtExpiry ?? 0,
+                    at: now()
+                )
             }
         case .expiry(let binding, let date):
             guard let account = binding.verifiedAccountKey else { return }
@@ -251,8 +278,12 @@ final class WidgetDataStore {
         case .emptyInventory(let binding, let selected):
             guard let account = binding.verifiedAccountKey else { return }
             creditExpiryReminders.confirmedInventory(
-                account: account, expiries: [], selectedExpiry: selected, snapshots: codexSnapshots(for: account),
-                at: now())
+                account: account,
+                expiries: [],
+                selectedExpiry: selected,
+                snapshots: codexSnapshots(for: account),
+                at: now()
+            )
         }
         updateCodexCreditReminders()
     }
@@ -297,20 +328,32 @@ final class WidgetDataStore {
     }
 
     /// 활성 프로바이더 순차 갱신 — force는 정상 캐시와 실패 대기 우회.
-    func refreshAll(force: Bool = false, trigger: RefreshTrigger = .scheduled, cadence: RefreshSetting.Cadence? = nil) async {
+    func refreshAll(
+        force: Bool = false,
+        trigger: RefreshTrigger = .scheduled,
+        cadence: RefreshSetting.Cadence? = nil
+    ) async {
         await refreshCoordinator.refreshAll(force: force, trigger: trigger, cadence: cadence)
         if trigger == .manual { await evaluateNotifications(now: now()) }
     }
 
     @discardableResult
     func refresh(
-        providerID: String, force: Bool = false, trigger: RefreshTrigger = .scheduled,
-        notifyHistoryChange: Bool = true, codexBinding: CodexResetClaimBinding? = nil,
+        providerID: String,
+        force: Bool = false,
+        trigger: RefreshTrigger = .scheduled,
+        notifyHistoryChange: Bool = true,
+        codexBinding: CodexResetClaimBinding? = nil,
         isCurrent: @escaping @MainActor () -> Bool = { true }
     ) async -> RefreshOutcome {
         let outcome = await refreshCoordinator.refresh(
-            providerID: providerID, force: force, trigger: trigger,
-            notifyHistoryChange: notifyHistoryChange, codexBinding: codexBinding, isCurrent: isCurrent)
+            providerID: providerID,
+            force: force,
+            trigger: trigger,
+            notifyHistoryChange: notifyHistoryChange,
+            codexBinding: codexBinding,
+            isCurrent: isCurrent
+        )
         if trigger == .manual, outcome == .refreshed { await evaluateNotifications(now: now()) }
         return outcome
     }
@@ -342,13 +385,18 @@ final class WidgetDataStore {
     }
 
     func replaceProviderCatalog(
-        registry: WidgetRegistry, providers: [ProviderRuntime], identityKeys: [String: String],
+        registry: WidgetRegistry,
+        providers: [ProviderRuntime],
+        identityKeys: [String: String],
         familyTotalHistoryCardIDs: Set<String> = []
     ) {
         self.registry = registry
         refreshCoordinator.replaceProviderCatalog(
-            registry: registry, providers: providers,
-            identityKeys: identityKeys, familyTotalHistoryCardIDs: familyTotalHistoryCardIDs)
+            registry: registry,
+            providers: providers,
+            identityKeys: identityKeys,
+            familyTotalHistoryCardIDs: familyTotalHistoryCardIDs
+        )
     }
 
     func setExternalProviderError(_ message: String, for providerID: String, presentation: LocalizedMessage? = nil) {
@@ -378,11 +426,17 @@ final class WidgetDataStore {
 
     func clearPeerHistoryDocuments() { refreshCoordinator.clearPeerHistoryDocuments() }
     func localHistoryDocument(
-        deviceID: String, deviceName: String, updatedAt: Date = Date(),
+        deviceID: String,
+        deviceName: String,
+        updatedAt: Date = Date(),
         preserving previous: UsageHistoryDocument? = nil
     ) -> UsageHistoryDocument {
         refreshCoordinator.localHistoryDocument(
-            deviceID: deviceID, deviceName: deviceName, updatedAt: updatedAt, preserving: previous)
+            deviceID: deviceID,
+            deviceName: deviceName,
+            updatedAt: updatedAt,
+            preserving: previous
+        )
     }
 
     func refreshAfterAccountSelection(
@@ -390,20 +444,32 @@ final class WidgetDataStore {
         maxAttempts: Int = 45,
         retryDelay: Duration = .seconds(1)
     ) async {
-        await refreshAfterSelection(providerID: providerID, trigger: .accountChange,
-                                    maxAttempts: maxAttempts, retryDelay: retryDelay)
+        await refreshAfterSelection(
+            providerID: providerID,
+            trigger: .accountChange,
+            maxAttempts: maxAttempts,
+            retryDelay: retryDelay
+        )
     }
 
     func refreshAfterWeeklyTimer(providerID: String, isCurrent: @escaping @MainActor () -> Bool) async {
         for _ in 0..<15 {
             guard !Task.isCancelled, isCurrent() else { return }
             let outcome = await refresh(
-                providerID: providerID, force: true, trigger: .weeklyTimer, isCurrent: isCurrent)
+                providerID: providerID,
+                force: true,
+                trigger: .weeklyTimer,
+                isCurrent: isCurrent
+            )
             guard outcome == .skipped, isCurrent() else { return }
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
         }
-        AppDiagnostics.record(.weeklyTimer, result: .failure, providerID: providerID,
-                              localContext: "Post-timer refresh kept being skipped")
+        AppDiagnostics.record(
+            .weeklyTimer,
+            result: .failure,
+            providerID: providerID,
+            localContext: "Post-timer refresh kept being skipped"
+        )
     }
 
     /// 키 변경 직후의 조회 — 더 새 키 변경이 발생하면 이전 재시도 종료.
@@ -413,9 +479,13 @@ final class WidgetDataStore {
         maxAttempts: Int = 45,
         retryDelay: Duration = .seconds(1)
     ) async {
-        await refreshAfterSelection(providerID: providerID, trigger: .credentialChange,
-                                    credentialGeneration: credentialGeneration,
-                                    maxAttempts: maxAttempts, retryDelay: retryDelay)
+        await refreshAfterSelection(
+            providerID: providerID,
+            trigger: .credentialChange,
+            credentialGeneration: credentialGeneration,
+            maxAttempts: maxAttempts,
+            retryDelay: retryDelay
+        )
     }
 
     private func refreshAfterSelection(
@@ -435,12 +505,17 @@ final class WidgetDataStore {
                 return
             case .skipped:
                 guard attempt < maxAttempts - 1 else { break }
-                AppLog.info(.refresh, "\(trigger.rawValue) waiting out an in-flight refresh for \(providerID) (attempt \(attempt + 1))")
-                do { try await Task.sleep(for: retryDelay) }
-                catch { return }
+                AppLog.info(
+                    .refresh,
+                    "\(trigger.rawValue) waiting out an in-flight refresh for \(providerID) (attempt \(attempt + 1))"
+                )
+                do { try await Task.sleep(for: retryDelay) } catch { return }
             }
         }
-        AppLog.error(.refresh, "\(trigger.rawValue) refresh kept being skipped for \(providerID); waiting for the next cycle")
+        AppLog.error(
+            .refresh,
+            "\(trigger.rawValue) refresh kept being skipped for \(providerID); waiting for the next cycle"
+        )
     }
 
     var knownProviderIDs: [String] { registry.providers.map(\.id) }
@@ -475,7 +550,8 @@ final class WidgetDataStore {
                 return QuotaNotificationEvaluator.Metric(
                     key: "\(descriptor.providerID).\(descriptor.id)",
                     providerID: descriptor.providerID,
-                    data: data, recoveryReading: reading,
+                    data: data,
+                    recoveryReading: reading,
                     isRecoveryCurrent: {
                         guard let reading else { return false }
                         return reading == self.recoveryReading(for: descriptor, now: self.now())
@@ -543,7 +619,10 @@ final class WidgetDataStore {
     }
 
     /// 캐시와 다른 Mac의 합산 자료를 제외하고 현재 계정의 실측 한도만 알림에 사용.
-    private func recoveryReading(for descriptor: WidgetDescriptor, now: Date) -> QuotaNotificationEvaluator
+    private func recoveryReading(
+        for descriptor: WidgetDescriptor,
+        now: Date
+    ) -> QuotaNotificationEvaluator
         .RecoveryReading?
     {
         let id = descriptor.providerID
@@ -589,7 +668,9 @@ final class WidgetDataStore {
     /// 프로바이더 제목 옆 경고 — 현재 조회 오류, 자동 제어 경고, 마지막 정상 결과의 경고 순서.
     /// 이전 경고가 현재 실패를 가리지 않도록 우선순위 적용.
     func headerNotice(for providerID: String) -> String? {
-        errorMessage(for: providerID) ?? refreshCoordinator.automationWarnings[providerID].map { $0.map { L10n.errors($0) }.joined(separator: " ") }
+        errorMessage(for: providerID) ?? refreshCoordinator.automationWarnings[providerID].map {
+            $0.map { L10n.errors($0) }.joined(separator: " ")
+        }
             ?? warningMessage(for: providerID)
     }
 
@@ -603,7 +684,9 @@ final class WidgetDataStore {
         let snapshot = snapshots[descriptor.providerID]
         let date = now()
         var result = WidgetDataResolver.resolve(
-            descriptor, snapshot: snapshot, codexResetWatch: codexResetWatch
+            descriptor,
+            snapshot: snapshot,
+            codexResetWatch: codexResetWatch
         )
 
         // 대시보드·공유 이미지·메뉴 막대의 공통 표시 설정 적용 지점.
@@ -620,7 +703,10 @@ final class WidgetDataStore {
             result.softLimitUsedFraction = fraction
             if refreshResults[descriptor.providerID] == .succeeded, let snapshot {
                 result.softLimitReadingExpiresAt = SoftLimitObservation.project(
-                    snapshot: snapshot, descriptors: [descriptor], window: settings.window, now: date
+                    snapshot: snapshot,
+                    descriptors: [descriptor],
+                    window: settings.window,
+                    now: date
                 )?.nextExpiry(after: date)
             }
         }
@@ -643,12 +729,15 @@ final class WidgetDataStore {
             var wasBurning = previous.wasBurning(descriptor.id, data, now: at)
             if wasBurning, let snapshot = previousSnapshots[descriptor.providerID] {
                 let previousData = WidgetDataResolver.resolve(
-                    descriptor, snapshot: snapshot, codexResetWatch: codexResetWatch
+                    descriptor,
+                    snapshot: snapshot,
+                    codexResetWatch: codexResetWatch
                 ).presented(at: at)
                 wasBurning = BurningFast.isBurning(previousData, now: at, wasBurning: true)
             }
             guard let reset = data.resetsAt,
-                  BurningFast.isBurning(data, now: at, wasBurning: wasBurning) else { continue }
+                BurningFast.isBurning(data, now: at, wasBurning: wasBurning)
+            else { continue }
             burning[descriptor.id] = reset
         }
         if burning != burningFastWindows { burningFastWindows = burning }

@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class JSONLScanCacheStoreTests: XCTestCase {
@@ -113,12 +114,14 @@ final class JSONLScanCacheStoreTests: XCTestCase {
         let oldMetadata = try XCTUnwrap(oldResult.manifest.files[oldFile.path])
 
         let newFile = try writeSource("newer", to: sourceURL, mtime: Date(timeIntervalSince1970: 3_000))
-        let newResult = try await writer.commit(makeBatch(
-            persistence: persistence,
-            identity: "home",
-            file: newFile,
-            recordData: Data("new-record".utf8)
-        ))
+        let newResult = try await writer.commit(
+            makeBatch(
+                persistence: persistence,
+                identity: "home",
+                file: newFile,
+                recordData: Data("new-record".utf8)
+            )
+        )
         let newMetadata = try XCTUnwrap(newResult.manifest.files[newFile.path])
         let staleRemoval = JSONLScanCacheWriteBatch(
             persistence: persistence,
@@ -154,12 +157,14 @@ final class JSONLScanCacheStoreTests: XCTestCase {
             mtime: Date()
         )
         let writer = JSONLScanCacheWriter()
-        _ = try await writer.commit(makeBatch(
-            persistence: persistence,
-            identity: "home",
-            file: file,
-            recordData: Data("record".utf8)
-        ))
+        _ = try await writer.commit(
+            makeBatch(
+                persistence: persistence,
+                identity: "home",
+                file: file,
+                recordData: Data("record".utf8)
+            )
+        )
         let identityDirectory = JSONLScanCachePaths.identityDirectory(
             persistence: persistence,
             identity: "home"

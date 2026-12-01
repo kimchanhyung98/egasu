@@ -9,13 +9,22 @@ extension AppContainer {
 
     func desktopWidgetContent(now: Date = Date()) -> DesktopWidgetContent {
         Self.desktopWidgetContent(
-            sources: desktopWidgetSources(), dashboard: dashboardAccounts(), dataStore: dataStore,
-            pinned: layout.priorityPinIDs, hidingNames: privacy.hideUsageWhileScreenSharing, now: now)
+            sources: desktopWidgetSources(),
+            dashboard: dashboardAccounts(),
+            dataStore: dataStore,
+            pinned: layout.priorityPinIDs,
+            hidingNames: privacy.hideUsageWhileScreenSharing,
+            now: now
+        )
     }
 
     static func desktopWidgetContent(
-        sources: [DesktopWidgetSource], dashboard: [DashboardAccount], dataStore: WidgetDataStore,
-        pinned: Set<String>, hidingNames: Bool, now: Date
+        sources: [DesktopWidgetSource],
+        dashboard: [DashboardAccount],
+        dataStore: WidgetDataStore,
+        pinned: Set<String>,
+        hidingNames: Bool,
+        now: Date
     ) -> DesktopWidgetContent {
         let cards = Dictionary(uniqueKeysWithValues: dashboard.map { ($0.id, $0) })
         var unreadable = Set<String>()
@@ -24,45 +33,67 @@ extension AppContainer {
             let cardID = source.cardID
             let binding = dataStore.claimRefreshBinding(providerID: cardID)
             let permits = DesktopWidgetProjection.permitsReading(
-                profile: source.profile, binding: binding, local: dataStore.localSnapshots[cardID]
+                profile: source.profile,
+                binding: binding,
+                local: dataStore.localSnapshots[cardID]
             )
             if !permits { unreadable.insert(cardID) }
             let snapshot = permits ? dataStore.snapshots[cardID] : nil
             let observed = snapshot?.freshnessDate
             let staleAt = observed?.addingTimeInterval(RefreshSetting.interval(for: cardID) * 2)
             let state = DesktopWidgetProjection.state(
-                available: binding != nil, refreshFailed: dataStore.usageRefreshFailed(for: cardID),
-                staleAt: staleAt, now: now
+                available: binding != nil,
+                refreshFailed: dataStore.usageRefreshFailed(for: cardID),
+                staleAt: staleAt,
+                now: now
             )
             let lines = Dictionary(uniqueKeysWithValues: (cards[cardID]?.lines ?? []).map { ($0.id, $0) })
             let metrics = source.descriptors.map { descriptor in
                 DesktopWidgetProjection.metric(
-                    descriptor, line: permits ? lines[descriptor.id] : nil, now: now
+                    descriptor,
+                    line: permits ? lines[descriptor.id] : nil,
+                    now: now
                 )
             }
             accounts.append(
                 DesktopWidgetAccount(
-                    id: source.id, providerID: source.family, providerName: source.providerName,
+                    id: source.id,
+                    providerID: source.family,
+                    providerName: source.providerName,
                     name: source.displayName(in: sources, hidingNames: hidingNames),
-                    state: state, observedAt: observed, staleAt: staleAt, metrics: metrics
-                ))
+                    state: state,
+                    observedAt: observed,
+                    staleAt: staleAt,
+                    metrics: metrics
+                )
+            )
         }
         // 조회 결과의 소유자가 바뀌면 기존 수치·고정 행을 먼저 제거하고 새 계정의 조회를 기다림.
         let safeCards = dashboard.map { card in
             guard unreadable.contains(card.id) else { return card }
             return DashboardAccount(
-                provider: card.provider, providerName: card.providerName, name: nil, lines: []
+                provider: card.provider,
+                providerName: card.providerName,
+                name: nil,
+                lines: []
             )
         }
         let board = dataStore.priorityBoard(
-            accounts: safeCards, pinned: pinned, now: now, hidingEmails: true,
+            accounts: safeCards,
+            pinned: pinned,
+            now: now,
+            hidingEmails: true,
             awaitingIdentity: unreadable
         )
         return DesktopWidgetContent(
             accounts: accounts,
             priority: DesktopWidgetProjection.priority(
-                board, enabled: dataStore.displaySettings.hasVisiblePriorityConditions, sources: sources, now: now
-            ), language: L10n.language.rawValue
+                board,
+                enabled: dataStore.displaySettings.hasVisiblePriorityConditions,
+                sources: sources,
+                now: now
+            ),
+            language: L10n.language.rawValue
         )
     }
 
@@ -72,7 +103,8 @@ extension AppContainer {
             let profile = profileID.flatMap { accountProfiles.profile(id: $0) }
             guard profileID == nil || profile != nil else { return [] }
             return DesktopWidgetSource.make(
-                card: card, profile: profile,
+                card: card,
+                profile: profile,
                 descriptors: Self.dashboardMetricDescriptors(for: card.id, in: layout),
                 hasSharedMetrics: layout.orderedSupportedMetrics(for: card.id).contains {
                     ProviderAccountID.isSharedMetric($0.id)
@@ -93,7 +125,10 @@ struct DesktopWidgetSource {
     let descriptors: [WidgetDescriptor]
 
     static func make(
-        card: DashboardAccount, profile: AccountProfile?, descriptors: [WidgetDescriptor], hasSharedMetrics: Bool
+        card: DashboardAccount,
+        profile: AccountProfile?,
+        descriptors: [WidgetDescriptor],
+        hasSharedMetrics: Bool
     ) -> [Self] {
         let family = ProviderAccountID.family(of: card.id)
         guard profile.map({ !$0.isArchived && $0.family == family }) ?? (card.id == family) else { return [] }
@@ -103,7 +138,11 @@ struct DesktopWidgetSource {
             ?? DesktopWidgetAccountID.current(providerID: family)
         var sources = [
             Self(
-                id: personalID, cardID: card.id, family: family, providerName: card.providerName, profile: profile,
+                id: personalID,
+                cardID: card.id,
+                family: family,
+                providerName: card.providerName,
+                profile: profile,
                 shared: false,
                 descriptors: descriptors.filter { !splitShared || !ProviderAccountID.isSharedMetric($0.id) }
             )
@@ -111,10 +150,15 @@ struct DesktopWidgetSource {
         if splitShared, card.id == family, hasSharedMetrics {
             sources.append(
                 Self(
-                    id: DesktopWidgetAccountID.shared(providerID: family), cardID: card.id, family: family,
-                    providerName: card.providerName, profile: profile, shared: true,
+                    id: DesktopWidgetAccountID.shared(providerID: family),
+                    cardID: card.id,
+                    family: family,
+                    providerName: card.providerName,
+                    profile: profile,
+                    shared: true,
                     descriptors: descriptors.filter { ProviderAccountID.isSharedMetric($0.id) }
-                ))
+                )
+            )
         }
         return sources
     }

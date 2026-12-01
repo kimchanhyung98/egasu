@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -23,12 +24,15 @@ final class ICloudReadDiagnosticsTests: XCTestCase {
         try await waitUntil { await fileStore.loadInFlight && sync.invalidFileMessages.count == 5 }
 
         let reads = diagnostics.events.filter { $0.operation == .iCloudRead }
-        XCTAssertEqual(reads, [
-            DiagnosticEvent(.iCloudRead, result: .degraded, category: .decoding),
-            DiagnosticEvent(.iCloudRead, result: .degraded, category: .other),
-            DiagnosticEvent(.iCloudRead, result: .degraded, category: .permission),
-            DiagnosticEvent(.iCloudRead, result: .degraded, category: .storage)
-        ])
+        XCTAssertEqual(
+            reads,
+            [
+                DiagnosticEvent(.iCloudRead, result: .degraded, category: .decoding),
+                DiagnosticEvent(.iCloudRead, result: .degraded, category: .other),
+                DiagnosticEvent(.iCloudRead, result: .degraded, category: .permission),
+                DiagnosticEvent(.iCloudRead, result: .degraded, category: .storage),
+            ]
+        )
         XCTAssertEqual(sync.invalidFileMessages.count, 5)
         XCTAssertTrue(sync.invalidFileMessages.allSatisfy { $0.contains("PRIVATE_") })
         let encoded = String(decoding: try JSONEncoder().encode(reads), as: UTF8.self)
@@ -36,9 +40,12 @@ final class ICloudReadDiagnosticsTests: XCTestCase {
 
         await fileStore.releaseLoad()
         try await waitUntil { await fileStore.completedLoads == 2 && !sync.isSyncing }
-        XCTAssertEqual(diagnostics.events.filter { $0.operation == .iCloudRead }, reads + [
-            DiagnosticEvent(.iCloudRead, result: .success)
-        ])
+        XCTAssertEqual(
+            diagnostics.events.filter { $0.operation == .iCloudRead },
+            reads + [
+                DiagnosticEvent(.iCloudRead, result: .success)
+            ]
+        )
         XCTAssertTrue(sync.invalidFileMessages.isEmpty)
         XCTAssertNil(sync.serviceError)
     }
@@ -64,8 +71,10 @@ final class ICloudReadDiagnosticsTests: XCTestCase {
         result.appendFailure(CocoaError(.fileReadNoPermission), fileName: "PRIVATE_PERMISSION.json")
         result.appendFailure(CocoaError(.fileReadNoPermission), fileName: "PRIVATE_SECOND_PERMISSION.json")
         result.appendFailure(CocoaError(.fileReadUnknown), fileName: "PRIVATE_STORAGE.json")
-        result.appendFailure(DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "PRIVATE_JSON")),
-                             fileName: "PRIVATE_DECODING.json")
+        result.appendFailure(
+            DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "PRIVATE_JSON")),
+            fileName: "PRIVATE_DECODING.json"
+        )
         result.appendFailure(UsageHistoryDocumentError.invalidDay("PRIVATE_DAY"), fileName: "PRIVATE_SCHEMA.json")
         return result
     }

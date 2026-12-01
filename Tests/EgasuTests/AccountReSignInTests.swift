@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -19,7 +20,7 @@ final class AccountReSignInTests: XCTestCase {
         let http = ClaudeReconciliationHTTPClient()
         http.identities = [
             "token-a-new": "acct-a|org-a", "token-b": "acct-b|org-b",
-            "token-b-new": "acct-b|org-b"
+            "token-b-new": "acct-b|org-b",
         ]
         importer = AccountCredentialImporter(
             keychain: keychain,
@@ -51,7 +52,10 @@ final class AccountReSignInTests: XCTestCase {
             .write(to: signIn.directory.appendingPathComponent("auth.json"))
 
         try importer.completeReSignIn(
-            profileID: profile.id, in: store, isActive: true, signInAttemptID: signIn.attemptID
+            profileID: profile.id,
+            in: store,
+            isActive: true,
+            signInAttemptID: signIn.attemptID
         )
         try workspace.remove(family: "codex", profileID: profile.id, attemptID: signIn.attemptID)
 
@@ -80,15 +84,20 @@ final class AccountReSignInTests: XCTestCase {
 
         XCTAssertTrue(
             importer.rollbackCredentialTransaction(
-                profile: profile, previousSnapshot: nil,
-                isolatedCodexAttempt: (try XCTUnwrap(attempt.attemptID), previous), context: "test rollback"))
+                profile: profile,
+                previousSnapshot: nil,
+                isolatedCodexAttempt: (try XCTUnwrap(attempt.attemptID), previous),
+                context: "test rollback"
+            )
+        )
 
         XCTAssertNil(try switcher.loadSnapshot(for: profile))
         XCTAssertFalse(FileManager.default.fileExists(atPath: attempt.directory.path))
         XCTAssertEqual(try String(contentsOf: siblingAuth, encoding: .utf8), previous)
         XCTAssertEqual(
             try importer.readWorkspaceCredential(family: "codex", profileID: profile.id)?.entry.credential,
-            previous)
+            previous
+        )
     }
 
     func testReSignInWithAnInactiveProfileLeavesTheSharedHomeAlone() throws {
@@ -418,8 +427,11 @@ final class AccountReSignInTests: XCTestCase {
             with: "acct-b",
             replacesSharedAuthentication: true,
             codexGeneration: .init(
-                sharedHome: switcher.sharedHomePath(family: "codex"), previousShared: previous,
-                previousSnapshot: previous, replacement: replacement)
+                sharedHome: switcher.sharedHomePath(family: "codex"),
+                previousShared: previous,
+                previousSnapshot: previous,
+                replacement: replacement
+            )
         )
         try switcher.saveSnapshot(replacement, for: profile)
 
@@ -451,8 +463,11 @@ final class AccountReSignInTests: XCTestCase {
             with: "acct-b",
             replacesSharedAuthentication: true,
             codexGeneration: .init(
-                sharedHome: switcher.sharedHomePath(family: "codex"), previousShared: previous,
-                previousSnapshot: previous, replacement: incomplete)
+                sharedHome: switcher.sharedHomePath(family: "codex"),
+                previousShared: previous,
+                previousSnapshot: previous,
+                replacement: incomplete
+            )
         )
         try switcher.applySharedAuthentication(incomplete, family: "codex")
 
@@ -498,10 +513,10 @@ final class AccountReSignInTests: XCTestCase {
             named: "codex",
             in: binDir,
             script: """
-            #!/bin/sh
-            mkdir -p "$CODEX_HOME"
-            printf '%s' '\(codexAuth(token: "login-token", accountID: "acct-new"))' > "$CODEX_HOME/auth.json"
-            """
+                #!/bin/sh
+                mkdir -p "$CODEX_HOME"
+                printf '%s' '\(codexAuth(token: "login-token", accountID: "acct-new"))' > "$CODEX_HOME/auth.json"
+                """
         )
         let sharedHome = root.appendingPathComponent(".codex").path
 
@@ -532,11 +547,11 @@ final class AccountReSignInTests: XCTestCase {
             named: "claude",
             in: binDir,
             script: """
-            #!/bin/sh
-            mkdir -p "$CLAUDE_CONFIG_DIR"
-            printf '%s' '{"claudeAiOauth":{"accessToken":"login-token"}}' > "$CLAUDE_CONFIG_DIR/.credentials.json"
-            printf '%s' '{"oauthAccount":{"accountUuid":"acct-new","organizationUuid":"org-new","emailAddress":"new@example.com"}}' > "$CLAUDE_CONFIG_DIR/.claude.json"
-            """
+                #!/bin/sh
+                mkdir -p "$CLAUDE_CONFIG_DIR"
+                printf '%s' '{"claudeAiOauth":{"accessToken":"login-token"}}' > "$CLAUDE_CONFIG_DIR/.credentials.json"
+                printf '%s' '{"oauthAccount":{"accountUuid":"acct-new","organizationUuid":"org-new","emailAddress":"new@example.com"}}' > "$CLAUDE_CONFIG_DIR/.claude.json"
+                """
         )
         let profileID = UUID().uuidString
         let home = try workspace.prepare(family: "claude", profileID: profileID)
@@ -581,9 +596,12 @@ final class AccountReSignInTests: XCTestCase {
     private func makeStore() -> (AccountProfilesStore, () -> Void) {
         let suite = "AccountReSignInTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
-        return (AccountProfilesStore(defaults: defaults), {
-            defaults.removePersistentDomain(forName: suite)
-        })
+        return (
+            AccountProfilesStore(defaults: defaults),
+            {
+                defaults.removePersistentDomain(forName: suite)
+            }
+        )
     }
 
     private func codexAuth(token: String, accountID: String) -> String {

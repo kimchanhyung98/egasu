@@ -127,11 +127,12 @@ struct TotalSpend: Equatable {
         }
 
         let projected = ranked.map { item in
-            let estimated = switch metric {
-            case .cost: item.slice.estimated
-            case .tokens: item.slice.tokensEstimated
-            case .costPerMtok: item.slice.estimated || item.slice.tokensEstimated
-            }
+            let estimated =
+                switch metric {
+                case .cost: item.slice.estimated
+                case .tokens: item.slice.tokensEstimated
+                case .costPerMtok: item.slice.estimated || item.slice.tokensEstimated
+                }
             return TotalSpendProjectedSlice(
                 provider: item.slice.provider,
                 title: item.slice.title,
@@ -147,13 +148,17 @@ struct TotalSpend: Equatable {
         case .tokens:
             center = ranked.reduce(0) { $0 + $1.slice.tokenCount }
         case .costPerMtok:
+            // 단가의 단순 평균 대신 표시 대상의 비용·토큰 합계로 가중 단가 계산.
             let usd = ranked.reduce(0) { $0 + $1.slice.amountUSD }
             let tokens = ranked.reduce(0) { $0 + $1.slice.tokenCount }
             center = tokens > 0 ? (usd / tokens) * 1_000_000 : 0
         }
 
         return TotalSpendProjection(
-            metric: metric, slices: projected, centerValue: center, isEstimated: projected.contains(where: \.estimated)
+            metric: metric,
+            slices: projected,
+            centerValue: center,
+            isEstimated: projected.contains(where: \.estimated)
         )
     }
 }
@@ -174,7 +179,8 @@ enum TotalSpendAggregator {
             guard let snapshot = snapshots[provider.id] else { return nil }
             let lines = provider.usesDedicatedSpendLines ? (snapshot.totalSpendLines ?? []) : snapshot.lines
             guard let line = lines.first(where: { $0.label == period.lineLabel }),
-                  case .values(_, let values, _, _, _, _) = line else { return nil }
+                case .values(_, let values, _, _, _, _) = line
+            else { return nil }
 
             let dollars = values.filter { $0.kind == .dollars }
             let amount = dollars.reduce(0) { $0 + $1.number }

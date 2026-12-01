@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class LocalizationResourceTests: XCTestCase {
@@ -15,7 +16,8 @@ final class LocalizationResourceTests: XCTestCase {
                 for (key, value) in translated {
                     XCTAssertFalse(value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "\(table): \(key)")
                     XCTAssertEqual(
-                        try placeholders(value), try placeholders(try XCTUnwrap(english[key])),
+                        try placeholders(value),
+                        try placeholders(try XCTUnwrap(english[key])),
                         "\(table)/\(language.rawValue): \(key)"
                     )
                 }
@@ -32,7 +34,14 @@ final class LocalizationResourceTests: XCTestCase {
     }
 
     private func strings(table: String, language: LanguageSetting) throws -> [String: String] {
-        let url = try XCTUnwrap(Bundle.egasuResources.url(forResource: table, withExtension: "strings", subdirectory: nil, localization: language.rawValue))
+        let url = try XCTUnwrap(
+            Bundle.egasuResources.url(
+                forResource: table,
+                withExtension: "strings",
+                subdirectory: nil,
+                localization: language.rawValue
+            )
+        )
         let value = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), options: [], format: nil)
         return try XCTUnwrap(value as? [String: String])
     }
@@ -40,10 +49,13 @@ final class LocalizationResourceTests: XCTestCase {
     private func placeholders(_ text: String) throws -> [String] {
         let expression = try NSRegularExpression(pattern: #"%(?:\d+\$)?[-+0#]*(?:\d+)?(?:\.\d+)?(?:ll|l)?[@diufg]"#)
         let string = text as NSString
-        return expression.matches(in: text.replacingOccurrences(of: "%%", with: "  "), range: NSRange(location: 0, length: string.length))
-            .map { match in
-                let token = string.substring(with: match.range)
-                return token.replacingOccurrences(of: #"%\d+\$"#, with: "%", options: .regularExpression)
-            }.sorted()
+        return expression.matches(
+            in: text.replacingOccurrences(of: "%%", with: "  "),
+            range: NSRange(location: 0, length: string.length)
+        )
+        .map { match in
+            let token = string.substring(with: match.range)
+            return token.replacingOccurrences(of: #"%\d+\$"#, with: "%", options: .regularExpression)
+        }.sorted()
     }
 }

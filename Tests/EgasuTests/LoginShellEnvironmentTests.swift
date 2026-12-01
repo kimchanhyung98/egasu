@@ -1,5 +1,6 @@
 import Synchronization
 import XCTest
+
 @testable import Egasu
 
 final class LoginShellEnvironmentTests: XCTestCase {
@@ -16,8 +17,10 @@ final class LoginShellEnvironmentTests: XCTestCase {
 
     func testIgnoresBannerOutsideMarkers() {
         // login shell이 명령 전에 출력하는 MOTD/banner는 parse 대상 제외
-        let output = ["Welcome to your shell!", "MOTD=should-be-ignored\0" + begin,
-                      "REAL=value", end, "trailing-noise"].joined(separator: "\0")
+        let output = [
+            "Welcome to your shell!", "MOTD=should-be-ignored\0" + begin,
+            "REAL=value", end, "trailing-noise",
+        ].joined(separator: "\0")
         let parsed = LoginShellEnvironment.parse(output)
         XCTAssertEqual(parsed["REAL"], "value")
         XCTAssertNil(parsed["MOTD"])
@@ -74,12 +77,23 @@ private final class RecordingRunner: ProcessRunning, @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
 
-    var callCount: Int { lock.lock(); defer { lock.unlock() }; return count }
+    var callCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return count
+    }
 
     init(stdout: String) { self.stdout = stdout }
 
-    func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) throws -> ProcessResult {
-        lock.lock(); count += 1; lock.unlock()
+    func run(
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
+    ) throws -> ProcessResult {
+        lock.lock()
+        count += 1
+        lock.unlock()
         return ProcessResult(exitCode: 0, stdout: stdout, stderr: "")
     }
 }
@@ -88,11 +102,16 @@ private struct IsolatedZshRunner: ProcessRunning {
     let directory: URL
 
     func run(
-        executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
     ) throws -> ProcessResult {
         try SystemProcessRunner().run(
-            executable: "/bin/zsh", arguments: arguments,
-            environment: ["HOME": directory.path, "ZDOTDIR": directory.path], timeout: timeout
+            executable: "/bin/zsh",
+            arguments: arguments,
+            environment: ["HOME": directory.path, "ZDOTDIR": directory.path],
+            timeout: timeout
         )
     }
 }

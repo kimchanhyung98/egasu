@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -10,7 +11,7 @@ final class SharedMetricSettingsTests: XCTestCase {
         let trend = "\(workID).trend"
         for (target, prefix) in [
             ("\(workID).weekly", ["\(workID).session", trend, "\(workID).weekly"]),
-            ("\(workID).session", [trend, "\(workID).session", "\(workID).weekly"])
+            ("\(workID).session", [trend, "\(workID).session", "\(workID).weekly"]),
         ] {
             XCTAssertTrue(store.reorderMetric(dragged: trend, target: target, in: workID))
             XCTAssertEqual(Array(store.orderedSupportedMetrics(for: workID).map(\.id).prefix(3)), prefix)
@@ -50,10 +51,12 @@ final class SharedMetricSettingsTests: XCTestCase {
             XCTAssertEqual(
                 nextOrder.enumerated().filter { ProviderAccountID.isSharedMetric($0.element) }
                     .map { "\($0.offset):\($0.element)" },
-                sharedSlots)
+                sharedSlots
+            )
             XCTAssertEqual(
                 store.accountSettingsMetrics(for: "codex").map(\.id),
-                accountSuffixes(family: "codex").map { "codex.\($0)" })
+                accountSuffixes(family: "codex").map { "codex.\($0)" }
+            )
             let restored = makeStore(defaults: defaults, catalog: personal)
             XCTAssertEqual(restored.orderedSupportedMetrics(for: "codex").map(\.id), originalOrder)
         }
@@ -91,7 +94,9 @@ final class SharedMetricSettingsTests: XCTestCase {
 
         XCTAssertTrue(store.reorderMetric(dragged: "codex.last30", target: today.id, in: today.providerID))
         XCTAssertEqual(
-            store.sharedSettingsMetrics(for: workID).map(\.id), store.sharedSettingsMetrics(for: "codex").map(\.id))
+            store.sharedSettingsMetrics(for: workID).map(\.id),
+            store.sharedSettingsMetrics(for: "codex").map(\.id)
+        )
         XCTAssertNotEqual(store.sharedSettingsMetrics(for: workID).map(\.id), originalOrder)
         XCTAssertTrue(store.undo())
         XCTAssertEqual(store.sharedSettingsMetrics(for: workID).map(\.id), originalOrder)
@@ -112,10 +117,11 @@ final class SharedMetricSettingsTests: XCTestCase {
             persistence.savePlaced(
                 ["codex.session", "codex.last30", "\(workID).today", "\(workID).trend"].map {
                     PlacedWidget(descriptorID: $0)
-                })
+                }
+            )
             persistence.saveMetricOrder([
                 "codex": ["codex.last30", "codex.session", "codex.today", "codex.trend"],
-                workID: ["\(workID).today", "\(workID).weekly", "\(workID).trend"]
+                workID: ["\(workID).today", "\(workID).weekly", "\(workID).trend"],
             ])
             persistence.savePriorityPins(["codex.last30", "\(workID).today"])
             persistence.saveSeededDefaults(Set(defaultIDs(family: "codex")))
@@ -128,7 +134,8 @@ final class SharedMetricSettingsTests: XCTestCase {
             XCTAssertTrue(store.isMetricEnabled("codex.last30"))
             XCTAssertEqual(
                 Array(store.sharedSettingsMetrics(for: workID).map(\.id).prefix(3)),
-                ["codex.last30", "codex.today", "codex.trend"])
+                ["codex.last30", "codex.today", "codex.trend"]
+            )
             assertNoSharedAliases(store)
             assertNoSharedAliases(makeStore(defaults: defaults, catalog: fixture))
         }
@@ -226,7 +233,9 @@ final class SharedMetricSettingsTests: XCTestCase {
 
         XCTAssertFalse(updated.isMetricEnabled("codex.today"))
         XCTAssertEqual(
-            updated.placed.filter { $0.descriptorID.hasSuffix(".last30") }.map(\.descriptorID), ["codex.last30"])
+            updated.placed.filter { $0.descriptorID.hasSuffix(".last30") }.map(\.descriptorID),
+            ["codex.last30"]
+        )
         updated.setMetricEnabled("codex.last30", false)
         let relaunched = makeStore(defaults: defaults, catalog: fixture, defaultsIDs: updatedDefaults)
         XCTAssertFalse(relaunched.isMetricEnabled("codex.last30"))
@@ -258,13 +267,16 @@ final class SharedMetricSettingsTests: XCTestCase {
     }
 
     private func catalog(
-        family: String = "codex", selected: String = "personal",
-        profiles: [String] = ["personal", "work"], includeBare: Bool = true
+        family: String = "codex",
+        selected: String = "personal",
+        profiles: [String] = ["personal", "work"],
+        includeBare: Bool = true
     ) -> Catalog {
         var mapping = Dictionary(
             uniqueKeysWithValues: profiles.filter { !includeBare || $0 != selected }.map {
                 (cardID(family: family, profile: $0), $0)
-            })
+            }
+        )
         if includeBare { mapping[family] = selected }
         let ids =
             (includeBare ? [family] : [])
@@ -275,14 +287,19 @@ final class SharedMetricSettingsTests: XCTestCase {
         let descriptors = providers.flatMap { provider in
             (accountSuffixes(family: family) + sharedSuffixes(family: family)).map { suffix in
                 WidgetDescriptor(
-                    id: "\(provider.id).\(suffix)", providerID: provider.id, metricLabel: suffix,
+                    id: "\(provider.id).\(suffix)",
+                    providerID: provider.id,
+                    metricLabel: suffix,
                     sample: WidgetData(title: suffix, icon: provider.icon, kind: .percent, used: 0, limit: 100),
                     pinnable: suffix != "trend"
                 )
             }
         }
         return Catalog(
-            family: family, registry: WidgetRegistry(providers: providers, descriptors: descriptors), mapping: mapping)
+            family: family,
+            registry: WidgetRegistry(providers: providers, descriptors: descriptors),
+            mapping: mapping
+        )
     }
 
     private func accountSuffixes(family: String) -> [String] {
@@ -302,8 +319,12 @@ final class SharedMetricSettingsTests: XCTestCase {
     private func makeStore(defaults: UserDefaults, catalog: Catalog, defaultsIDs: [String]? = nil) -> LayoutStore {
         let ids = defaultsIDs ?? defaultIDs(family: catalog.family)
         return LayoutStore(
-            registry: catalog.registry, defaults: defaults, storageKey: "layout",
-            defaultMetricIDs: ids, migrationBaselineMetricIDs: ids, defaultPinnedMetricIDs: [],
+            registry: catalog.registry,
+            defaults: defaults,
+            storageKey: "layout",
+            defaultMetricIDs: ids,
+            migrationBaselineMetricIDs: ids,
+            defaultPinnedMetricIDs: [],
             profileIDsByCardID: catalog.mapping
         )
     }
@@ -317,7 +338,10 @@ final class SharedMetricSettingsTests: XCTestCase {
     }
 
     private func assertSharedState(
-        _ store: LayoutStore, order: [String], file: StaticString = #filePath, line: UInt = #line
+        _ store: LayoutStore,
+        order: [String],
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) {
         XCTAssertFalse(store.isMetricEnabled("codex.today"), file: file, line: line)
         XCTAssertTrue(store.isMetricEnabled("codex.last30"), file: file, line: line)
@@ -327,10 +351,15 @@ final class SharedMetricSettingsTests: XCTestCase {
 
     private func assertNoSharedAliases(_ store: LayoutStore, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertFalse(
-            store.placed.contains { ProviderAccountID.isSharedMetricAlias($0.descriptorID) }, file: file, line: line)
+            store.placed.contains { ProviderAccountID.isSharedMetricAlias($0.descriptorID) },
+            file: file,
+            line: line
+        )
         XCTAssertFalse(
             store.metricOrderByProvider.values.joined().contains(where: ProviderAccountID.isSharedMetricAlias),
-            file: file, line: line)
+            file: file,
+            line: line
+        )
     }
 
     private func makeDefaults() -> UserDefaults {

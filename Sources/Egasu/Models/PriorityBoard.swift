@@ -16,8 +16,11 @@ struct PriorityItem: Identifiable {
 
         /// 여러 조건이 겹치면 표시할 잔량 구간, 빠른 소진, 초기화 전 사용 순으로 선택.
         init?(
-            _ line: DashboardLine, now: Date, visibleLevels: Set<WidgetData.MeterSeverity>,
-            burningFast: BurningFast?, useItOrLoseIt: Bool
+            _ line: DashboardLine,
+            now: Date,
+            visibleLevels: Set<WidgetData.MeterSeverity>,
+            burningFast: BurningFast?,
+            useItOrLoseIt: Bool
         ) {
             let data = line.data.presented(at: now)
             if let balance = line.descriptor.balance(in: data), balance <= 0 {
@@ -93,7 +96,7 @@ struct PriorityItem: Identifiable {
 
     func resetsInText(now: Date) -> String? {
         guard case .useItOrLoseIt(let resetsAt) = reason,
-              let duration = Formatters.countdown(to: resetsAt, now: now)
+            let duration = Formatters.countdown(to: resetsAt, now: now)
         else { return nil }
         return L10n.metrics("Resets in %@", duration)
     }
@@ -126,7 +129,8 @@ struct PriorityBoard {
     }
 
     enum ReadStatus {
-        case waiting, current, unavailable(String)
+        case waiting, current
+        case unavailable(String)
     }
 
     struct AccountNotice: Identifiable {
@@ -166,16 +170,23 @@ struct PriorityBoard {
 
     /// `accounts`는 사용자 저장 순서 — 동률은 이 순서로 결정.
     static func make(
-        accounts: [DashboardAccount], pinned pinnedIDs: Set<String> = [],
-        visibleLevels: Set<WidgetData.MeterSeverity> = [.warning, .critical], burningFast: BurningFast? = nil,
-        useItOrLoseIt: Bool = false, now: Date,
+        accounts: [DashboardAccount],
+        pinned pinnedIDs: Set<String> = [],
+        visibleLevels: Set<WidgetData.MeterSeverity> = [.warning, .critical],
+        burningFast: BurningFast? = nil,
+        useItOrLoseIt: Bool = false,
+        now: Date,
         status: (DashboardAccount) -> ReadStatus = { $0.waitingMetricIDs.isEmpty ? .current : .waiting }
     ) -> PriorityBoard {
         let lines = accounts.flatMap { account in account.lines.map { (account, $0) } }
         let readings = lines.map { account, line in
             let isPinned = pinnedIDs.contains(line.id)
             let item = PriorityItem.Reason(
-                line, now: now, visibleLevels: visibleLevels, burningFast: burningFast, useItOrLoseIt: useItOrLoseIt
+                line,
+                now: now,
+                visibleLevels: visibleLevels,
+                burningFast: burningFast,
+                useItOrLoseIt: useItOrLoseIt
             ).map {
                 PriorityItem(account: account, line: line, reason: $0, isPinned: isPinned)
             }
@@ -227,7 +238,9 @@ struct PriorityBoard {
             attention: runningOut.filter { !$0.isPinned },
             usedUp: ranked.filter { $0.reason.section == .usedUp && !$0.isPinned },
             useItOrLoseIt: ranked.filter { $0.reason.section == .useItOrLoseIt && !$0.isPinned },
-            notices: notices, waiting: waiting, summary: summary,
+            notices: notices,
+            waiting: waiting,
+            summary: summary,
             showsClearRow: reportsLimit && !awaitingUsage && notices.isEmpty && runningOut.isEmpty,
             nextUseItOrLoseItChange: nextUseItOrLoseItChange
         )

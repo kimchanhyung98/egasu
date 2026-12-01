@@ -23,10 +23,14 @@ final class ReleaseVersionScriptTests: XCTestCase {
             let items = versions.map { version, build in
                 "<item><s:version>\(build)</s:version><s:shortVersionString>\(version)</s:shortVersionString><enclosure/></item>"
             }.joined()
-            let feed = "<rss xmlns:s=\"http://www.andymatuschak.org/xml-namespaces/sparkle\"><channel>\(items)</channel></rss>"
+            let feed =
+                "<rss xmlns:s=\"http://www.andymatuschak.org/xml-namespaces/sparkle\"><channel>\(items)</channel></rss>"
             try feed.write(to: repo.appendingPathComponent("appcast.xml"), atomically: true, encoding: .utf8)
             try runGit(["add", "appcast.xml"], in: repo)
-            try runGit(["-c", "user.name=egasu Test", "-c", "user.email=test@example.com", "commit", "-qm", "feed"], in: repo)
+            try runGit(
+                ["-c", "user.name=egasu Test", "-c", "user.email=test@example.com", "commit", "-qm", "feed"],
+                in: repo
+            )
             try runGit(["update-ref", "refs/remotes/origin/gh-pages", "HEAD"], in: repo)
             try runGit(["checkout", "--detach", head], in: repo)
         }
@@ -45,7 +49,7 @@ final class ReleaseVersionScriptTests: XCTestCase {
         for tag in [
             "0.9.5", "v0.9", "v0.9.5-beta..1", "v0.9.5-",
             "v0.6.29", "v0.5.0", "v0.10.0-rc.1", "v01.2.3", "v1.02.3",
-            "v1.2.03", "v1.2.3-beta.01", "v1.2.3-beta.0"
+            "v1.2.03", "v1.2.3-beta.01", "v1.2.3-beta.0",
         ] {
             XCTAssertThrowsError(try version(for: tag), "expected \(tag) to be rejected") { error in
                 guard case VersionScriptError.rejectedTag = error else {
@@ -90,16 +94,27 @@ final class ReleaseVersionScriptTests: XCTestCase {
 
         let target = try makeRepository(tag: "v9.9.9", environment: hookEnvironment)
 
-        XCTAssertEqual(try callFunction(
-            "egasu_development_version",
-            arguments: [target.path],
-            workingDirectory: outside,
-            environment: hookEnvironment
-        ), "9.9.9-dev")
-        XCTAssertEqual(try runGit(
-            ["log", "-1", "--format=%an|%ae|%cn|%ce"], in: target, environment: cleanEnvironment
-        ), "egasu Test|test@example.com|egasu Test|test@example.com")
-        XCTAssertEqual(try runGit(["symbolic-ref", "HEAD"], in: outside, environment: cleanEnvironment), originalBranch)
+        XCTAssertEqual(
+            try callFunction(
+                "egasu_development_version",
+                arguments: [target.path],
+                workingDirectory: outside,
+                environment: hookEnvironment
+            ),
+            "9.9.9-dev"
+        )
+        XCTAssertEqual(
+            try runGit(
+                ["log", "-1", "--format=%an|%ae|%cn|%ce"],
+                in: target,
+                environment: cleanEnvironment
+            ),
+            "egasu Test|test@example.com|egasu Test|test@example.com"
+        )
+        XCTAssertEqual(
+            try runGit(["symbolic-ref", "HEAD"], in: outside, environment: cleanEnvironment),
+            originalBranch
+        )
         XCTAssertEqual(try runGit(["show-ref"], in: outside, environment: cleanEnvironment), originalRefs)
         XCTAssertEqual(try Data(contentsOf: index), originalIndex)
     }
@@ -129,10 +144,14 @@ final class ReleaseVersionScriptTests: XCTestCase {
         let originalDependencyConfig = try Data(contentsOf: dependency.appendingPathComponent(".git/config"))
         try runGit(["add", "Makefile", ".husky/pre-commit"], in: worktree)
 
-        try runGit([
-            "-c", "user.name=egasu Test", "-c", "user.email=test@example.com",
-            "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "check foreign repository"
-        ], in: worktree, environment: environment)
+        try runGit(
+            [
+                "-c", "user.name=egasu Test", "-c", "user.email=test@example.com",
+                "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "check foreign repository",
+            ],
+            in: worktree,
+            environment: environment
+        )
 
         XCTAssertEqual(try runGit(["rev-parse", "HEAD"], in: repository), originalMain)
         XCTAssertEqual(try runGit(["show-ref"], in: dependency), originalDependencyRefs)
@@ -143,10 +162,16 @@ final class ReleaseVersionScriptTests: XCTestCase {
         try runGit(["add", "Makefile"], in: worktree)
         let stagedFiles = try runGit(["ls-files", "--stage"], in: worktree)
 
-        XCTAssertThrowsError(try runGit([
-            "-c", "user.name=egasu Test", "-c", "user.email=test@example.com",
-            "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "reject failed check"
-        ], in: worktree, environment: environment))
+        XCTAssertThrowsError(
+            try runGit(
+                [
+                    "-c", "user.name=egasu Test", "-c", "user.email=test@example.com",
+                    "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "reject failed check",
+                ],
+                in: worktree,
+                environment: environment
+            )
+        )
         XCTAssertEqual(try runGit(["rev-parse", "HEAD"], in: worktree), checkedHead)
         XCTAssertEqual(try runGit(["ls-files", "--stage"], in: worktree), stagedFiles)
     }
@@ -193,7 +218,8 @@ final class ReleaseVersionScriptTests: XCTestCase {
 
         XCTAssertEqual(try localDevelopmentVersion(repositoryDirectory: repository), "1.0.0-beta.2-dev")
         XCTAssertEqual(
-            try developmentVersion(repositoryDirectory: repository), "1.0.0-beta.1-dev",
+            try developmentVersion(repositoryDirectory: repository),
+            "1.0.0-beta.1-dev",
             "고정 파일은 로컬 개발 번들 전용 — 태그 기준 버전 함수는 그대로"
         )
     }
@@ -202,7 +228,10 @@ final class ReleaseVersionScriptTests: XCTestCase {
         let repository = try makeRepository(tag: "v1.0.0-beta.1")
         try pinDevelopmentVersion("1.0.0-beta.2", in: repository)
 
-        XCTAssertEqual(try localDevelopmentVersion(repositoryDirectory: repository, requested: "v1.0.0-dev"), "1.0.0-dev")
+        XCTAssertEqual(
+            try localDevelopmentVersion(repositoryDirectory: repository, requested: "v1.0.0-dev"),
+            "1.0.0-dev"
+        )
     }
 
     func testEmptyOrMalformedDevelopmentVersionPinIsRejected() throws {
@@ -225,8 +254,13 @@ final class ReleaseVersionScriptTests: XCTestCase {
         let repository = try makeRepository(tag: "v0.9.5")
         try runGit(["update-ref", "refs/remotes/origin/main", "HEAD"], in: repository)
         XCTAssertEqual(try verifiedReleaseVersion("v0.9.5", in: repository), "0.9.5")
-        try runGit(["-c", "user.name=egasu Test", "-c", "user.email=test@example.com",
-                    "tag", "-a", "v0.9.6-beta.1", "-m", "beta"], in: repository)
+        try runGit(
+            [
+                "-c", "user.name=egasu Test", "-c", "user.email=test@example.com",
+                "tag", "-a", "v0.9.6-beta.1", "-m", "beta",
+            ],
+            in: repository
+        )
         XCTAssertEqual(try verifiedReleaseVersion("v0.9.6-beta.1", in: repository), "0.9.6-beta.1")
         try runGit(["branch", "v0.9.7"], in: repository)
         XCTAssertThrowsError(try verifiedReleaseVersion("v0.9.7", in: repository)) { error in
@@ -234,8 +268,13 @@ final class ReleaseVersionScriptTests: XCTestCase {
                 return XCTFail("expected a missing tag failure, got \(error)")
             }
         }
-        try runGit(["-c", "user.name=egasu Test", "-c", "user.email=test@example.com",
-                    "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "unmerged"], in: repository)
+        try runGit(
+            [
+                "-c", "user.name=egasu Test", "-c", "user.email=test@example.com",
+                "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "unmerged",
+            ],
+            in: repository
+        )
         XCTAssertThrowsError(try verifiedReleaseVersion("v0.9.5", in: repository)) { error in
             guard case VersionScriptError.scriptFailure(status: 2, stderr: _) = error else {
                 return XCTFail("expected a mismatched HEAD failure, got \(error)")
@@ -279,8 +318,8 @@ final class ReleaseVersionScriptTests: XCTestCase {
     /// `[[ ... =~ <pattern> ]]` 한 줄에서 pattern 추출.
     private static func tagPattern(in source: String) -> String? {
         guard let line = source.split(separator: "\n").first(where: { $0.contains("=~ ^v") }),
-              let afterOperator = line.components(separatedBy: "=~ ").last,
-              let pattern = afterOperator.components(separatedBy: "]]").first
+            let afterOperator = line.components(separatedBy: "=~ ").last,
+            let pattern = afterOperator.components(separatedBy: "]]").first
         else { return nil }
 
         return pattern.trimmingCharacters(in: .whitespaces)
@@ -313,7 +352,9 @@ final class ReleaseVersionScriptTests: XCTestCase {
 
     private func pinDevelopmentVersion(_ contents: String, in repository: URL) throws {
         try contents.write(
-            to: repository.appendingPathComponent(".env.local.dev-version"), atomically: true, encoding: .utf8
+            to: repository.appendingPathComponent(".env.local.dev-version"),
+            atomically: true,
+            encoding: .utf8
         )
     }
 
@@ -327,12 +368,13 @@ final class ReleaseVersionScriptTests: XCTestCase {
         let output = Pipe()
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = [
-            "-c",
-            "source \"$1\" || exit 90; \(name) \"${@:2}\"",
-            "release-version-test",
-            Self.versionScript.path
-        ] + arguments
+        process.arguments =
+            [
+                "-c",
+                "source \"$1\" || exit 90; \(name) \"${@:2}\"",
+                "release-version-test",
+                Self.versionScript.path,
+            ] + arguments
         process.standardOutput = output
         // 단일 pipe로 두 출력을 함께 비워 진단 출력 폭주에 의한 교착 방지.
         process.standardError = output
@@ -376,12 +418,16 @@ final class ReleaseVersionScriptTests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
 
         try runGit(["init", "--quiet"], in: directory, environment: environment)
-        try runGit([
-            "-c", "user.name=egasu Test",
-            "-c", "user.email=test@example.com",
-            "-c", "commit.gpgsign=false",
-            "commit", "--allow-empty", "--quiet", "--message", "seed"
-        ], in: directory, environment: environment)
+        try runGit(
+            [
+                "-c", "user.name=egasu Test",
+                "-c", "user.email=test@example.com",
+                "-c", "commit.gpgsign=false",
+                "commit", "--allow-empty", "--quiet", "--message", "seed",
+            ],
+            in: directory,
+            environment: environment
+        )
         if let tag {
             try runGit(["tag", tag], in: directory, environment: environment)
         }
@@ -407,7 +453,10 @@ final class ReleaseVersionScriptTests: XCTestCase {
         process.waitUntilExit()
         let message = String(data: data, encoding: .utf8) ?? ""
         guard process.terminationStatus == 0 else {
-            throw VersionScriptError.scriptFailure(status: process.terminationStatus, stderr: "git \(arguments.joined(separator: " ")): \(message)")
+            throw VersionScriptError.scriptFailure(
+                status: process.terminationStatus,
+                stderr: "git \(arguments.joined(separator: " ")): \(message)"
+            )
         }
         return message.trimmingCharacters(in: .whitespacesAndNewlines)
     }

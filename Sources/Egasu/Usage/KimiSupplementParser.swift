@@ -10,7 +10,8 @@ enum KimiSupplementParser {
         let session = URL(fileURLWithPath: path).deletingLastPathComponent().path
         let tailStart = data.lastIndex(of: 0x0A).map { data.index(after: $0) } ?? data.startIndex
         let tail = data.suffix(from: tailStart)
-        let completeTail = tail.isEmpty || (try? JSONSerialization.jsonObject(with: tail, options: .fragmentsAllowed)) != nil
+        let completeTail =
+            tail.isEmpty || (try? JSONSerialization.jsonObject(with: tail, options: .fragmentsAllowed)) != nil
         let complete = completeTail ? data : data.prefix(upTo: tailStart)
         for (index, line) in JSONLScanning.lines(in: complete).enumerated() {
             try Task.checkCancellation()
@@ -19,17 +20,23 @@ enum KimiSupplementParser {
                     routingInvalidated = true
                     requests.removeAll()
                 }
-                result.append(UsageRecord(
-                    sourceID: work ? "kimi-work" : "kimi-cli",
-                    formatID: work ? "kimi-wire" : "kimi-legacy-wire", filePath: path, sessionID: session,
-                    id: "invalid-row:\(index)", kind: "invalid", providerID: work ? "kimi" : nil,
-                    issues: [.invalidMetadata]
-                ))
+                result.append(
+                    UsageRecord(
+                        sourceID: work ? "kimi-work" : "kimi-cli",
+                        formatID: work ? "kimi-wire" : "kimi-legacy-wire",
+                        filePath: path,
+                        sessionID: session,
+                        id: "invalid-row:\(index)",
+                        kind: "invalid",
+                        providerID: work ? "kimi" : nil,
+                        issues: [.invalidMetadata]
+                    )
+                )
                 continue
             }
             if work && object["type"] as? String == "metadata" {
                 guard let version = object["protocol_version"] as? String,
-                      ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5"].contains(version)
+                    ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5"].contains(version)
                 else { throw KimiHistoryError.unsupportedFormat }
                 continue
             }
@@ -45,13 +52,17 @@ enum KimiSupplementParser {
                     requests.removeAll()
                     continue
                 }
-                let scope: String? = switch object["kind"] as? String {
-                case "loop": "turn"
-                case "compaction": "session"
-                default: nil
+                let scope: String? =
+                    switch object["kind"] as? String {
+                    case "loop": "turn"
+                    case "compaction": "session"
+                    default: nil
+                    }
+                if let scope {
+                    requests[agent]?.removeValue(forKey: scope)
+                } else {
+                    requests.removeValue(forKey: agent)
                 }
-                if let scope { requests[agent]?.removeValue(forKey: scope) }
-                else { requests.removeValue(forKey: agent) }
                 requests[agent]?.removeValue(forKey: "latest")
                 let model = object["model"] as? String ?? ""
                 let request = (alias: object["modelAlias"] as? String, model: model)
@@ -64,9 +75,14 @@ enum KimiSupplementParser {
             if work {
                 guard object["type"] as? String == "usage.record" else { continue }
                 record = UsageRecord(
-                    sourceID: "kimi-work", formatID: "kimi-wire", filePath: path, sessionID: session,
-                    id: UsageJSON.string(object["id"]) ?? "row:\(index)", kind: "usage",
-                    timestamp: UsageJSON.date(object["time"], milliseconds: true), providerID: routingInvalidated ? nil : "kimi",
+                    sourceID: "kimi-work",
+                    formatID: "kimi-wire",
+                    filePath: path,
+                    sessionID: session,
+                    id: UsageJSON.string(object["id"]) ?? "row:\(index)",
+                    kind: "usage",
+                    timestamp: UsageJSON.date(object["time"], milliseconds: true),
+                    providerID: routingInvalidated ? nil : "kimi",
                     model: UsageJSON.string(object["model"])
                 )
                 if let agent = object["agentId"] as? String {
@@ -75,7 +91,8 @@ enum KimiSupplementParser {
                     }
                     if let request = scoped ?? requests[agent]?["latest"] {
                         if let alias = request.alias, let model = object["model"] as? String,
-                           alias == model, KimiUsageScanner.isKimiRoute(alias: alias, model: request.model) {
+                            alias == model, KimiUsageScanner.isKimiRoute(alias: alias, model: request.model)
+                        {
                             record.providerID = "kimi"
                         } else {
                             record.providerID = nil
@@ -95,29 +112,46 @@ enum KimiSupplementParser {
                     continue
                 }
                 usage = value
-                UsageJSON.tokens(into: &record, input: usage["inputOther"], output: usage["output"],
-                                 cacheRead: usage["inputCacheRead"], cacheWrite: usage["inputCacheCreation"])
+                UsageJSON.tokens(
+                    into: &record,
+                    input: usage["inputOther"],
+                    output: usage["output"],
+                    cacheRead: usage["inputCacheRead"],
+                    cacheWrite: usage["inputCacheCreation"]
+                )
                 if usage["inputOther"] == nil || usage["output"] == nil || usage["inputCacheRead"] == nil {
                     record.issues.insert(.invalidMetadata)
                 }
             } else {
                 guard let message = object["message"] as? [String: Any], message["type"] as? String == "StatusUpdate",
-                      let payload = message["payload"] as? [String: Any],
-                      let value = payload["token_usage"] as? [String: Any] else { continue }
+                    let payload = message["payload"] as? [String: Any],
+                    let value = payload["token_usage"] as? [String: Any]
+                else { continue }
                 usage = value
                 record = UsageRecord(
-                    sourceID: "kimi-cli", formatID: "kimi-legacy-wire", filePath: path, sessionID: session,
-                    id: UsageJSON.string(payload["message_id"]), kind: "usage",
+                    sourceID: "kimi-cli",
+                    formatID: "kimi-legacy-wire",
+                    filePath: path,
+                    sessionID: session,
+                    id: UsageJSON.string(payload["message_id"]),
+                    kind: "usage",
                     timestamp: UsageJSON.date(object["timestamp"])
                 )
-                UsageJSON.tokens(into: &record, input: usage["input_other"], output: usage["output"],
-                                 cacheRead: usage["input_cache_read"], cacheWrite: usage["input_cache_creation"])
+                UsageJSON.tokens(
+                    into: &record,
+                    input: usage["input_other"],
+                    output: usage["output"],
+                    cacheRead: usage["input_cache_read"],
+                    cacheWrite: usage["input_cache_creation"]
+                )
             }
             if record.timestamp == nil { record.issues.insert(.invalidMetadata) }
             if let id = record.id, let previous = indices[id] {
                 let oldValid = result[previous].issues.isEmpty
                 let newValid = record.issues.isEmpty
-                if (newValid && !oldValid) || (newValid == oldValid && result[previous].totalTokens <= record.totalTokens) {
+                if (newValid && !oldValid)
+                    || (newValid == oldValid && result[previous].totalTokens <= record.totalTokens)
+                {
                     result[previous] = record
                 }
             } else {

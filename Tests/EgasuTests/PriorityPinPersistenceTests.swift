@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -145,8 +146,9 @@ final class PriorityPinPersistenceTests: XCTestCase {
             providers: fixture.registry.providers + [future],
             descriptors: fixture.registry.descriptors + [
                 WidgetDescriptor.percent(id: "future.meter", provider: future, title: "Meter"),
-                WidgetDescriptor.usageTrend(provider: future)
-            ])
+                WidgetDescriptor.usageTrend(provider: future),
+            ]
+        )
         store.replaceRegistry(registry, profileIDsByCardID: fixture.mapping)
         XCTAssertTrue(store.isMetricPinned("future.meter"))
         XCTAssertEqual(store.priorityPinIDs, ["codex.weekly", "future.meter", absentAccountPin])
@@ -182,7 +184,10 @@ final class PriorityPinPersistenceTests: XCTestCase {
         AccountUsageCardPlanner.cardID(family: "codex", profileID: profile)
     }
 
-    private func catalog(selected: String = "personal", profileIDs: [String] = ["personal", "work"])
+    private func catalog(
+        selected: String = "personal",
+        profileIDs: [String] = ["personal", "work"]
+    )
         -> (registry: WidgetRegistry, mapping: [String: String])
     {
         let others = profileIDs.filter { $0 != selected }
@@ -194,19 +199,30 @@ final class PriorityPinPersistenceTests: XCTestCase {
                 WidgetDescriptor.percent(id: "\(provider.id).\($0)", provider: provider, title: $0)
             } + [
                 WidgetDescriptor.values(
-                    id: "\(provider.id).today", provider: provider, title: "Today", isUsagePeriod: true),
-                WidgetDescriptor.usageTrend(provider: provider)
+                    id: "\(provider.id).today",
+                    provider: provider,
+                    title: "Today",
+                    isUsagePeriod: true
+                ),
+                WidgetDescriptor.usageTrend(provider: provider),
             ]
         }
         return (WidgetRegistry(providers: providers, descriptors: descriptors), mapping)
     }
 
-    private func makeStore(defaults: UserDefaults, catalog: (registry: WidgetRegistry, mapping: [String: String]))
+    private func makeStore(
+        defaults: UserDefaults,
+        catalog: (registry: WidgetRegistry, mapping: [String: String])
+    )
         -> LayoutStore
     {
         LayoutStore(
-            registry: catalog.registry, defaults: defaults, storageKey: "layout",
-            defaultPinnedMetricIDs: [], profileIDsByCardID: catalog.mapping)
+            registry: catalog.registry,
+            defaults: defaults,
+            storageKey: "layout",
+            defaultPinnedMetricIDs: [],
+            profileIDsByCardID: catalog.mapping
+        )
     }
 
     private func makeDefaults() -> UserDefaults {

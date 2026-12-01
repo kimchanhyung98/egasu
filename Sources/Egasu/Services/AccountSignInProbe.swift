@@ -1,16 +1,15 @@
 import Foundation
 
-/// Settings 계정 badge·전환 토글 뒤의 로컬 준비 상태 점검.
-/// Ready = egasu Keychain snapshot이 profile identity를 증명하는 사용 가능 credential 보유.
-/// 선택된 Claude profile은 일반 터미널과 같은 Shared Runtime Home도 같은 identity로 로그인된 상태여야 함.
-/// provider 네트워크 호출 없음. 선택된 Claude만 Shared Runtime Home의 공식 CLI 인증을 추가 확인.
+/// 등록 계정의 로컬 인증 준비 상태 확인.
+/// 저장 스냅샷의 계정 신원과 인증 형식만 검사하므로 서버의 인증 성공 여부와 별개.
+/// 선택된 Claude 계정은 일반 터미널과 같은 공유 홈의 공식 CLI 인증도 같은 신원이어야 함.
 struct AccountSignInProbe: Sendable {
     enum State: Equatable, Sendable {
-        /// snapshot이 profile 계정을 증명하고 사용 가능한 credential 형태 보유.
+        /// 저장 스냅샷의 신원이 등록 계정과 일치하고 사용 가능한 인증 형식 보유.
         case ready(identityKey: String, label: String?)
-        /// 증명 가능한 sign-in snapshot 부재 — "wrong account"가 아니라 단순 미준비.
+        /// 등록 계정의 인증으로 확인할 수 있는 로그인 스냅샷 부재.
         case needsSignIn
-        /// 승인·잠금 등으로 snapshot 확인 불가 — 전환 시 대화형 조회로 재확인 가능.
+        /// 승인·잠금 등으로 스냅샷 확인 불가 — 전환 시 승인 창을 허용해 재확인 가능.
         case readFailed(String)
         /// 셸 설정을 확인할 수 없어 Keychain 승인으로는 해결할 수 없는 상태.
         case routeUnavailable(String)
@@ -54,8 +53,8 @@ struct AccountSignInProbe: Sendable {
             return .readFailed(UserFacingErrors.message(error))
         }
         guard let snapshot,
-              let (identityKey, label) = switcher.identity(of: snapshot, family: profile.family),
-              identityKey == profile.identityKey
+            let (identityKey, label) = switcher.identity(of: snapshot, family: profile.family),
+            identityKey == profile.identityKey
         else {
             return .needsSignIn
         }
@@ -75,7 +74,7 @@ struct AccountSignInProbe: Sendable {
                 return .readFailed(UserFacingErrors.message(error))
             }
             guard let shared,
-                  switcher.identity(of: shared, family: profile.family)?.identityKey == profile.identityKey
+                switcher.identity(of: shared, family: profile.family)?.identityKey == profile.identityKey
             else {
                 return .needsSignIn
             }

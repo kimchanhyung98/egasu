@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -8,7 +9,11 @@ final class AccountNamePrivacyRenderingTests: XCTestCase {
 
     func testPrivacyBlursTheRenderedDashboardName() throws {
         let account = DashboardAccount(
-            provider: MockData.codex, providerName: "Codex", name: "Private Alias", lines: [])
+            provider: MockData.codex,
+            providerName: "Codex",
+            name: "Private Alias",
+            lines: []
+        )
         func darkestPixel(concealed: Bool) throws -> CGFloat {
             let view = DashboardAccountCaption(account: account)
                 .environment(\.concealsAccountNames, concealed)
@@ -39,7 +44,10 @@ final class AccountNamePrivacyRenderingTests: XCTestCase {
     func testInlineEditorShowsAndCommitsTheUnmaskedAccountName() async throws {
         var savedName = "Private Alias"
         let renaming = AccountRenameStore(
-            profileID: { $0 }, label: { _ in savedName }, rename: { _, name in savedName = name })
+            profileID: { $0 },
+            label: { _ in savedName },
+            rename: { _, name in savedName = name }
+        )
         renaming.begin("codex")
         let edit = try XCTUnwrap(renaming.edit)
         let view = InlineRenameField(renaming: renaming, edit: edit)
@@ -60,7 +68,11 @@ final class AccountNamePrivacyRenderingTests: XCTestCase {
 
     func testEnablingPrivacyClosesTheDashboardEditorWithoutSavingItsDraft() async throws {
         var savedName = "Private Alias"
-        let renaming = AccountRenameStore(profileID: { $0 }, label: { _ in savedName }, rename: { _, name in savedName = name })
+        let renaming = AccountRenameStore(
+            profileID: { $0 },
+            label: { _ in savedName },
+            rename: { _, name in savedName = name }
+        )
         renaming.begin("codex")
         let host = NSHostingView(rootView: caption(renaming: renaming, concealed: false))
         let window = makeWindow(host: host)
@@ -91,7 +103,12 @@ final class AccountNamePrivacyRenderingTests: XCTestCase {
 
     func testPresentedRecoveryAlertChangesPrivacyInPlaceAndRetriesTheSameProfile() async throws {
         let profile = AccountProfile(
-            id: "c", family: "codex", label: "Private Alias", identityKey: "workspace", createdAt: .distantPast)
+            id: "c",
+            family: "codex",
+            label: "Private Alias",
+            identityKey: "workspace",
+            createdAt: .distantPast
+        )
         let path = "/fixture/private-account/auth.json"
         let mismatch = AccountCredentialImporter.ImportError.differentAccount
         let issue = AccountReSignInIssue.failed(AccountSignInWorkspace.WorkspaceError.outsideOwnedRoot(path))
@@ -127,13 +144,19 @@ final class AccountNamePrivacyRenderingTests: XCTestCase {
 
     func testAccountAlertOKDismissesWithoutRetrying() async throws {
         let profile = AccountProfile(
-            id: "c", family: "codex", label: "Work", identityKey: "workspace", createdAt: .distantPast)
+            id: "c",
+            family: "codex",
+            label: "Work",
+            identityKey: "workspace",
+            createdAt: .distantPast
+        )
         let alert = AccountActionAlert.signInRequired(profile, detail: "Expired", concealedDetail: "Expired")
         var dismissed: [String?] = []
         let host = NSHostingView(
             rootView: Color.clear.background {
                 DashboardAccountAlertSheet(alert: alert, concealsAccountNames: false) { dismissed.append($0?.id) }
-            })
+            }
+        )
         let window = makeWindow(host: host)
         defer { window.close() }
         try await settle(host)
@@ -148,7 +171,12 @@ final class AccountNamePrivacyRenderingTests: XCTestCase {
 
     func testDismantlingAnAccountAlertLeavesAnotherSheetOpen() async throws {
         let profile = AccountProfile(
-            id: "c", family: "codex", label: "Work", identityKey: "workspace", createdAt: .distantPast)
+            id: "c",
+            family: "codex",
+            label: "Work",
+            identityKey: "workspace",
+            createdAt: .distantPast
+        )
         let alert = AccountActionAlert.signInRequired(profile, detail: "Expired", concealedDetail: "Expired")
         var dismissed = false
         func content(_ show: Bool) -> some View {
@@ -163,7 +191,10 @@ final class AccountNamePrivacyRenderingTests: XCTestCase {
         defer { window.close() }
         let other = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 100, height: 50),
-            styleMask: [.titled], backing: .buffered, defer: false)
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
         other.isReleasedWhenClosed = false
         window.beginSheet(other, completionHandler: nil)
         host.rootView = content(true)
@@ -186,7 +217,12 @@ final class AccountNamePrivacyRenderingTests: XCTestCase {
 
     private func caption(renaming: AccountRenameStore, concealed: Bool) -> some View {
         DashboardAccountCaption(
-            account: DashboardAccount(provider: MockData.codex, providerName: "Codex", name: "Private Alias", lines: []),
+            account: DashboardAccount(
+                provider: MockData.codex,
+                providerName: "Codex",
+                name: "Private Alias",
+                lines: []
+            ),
             plan: "Pro"
         )
         .environment(renaming)
@@ -219,7 +255,9 @@ final class AccountNamePrivacyRenderingTests: XCTestCase {
     }
 
     private func export<Content: View>(
-        _ view: NSHostingView<Content>, name: String, renderSwiftUIEffects: Bool = false
+        _ view: NSHostingView<Content>,
+        name: String,
+        renderSwiftUIEffects: Bool = false
     ) throws {
         guard let path = ProcessInfo.processInfo.environment["EGASU_PRIVACY_SNAPSHOTS"] else { return }
         let directory = URL(fileURLWithPath: path)

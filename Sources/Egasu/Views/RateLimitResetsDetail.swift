@@ -203,8 +203,7 @@ struct RateLimitResetsDetail: View {
         .frame(height: nodeHeight)
         .contentShape(Rectangle())
         .onHover { inside in
-            if inside { hoveredExpiry = entry.date }
-            else if hoveredExpiry == entry.date { hoveredExpiry = nil }
+            if inside { hoveredExpiry = entry.date } else if hoveredExpiry == entry.date { hoveredExpiry = nil }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(entry.accessibilityLabel)
@@ -241,12 +240,16 @@ struct RateLimitResetsDetail: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
-                Button { runClaim(entry.date) } label: {
+                Button {
+                    runClaim(entry.date)
+                } label: {
                     Text(L10n.dashboard("Reset")).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
-                Button { cancelConfirm() } label: {
+                Button {
+                    cancelConfirm()
+                } label: {
                     Text(L10n.dashboard("Cancel")).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
@@ -302,7 +305,10 @@ struct RateLimitResetsDetail: View {
             banner = nil
             hoveredExpiry = nil
             confirmation = Confirmation(
-                expiry: date, binding: claimBinding, redeemRequestID: redeemRequestID, claim: claim
+                expiry: date,
+                binding: claimBinding,
+                redeemRequestID: redeemRequestID,
+                claim: claim
             )
         }
         onPinChange?(true)
@@ -317,9 +323,10 @@ struct RateLimitResetsDetail: View {
 
     private func runClaim(_ date: Date) {
         guard let confirmation,
-              confirmation.expiry == date,
-              confirmation.binding == claimBinding,
-              claimingExpiry == nil else { return }
+            confirmation.expiry == date,
+            confirmation.binding == claimBinding,
+            claimingExpiry == nil
+        else { return }
         let claimID = UUID()
         withAnimation(Self.flowAnimation) {
             self.confirmation = nil
@@ -373,12 +380,24 @@ struct RateLimitResetsDetail: View {
             banner = .init(text: L10n.dashboard("Reset claimed. Enjoy!"), icon: "checkmark.circle.fill", tint: .green)
         case .nothingToReset:
             nothingToReset = true
-            banner = .init(text: L10n.dashboard("Your usage doesn't need a reset yet"), icon: "info.circle.fill", tint: .accentColor)
+            banner = .init(
+                text: L10n.dashboard("Your usage doesn't need a reset yet"),
+                icon: "info.circle.fill",
+                tint: .accentColor
+            )
         case .noCredit:
             redeemRequestIDs[date] = nil
-            banner = .init(text: L10n.dashboard("That reset is no longer available"), icon: "exclamationmark.triangle.fill", tint: .orange)
+            banner = .init(
+                text: L10n.dashboard("That reset is no longer available"),
+                icon: "exclamationmark.triangle.fill",
+                tint: .orange
+            )
         case .failed:
-            banner = .init(text: L10n.dashboard("Couldn't reset usage. Please try again."), icon: "xmark.circle.fill", tint: .red)
+            banner = .init(
+                text: L10n.dashboard("Couldn't reset usage. Please try again."),
+                icon: "xmark.circle.fill",
+                tint: .red
+            )
         }
     }
 

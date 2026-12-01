@@ -2,8 +2,9 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 import XCTest
-@testable import KeyboardShortcuts
+
 @testable import Egasu
+@testable import KeyboardShortcuts
 
 @MainActor
 final class ShortcutRecorderTests: XCTestCase {
@@ -110,8 +111,10 @@ final class ShortcutRecorderTests: XCTestCase {
         let replacement = KeyboardShortcuts.Shortcut(.f19, modifiers: [.command, .option, .control, .shift])
         try await withRecorder(expected: replacement) { _, panel, _, _ in
             try self.sendKey(
-                code: UInt16(kVK_F19), characters: String(UnicodeScalar(NSF19FunctionKey)!),
-                modifiers: replacement.modifiers, to: panel
+                code: UInt16(kVK_F19),
+                characters: String(UnicodeScalar(NSF19FunctionKey)!),
+                modifiers: replacement.modifiers,
+                to: panel
             )
             try await self.waitUntil { !KeyboardShortcuts.isPaused }
         }
@@ -136,7 +139,8 @@ final class ShortcutRecorderTests: XCTestCase {
         popover.screen = .settings
         popover.show()
         let host = NSHostingView(
-            rootView: RecorderPreview(name: name).environment(popover).frame(width: 300, height: 60))
+            rootView: RecorderPreview(name: name).environment(popover).frame(width: 300, height: 60)
+        )
         host.sizingOptions = []
         host.frame = NSRect(x: 0, y: 0, width: 300, height: 60)
         let panel = MenuBarPanel(contentRect: host.frame)
@@ -187,20 +191,33 @@ final class ShortcutRecorderTests: XCTestCase {
     }
 
     private func sendKey(
-        code: UInt16, characters: String, modifiers: NSEvent.ModifierFlags = [], to panel: NSWindow
+        code: UInt16,
+        characters: String,
+        modifiers: NSEvent.ModifierFlags = [],
+        to panel: NSWindow
     ) throws {
         _ = NSApp.nextEvent(matching: .keyDown, until: nil, inMode: .default, dequeue: false)
         let event = try XCTUnwrap(
             NSEvent.keyEvent(
-                with: .keyDown, location: .zero, modifierFlags: modifiers,
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
-                context: nil, characters: characters, charactersIgnoringModifiers: characters,
-                isARepeat: false, keyCode: code
-            ))
+                with: .keyDown,
+                location: .zero,
+                modifierFlags: modifiers,
+                timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: panel.windowNumber,
+                context: nil,
+                characters: characters,
+                charactersIgnoringModifiers: characters,
+                isARepeat: false,
+                keyCode: code
+            )
+        )
         NSApp.postEvent(event, atStart: true)
         if let next = NSApp.nextEvent(
-            matching: .keyDown, until: Date(timeIntervalSinceNow: 0.1), inMode: .default, dequeue: true)
-        {
+            matching: .keyDown,
+            until: Date(timeIntervalSinceNow: 0.1),
+            inMode: .default,
+            dequeue: true
+        ) {
             NSApp.sendEvent(next)
         }
     }

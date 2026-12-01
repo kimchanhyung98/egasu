@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -9,7 +10,9 @@ final class ICloudUsageSyncDeletionHandoffTests: XCTestCase {
     func testEnabledSyncDoesNotDeleteCurrentDeviceAfterPreviousDeviceDeletionFails() async throws {
         let fixture = makeFixture(enabled: true)
         let files = DeletionHandoffHistoryFileStore(
-            documents: fixture.documents, failingOnce: [fixture.previousID])
+            documents: fixture.documents,
+            failingOnce: [fixture.previousID]
+        )
         let sync = makeSync(fixture, files: files)
 
         try await waitUntil {
@@ -29,7 +32,10 @@ final class ICloudUsageSyncDeletionHandoffTests: XCTestCase {
     func testReenablingWhilePreviousDeletionFailsDoesNotDeleteCurrentDevice() async throws {
         let fixture = makeFixture(enabled: false)
         let files = DeletionHandoffHistoryFileStore(
-            documents: fixture.documents, failingOnce: [fixture.previousID], holdingOnce: [fixture.previousID])
+            documents: fixture.documents,
+            failingOnce: [fixture.previousID],
+            holdingOnce: [fixture.previousID]
+        )
         addTeardownBlock { await files.releaseDelete() }
         let sync = makeSync(fixture, files: files)
         try await waitUntil { await files.heldDeleteID == fixture.previousID }
@@ -58,7 +64,10 @@ final class ICloudUsageSyncDeletionHandoffTests: XCTestCase {
                 fallbackFailsAfterDeletion
                 ? [fixture.previousID, fixture.currentID] : [fixture.previousID]
             let files = DeletionHandoffHistoryFileStore(
-                documents: fixture.documents, failingOnce: failingIDs, holdingOnce: [fixture.currentID])
+                documents: fixture.documents,
+                failingOnce: failingIDs,
+                holdingOnce: [fixture.currentID]
+            )
             addTeardownBlock { await files.releaseDelete() }
             let sync = makeSync(fixture, files: files)
             try await waitUntil { await files.heldDeleteID == fixture.currentID }
@@ -101,24 +110,34 @@ final class ICloudUsageSyncDeletionHandoffTests: XCTestCase {
         defaults.set(previousID, forKey: pendingKey)
         let documents = [previousID, currentID].map {
             UsageHistoryDocument(
-                deviceID: $0, deviceName: "Fixture Mac", updatedAt: Date(timeIntervalSince1970: 100), providers: [:])
+                deviceID: $0,
+                deviceName: "Fixture Mac",
+                updatedAt: Date(timeIntervalSince1970: 100),
+                providers: [:]
+            )
         }
         return Fixture(defaults: defaults, previousID: previousID, currentID: currentID, documents: documents)
     }
 
     private func makeSync(_ fixture: Fixture, files: DeletionHandoffHistoryFileStore) -> ICloudUsageSyncStore {
         let dataStore = WidgetDataStore(
-            registry: WidgetRegistry(providers: [], descriptors: []), providers: [],
+            registry: WidgetRegistry(providers: [], descriptors: []),
+            providers: [],
             cache: ProviderSnapshotCache(userDefaults: fixture.defaults, storageKey: "snapshots"),
-            defaults: fixture.defaults)
+            defaults: fixture.defaults
+        )
         return ICloudUsageSyncStore(
-            dataStore: dataStore, defaults: fixture.defaults, fileStore: files,
+            dataStore: dataStore,
+            defaults: fixture.defaults,
+            fileStore: files,
             deviceIDStore: DeletionHandoffDeviceIDStore(deviceID: fixture.currentID),
-            observesMetadataChanges: false)
+            observesMetadataChanges: false
+        )
     }
 
     private func waitUntil(
-        file: StaticString = #filePath, line: UInt = #line,
+        file: StaticString = #filePath,
+        line: UInt = #line,
         condition: @escaping () async -> Bool
     ) async throws {
         let clock = ContinuousClock()

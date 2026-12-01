@@ -24,15 +24,21 @@ struct AccountSelectionSwitcher {
     }
 
     func switchAuthentication(
-        to selected: AccountProfile, in store: AccountProfilesStore,
+        to selected: AccountProfile,
+        in store: AccountProfilesStore,
         validateDeparture: ((String?) throws -> Void)? = nil
     ) async throws {
         try await switchAuthentication(
-            to: selected, in: store, validateTarget: nil, validateDeparture: validateDeparture)
+            to: selected,
+            in: store,
+            validateTarget: nil,
+            validateDeparture: validateDeparture
+        )
     }
 
     func switchAuthentication(
-        to selected: AccountProfile, in store: AccountProfilesStore,
+        to selected: AccountProfile,
+        in store: AccountProfilesStore,
         validateTarget: ((AccountCredentialVault.Entry) throws -> Void)?,
         validateDeparture: ((String?) throws -> Void)?
     ) async throws {
@@ -55,8 +61,11 @@ struct AccountSelectionSwitcher {
                 try CodexExplicitSwitchRecovery.apply(recovery, to: selected, in: store, using: switcher)
             } else {
                 try switcher.switchAuthentication(
-                    to: selected, from: store.preferredProfile(family: selected.family),
-                    validateCodexDeparture: validateDeparture, validateTarget: validateTarget)
+                    to: selected,
+                    from: store.preferredProfile(family: selected.family),
+                    validateCodexDeparture: validateDeparture,
+                    validateTarget: validateTarget
+                )
                 store.setPreferred(family: selected.family, profileID: selected.id)
             }
             return
@@ -79,7 +88,11 @@ struct AccountSelectionSwitcher {
             } else {
                 guard
                     try await recoverRotatedLogin(
-                        record, state: state, in: store, repairDepartingAccount: true) != nil
+                        record,
+                        state: state,
+                        in: store,
+                        repairDepartingAccount: true
+                    ) != nil
                 else {
                     throw AccountCredentialSwitcher.Error.switchRecoveryRequired
                 }
@@ -93,7 +106,8 @@ struct AccountSelectionSwitcher {
         let previous: AccountProfile
         if let record = previousRecord {
             guard let profile = store.profile(id: record.previousProfileID),
-                  profile.family == "claude", profile.identityKey == record.previousIdentity else {
+                profile.family == "claude", profile.identityKey == record.previousIdentity
+            else {
                 throw AccountIdentityReplacementError.invalidTransaction
             }
             previous = profile
@@ -135,7 +149,10 @@ struct AccountSelectionSwitcher {
         }
         guard let sourceID = state.sourceID else { throw AccountIdentityReplacementError.invalidTransaction }
         let departure = try await verifiedDeparture(
-            previousRecord == nil ? previous : nil, state: state, in: store, expecting: previousRecord
+            previousRecord == nil ? previous : nil,
+            state: state,
+            in: store,
+            expecting: previousRecord
         )
         let activeFingerprint = departure.active.map { AccountSwitchJournal.fingerprint($0.credential) }
         let verifiedIdentity = departure.verified?.identityKey
@@ -158,7 +175,9 @@ struct AccountSelectionSwitcher {
             selectedCredentialFingerprint: AccountSwitchJournal.fingerprint(target.credential),
             sourceID: sourceID,
             retryStateFingerprints: try state.retryStateFingerprints(
-                staging: targetAccount, identity: selected.identityKey)
+                staging: targetAccount,
+                identity: selected.identityKey
+            )
         )
 
         let loginLock = try ClaudeLegacyShellMigration.acquireSharedLoginLock(home: switcher.homeDirectory)
@@ -178,12 +197,15 @@ struct AccountSelectionSwitcher {
             }
             guard try switcher.readClaudeSwitchState() == state else { throw ClaudeAuthError.credentialsChanged }
             try validateDeparture?(verifiedIdentity)
+            // 인증 적용 뒤 중단돼도 선택을 복구할 수 있도록 공유 인증 변경 전에 기록 저장.
             try journal.save(record, replacing: previousRecord)
             // 재시도 중 혼합된 공유 인증은 어느 계정의 저장 인증에도 반영하지 않음.
             try switcher.switchAuthentication(
-                to: selected, from: previousRecord == nil ? previous : nil,
+                to: selected,
+                from: previousRecord == nil ? previous : nil,
                 verifiedClaudeDeparture: previousRecord == nil ? departure.verified : nil,
-                expectedTarget: target, expectedClaudeState: state
+                expectedTarget: target,
+                expectedClaudeState: state
             )
         } catch let switchError {
             do {
@@ -191,26 +213,38 @@ struct AccountSelectionSwitcher {
                     let interrupted = try await readSwitchState(in: store, expecting: record)
                     if interrupted.identities == [record.selectedIdentity], !interrupted.permitsRetry(of: record) {
                         let recovered = try await recoverRotatedLogin(
-                            record, state: interrupted, in: store, repairDepartingAccount: true,
-                            sharedLoginLockHeld: true)
+                            record,
+                            state: interrupted,
+                            in: store,
+                            repairDepartingAccount: true,
+                            sharedLoginLockHeld: true
+                        )
                         if recovered == selected.id { return }
                     }
                 }
             } catch {
                 AppDiagnostics.failure(
-                    .accountRollback, error: error, providerID: "claude",
-                    localContext: "verify and repair interrupted switch metadata")
+                    .accountRollback,
+                    error: error,
+                    providerID: "claude",
+                    localContext: "verify and repair interrupted switch metadata"
+                )
             }
             throw switchError
         }
         let applied = try await readSwitchState(in: store, expecting: record)
         if applied.matches(
             credentialFingerprint: record.selectedCredentialFingerprint,
-            identity: record.selectedIdentity, requiresAllSources: true
+            identity: record.selectedIdentity,
+            requiresAllSources: true
         ) {
             try await finish(record, selecting: selected.id, observed: applied, in: store, sharedLoginLockHeld: true)
         } else if try await recoverRotatedLogin(
-            record, state: applied, in: store, repairDepartingAccount: false, sharedLoginLockHeld: true
+            record,
+            state: applied,
+            in: store,
+            repairDepartingAccount: false,
+            sharedLoginLockHeld: true
         ) != selected.id {
             throw AccountCredentialSwitcher.Error.switchRecoveryRequired
         }
@@ -223,9 +257,12 @@ struct AccountSelectionSwitcher {
     }
 
     private func recoverRotatedLogin(
-        _ record: AccountSwitchJournal.Record, state: AccountSwitchJournal.SharedState,
-        in store: AccountProfilesStore, repairDepartingAccount: Bool,
-        allowInteraction: Bool = true, sharedLoginLockHeld: Bool = false
+        _ record: AccountSwitchJournal.Record,
+        state: AccountSwitchJournal.SharedState,
+        in store: AccountProfilesStore,
+        repairDepartingAccount: Bool,
+        allowInteraction: Bool = true,
+        sharedLoginLockHeld: Bool = false
     ) async throws -> String? {
         guard record.sourceID != nil, state.sourceID == record.sourceID, record.retryStateFingerprints != nil,
             let previous = store.profile(id: record.previousProfileID), previous.family == "claude",
@@ -300,8 +337,14 @@ struct AccountSelectionSwitcher {
             familyRevision = AccountCredentialMutationLock.revision(for: "claude")
         }
         try await finish(
-            record, selecting: candidate.profile.id, observed: observed, in: store,
-            allowInteraction: allowInteraction, sharedLoginLockHeld: true, familyRevision: familyRevision)
+            record,
+            selecting: candidate.profile.id,
+            observed: observed,
+            in: store,
+            allowInteraction: allowInteraction,
+            sharedLoginLockHeld: true,
+            familyRevision: familyRevision
+        )
         return candidate.profile.id
     }
 
@@ -327,7 +370,9 @@ struct AccountSelectionSwitcher {
         let observation = try await Task.detached(priority: .utility) {
             let snapshot = try observer.loadSnapshot(for: previous, allowInteraction: true)
             let verified = try await observer.readSharedClaudeExternalAuthentication(
-                comparedTo: snapshot, allowInteraction: true)
+                comparedTo: snapshot,
+                allowInteraction: true
+            )
             let currentSnapshot = try observer.loadSnapshot(for: previous, allowInteraction: true)
             let currentShared = try observer.readSharedAuthentication(family: "claude")
             let currentState = try observer.readClaudeSwitchState()
@@ -372,13 +417,18 @@ struct AccountSelectionSwitcher {
 
     @discardableResult
     func recoverInterruptedSwitchAfterStartup(
-        in store: AccountProfilesStore, allowInteraction: Bool = true
+        in store: AccountProfilesStore,
+        allowInteraction: Bool = true
     ) async throws -> Bool {
         guard let record = try journal.load() else { return false }
         let state = try await readSwitchState(in: store, expecting: record, allowInteraction: allowInteraction)
         if selection(for: record, state: state, in: store) == nil,
             try await recoverRotatedLogin(
-                record, state: state, in: store, repairDepartingAccount: false, allowInteraction: allowInteraction
+                record,
+                state: state,
+                in: store,
+                repairDepartingAccount: false,
+                allowInteraction: allowInteraction
             ) != nil
         {
             return true
@@ -409,11 +459,11 @@ struct AccountSelectionSwitcher {
         }
         try Task.checkCancellation()
         guard !store.hasUnreadableRegistry,
-              store.profiles == profiles,
-              store.preferredProfileID(family: "claude") == preferred,
-              store.authenticationRevision == revision,
-              try store.pendingIdentityReplacement() == identityReplacement,
-              try journal.load() == record
+            store.profiles == profiles,
+            store.preferredProfileID(family: "claude") == preferred,
+            store.authenticationRevision == revision,
+            try store.pendingIdentityReplacement() == identityReplacement,
+            try journal.load() == record
         else {
             throw AccountIdentityReplacementError.pendingTransaction
         }
@@ -425,10 +475,15 @@ struct AccountSelectionSwitcher {
     }
 
     private func recoveredSelection(
-        for record: AccountSwitchJournal.Record, state: AccountSwitchJournal.SharedState, in store: AccountProfilesStore
+        for record: AccountSwitchJournal.Record,
+        state: AccountSwitchJournal.SharedState,
+        in store: AccountProfilesStore
     ) throws -> String {
         guard let profileID = selection(for: record, state: state, in: store) else {
-            AppLog.error(.auth, "account switch recovery found an unknown credential generation; preserving saved accounts")
+            AppLog.error(
+                .auth,
+                "account switch recovery found an unknown credential generation; preserving saved accounts"
+            )
             throw AccountCredentialSwitcher.Error.switchRecoveryRequired
         }
         return profileID
@@ -440,12 +495,12 @@ struct AccountSelectionSwitcher {
         in store: AccountProfilesStore
     ) -> String? {
         guard state.sourceID == record.sourceID, !store.hasUnreadableRegistry,
-              let previous = store.profile(id: record.previousProfileID),
-              previous.family == "claude", previous.identityKey == record.previousIdentity,
-              let selected = store.profile(id: record.selectedProfileID),
-              selected.family == "claude", selected.identityKey == record.selectedIdentity,
-              let preferred = store.preferredProfileID(family: "claude"),
-              ([previous.id, selected.id] + record.priorSelectionIDs).contains(preferred)
+            let previous = store.profile(id: record.previousProfileID),
+            previous.family == "claude", previous.identityKey == record.previousIdentity,
+            let selected = store.profile(id: record.selectedProfileID),
+            selected.family == "claude", selected.identityKey == record.selectedIdentity,
+            let preferred = store.preferredProfileID(family: "claude"),
+            ([previous.id, selected.id] + record.priorSelectionIDs).contains(preferred)
         else { return nil }
         if state.matches(
             credentialFingerprint: record.selectedCredentialFingerprint,
@@ -455,15 +510,17 @@ struct AccountSelectionSwitcher {
             return selected.id
         }
         if let previousFingerprint = record.previousStateFingerprint,
-           (try? state.fingerprint()) == previousFingerprint {
+            (try? state.fingerprint()) == previousFingerprint
+        {
             return previous.id
         }
         if let previousFingerprint = record.previousCredentialFingerprint,
-           state.matches(
-            credentialFingerprint: previousFingerprint,
-            identity: record.previousIdentity,
-            requiresAllSources: true
-           ) {
+            state.matches(
+                credentialFingerprint: previousFingerprint,
+                identity: record.previousIdentity,
+                requiresAllSources: true
+            )
+        {
             return previous.id
         }
         return nil
@@ -488,7 +545,9 @@ struct AccountSelectionSwitcher {
     }
 
     private func commit(
-        _ record: AccountSwitchJournal.Record, selecting profileID: String, at revision: UInt64,
+        _ record: AccountSwitchJournal.Record,
+        selecting profileID: String,
+        at revision: UInt64,
         in store: AccountProfilesStore
     ) throws {
         let committed = try AccountCredentialMutationLock.withUnchangedRevision(revision, family: "claude") {

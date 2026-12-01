@@ -41,7 +41,8 @@ final class BannerUpdateUserDriver: NSObject, SPUUserDriver {
     ) {
         activeReply?.invalidate()
         let response = UpdateReply(
-            reply, itemID: ObjectIdentifier(appcastItem),
+            reply,
+            itemID: ObjectIdentifier(appcastItem),
             requiresBetaChannel: appcastItem.channel == "beta" && state.stage != .installing
         )
         activeReply = response

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -54,9 +55,12 @@ final class BackgroundWorkQueueTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let timeout = 1.0
         let store = WidgetDataStore(
-            registry: .from([runtime]), providers: [runtime],
-            cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults,
-            providerRefreshTimeout: timeout, workQueue: queue
+            registry: .from([runtime]),
+            providers: [runtime],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
+            providerRefreshTimeout: timeout,
+            workQueue: queue
         )
         let refresh = Task { await store.refresh(providerID: "cursor", force: true) }
         await waitForPending(1, in: queue)
@@ -81,16 +85,29 @@ final class BackgroundWorkQueueTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = WidgetDataStore(
-            registry: .from([first, second]), providers: [first, second],
-            cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults, workQueue: queue
+            registry: .from([first, second]),
+            providers: [first, second],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
+            workQueue: queue
         )
         let firstStarted = expectation(description: "First provider starts")
         let secondStarted = expectation(description: "Second provider starts")
         let releaseFirst = Gate()
         let releaseSecond = Gate()
-        defer { releaseFirst.open(); releaseSecond.open(); queue.finish(ticket) }
-        first.beforeRefresh = { firstStarted.fulfill(); await releaseFirst.wait() }
-        second.beforeRefresh = { secondStarted.fulfill(); await releaseSecond.wait() }
+        defer {
+            releaseFirst.open()
+            releaseSecond.open()
+            queue.finish(ticket)
+        }
+        first.beforeRefresh = {
+            firstStarted.fulfill()
+            await releaseFirst.wait()
+        }
+        second.beforeRefresh = {
+            secondStarted.fulfill()
+            await releaseSecond.wait()
+        }
         let batch = Task { await store.refreshAll(force: true) }
         await waitForPending(1, in: queue)
         XCTAssertTrue(store.isRefreshQueued(for: "cursor"))
@@ -127,8 +144,11 @@ final class BackgroundWorkQueueTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = WidgetDataStore(
-            registry: .from(runtimes), providers: runtimes,
-            cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults, workQueue: queue
+            registry: .from(runtimes),
+            providers: runtimes,
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
+            workQueue: queue
         )
         let batch = Task { await store.refreshAll(force: true) }
         await waitForPending(1, in: queue)
@@ -154,8 +174,11 @@ final class BackgroundWorkQueueTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = WidgetDataStore(
-            registry: .from([previous]), providers: [previous],
-            cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults, workQueue: queue
+            registry: .from([previous]),
+            providers: [previous],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
+            workQueue: queue
         )
         let refresh = Task { await store.refresh(providerID: "cursor", force: true) }
         await waitForPending(1, in: queue)
@@ -177,8 +200,10 @@ final class BackgroundWorkQueueTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let persistence = JSONLScanCachePersistence(
-            namespace: "queued", schemaVersion: 1,
-            directory: directory.appendingPathComponent("cache"), writeDebounce: .zero
+            namespace: "queued",
+            schemaVersion: 1,
+            directory: directory.appendingPathComponent("cache"),
+            writeDebounce: .zero
         )
         let stale = JSONLScanCachePaths.identityDirectory(persistence: persistence, identity: "stale")
         try FileManager.default.createDirectory(at: stale, withIntermediateDirectories: true)
@@ -190,7 +215,9 @@ final class BackgroundWorkQueueTests: XCTestCase {
         try Data("7".utf8).write(to: file)
         let metadata = try file.resourceValues(forKeys: [.contentModificationDateKey])
         let discovered = JSONLScanning.DiscoveredFile(
-            path: file.path, size: 1, mtime: try XCTUnwrap(metadata.contentModificationDate)
+            path: file.path,
+            size: 1,
+            mtime: try XCTUnwrap(metadata.contentModificationDate)
         )
         let scanner = IncrementalJSONLScanner<Int>(persistence: persistence, workQueue: queue)
         let values = await scanner.items(from: [discovered], since: .distantPast) { _ in [7] }

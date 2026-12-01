@@ -15,14 +15,20 @@ extension ClaudeLogUsageScanner {
                 continue
             }
             guard let message = object["message"] as? [String: Any],
-                  message["usage"] is [String: Any] else { continue }
+                message["usage"] is [String: Any]
+            else { continue }
             let parsed = parseEntries(object)
             if parsed.isEmpty { rejected = true }
             entries.append(contentsOf: parsed)
         }
         if rejected {
-            AppDiagnostics.record(.historyScan, result: .degraded, category: .decoding, providerID: "claude",
-                                  localContext: "Claude usage records were skipped because their format is unsupported")
+            AppDiagnostics.record(
+                .historyScan,
+                result: .degraded,
+                category: .decoding,
+                providerID: "claude",
+                localContext: "Claude usage records were skipped because their format is unsupported"
+            )
         }
         UsageLogNumbers.reportRejectedRows(entries.filter(\.invalidNumericValues).count, source: "claude")
         return entries
@@ -41,18 +47,19 @@ extension ClaudeLogUsageScanner {
 
     private static func parseEntries(_ object: [String: Any]) -> [Entry] {
         guard !hasUnsupportedNullValue(object),
-              let timestampRaw = object["timestamp"] as? String,
-              let timestamp = EgasuISO8601.date(from: timestampRaw),
-              let message = object["message"] as? [String: Any],
-              let usage = message["usage"] as? [String: Any],
-              let parsedUsage = tokenBreakdown(from: usage),
-              isValidEntry(object, message: message)
+            let timestampRaw = object["timestamp"] as? String,
+            let timestamp = EgasuISO8601.date(from: timestampRaw),
+            let message = object["message"] as? [String: Any],
+            let usage = message["usage"] as? [String: Any],
+            let parsedUsage = tokenBreakdown(from: usage),
+            isValidEntry(object, message: message)
         else { return [] }
 
         let model = (message["model"] as? String).flatMap { $0 == "<synthetic>" ? nil : $0 }
         let cost = (object["costUSD"] as? NSNumber).flatMap { number -> Double? in
             guard CFGetTypeID(number) != CFBooleanGetTypeID(),
-                  number.doubleValue.isFinite, number.doubleValue >= 0 else { return nil }
+                number.doubleValue.isFinite, number.doubleValue >= 0
+            else { return nil }
             return number.doubleValue
         }
         let parent = Entry(
@@ -91,17 +98,19 @@ extension ClaudeLogUsageScanner {
             guard let iterationUsage = tokenBreakdown(from: iteration)
             else { continue }
 
-            entries.append(Entry(
-                timestamp: parent.timestamp,
-                tokens: iterationUsage.tokens,
-                messageID: parent.messageID.map { "\($0):\(suffix)" },
-                requestID: parent.requestID,
-                isSidechain: parent.isSidechain,
-                hasSpeed: iterationUsage.hasSpeed,
-                costUSD: nil,
-                model: model,
-                invalidNumericValues: !iterationUsage.valid
-            ))
+            entries.append(
+                Entry(
+                    timestamp: parent.timestamp,
+                    tokens: iterationUsage.tokens,
+                    messageID: parent.messageID.map { "\($0):\(suffix)" },
+                    requestID: parent.requestID,
+                    isSidechain: parent.isSidechain,
+                    hasSpeed: iterationUsage.hasSpeed,
+                    costUSD: nil,
+                    model: model,
+                    invalidNumericValues: !iterationUsage.valid
+                )
+            )
         }
         return entries
     }
@@ -120,25 +129,28 @@ extension ClaudeLogUsageScanner {
 
         // 캐시 쓰기는 5분·1시간 분리값 우선. 분리값이 없으면 이전 합계를 5분으로 처리.
         let cacheCreation = usage["cache_creation"] as? [String: Any]
-        let rawCacheWrite5m = cacheCreation == nil
+        let rawCacheWrite5m =
+            cacheCreation == nil
             ? usage["cache_creation_input_tokens"]
             : cacheCreation?["ephemeral_5m_input_tokens"]
         guard let cacheWrite5m = UsageLogNumbers.count(rawCacheWrite5m, missing: 0),
-              let cacheWrite1h = UsageLogNumbers.count(cacheCreation?["ephemeral_1h_input_tokens"], missing: 0),
-              let input = UsageLogNumbers.count(usage["input_tokens"]),
-              let cacheRead = UsageLogNumbers.count(usage["cache_read_input_tokens"], missing: 0),
-              let output = UsageLogNumbers.count(usage["output_tokens"]),
-              UsageLogNumbers.sum(input, cacheWrite5m, cacheWrite1h, cacheRead, output) != nil
+            let cacheWrite1h = UsageLogNumbers.count(cacheCreation?["ephemeral_1h_input_tokens"], missing: 0),
+            let input = UsageLogNumbers.count(usage["input_tokens"]),
+            let cacheRead = UsageLogNumbers.count(usage["cache_read_input_tokens"], missing: 0),
+            let output = UsageLogNumbers.count(usage["output_tokens"]),
+            UsageLogNumbers.sum(input, cacheWrite5m, cacheWrite1h, cacheRead, output) != nil
         else { return invalid }
 
-        return (TokenBreakdown(
-            input: input,
-            cacheWrite5m: cacheWrite5m,
-            cacheWrite1h: cacheWrite1h,
-            cacheRead: cacheRead,
-            output: output,
-            isFast: speed == "fast"
-        ), speed != nil, true)
+        return (
+            TokenBreakdown(
+                input: input,
+                cacheWrite5m: cacheWrite5m,
+                cacheWrite1h: cacheWrite1h,
+                cacheRead: cacheRead,
+                output: output,
+                isFast: speed == "fast"
+            ), speed != nil, true
+        )
     }
 
     /// 지원하지 않는 버전 형식과 비어 있는 ID·모델을 집계에서 제외.
@@ -174,7 +186,10 @@ extension ClaudeLogUsageScanner {
 
     private static func hasUnsupportedNullValue(_ object: [String: Any]) -> Bool {
         if ["cwd", "costUSD", "version", "sessionId", "requestId", "isApiErrorMessage"]
-            .contains(where: { object[$0] is NSNull }) { return true }
+            .contains(where: { object[$0] is NSNull })
+        {
+            return true
+        }
         guard let message = object["message"] as? [String: Any] else { return false }
         if ["id", "model"].contains(where: { message[$0] is NSNull }) { return true }
         guard let usage = message["usage"] as? [String: Any] else { return false }
@@ -190,6 +205,6 @@ extension ClaudeLogUsageScanner {
     }
 }
 
-private extension UInt8 {
-    var isASCIIDigit: Bool { self >= UInt8(ascii: "0") && self <= UInt8(ascii: "9") }
+extension UInt8 {
+    fileprivate var isASCIIDigit: Bool { self >= UInt8(ascii: "0") && self <= UInt8(ascii: "9") }
 }

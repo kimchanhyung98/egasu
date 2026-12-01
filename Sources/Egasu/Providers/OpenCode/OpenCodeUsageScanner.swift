@@ -50,11 +50,14 @@ struct OpenCodeUsageScanner: Sendable {
         } catch {
             // DB 목록 조회가 계속 실패하면 첫 실패만 기록.
             let newlyFailing = await readFailureReporter.update(
-                checkedPaths: [directoryMarker], failingPaths: [directoryMarker]
+                checkedPaths: [directoryMarker],
+                failingPaths: [directoryMarker]
             )
             if !newlyFailing.isEmpty {
                 AppLog.warn(
-                    LogTag.plugin("opencode"), "history scan failed stage=directory \(AppLog.errorDetails(error))")
+                    LogTag.plugin("opencode"),
+                    "history scan failed stage=directory \(AppLog.errorDetails(error))"
+                )
             }
             throw OpenCodeUsageError.databaseUnreadable
         }
@@ -78,7 +81,12 @@ struct OpenCodeUsageScanner: Sendable {
                 let hasParts = try sqlite.queryValue(path: path, sql: Self.partsProbeSQL) == "part"
                 // 집계 조회 성공은 빈 DB도 "[]" 반환 — nil은 발견 후 사라진 DB 등 읽기 불가 상태.
                 stage = "usage_query"
-                guard let json = try sqlite.queryValue(path: path, sql: Self.dataSQL(cutoffMs: cutoffMs, hasParts: hasParts)) else {
+                guard
+                    let json = try sqlite.queryValue(
+                        path: path,
+                        sql: Self.dataSQL(cutoffMs: cutoffMs, hasParts: hasParts)
+                    )
+                else {
                     throw OpenCodeUsageError.databaseUnreadable
                 }
                 stage = "decode_rows"
@@ -92,13 +100,15 @@ struct OpenCodeUsageScanner: Sendable {
             }
             // monthly cycle anchor는 최초 로컬 Go 사용 시각(무제한 조회라 day-window cutoff와 무관) — best-effort, 실패 시 calendar month fallback
             if let text = (try? sqlite.queryValue(path: path, sql: Self.anchorSQL)) ?? nil,
-               let value = Double(text.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                let value = Double(text.trimmingCharacters(in: .whitespacesAndNewlines))
+            {
                 anchorMs = Swift.min(anchorMs ?? value, value)
             }
         }
         // 실패 경로는 중복 판정에만 사용. 로그에는 조회 목록 순번과 오류 분류 기록.
         let newlyFailing = await readFailureReporter.update(
-            checkedPaths: checked.union([directoryMarker]), failingPaths: Set(failures.keys)
+            checkedPaths: checked.union([directoryMarker]),
+            failingPaths: Set(failures.keys)
         )
         for path in newlyFailing {
             if let detail = failures[path] {
@@ -137,17 +147,22 @@ struct OpenCodeUsageScanner: Sendable {
             guard date >= tileSince else { continue }
             accumulator.add(
                 day: DailyUsageAccumulator.dayKey(from: date),
-                tokens: row.tokens, cost: row.cost, model: row.model
+                tokens: row.tokens,
+                cost: row.cost,
+                model: row.model
             )
         }
         UsageLogNumbers.reportRejectedRows(rejectedNumericRows, source: "opencode")
         let logScan = accumulator.build(
-            rejectedNumericRows: rejectedNumericRows, source: "opencode", readFailureCount: failures.count
+            rejectedNumericRows: rejectedNumericRows,
+            source: "opencode",
+            readFailureCount: failures.count
         )
 
         // Go 키 또는 집계에 포함된 Go 기록이 있으면 한도 생성.
         // 최초 사용 시각은 월간 경계 계산에만 사용.
-        let goWindows: OpenCodeGoWindows? = (hasGoKey || !goCosts.isEmpty)
+        let goWindows: OpenCodeGoWindows? =
+            (hasGoKey || !goCosts.isEmpty)
             ? OpenCodeGoWindowMath.compute(costs: goCosts, anchorMs: anchorMs, now: now)
             : nil
 
@@ -172,7 +187,8 @@ struct OpenCodeUsageScanner: Sendable {
             } catch {
                 AppLog.warn(
                     LogTag.plugin("opencode"),
-                    "history probe failed db_index=\(index + 1) stage=usage_query \(AppLog.errorDetails(error))")
+                    "history probe failed db_index=\(index + 1) stage=usage_query \(AppLog.errorDetails(error))"
+                )
             }
         }
         return false
@@ -191,7 +207,7 @@ struct OpenCodeUsageScanner: Sendable {
     /// SQL이 투영한 시각·비용·토큰·모델·provider·비용 JSON type 검증.
     private static func parseRows(_ json: String) throws -> (rows: [Row], rejectedNumericRows: Int) {
         guard let data = json.data(using: .utf8),
-              let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [Any]
+            let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [Any]
         else { throw OpenCodeUsageError.databaseUnreadable }
 
         var rows: [Row] = []
@@ -200,23 +216,26 @@ struct OpenCodeUsageScanner: Sendable {
         for element in parsed {
             try Task.checkCancellation()
             guard let entry = element as? [Any], entry.count >= 5,
-                  let ms = ProviderParse.number(entry[0]),
-                  let providerID = entry[4] as? String
+                let ms = ProviderParse.number(entry[0]),
+                let providerID = entry[4] as? String
             else { continue }
             guard let cost = ProviderParse.number(entry[1]), cost >= 0,
-                  entry.count < 6 || ["integer", "real"].contains(entry[5] as? String ?? ""),
-                  let tokens = entry.count >= 7 && entry[2] is NSNull && entry[6] is NSNull ? 0 : totalTokens(entry[2]) else {
+                entry.count < 6 || ["integer", "real"].contains(entry[5] as? String ?? ""),
+                let tokens = entry.count >= 7 && entry[2] is NSNull && entry[6] is NSNull ? 0 : totalTokens(entry[2])
+            else {
                 rejectedNumericRows += 1
                 continue
             }
             let model = (entry[3] as? String) ?? ""
-            rows.append(Row(
-                ms: ms,
-                cost: cost,
-                tokens: tokens,
-                model: model,
-                providerID: providerID
-            ))
+            rows.append(
+                Row(
+                    ms: ms,
+                    cost: cost,
+                    tokens: tokens,
+                    model: model,
+                    providerID: providerID
+                )
+            )
         }
         return (rows, rejectedNumericRows)
     }
@@ -231,11 +250,12 @@ struct OpenCodeUsageScanner: Sendable {
             cache = [:]
         }
         guard let input = UsageLogNumbers.count(tokens["input"], missing: 0),
-              let output = UsageLogNumbers.count(tokens["output"], missing: 0),
-              let reasoning = UsageLogNumbers.count(tokens["reasoning"], missing: 0),
-              let read = UsageLogNumbers.count(cache["read"], missing: 0),
-              let write = UsageLogNumbers.count(cache["write"], missing: 0),
-              let sum = UsageLogNumbers.sum(input, output, reasoning, read, write) else { return nil }
+            let output = UsageLogNumbers.count(tokens["output"], missing: 0),
+            let reasoning = UsageLogNumbers.count(tokens["reasoning"], missing: 0),
+            let read = UsageLogNumbers.count(cache["read"], missing: 0),
+            let write = UsageLogNumbers.count(cache["write"], missing: 0),
+            let sum = UsageLogNumbers.sum(input, output, reasoning, read, write)
+        else { return nil }
         return UsageLogNumbers.count(tokens["total"], missing: sum)
     }
 
@@ -247,7 +267,9 @@ struct OpenCodeUsageScanner: Sendable {
     private static let partsProbeSQL = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'part' LIMIT 1;"
 
     static func dataSQL(cutoffMs: Int, hasParts: Bool = false) -> String {
-        let usageQuery = hasParts ? """
+        let usageQuery =
+            hasParts
+            ? """
             SELECT r.time_created, p.data AS usage_data, r.data AS message_data
             FROM retained r JOIN part p ON p.message_id = r.id AND p.session_id = r.session_id
             WHERE json_valid(p.data) AND json_extract(p.data,'$.type') = 'step-finish'
@@ -262,43 +284,43 @@ struct OpenCodeUsageScanner: Sendable {
             """ : "SELECT time_created, data AS usage_data, data AS message_data FROM retained"
         // 세션 내 동일 기록의 순번으로 fork 사본을 대응. 완료 상태 변경과 원본 삭제 후에도 소비 건수 보존.
         return """
-        WITH hosted AS (
-            SELECT m.id, m.session_id, m.time_created, m.data, s.project_id,
-                   CASE WHEN m.time_created < s.time_created THEN 1 ELSE 0 END AS inherited,
-                   json_remove(m.data,'$.id','$.sessionID','$.parentID',
-                               '$.time.completed','$.finish','$.error','$.structured') AS fingerprint
-            FROM message m LEFT JOIN session s ON s.id = m.session_id
-            WHERE m.time_created >= \(cutoffMs)
-              AND json_valid(m.data)
-              AND json_extract(m.data,'$.role') = 'assistant'
-              AND json_extract(m.data,'$.providerID') IN \(providerFilter)
-              AND json_type(m.data,'$.cost') IN ('integer','real')
-        ), numbered AS (
-            SELECT *, ROW_NUMBER() OVER (
-                PARTITION BY project_id, time_created, fingerprint, session_id ORDER BY id
-            ) AS message_rank
-            FROM hosted
-        ), ranked AS (
-            SELECT *,
-                   MIN(inherited) OVER (PARTITION BY project_id, time_created, fingerprint, message_rank) AS only_copies,
-                   ROW_NUMBER() OVER (PARTITION BY project_id, time_created, fingerprint, message_rank ORDER BY id) AS copy_rank
-            FROM numbered
-        ), retained AS (
-            SELECT * FROM ranked
-            WHERE inherited = 0 OR (only_copies = 1 AND copy_rank = 1)
-        ), usage AS (
-            \(usageQuery)
-        )
-        SELECT json_group_array(json_array(
-                 time_created,
-                 json_extract(usage_data,'$.cost'),
-                 json_extract(usage_data,'$.tokens'),
-                 json_extract(message_data,'$.modelID'),
-                 json_extract(message_data,'$.providerID'),
-                 json_type(usage_data,'$.cost'),
-                 json_type(usage_data,'$.tokens')))
-        FROM usage;
-        """
+            WITH hosted AS (
+                SELECT m.id, m.session_id, m.time_created, m.data, s.project_id,
+                       CASE WHEN m.time_created < s.time_created THEN 1 ELSE 0 END AS inherited,
+                       json_remove(m.data,'$.id','$.sessionID','$.parentID',
+                                   '$.time.completed','$.finish','$.error','$.structured') AS fingerprint
+                FROM message m LEFT JOIN session s ON s.id = m.session_id
+                WHERE m.time_created >= \(cutoffMs)
+                  AND json_valid(m.data)
+                  AND json_extract(m.data,'$.role') = 'assistant'
+                  AND json_extract(m.data,'$.providerID') IN \(providerFilter)
+                  AND json_type(m.data,'$.cost') IN ('integer','real')
+            ), numbered AS (
+                SELECT *, ROW_NUMBER() OVER (
+                    PARTITION BY project_id, time_created, fingerprint, session_id ORDER BY id
+                ) AS message_rank
+                FROM hosted
+            ), ranked AS (
+                SELECT *,
+                       MIN(inherited) OVER (PARTITION BY project_id, time_created, fingerprint, message_rank) AS only_copies,
+                       ROW_NUMBER() OVER (PARTITION BY project_id, time_created, fingerprint, message_rank ORDER BY id) AS copy_rank
+                FROM numbered
+            ), retained AS (
+                SELECT * FROM ranked
+                WHERE inherited = 0 OR (only_copies = 1 AND copy_rank = 1)
+            ), usage AS (
+                \(usageQuery)
+            )
+            SELECT json_group_array(json_array(
+                     time_created,
+                     json_extract(usage_data,'$.cost'),
+                     json_extract(usage_data,'$.tokens'),
+                     json_extract(message_data,'$.modelID'),
+                     json_extract(message_data,'$.providerID'),
+                     json_type(usage_data,'$.cost'),
+                     json_type(usage_data,'$.tokens')))
+            FROM usage;
+            """
     }
 
     static let anchorSQL = """

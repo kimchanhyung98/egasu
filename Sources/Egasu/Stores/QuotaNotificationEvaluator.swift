@@ -58,10 +58,19 @@ final class QuotaNotificationEvaluator {
             let previous = notificationState[key] ?? NotificationState()
             let period = data.paceContext?.period
             let hasPaceContext = period != nil
-            let currentBucket = PaceNotificationLogic.bucket(for: state, used: data.used, hasPaceContext: hasPaceContext)
+            let currentBucket = PaceNotificationLogic.bucket(
+                for: state,
+                used: data.used,
+                hasPaceContext: hasPaceContext
+            )
             let resetDelta = Self.resetDelta(current: data.resetsAt, previous: previous.resetsAt)
             let windowChange = PaceNotificationLogic.windowChange(
-                from: previous, used: data.used, resetsAt: data.resetsAt, period: period, now: now)
+                from: previous,
+                used: data.used,
+                resetsAt: data.resetsAt,
+                period: period,
+                now: now
+            )
             let resetAdvanced = data.hasData && windowChange != .unchanged
             var result = PaceNotificationLogic.transitions(
                 state: state,
@@ -86,7 +95,10 @@ final class QuotaNotificationEvaluator {
                 }
             }
             if !result.fire.isEmpty || resetAdvanced || Self.isPositiveResetMovement(resetDelta) {
-                AppLog.debug(.notifications, "decision \(key): metric=\(data.title) state=\(Self.notificationStateDescription(state)) bucket=\(Self.bucketDescription(currentBucket)) previousBucket=\(Self.bucketDescription(previous.previousBucket)) remaining=\(Self.percentDescription(data.remainingFraction)) reset=\(Self.dateDescription(data.resetsAt)) previousReset=\(Self.dateDescription(previous.resetsAt)) resetDelta=\(Self.resetDeltaDescription(resetDelta)) resetReason=\(Self.resetReasonDescription(delta: resetDelta, advanced: resetAdvanced)) primed=\(previous.primed) previousSeverity=\(Self.severityDescription(previous.previousSeverity)) severity=\(Self.severityDescription(data.severity)) firedBefore=\(Self.milestoneDescription(previous.firedMilestones)) fire=\(Self.milestoneDescription(result.fire)) newBucket=\(Self.bucketDescription(result.newState.previousBucket)) newFired=\(Self.milestoneDescription(result.newState.firedMilestones)) on=\(Self.milestoneDescription(PaceMilestone.allCases.filter(isOn)))")
+                AppLog.debug(
+                    .notifications,
+                    "decision \(key): metric=\(data.title) state=\(Self.notificationStateDescription(state)) bucket=\(Self.bucketDescription(currentBucket)) previousBucket=\(Self.bucketDescription(previous.previousBucket)) remaining=\(Self.percentDescription(data.remainingFraction)) reset=\(Self.dateDescription(data.resetsAt)) previousReset=\(Self.dateDescription(previous.resetsAt)) resetDelta=\(Self.resetDeltaDescription(resetDelta)) resetReason=\(Self.resetReasonDescription(delta: resetDelta, advanced: resetAdvanced)) primed=\(previous.primed) previousSeverity=\(Self.severityDescription(previous.previousSeverity)) severity=\(Self.severityDescription(data.severity)) firedBefore=\(Self.milestoneDescription(previous.firedMilestones)) fire=\(Self.milestoneDescription(result.fire)) newBucket=\(Self.bucketDescription(result.newState.previousBucket)) newFired=\(Self.milestoneDescription(result.newState.firedMilestones)) on=\(Self.milestoneDescription(PaceMilestone.allCases.filter(isOn)))"
+                )
             }
             // 중복 방지 기록은 실제로 보낸 것만 확정 — 꺼졌거나 못 보낸 알림은 상태를 되돌려 다음 평가에 다시 후보.
             var next = result.newState
@@ -101,13 +113,17 @@ final class QuotaNotificationEvaluator {
                 let delivered =
                     isOn(milestone) && isProviderEnabled(metric.providerID)
                     ? await deliver(
-                        milestone, data: data, providerID: metric.providerID,
+                        milestone,
+                        data: data,
+                        providerID: metric.providerID,
                         providerName: providerName,
                         isCurrent: {
                             self.generationsByProvider[metric.providerID, default: 0] == boundGeneration
                                 && isOn(milestone) && isProviderEnabled(metric.providerID)
                                 && (milestone != .quotaRecovered || metric.isRecoveryCurrent())
-                        }, post: post)
+                        },
+                        post: post
+                    )
                     : false
                 guard generationsByProvider[metric.providerID, default: 0] == boundGeneration else {
                     continue metricLoop
@@ -122,7 +138,12 @@ final class QuotaNotificationEvaluator {
                 }
             }
             let held = PaceNotificationLogic.carriedOver(
-                previous, used: data.used, resetsAt: data.resetsAt, change: windowChange, now: now)
+                previous,
+                used: data.used,
+                resetsAt: data.resetsAt,
+                change: windowChange,
+                now: now
+            )
             if result.fire.contains(where: \.isPace) && !paceDelivered {
                 next.previousBucket = held.previousBucket
             }
@@ -130,7 +151,10 @@ final class QuotaNotificationEvaluator {
                 next.previousSeverity = held.previousSeverity
             }
             if !result.fire.isEmpty {
-                AppLog.debug(.notifications, "commit \(key): paceDelivered=\(paceDelivered) levelDelivered=\(levelDelivered) persistedBucket=\(Self.bucketDescription(next.previousBucket)) persistedSeverity=\(Self.severityDescription(next.previousSeverity)) persistedFired=\(Self.milestoneDescription(next.firedMilestones))")
+                AppLog.debug(
+                    .notifications,
+                    "commit \(key): paceDelivered=\(paceDelivered) levelDelivered=\(levelDelivered) persistedBucket=\(Self.bucketDescription(next.previousBucket)) persistedSeverity=\(Self.severityDescription(next.previousSeverity)) persistedFired=\(Self.milestoneDescription(next.firedMilestones))"
+                )
             }
             notificationState[key] = next
         }
@@ -146,7 +170,12 @@ final class QuotaNotificationEvaluator {
         post: Post
     ) async -> Bool {
         let subtitle = L10n.metrics("%@ %@", providerName(providerID), data.localizedTitle)
-        return await post("\(providerID).\(milestone.rawValue)", milestone.notificationTitle, subtitle, milestone.body(data.priorityLimits)) {
+        return await post(
+            "\(providerID).\(milestone.rawValue)",
+            milestone.notificationTitle,
+            subtitle,
+            milestone.body(data.priorityLimits)
+        ) {
             isCurrent()
         }
     }

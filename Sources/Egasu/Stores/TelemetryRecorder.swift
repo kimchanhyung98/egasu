@@ -21,8 +21,8 @@ struct TelemetryConfigSnapshot: Sendable {
         }
         func familyMetricID(_ metricID: String) -> String {
             guard let providerID = providerIDForMetric(metricID),
-                  ProviderAccountID.isAccountCard(providerID),
-                  metricID.hasPrefix("\(providerID).")
+                ProviderAccountID.isAccountCard(providerID),
+                metricID.hasPrefix("\(providerID).")
             else { return metricID }
             return "\(ProviderAccountID.family(of: providerID))\(metricID.dropFirst(providerID.count))"
         }
@@ -103,7 +103,13 @@ final class TelemetryRecorder {
     }
 
     /// provider refresh 결과 1건 기록 — `.refreshed`/`.failed`만 집계, cache hit·skip·backoff는 timer 잡음이라 제외
-    func record(providerID: String, outcome: WidgetDataStore.RefreshOutcome, category: ErrorCategory?, trigger: RefreshTrigger, degraded: Bool = false) {
+    func record(
+        providerID: String,
+        outcome: WidgetDataStore.RefreshOutcome,
+        category: ErrorCategory?,
+        trigger: RefreshTrigger,
+        degraded: Bool = false
+    ) {
         guard store.enabled else { return }
         guard outcome == .refreshed || outcome == .failed else { return }
 
@@ -112,7 +118,10 @@ final class TelemetryRecorder {
         flushStaleCounters(today: today)
         var counters = store.providerCounters()
         let fresh = ProviderDailyCounter(
-            day: today, providerID: family, appVersion: appVersion, buildChannel: buildChannel
+            day: today,
+            providerID: family,
+            appVersion: appVersion,
+            buildChannel: buildChannel
         )
         var counter = counters[fresh.storageKey] ?? fresh
         switch outcome {
@@ -131,10 +140,14 @@ final class TelemetryRecorder {
         if degraded { counter.degraded = (counter.degraded ?? 0) + 1 }
         counters[counter.storageKey] = counter
         store.setProviderCounters(counters)
-        recordDiagnostic(DiagnosticEvent(
-            .providerRefresh, result: outcome == .failed ? .failure : (degraded ? .degraded : .success),
-            category: category, providerID: family
-        ))
+        recordDiagnostic(
+            DiagnosticEvent(
+                .providerRefresh,
+                result: outcome == .failed ? .failure : (degraded ? .degraded : .success),
+                category: category,
+                providerID: family
+            )
+        )
     }
 
     func flush() {
@@ -163,8 +176,7 @@ final class TelemetryRecorder {
             while !Task.isCancelled {
                 guard self?.isEnabled == true else { return }
                 self?.tick()
-                do { try await heartbeatSleep() }
-                catch { return }
+                do { try await heartbeatSleep() } catch { return }
             }
         }
     }
@@ -210,7 +222,8 @@ final class TelemetryRecorder {
         let fresh = FeatureDailyCounter(day: today, appVersion: appVersion, buildChannel: buildChannel, event: event)
         var counter = counters[fresh.storageKey] ?? fresh
         counter.count += 1
-        let immediate = (event.result == .failure || event.result == .degraded || event.result == .recovered) && unexpected
+        let immediate =
+            (event.result == .failure || event.result == .degraded || event.result == .recovered) && unexpected
         if immediate, !counter.reported, sink.isAvailable, store.allowImmediateDiagnostic(day: today) {
             emitFeature(counter, name: "feature_operation_result")
             counter.reported = true
@@ -260,17 +273,20 @@ final class TelemetryRecorder {
 
     private func emitDailyActive() {
         let config = snapshot()
-        sink.capture("app_daily_active", [
-            "install_id": store.installID,
-            "app_version": appVersion,
-            "build_channel": buildChannel,
-            "schema_version": 3,
-            "day": Self.dayString(now()),
-            "os_version": TelemetryConfig.osVersion,
-            "enabled_providers": config.enabledProviders,
-            "enabled_metric_ids": config.enabledMetricIDs,
-            "pinned_metric_ids": config.pinnedMetricIDs
-        ])
+        sink.capture(
+            "app_daily_active",
+            [
+                "install_id": store.installID,
+                "app_version": appVersion,
+                "build_channel": buildChannel,
+                "schema_version": 3,
+                "day": Self.dayString(now()),
+                "os_version": TelemetryConfig.osVersion,
+                "enabled_providers": config.enabledProviders,
+                "enabled_metric_ids": config.enabledMetricIDs,
+                "pinned_metric_ids": config.pinnedMetricIDs,
+            ]
+        )
         sink.flush()
     }
 
@@ -292,7 +308,7 @@ final class TelemetryRecorder {
             "manual_refresh_count": counter.manual,
             "trigger_counts": counter.triggers ?? [:],
             "trigger_classification": counter.triggers == nil ? "legacy" : "explicit",
-            "degraded_count": counter.degraded ?? 0
+            "degraded_count": counter.degraded ?? 0,
         ]
 
         for category in ErrorCategory.allCases {

@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -45,8 +46,7 @@ final class CodexCredentialImportRaceTests: XCTestCase {
         }
         DispatchQueue.global(qos: .userInitiated).async {
             defer { refreshFinished.leave() }
-            do { _ = try authStore.save(refreshedState) }
-            catch { XCTFail("Refresh writeback failed: \(error)") }
+            do { _ = try authStore.save(refreshedState) } catch { XCTFail("Refresh writeback failed: \(error)") }
         }
         let didPause = await loadOffMainActor { writePaused.wait(timeout: .now() + 3) == .success }
         guard didPause else {

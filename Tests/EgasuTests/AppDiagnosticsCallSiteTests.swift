@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -22,8 +23,9 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
             capture.events,
             [
                 DiagnosticEvent(.credentialSave, result: .failure, category: .permission, providerID: "openrouter"),
-                DiagnosticEvent(.credentialRemove, result: .failure, category: .permission, providerID: "zai")
-            ])
+                DiagnosticEvent(.credentialRemove, result: .failure, category: .permission, providerID: "zai"),
+            ]
+        )
         let lines = try capture.lines()
         XCTAssertEqual(lines.count, 2)
         XCTAssertTrue(lines.contains { $0.contains("API key config write") })
@@ -48,8 +50,9 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
             capture.events,
             [
                 DiagnosticEvent(.credentialSave, result: .success, providerID: "zai"),
-                DiagnosticEvent(.credentialRemove, result: .success, providerID: "openrouter")
-            ])
+                DiagnosticEvent(.credentialRemove, result: .success, providerID: "openrouter"),
+            ]
+        )
         XCTAssertTrue(try capture.lines().isEmpty)
     }
 
@@ -64,8 +67,13 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
         try files.writeText(primary.path, "fixture")
         try files.writeText(secondary.path, "fixture")
         let store = UserAPIKeyStore(
-            providerID: "zai", configPaths: [primary.path, secondary.path], environmentNames: [],
-            files: files, environment: FakeEnvironment(), makeError: { ZAIAuthError($0) })
+            providerID: "zai",
+            configPaths: [primary.path, secondary.path],
+            environmentNames: [],
+            files: files,
+            environment: FakeEnvironment(),
+            makeError: { ZAIAuthError($0) }
+        )
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: restricted.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: restricted.path) }
 
@@ -82,8 +90,9 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
             capture.events,
             [
                 DiagnosticEvent(.credentialRemove, result: .failure, category: .permission, providerID: "zai"),
-                DiagnosticEvent(.credentialRemove, result: .success, providerID: "zai")
-            ])
+                DiagnosticEvent(.credentialRemove, result: .success, providerID: "zai"),
+            ]
+        )
         let lines = try capture.lines()
         XCTAssertEqual(lines.count, 1)
         XCTAssertFalse(lines.joined().contains("PRIVATE_DIRECTORY"))
@@ -101,12 +110,15 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
             XCTAssertNil(snapshot.authenticationIssue)
             XCTAssertEqual(
                 snapshot.errorPresentation?.key,
-                "Couldn't read the saved API key. Check the configuration file permissions.")
+                "Couldn't read the saved API key. Check the configuration file permissions."
+            )
         }
 
         let fallbackFile = UnwritableKeyFiles(readablePath: OpenRouterAuthStore.configPaths[1])
         let fallback = OpenRouterAuthStore(
-            files: fallbackFile, environment: FakeEnvironment(["OPENROUTER_API_KEY": "env"]))
+            files: fallbackFile,
+            environment: FakeEnvironment(["OPENROUTER_API_KEY": "env"])
+        )
         XCTAssertEqual(try fallback.requireAPIKey().apiKey, "PRIVATE_API_KEY")
         let env = ZAIAuthStore(files: UnwritableKeyFiles(), environment: FakeEnvironment(["ZAI_API_KEY": "env"]))
         XCTAssertEqual(try env.requireAPIKey().apiKey, "env")
@@ -162,7 +174,7 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
         let bodies = [
             #"{"episode_id":"PRIVATE_EPISODE","yes":1,"no":1}"#,
             #"{"episode_id":"123","yes":-1,"no":0}"#,
-            #"{"private":"PRIVATE_JSON_VALUE"}"#
+            #"{"private":"PRIVATE_JSON_VALUE"}"#,
         ]
         for body in bodies {
             let response = HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
@@ -198,9 +210,13 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
         let capture = try Capture()
         defer { capture.cleanUp() }
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let response = HTTPResponse(statusCode: 200, headers: [:], body: Data(
-            #"{"episode_id":"123","yes":0,"no":0}"#.utf8
-        ))
+        let response = HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"episode_id":"123","yes":0,"no":0}"#.utf8
+            )
+        )
 
         let result = await CodexResetWatchVotes.load(
             http: ResponseClient(response: response),
@@ -214,9 +230,12 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
         let lines = try capture.lines()
         XCTAssertEqual(lines.count, 1)
         XCTAssertTrue(lines.allSatisfy { $0.contains("[INFO]") })
-        XCTAssertEqual(capture.events, [
-            DiagnosticEvent(.resetVoteFetch, result: .failure, category: .notAvailable, providerID: "codex")
-        ])
+        XCTAssertEqual(
+            capture.events,
+            [
+                DiagnosticEvent(.resetVoteFetch, result: .failure, category: .notAvailable, providerID: "codex")
+            ]
+        )
     }
 
     func testUsageReadFailureWritesOneWarningPerNewFailureWithoutPathDisclosure() async throws {
@@ -234,11 +253,14 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
         XCTAssertTrue(lines.allSatisfy { $0.contains("[WARN]") })
         XCTAssertTrue(lines.allSatisfy { $0.contains("Could not read 1 local usage log file") })
         XCTAssertFalse(lines.joined().contains("session.jsonl"))
-        XCTAssertEqual(capture.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex"),
-            DiagnosticEvent(.historyScan, result: .success, providerID: "codex"),
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex")
-        ])
+        XCTAssertEqual(
+            capture.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex"),
+                DiagnosticEvent(.historyScan, result: .success, providerID: "codex"),
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex"),
+            ]
+        )
     }
 
     func testPiUsageReadFailureKeepsLocalScannerSourceWithoutAddingRemoteProvider() async throws {
@@ -264,11 +286,17 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
     func testPiInvalidNumbersReportOnePrivateSummaryAndCacheAggregationDoesNotRepeatIt() throws {
         let capture = try Capture()
         defer { capture.cleanUp() }
-        let bad = #"{"type":"message","id":"PRIVATE_ID","timestamp":"2026-09-12T10:00:00Z","message":{"role":"assistant","provider":"anthropic","model":"PRIVATE_MODEL","usage":{"input":-123456789,"totalTokens":150}}}"#
+        let bad =
+            #"{"type":"message","id":"PRIVATE_ID","timestamp":"2026-09-12T10:00:00Z","message":{"role":"assistant","provider":"anthropic","model":"PRIVATE_MODEL","usage":{"input":-123456789,"totalTokens":150}}}"#
         let entries = try UsageRecordFixture.piRecords(Data((bad + "\n" + bad).utf8))
         UsageRecordDiagnostics.report(entries)
         for _ in 0..<2 {
-            let scan = UsageRecordFixture.history(records: entries, providerID: "claude", since: .distantPast, pricing: .empty)
+            let scan = UsageRecordFixture.history(
+                records: entries,
+                providerID: "claude",
+                since: .distantPast,
+                pricing: .empty
+            )
             XCTAssertEqual(scan.rejectedNumericRows, 2)
         }
 
@@ -287,11 +315,23 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
     func testNativeInvalidNumbersLogOnceBeforeRepeatedAggregation() throws {
         let capture = try Capture()
         defer { capture.cleanUp() }
-        let claude = ClaudeLogUsageScanner.parseFile(Data(#"{"timestamp":"2026-09-12T10:00:00Z","message":{"model":"PRIVATE_MODEL","usage":{"input_tokens":-123456789,"output_tokens":0}}}"#.utf8))
-        let codex = CodexLogUsageScanner.parseFile(Data(#"{"timestamp":"2026-09-12T10:00:00Z","type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":-123456789}}}}"#.utf8))
+        let claude = ClaudeLogUsageScanner.parseFile(
+            Data(
+                #"{"timestamp":"2026-09-12T10:00:00Z","message":{"model":"PRIVATE_MODEL","usage":{"input_tokens":-123456789,"output_tokens":0}}}"#
+                    .utf8
+            )
+        )
+        let codex = CodexLogUsageScanner.parseFile(
+            Data(
+                #"{"timestamp":"2026-09-12T10:00:00Z","type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":-123456789}}}}"#
+                    .utf8
+            )
+        )
         for _ in 0..<2 {
-            let scans = [ClaudeLogUsageScanner.aggregate(entries: claude, since: .distantPast, pricing: .empty),
-                         CodexLogUsageScanner.aggregate(events: codex, since: .distantPast, pricing: .empty)]
+            let scans = [
+                ClaudeLogUsageScanner.aggregate(entries: claude, since: .distantPast, pricing: .empty),
+                CodexLogUsageScanner.aggregate(events: codex, since: .distantPast, pricing: .empty),
+            ]
             XCTAssertEqual(DailyUsageAccumulator.merged(scans)?.rejectedNumericRows, 2)
         }
         let lines = try capture.lines()
@@ -313,33 +353,64 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
         let piHome = directory.appendingPathComponent("pi").resolvingSymlinksInPath()
         let now = try XCTUnwrap(EgasuISO8601.date(from: "2026-09-14T00:00:00Z"))
         let claudeCache = try await seedNumericCache(
-            data: Data(#"{"timestamp":"2026-09-12T10:00:00Z","message":{"model":"PRIVATE_MODEL","usage":{"input_tokens":-1,"output_tokens":0}}}"#.utf8),
-            path: claudeHome.appendingPathComponent("projects/session.jsonl"), namespace: "claude",
-            schema: ClaudeLogUsageScanner.cacheSchemaVersion, identity: "claude-home", parse: ClaudeLogUsageScanner.parseFile)
+            data: Data(
+                #"{"timestamp":"2026-09-12T10:00:00Z","message":{"model":"PRIVATE_MODEL","usage":{"input_tokens":-1,"output_tokens":0}}}"#
+                    .utf8
+            ),
+            path: claudeHome.appendingPathComponent("projects/session.jsonl"),
+            namespace: "claude",
+            schema: ClaudeLogUsageScanner.cacheSchemaVersion,
+            identity: "claude-home",
+            parse: ClaudeLogUsageScanner.parseFile
+        )
         let codexCache = try await seedNumericCache(
-            data: Data(#"{"timestamp":"2026-09-12T10:00:00Z","type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":-1}}}}"#.utf8),
-            path: codexHome.appendingPathComponent("sessions/session.jsonl"), namespace: "codex",
-            schema: CodexLogUsageScanner.cacheSchemaVersion, identity: "codex-home", parse: CodexLogUsageScanner.parseFile)
+            data: Data(
+                #"{"timestamp":"2026-09-12T10:00:00Z","type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":-1}}}}"#
+                    .utf8
+            ),
+            path: codexHome.appendingPathComponent("sessions/session.jsonl"),
+            namespace: "codex",
+            schema: CodexLogUsageScanner.cacheSchemaVersion,
+            identity: "codex-home",
+            parse: CodexLogUsageScanner.parseFile
+        )
         let piCache = try await seedNumericCache(
-            data: Data(#"{"type":"message","timestamp":"2026-09-12T10:00:00Z","message":{"role":"assistant","provider":"anthropic","model":"PRIVATE_MODEL","usage":{"input":-1}}}"#.utf8),
-            path: piHome.appendingPathComponent("session.jsonl"), namespace: "pi",
-            schema: PiUsageScanner.cacheSchemaVersion, identity: piHome.path, parse: UsageRecordFixture.piRecords)
+            data: Data(
+                #"{"type":"message","timestamp":"2026-09-12T10:00:00Z","message":{"role":"assistant","provider":"anthropic","model":"PRIVATE_MODEL","usage":{"input":-1}}}"#
+                    .utf8
+            ),
+            path: piHome.appendingPathComponent("session.jsonl"),
+            namespace: "pi",
+            schema: PiUsageScanner.cacheSchemaVersion,
+            identity: piHome.path,
+            parse: UsageRecordFixture.piRecords
+        )
         let capture = try Capture()
         defer { capture.cleanUp() }
         let claudeIncremental = IncrementalJSONLScanner<ClaudeLogUsageScanner.Entry>(persistence: claudeCache)
         let codexIncremental = IncrementalJSONLScanner<CodexLogUsageScanner.Event>(persistence: codexCache)
         let piIncremental = IncrementalJSONLScanner<UsageRecord>(persistence: piCache)
-        let claude = ClaudeLogUsageScanner(incrementalScanner: claudeIncremental,
-                                           cacheIdentityOverride: "claude-home", rootsOverride: [claudeHome])
-        let codex = CodexLogUsageScanner(incrementalScanner: codexIncremental,
-                                         cacheIdentityOverride: "codex-home", rootsOverride: [codexHome])
-        let pi = PiUsageScanner(environment: FakeEnvironment(["PI_CODING_AGENT_SESSION_DIR": piHome.path]),
-                                homeDirectory: { directory },
-                                incrementalScanner: piIncremental)
+        let claude = ClaudeLogUsageScanner(
+            incrementalScanner: claudeIncremental,
+            cacheIdentityOverride: "claude-home",
+            rootsOverride: [claudeHome]
+        )
+        let codex = CodexLogUsageScanner(
+            incrementalScanner: codexIncremental,
+            cacheIdentityOverride: "codex-home",
+            rootsOverride: [codexHome]
+        )
+        let pi = PiUsageScanner(
+            environment: FakeEnvironment(["PI_CODING_AGENT_SESSION_DIR": piHome.path]),
+            homeDirectory: { directory },
+            incrementalScanner: piIncremental
+        )
         let shared = UsageCollectionCoordinator(collectors: [pi])
         for _ in 0..<2 {
-            let scans = [await claude.scan(now: now, pricing: .empty), await codex.scan(now: now, pricing: .empty),
-                         await shared.scan(providerID: "claude", now: now, pricing: .empty)]
+            let scans = [
+                await claude.scan(now: now, pricing: .empty), await codex.scan(now: now, pricing: .empty),
+                await shared.scan(providerID: "claude", now: now, pricing: .empty),
+            ]
             for scan in scans {
                 XCTAssertEqual(scan?.rejectedNumericRows, 1)
                 XCTAssertNotNil(scan?.numericWarning)
@@ -380,7 +451,8 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
         files.files[path] = bad
         _ = await scanner.scan(now: now, pricing: .empty)
         XCTAssertEqual(capture.events.count, 1, "The same damage must remain deduplicated after reappearance")
-        files.files[path] = bad + "\n" + #"{"msg":"model catalog: notifying clients","pid":1,"ctx":{"current_model_id":"grok-build"}}"#
+        files.files[path] =
+            bad + "\n" + #"{"msg":"model catalog: notifying clients","pid":1,"ctx":{"current_model_id":"grok-build"}}"#
         _ = await scanner.scan(now: now, pricing: .empty)
         XCTAssertEqual(capture.events.count, 1)
         files.files[path] = bad + "\n" + bad
@@ -397,17 +469,29 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
     }
 
     private func seedNumericCache<Item: Codable & Sendable>(
-        data: Data, path: URL, namespace: String, schema: Int, identity: String,
+        data: Data,
+        path: URL,
+        namespace: String,
+        schema: Int,
+        identity: String,
         parse: @Sendable @escaping (Data) throws -> [Item]?
     ) async throws -> JSONLScanCachePersistence {
         try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: path)
         let mtime = try XCTUnwrap(path.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
-        let persistence = JSONLScanCachePersistence(namespace: namespace, schemaVersion: schema,
-            directory: path.deletingLastPathComponent().appendingPathComponent("cache"), writeDebounce: .milliseconds(1))
+        let persistence = JSONLScanCachePersistence(
+            namespace: namespace,
+            schemaVersion: schema,
+            directory: path.deletingLastPathComponent().appendingPathComponent("cache"),
+            writeDebounce: .milliseconds(1)
+        )
         let scanner = IncrementalJSONLScanner<Item>(persistence: persistence)
-        _ = await scanner.scan(from: [.init(path: path.resolvingSymlinksInPath().path, size: data.count, mtime: mtime)],
-                               since: .distantPast, cacheIdentity: identity, parse: { data, _ in try parse(data) })
+        _ = await scanner.scan(
+            from: [.init(path: path.resolvingSymlinksInPath().path, size: data.count, mtime: mtime)],
+            since: .distantPast,
+            cacheIdentity: identity,
+            parse: { data, _ in try parse(data) }
+        )
         await scanner.waitForPendingWritesForTesting()
         return persistence
     }
@@ -435,7 +519,11 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
             refreshAfterClaim: { _ in XCTFail("A failed claim must not refresh an account") }
         )
 
-        let outcome = await service.claim(creditExpiringAt: expiry, redeemRequestID: "PRIVATE_REQUEST_ID", binding: binding)
+        let outcome = await service.claim(
+            creditExpiringAt: expiry,
+            redeemRequestID: "PRIVATE_REQUEST_ID",
+            binding: binding
+        )
 
         XCTAssertEqual(outcome, .failed)
         XCTAssertEqual(http.requests.map { $0.headers["ChatGPT-Account-Id"] }, ["PRIVATE_ACCOUNT", "PRIVATE_ACCOUNT"])
@@ -446,7 +534,10 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
         XCTAssertTrue(errors.allSatisfy { $0.contains("consume failed (HTTP 500)") })
         XCTAssertFalse(lines.joined().contains("PRIVATE_"))
         let events = capture.events
-        XCTAssertEqual(events, [DiagnosticEvent(.resetClaim, result: .failure, category: .http(500), providerID: "codex")])
+        XCTAssertEqual(
+            events,
+            [DiagnosticEvent(.resetClaim, result: .failure, category: .http(500), providerID: "codex")]
+        )
         let encoded = String(decoding: try JSONEncoder().encode(events), as: UTF8.self)
         XCTAssertFalse(encoded.contains("PRIVATE_"))
         XCTAssertFalse(encoded.contains("500"))
@@ -478,7 +569,8 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
 
             let result = await service.claim(
                 creditExpiringAt: Date(timeIntervalSince1970: 1_800_000_000),
-                redeemRequestID: "PRIVATE_REQUEST", binding: binding
+                redeemRequestID: "PRIVATE_REQUEST",
+                binding: binding
             )
 
             XCTAssertEqual(result, .failed)
@@ -486,9 +578,12 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
             let lines = try capture.lines()
             XCTAssertEqual(lines.filter { $0.contains("[ERROR]") }.count, 1, lines.joined(separator: "\n"))
             XCTAssertFalse(lines.joined().contains("PRIVATE_"))
-            XCTAssertEqual(capture.events, [
-                DiagnosticEvent(.resetClaim, result: .failure, category: .decoding, providerID: "codex")
-            ])
+            XCTAssertEqual(
+                capture.events,
+                [
+                    DiagnosticEvent(.resetClaim, result: .failure, category: .decoding, providerID: "codex")
+                ]
+            )
         }
     }
 

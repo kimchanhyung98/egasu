@@ -27,7 +27,11 @@ enum AccountActionAlert {
             return (
                 switchTitle,
                 AccountNamePrivacy.switchErrorMessage(
-                    error, name: profile.label, email: email, conceals: concealsAccountNames)
+                    error,
+                    name: profile.label,
+                    email: email,
+                    conceals: concealsAccountNames
+                )
             )
         case .signInRequired(let profile, let detail, let concealedDetail):
             let message =

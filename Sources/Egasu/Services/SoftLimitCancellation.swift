@@ -17,7 +17,10 @@ protocol SoftLimitCancelling: AnyObject {
     var providerID: String { get }
     var coverageNotice: String { get }
     func runningTasks() async throws -> [SoftLimitTask]
-    func cancel(_ task: SoftLimitTask, isAuthorized: @escaping @MainActor () -> Bool) async throws -> SoftLimitCancellationOutcome
+    func cancel(
+        _ task: SoftLimitTask,
+        isAuthorized: @escaping @MainActor () -> Bool
+    ) async throws -> SoftLimitCancellationOutcome
     func disconnect()
 }
 
