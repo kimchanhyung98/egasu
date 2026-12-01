@@ -1,6 +1,20 @@
 import SwiftUI
 import os
 
+/// 창의 실제 너비에 맞춰 논리 좌표의 스크롤 영역과 컨트롤을 함께 확대.
+struct PanelContentScale: ViewModifier {
+    func body(content: Content) -> some View {
+        GeometryReader { geometry in
+            let scale = geometry.size.width / PanelMetrics.width
+            if scale > 0 {
+                content
+                    .frame(width: PanelMetrics.width, height: geometry.size.height / scale)
+                    .scaleEffect(scale, anchor: .topLeading)
+            }
+        }
+    }
+}
+
 struct PanelPageMeasurement: Equatable {
     let tab: DashboardTab
     let detail: String?

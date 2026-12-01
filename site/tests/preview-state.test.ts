@@ -14,6 +14,17 @@ test('subscription timer automation defaults on and restores the saved choice', 
   assert.equal(restorePreviewState({ preferences: {}, activeAccounts: {} }).preferences.autoStartSubscriptionTimers, true);
 });
 
+test('panel enlargement defaults off and restores either saved choice', () => {
+  const initial = initialPreviewState();
+  assert.equal(initial.preferences.panelZoom, false);
+  assert.equal(restorePreviewState({ preferences: {}, activeAccounts: {} }).preferences.panelZoom, false);
+  for (const enabled of [true, false]) {
+    const changed = changePreference(initial, 'panelZoom', enabled);
+    assert.equal(changed.preferences.panelZoom, enabled);
+    assert.equal(restorePreviewState(JSON.parse(JSON.stringify(changed))).preferences.panelZoom, enabled);
+  }
+});
+
 test('menu bar text options default to metric labels and preserve saved choices', () => {
   const initial = initialPreviewState();
   assert.equal(initial.preferences.menuBarMetricLabels, true);

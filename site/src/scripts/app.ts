@@ -18,14 +18,15 @@ function initHero(): void {
     if (!mock) return;
     // 원본 배치를 유지하며 가시 폭에 맞춰 축소. 화면 전환 중 높이도 같은 배율로 반영.
     const fit = () => {
-      const scale = Math.min(1, device.clientWidth / mock.offsetWidth);
+      const scale = Math.min(mock.dataset.panelZoom === 'true' ? 1.25 : 1, device.clientWidth / mock.offsetWidth);
       mock.style.setProperty('--hero-scale', String(scale));
-      const height = scale < 1 ? `${mock.getBoundingClientRect().height}px` : '';
+      const height = scale !== 1 ? `${mock.getBoundingClientRect().height}px` : '';
       if (device.style.height !== height) device.style.height = height;
     };
     const observer = new ResizeObserver(() => requestAnimationFrame(fit));
     observer.observe(device);
     observer.observe(mock);
+    new MutationObserver(fit).observe(mock, { attributes: true, attributeFilter: ['data-panel-zoom'] });
     fit();
   });
   document.querySelectorAll<HTMLElement>('[data-words] .w').forEach((w) => {

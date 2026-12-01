@@ -135,6 +135,7 @@ final class StatusItemController: NSObject {
         self.panel = panel
         self.heightController = PanelHeightController(
             panel: panel,
+            displaySettings: container.dataStore.displaySettings,
             currentScreen: { container.popover.screen },
             currentTab: { container.popover.dashboardTab }
         )

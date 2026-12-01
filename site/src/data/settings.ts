@@ -72,6 +72,7 @@ export const settingGroups: SettingGroup[] = [
   ] },
   { id: 'layout', title: 'Appearance', tab: 'Display', rows: [
     { id: 'allUsageLayout', label: 'All Usage Layout', control: { kind: 'picker', value: 'Minimal', options: ['Minimal', 'Cards'] } },
+    { id: 'panelZoom', label: 'Enlarge Panel', control: { kind: 'toggle', on: false } },
   ] },
   { id: 'usageDisplay', title: 'Usage', tab: 'Display', rows: [
     { id: 'showUsageAs', label: 'Show Usage As', control: { kind: 'picker', value: 'Used', options: ['Used', 'Left'] } },

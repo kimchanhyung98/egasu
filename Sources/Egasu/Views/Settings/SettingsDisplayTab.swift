@@ -51,6 +51,7 @@ struct SettingsDisplayTab: View {
                 selection: $display.dashboardLayout,
                 options: DashboardLayoutStyle.allCases
             ) { $0.label }
+            Toggle(L10n.settings("Enlarge Panel"), isOn: $display.isPanelZoomed)
         }
         Section(L10n.settings("Usage")) {
             SettingsPicker(
