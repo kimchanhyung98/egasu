@@ -30,6 +30,7 @@ Spotlight에서도 `egasu`, `openusage`, `usage`로 검색해 앱 실행 가능.
 
 - **[Claude](/docs/providers/claude.md)** — 세션·주간·모델별 한도, 추가 사용량, 로컬 기록의 일별 지출·토큰.
   OAuth 갱신은 기존 로그인 권한 범위 유지.
+  인증 요청의 리디렉션은 거부하며 토큰을 다른 주소로 재전송하지 않음.
   앱은 종료 요청을 받으면 진행 중인 OAuth 갱신 처리가 끝날 때까지 대기.
   CLI 인증 실패 후 남은 토큰에 조회 권한이 없으면 같은 계정의 Desktop 로그인 확인.
   Claude Desktop 로그인은 기본 운영 OAuth 환경에서만 사용.

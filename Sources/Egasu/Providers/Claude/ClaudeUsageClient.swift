@@ -80,7 +80,8 @@ struct ClaudeUsageClient: Sendable {
                 headers: ["Content-Type": "application/json"],
                 body: bodyData,
                 timeout: 15,
-                logEndpoint: "claude.oauth_refresh"
+                logEndpoint: "claude.oauth_refresh",
+                allowsRedirects: false
             )
         )
     }
@@ -98,7 +99,8 @@ struct ClaudeUsageClient: Sendable {
                     "User-Agent": "claude-code/2.1.69",
                 ],
                 timeout: 10,
-                logEndpoint: "claude.usage"
+                logEndpoint: "claude.usage",
+                allowsRedirects: false
             )
         )
     }
@@ -119,7 +121,8 @@ struct ClaudeUsageClient: Sendable {
                     "User-Agent": "claude-code/2.1.69",
                 ],
                 timeout: timeout,
-                logEndpoint: "claude.profile"
+                logEndpoint: "claude.profile",
+                allowsRedirects: false
             )
         )
     }
