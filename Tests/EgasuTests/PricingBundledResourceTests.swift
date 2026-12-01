@@ -437,7 +437,11 @@ final class PricingBundledResourceTests: XCTestCase {
     }
 
     func testRetiredOpusFastLogsKeepHistoricalPricing() throws {
-        for (base, date) in [("claude-opus-4-6", "20260205"), ("claude-opus-4-7", "20260416")] {
+        for (base, date, fastCost) in [
+            ("claude-opus-4-6", "20260205", 0.03),
+            ("claude-opus-4-7", "20260416", 0.03),
+            ("claude-opus-4-8", "20260528", 0.01),
+        ] {
             for prefix in ["", "anthropic/"] {
                 for suffix in ["", "-" + date] {
                     let model = prefix + base + suffix
@@ -451,7 +455,7 @@ final class PricingBundledResourceTests: XCTestCase {
                         try XCTUnwrap(
                             Self.pricing.estimatedCostDollars(model: model, tokens: .init(input: 1_000, isFast: true))
                         ),
-                        0.03,
+                        fastCost,
                         accuracy: 1e-9,
                         model
                     )
@@ -461,7 +465,7 @@ final class PricingBundledResourceTests: XCTestCase {
                 try XCTUnwrap(
                     Self.pricing.estimatedCostDollars(model: base + "-fast", tokens: .init(input: 1_000, isFast: true))
                 ),
-                0.03,
+                fastCost,
                 accuracy: 1e-9,
                 base
             )

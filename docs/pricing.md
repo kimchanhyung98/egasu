@@ -177,6 +177,8 @@ Carbon·Neon·Hydrogen은 `gemini/gemini-4-carbon`·`gemini/gemini-4-neon`·`gem
 CLI의 Carbon Low·Medium·High와 Hydrogen Low·Medium·High·XHigh는 각각 같은 모델 가격 사용.
 CLI의 Neon 기본 이름과 `low`·`medium`·`high`·`xhigh` 접미사는 `gemini/gemini-4-neon` 가격으로 연결.
 번들 스냅샷은 오프라인 계산을 지원하며, 공개 가격표에서 사라진 모델도 사용 기록 계산용으로 보존.
+Claude Opus 4.8의 과거 Fast 기록은 일반 입력 $5·출력 $25의 2배로 계산하며, 기본 모델명과 함께 기록된 Fast 신호에도 같은 배율 적용.
+단가와 Fast 배율은 공개 카탈로그의 제공 여부와 무관하게 보충 파일에서 보존. [Opus 4.8 공식 정가](https://www.anthropic.com/news/claude-opus-4-8)
 정가 변경은 가격표 갱신으로 반영.
 
 ## 가격의 출처

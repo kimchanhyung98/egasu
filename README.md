@@ -218,6 +218,7 @@ Keychain 조회가 거부되면 서비스명 없이 읽기 작업과 종료 코�
 Cursor 비용은 서버가 보고한 추가 과금액 사용.
 egasu CLI는 현재 Cursor 로그인과 일치하는 캐시만 사용.
 로컬 토큰 기반 비용은 [동적으로 갱신되는 모델 가격](/docs/pricing.md)으로 추정.
+Claude Opus 4.8의 과거 Fast 기록은 일반 요율의 2배로 계산.
 Gemini 4 Neon의 기본 이름과 `low`·`medium`·`high`·`xhigh` 기록에 같은 API 정가 적용.
 GPT-6.2 Astra·Sol 비용은 요청별 입력 길이와 처리 속도를 반영.
 GPT-6 Cyber와 법률·의료 전문 모델의 Codex 요청은 입력 272k 초과 시 장문 요율을 적용하며, 단가가 미공표된 장문 캐시 쓰기는 토큰을 유지하고 비용 생략.
