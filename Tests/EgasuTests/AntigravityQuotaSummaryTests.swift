@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class AntigravityQuotaSummaryTests: XCTestCase {
@@ -12,7 +13,10 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
 
     /// 사용률은 반올림하지 않은 원값 — 부동소수점 오차를 허용해 비교.
     private func assertUsed(
-        _ lines: [MetricLine], _ expected: [Double], file: StaticString = #filePath, line: UInt = #line
+        _ lines: [MetricLine],
+        _ expected: [Double],
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) {
         let actual = lines.map { used($0) }
         XCTAssertEqual(actual.count, expected.count, "\(actual)", file: file, line: line)
@@ -33,17 +37,17 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
 
     /// 네 bucket 전부, group 순서 섞임 — live probe에서 관측된 형태
     private let fullGroupsJSON = """
-    "groups":[
-      {"displayName":"Claude and other models","buckets":[
-        {"bucketId":"3p-weekly","displayName":"Weekly","window":"weekly","remainingFraction":1,"resetTime":"2026-07-06T07:00:00Z"},
-        {"bucketId":"3p-5h","displayName":"5-hour","window":"5h","remainingFraction":0.4,"resetTime":"2026-07-02T15:30:00Z"}
-      ]},
-      {"displayName":"Gemini models","buckets":[
-        {"bucketId":"gemini-5h","displayName":"5-hour","window":"5h","remainingFraction":0.75,"resetTime":"2026-07-02T16:00:00Z"},
-        {"bucketId":"gemini-weekly","displayName":"Weekly","window":"weekly","remainingFraction":0.9,"resetTime":"2026-07-06T07:00:00Z"}
-      ]}
-    ]
-    """
+        "groups":[
+          {"displayName":"Claude and other models","buckets":[
+            {"bucketId":"3p-weekly","displayName":"Weekly","window":"weekly","remainingFraction":1,"resetTime":"2026-07-06T07:00:00Z"},
+            {"bucketId":"3p-5h","displayName":"5-hour","window":"5h","remainingFraction":0.4,"resetTime":"2026-07-02T15:30:00Z"}
+          ]},
+          {"displayName":"Gemini models","buckets":[
+            {"bucketId":"gemini-5h","displayName":"5-hour","window":"5h","remainingFraction":0.75,"resetTime":"2026-07-02T16:00:00Z"},
+            {"bucketId":"gemini-weekly","displayName":"Weekly","window":"weekly","remainingFraction":0.9,"resetTime":"2026-07-06T07:00:00Z"}
+          ]}
+        ]
+        """
 
     // MARK: - Parser
 
@@ -66,7 +70,7 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
             #"{"displayName":"Gemini 4 Argon","buckets":[{"bucketId":"unknown-weekly","window":"weekly","remainingFraction":0.3}]}"#,
             #"{"buckets":[{"bucketId":"gemini-argon-wtu-weekly","disabled":true,"remainingFraction":0}]}"#,
             #"{"buckets":[{"bucketId":"gemini-argon-wtu-weekly","disabled":"false","remainingFraction":0}]}"#,
-            #"{"buckets":[{"bucketId":"gemini-argon-wtu-weekly"}]}"#
+            #"{"buckets":[{"bucketId":"gemini-argon-wtu-weekly"}]}"#,
         ]
         for group in bodies {
             let data = Data(#"{"groups":[\#(group)]}"#.utf8)
@@ -74,7 +78,8 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
         }
         XCTAssertTrue(
             AntigravityUsageMapper.parseQuotaSummary(Data("{\(fullGroupsJSON)}".utf8))?.isComplete == true,
-            "별도 Argon 한도가 없는 계정도 공유 한도 네 개로 완전한 요약")
+            "별도 Argon 한도가 없는 계정도 공유 한도 네 개로 완전한 요약"
+        )
     }
 
     @MainActor
@@ -85,7 +90,10 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = WidgetDataStore(
-            registry: registry, providers: [], cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults
+            registry: registry,
+            providers: [],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults
         )
         let descriptor = try XCTUnwrap(registry.descriptor(id: AntigravityMetric.argonWeeklyID))
         store.snapshots["antigravity"] = .init(providerID: "antigravity", displayName: "Antigravity", lines: [])
@@ -93,7 +101,8 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
         let json =
             #"{"groups":[{"buckets":[{"bucketId":"gemini-argon-wtu-weekly","remainingFraction":0.3,"resetTime":"2026-11-20T09:00:00Z"}]}]}"#
         store.snapshots["antigravity"]?.lines = try XCTUnwrap(
-            AntigravityUsageMapper.parseQuotaSummary(Data(json.utf8))?.lines)
+            AntigravityUsageMapper.parseQuotaSummary(Data(json.utf8))?.lines
+        )
         let data = store.data(for: descriptor)
         XCTAssertTrue(data.hasData)
         XCTAssertEqual(data.used, 70)
@@ -111,19 +120,22 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
         assertUsed(lines, [25, 10, 60, 0])
         XCTAssertEqual(resetsAt(lines[0]), EgasuISO8601.date(from: "2026-07-02T16:00:00Z"))
         XCTAssertEqual(resetsAt(lines[2]), EgasuISO8601.date(from: "2026-07-02T15:30:00Z"))
-        XCTAssertEqual(lines.map { periodMs($0) }, [
-            MetricPeriod.sessionMs, MetricPeriod.weekMs, MetricPeriod.sessionMs, MetricPeriod.weekMs
-        ])
+        XCTAssertEqual(
+            lines.map { periodMs($0) },
+            [
+                MetricPeriod.sessionMs, MetricPeriod.weekMs, MetricPeriod.sessionMs, MetricPeriod.weekMs,
+            ]
+        )
     }
 
     func testBucketWithoutRemainingFractionDropsItsLineOnly() {
         // 부재 fraction에서 0%/100% 조작 금지 ("full" 기본값 회귀) — 해당 bucket 라인만 drop
         let json = """
-        {"groups":[{"buckets":[
-          {"bucketId":"gemini-5h","resetTime":"2026-07-02T16:00:00Z"},
-          {"bucketId":"gemini-weekly","remainingFraction":0.5,"resetTime":"2026-07-06T07:00:00Z"}
-        ]}]}
-        """
+            {"groups":[{"buckets":[
+              {"bucketId":"gemini-5h","resetTime":"2026-07-02T16:00:00Z"},
+              {"bucketId":"gemini-weekly","remainingFraction":0.5,"resetTime":"2026-07-06T07:00:00Z"}
+            ]}]}
+            """
         let lines = AntigravityUsageMapper.parseQuotaSummary(Data(json.utf8))?.lines
         XCTAssertEqual(lines?.map(\.label), ["Weekly"])
         XCTAssertEqual(used(lines?.first), 50)
@@ -132,12 +144,12 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
     func testMalformedBucketDoesNotVoidTheEnvelope() {
         // garbage 요소·잘못된 타입 fraction이 summary 전체를 legacy fallback으로 보내지 않음 — 유효 bucket 생존
         let json = """
-        {"groups":[{"buckets":[
-          "junk",
-          {"bucketId":"3p-5h","remainingFraction":"lots"},
-          {"bucketId":"gemini-5h","remainingFraction":0.25,"resetTime":"2026-07-02T16:00:00Z"}
-        ]}]}
-        """
+            {"groups":[{"buckets":[
+              "junk",
+              {"bucketId":"3p-5h","remainingFraction":"lots"},
+              {"bucketId":"gemini-5h","remainingFraction":0.25,"resetTime":"2026-07-02T16:00:00Z"}
+            ]}]}
+            """
         let lines = AntigravityUsageMapper.parseQuotaSummary(Data(json.utf8))?.lines
         XCTAssertEqual(lines?.map(\.label), ["Session"])
         XCTAssertEqual(used(lines?.first), 75)
@@ -154,12 +166,12 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
     func testUnknownOrAbsentBucketIDIsSkippedNeverPooledByDisplayName() {
         // 미래 bucket(gemini-image-5h)·id 없는 bucket은 displayName으로 pool 합류 금지 — 알려진 bucketId만 바인딩
         let json = """
-        {"groups":[{"buckets":[
-          {"bucketId":"gemini-image-5h","displayName":"Session","window":"5h","remainingFraction":0.1},
-          {"displayName":"Session","window":"5h","remainingFraction":0.2},
-          {"bucketId":"gemini-5h","remainingFraction":0.75}
-        ]}]}
-        """
+            {"groups":[{"buckets":[
+              {"bucketId":"gemini-image-5h","displayName":"Session","window":"5h","remainingFraction":0.1},
+              {"displayName":"Session","window":"5h","remainingFraction":0.2},
+              {"bucketId":"gemini-5h","remainingFraction":0.75}
+            ]}]}
+            """
         let lines = AntigravityUsageMapper.parseQuotaSummary(Data(json.utf8))?.lines
         XCTAssertEqual(lines?.map(\.label), ["Session"])
         XCTAssertEqual(used(lines?.first), 25)
@@ -168,21 +180,21 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
     func testWeeklyOnlyAndSessionOnlyShapes() {
         // free tier는 5h bucket 부재 가능, Ultra는 weekly 부재 가능 — 둘 다 유효한 summary
         let weeklyOnly = """
-        {"response":{"groups":[{"buckets":[
-          {"bucketId":"gemini-weekly","remainingFraction":0.8},
-          {"bucketId":"3p-weekly","remainingFraction":0.6}
-        ]}]}}
-        """
+            {"response":{"groups":[{"buckets":[
+              {"bucketId":"gemini-weekly","remainingFraction":0.8},
+              {"bucketId":"3p-weekly","remainingFraction":0.6}
+            ]}]}}
+            """
         let weeklyLines = AntigravityUsageMapper.parseQuotaSummary(Data(weeklyOnly.utf8))?.lines
         XCTAssertEqual(weeklyLines?.map(\.label), ["Weekly", "Claude Weekly"])
         XCTAssertEqual(weeklyLines?.compactMap { periodMs($0) }, [MetricPeriod.weekMs, MetricPeriod.weekMs])
 
         let sessionOnly = """
-        {"groups":[{"buckets":[
-          {"bucketId":"gemini-5h","remainingFraction":0.8},
-          {"bucketId":"3p-5h","remainingFraction":0.6}
-        ]}]}
-        """
+            {"groups":[{"buckets":[
+              {"bucketId":"gemini-5h","remainingFraction":0.8},
+              {"bucketId":"3p-5h","remainingFraction":0.6}
+            ]}]}
+            """
         let sessionLines = AntigravityUsageMapper.parseQuotaSummary(Data(sessionOnly.utf8))?.lines
         XCTAssertEqual(sessionLines?.map(\.label), ["Session", "Claude"])
         XCTAssertEqual(sessionLines?.compactMap { periodMs($0) }, [MetricPeriod.sessionMs, MetricPeriod.sessionMs])
@@ -211,10 +223,12 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
         XCTAssertEqual(Set(summaryLines.map(\.label)), descriptorLabels.subtracting(["Argon Weekly"]))
 
         // legacy 경로는 5h pool 라벨 2개만 방출 — descriptor의 진부분집합
-        let legacyLabels = Set(AntigravityUsageMapper.buildLines([
-            AntigravityModelConfig(label: "Gemini 3 Pro", modelID: "a", remainingFraction: 1, resetTime: nil),
-            AntigravityModelConfig(label: "Claude Opus", modelID: "b", remainingFraction: 1, resetTime: nil)
-        ]).map(\.label))
+        let legacyLabels = Set(
+            AntigravityUsageMapper.buildLines([
+                AntigravityModelConfig(label: "Gemini 3 Pro", modelID: "a", remainingFraction: 1, resetTime: nil),
+                AntigravityModelConfig(label: "Claude Opus", modelID: "b", remainingFraction: 1, resetTime: nil),
+            ]).map(\.label)
+        )
         XCTAssertEqual(legacyLabels, ["Session", "Claude"])
         XCTAssertTrue(legacyLabels.isSubset(of: descriptorLabels))
     }
@@ -243,7 +257,7 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
             (#",{"bucketId":"gemini-5h","remainingFraction":"bad"}"#, false),
             (#",{"bucketId":"3p-weekly","disabled":"false","remainingFraction":1}"#, true),
             (#",{"bucketId":"gemini-argon-wtu-weekly"}"#, true),
-            (#",{"bucketId":"gemini-argon-wtu-weekly","remainingFraction":1.1}"#, true)
+            (#",{"bucketId":"gemini-argon-wtu-weekly","remainingFraction":1.1}"#, true),
         ]
         for (other, incomplete) in otherBuckets {
             let json = #"{"groups":[{"buckets":[{"bucketId":"gemini-weekly","remainingFraction":0.6}\#(other)]}]}"#
@@ -260,10 +274,17 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
             XCTAssertEqual(snapshot.incompleteQuotaWindows, incomplete ? [.weekly] : nil, other)
             let observation = try XCTUnwrap(
                 SoftLimitObservation.project(
-                    snapshot: snapshot, descriptors: provider.widgetDescriptors, window: .weekly, now: now
-                ))
+                    snapshot: snapshot,
+                    descriptors: provider.widgetDescriptors,
+                    window: .weekly,
+                    now: now
+                )
+            )
             XCTAssertEqual(
-                observation.quotaState(thresholdPercent: 90, at: now), incomplete ? .unknown : .belowLimit, other)
+                observation.quotaState(thresholdPercent: 90, at: now),
+                incomplete ? .unknown : .belowLimit,
+                other
+            )
             XCTAssertEqual(observation.quotaState(thresholdPercent: 30, at: now), .reached, other)
         }
     }
@@ -278,7 +299,11 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
                 return HTTPResponse(statusCode: 200, headers: [:], body: Data("{\(groupsJSON)}".utf8))
             }
             if path.contains("loadCodeAssist") {
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"paidTier":{"name":"Google AI Pro"}}"#.utf8))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(#"{"paidTier":{"name":"Google AI Pro"}}"#.utf8)
+                )
             }
             return HTTPResponse(statusCode: 404, headers: [:], body: Data())
         }
@@ -288,8 +313,10 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
         XCTAssertEqual(snapshot.plan, "Pro")
         XCTAssertEqual(snapshot.lines.map(\.label), ["Session", "Weekly", "Claude", "Claude Weekly"])
         assertUsed(snapshot.lines, [25, 10, 60, 0])
-        XCTAssertFalse(routing.requests.contains { $0.url.path.contains("fetchAvailableModels") },
-                       "a parsed summary must not touch the legacy model endpoints")
+        XCTAssertFalse(
+            routing.requests.contains { $0.url.path.contains("fetchAvailableModels") },
+            "a parsed summary must not touch the legacy model endpoints"
+        )
     }
 
     @MainActor
@@ -333,7 +360,8 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
         let provider = AntigravityProvider(
             authStore: AntigravityAuthStore(
                 keychain: FakeKeychain("go-keyring-base64:" + Data(tokens.utf8).base64EncodedString()),
-                files: FakeFiles()),
+                files: FakeFiles()
+            ),
             usageClient: AntigravityUsageClient(lsHTTP: routing, http: routing),
             discovery: LanguageServerDiscovery(processRunner: FakeLSProcessRunner()),
             usageScan: { _, _ in nil },
@@ -352,7 +380,8 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
 
     @MainActor
     private func makeLSProvider(
-        routing: RoutingHTTPClient, processRunner: ProcessRunning = FakeLSProcessRunner()
+        routing: RoutingHTTPClient,
+        processRunner: ProcessRunning = FakeLSProcessRunner()
     ) -> AntigravityProvider {
         AntigravityProvider(
             authStore: AntigravityAuthStore(keychain: FakeKeychain(nil), files: FakeFiles()),
@@ -373,12 +402,17 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
                     return HTTPResponse(statusCode: 403, headers: [:], body: Data())
                 }
                 if request.url.path.hasSuffix("/RetrieveUserQuotaSummary") {
-                    return HTTPResponse(statusCode: 200, headers: [:], body: Data("{\"response\":{\(groupsJSON)}}".utf8))
+                    return HTTPResponse(
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data("{\"response\":{\(groupsJSON)}}".utf8)
+                    )
                 }
                 return HTTPResponse(statusCode: 404, headers: [:], body: Data())
             }
-            let runner = FakeLSProcessRunner(command:
-                "4276 /fixture/.gemini/bin/agy --hub --hub-port=52168 --app_data_dir=antigravity \(argument)\n"
+            let runner = FakeLSProcessRunner(
+                command:
+                    "4276 /fixture/.gemini/bin/agy --hub --hub-port=52168 --app_data_dir=antigravity \(argument)\n"
             )
             let provider = makeLSProvider(routing: routing, processRunner: runner)
 
@@ -394,12 +428,16 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
     }
 
     func testLanguageServerDiscoveryStillRequiresItsConfiguredCSRFToken() {
-        let runner = FakeLSProcessRunner(command:
-            "4276 /fixture/language_server --app_data_dir=antigravity\n"
+        let runner = FakeLSProcessRunner(
+            command:
+                "4276 /fixture/language_server --app_data_dir=antigravity\n"
         )
         let discovery = LanguageServerDiscovery(processRunner: runner)
         let options = LanguageServerDiscovery.Options(
-            processName: "language_server", markers: ["antigravity"], csrfFlag: "--csrf_token", portFlag: nil
+            processName: "language_server",
+            markers: ["antigravity"],
+            csrfFlag: "--csrf_token",
+            portFlag: nil
         )
 
         XCTAssertNil(discovery.discover(options))
@@ -416,11 +454,11 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
             }
             if path.hasSuffix("/GetUserStatus") {
                 let body = """
-                {"userStatus":{"userTier":{"name":"Google AI Pro"},
-                "cascadeModelConfigData":{"clientModelConfigs":[
-                  {"label":"Gemini 3 Pro","quotaInfo":{"remainingFraction":0.99}}
-                ]}}}
-                """
+                    {"userStatus":{"userTier":{"name":"Google AI Pro"},
+                    "cascadeModelConfigData":{"clientModelConfigs":[
+                      {"label":"Gemini 3 Pro","quotaInfo":{"remainingFraction":0.99}}
+                    ]}}}
+                    """
                 return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
             }
             return HTTPResponse(statusCode: 500, headers: [:], body: Data())
@@ -464,12 +502,12 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
             }
             if path.hasSuffix("/GetUserStatus") {
                 let body = """
-                {"userStatus":{"userTier":{"name":"Google AI Pro"},
-                "cascadeModelConfigData":{"clientModelConfigs":[
-                  {"label":"Gemini 3 Pro","quotaInfo":{"remainingFraction":0.5}},
-                  {"label":"Claude Sonnet 4.6","quotaInfo":{"remainingFraction":0.8}}
-                ]}}}
-                """
+                    {"userStatus":{"userTier":{"name":"Google AI Pro"},
+                    "cascadeModelConfigData":{"clientModelConfigs":[
+                      {"label":"Gemini 3 Pro","quotaInfo":{"remainingFraction":0.5}},
+                      {"label":"Claude Sonnet 4.6","quotaInfo":{"remainingFraction":0.8}}
+                    ]}}}
+                    """
                 return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
             }
             return HTTPResponse(statusCode: 500, headers: [:], body: Data())
@@ -485,16 +523,27 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
 
 /// 모든 subprocess에 빈 출력 반환 — LS discovery가 아무것도 못 찾아 Cloud Code 경로를 결정적으로 검증
 private struct NoProcessRunner: ProcessRunning {
-    func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) throws -> ProcessResult {
+    func run(
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
+    ) throws -> ProcessResult {
         ProcessResult(exitCode: 0, stdout: "", stderr: "")
     }
 }
 
 /// 실행 중인 Antigravity `language_server`(pid 4276, listening port 52168) fake — 실제 subprocess 없이 LS probe 검증
 private struct FakeLSProcessRunner: ProcessRunning {
-    var command = "4276 /Applications/Antigravity.app/Contents/Resources/bin/language_server --standalone --override_ide_name antigravity --csrf_token tok --app_data_dir antigravity\n"
+    var command =
+        "4276 /Applications/Antigravity.app/Contents/Resources/bin/language_server --standalone --override_ide_name antigravity --csrf_token tok --app_data_dir antigravity\n"
 
-    func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) throws -> ProcessResult {
+    func run(
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
+    ) throws -> ProcessResult {
         if executable.hasSuffix("/ps") {
             return ProcessResult(exitCode: 0, stdout: command, stderr: "")
         }

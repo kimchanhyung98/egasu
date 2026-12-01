@@ -29,8 +29,10 @@ extension AccountIdentityReplacement {
         var replacementFingerprint: String
 
         init(
-            sharedHome: String, previousShared: AccountCredentialVault.Entry?,
-            previousSnapshot: AccountCredentialVault.Entry?, replacement: AccountCredentialVault.Entry
+            sharedHome: String,
+            previousShared: AccountCredentialVault.Entry?,
+            previousSnapshot: AccountCredentialVault.Entry?,
+            replacement: AccountCredentialVault.Entry
         ) {
             self.sharedHome = sharedHome
             previousSharedFingerprint = previousShared.map(Self.fingerprint)

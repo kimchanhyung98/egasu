@@ -13,9 +13,13 @@ final class QwenCloudProviderTests: XCTestCase {
         XCTAssertEqual(
             usage.line,
             .progress(
-                label: "Monthly", used: 65.25, limit: 100, format: .percent,
+                label: "Monthly",
+                used: 65.25,
+                limit: 100,
+                format: .percent,
                 resetsAt: EgasuISO8601.date(from: "2027-01-01T00:00:00Z")
-            ))
+            )
+        )
     }
 
     func testWeekAndMonthBoundariesAndMissingReset() throws {
@@ -23,16 +27,26 @@ final class QwenCloudProviderTests: XCTestCase {
         XCTAssertEqual(
             week.line,
             .progress(
-                label: "Weekly", used: 100, limit: 100, format: .percent,
-                periodDurationMs: MetricPeriod.weekMs))
+                label: "Weekly",
+                used: 100,
+                limit: 100,
+                format: .percent,
+                periodDurationMs: MetricPeriod.weekMs
+            )
+        )
         let month = try QwenCloudUsage.parse(payload(#""monthlyCredits":{"usedPct":0,"remainingPct":100}"#))
         XCTAssertEqual(month.line, .progress(label: "Monthly", used: 0, limit: 100, format: .percent))
         let remaining = try QwenCloudUsage.parse(payload(#""weeklyCredits":{"remainingPct":27.5}"#))
         XCTAssertEqual(
             remaining.line,
             .progress(
-                label: "Weekly", used: 72.5, limit: 100, format: .percent,
-                periodDurationMs: MetricPeriod.weekMs))
+                label: "Weekly",
+                used: 72.5,
+                limit: 100,
+                format: .percent,
+                periodDurationMs: MetricPeriod.weekMs
+            )
+        )
     }
 
     func testMissingAndInvalidUsageAreDistinctFromZero() {
@@ -43,7 +57,7 @@ final class QwenCloudProviderTests: XCTestCase {
         }
         for fields in [
             #""monthlyCredits":{"usedPct":true}"#, #""weeklyCredits":{"usedPct":-1}"#,
-            #""monthlyCredits":{"usedPct":101}"#, #""monthlyCredits":{"usedPct":22,"resetTime":"yesterday"}"#
+            #""monthlyCredits":{"usedPct":101}"#, #""monthlyCredits":{"usedPct":22,"resetTime":"yesterday"}"#,
         ] {
             XCTAssertThrowsError(try QwenCloudUsage.parse(payload(fields))) {
                 XCTAssertEqual($0 as? QwenCloudError, .invalidResponse)
@@ -84,8 +98,13 @@ final class QwenCloudProviderTests: XCTestCase {
         XCTAssertEqual(
             snapshot.line(label: "Weekly"),
             .progress(
-                label: "Weekly", used: 0, limit: 100, format: .percent, periodDurationMs: MetricPeriod.weekMs
-            ))
+                label: "Weekly",
+                used: 0,
+                limit: 100,
+                format: .percent,
+                periodDurationMs: MetricPeriod.weekMs
+            )
+        )
         XCTAssertNotNil(ProviderCatalog.make().first { $0.provider.id == "qwencloud" })
         XCTAssertEqual(runtime.widgetDescriptors.map(\.metricLabel), ["Weekly", "Monthly"])
     }
@@ -127,7 +146,8 @@ final class QwenCloudProviderTests: XCTestCase {
             XCTAssertEqual(
                 notice,
                 "Move the credentials file to a new, private location outside the QwenCloud CLI configuration folder. "
-                    + "If you need to sign in again, use Keychain or encrypted file storage.")
+                    + "If you need to sign in again, use Keychain or encrypted file storage."
+            )
             XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("queried").path))
             XCTAssertEqual(try Data(contentsOf: credential), original)
         }
@@ -200,11 +220,15 @@ final class QwenCloudProviderTests: XCTestCase {
     }
 
     private func stubProvider(
-        folder: URL, runner: SuccessfulUsageRunner, keyring: String = "",
+        folder: URL,
+        runner: SuccessfulUsageRunner,
+        keyring: String = "",
         hasKeychainItem: @escaping @Sendable () -> Bool?
     ) throws -> QwenCloudProvider {
         try FileManager.default.createSymbolicLink(
-            at: folder.appendingPathComponent("qwencloud"), withDestinationURL: URL(fileURLWithPath: "/usr/bin/true"))
+            at: folder.appendingPathComponent("qwencloud"),
+            withDestinationURL: URL(fileURLWithPath: "/usr/bin/true")
+        )
         var cli = fixtureCLI(folder, keyring: keyring, hasKeychainItem: hasKeychainItem)
         cli.runner = runner
         return QwenCloudProvider(cli: cli)
@@ -213,7 +237,7 @@ final class QwenCloudProviderTests: XCTestCase {
     func testFailedUsageLookupIsDistinguishedFromAMissingWindow() {
         for (code, error) in [
             ("MissingUsageWindow", QwenCloudError.noUsage), ("AUTH_REQUIRED", .notLoggedIn),
-            ("NETWORK_ERROR", .network), ("PROTOCOL_ERROR", .invalidResponse), ("SERVICE_UNAVAILABLE", .commandFailed)
+            ("NETWORK_ERROR", .network), ("PROTOCOL_ERROR", .invalidResponse), ("SERVICE_UNAVAILABLE", .commandFailed),
         ] {
             let fields =
                 #""diagnostics":[{"api":"zeldaHttp.apikeyMgr./tokenplan/personal/api/v2/usage","errorCode":"\#(code)"}]"#
@@ -230,7 +254,7 @@ final class QwenCloudProviderTests: XCTestCase {
         for (exitCode, output, error) in [
             (0, #"{"individual":{"edition":"individual","status":"not_subscribed"}}"#, QwenCloudError.noSubscription),
             (0, "not JSON", .invalidResponse), (3, "sensitive fixture", .network),
-            (4, "sensitive fixture", .commandFailed)
+            (4, "sensitive fixture", .commandFailed),
         ] {
             try "#!/bin/sh\necho '\(output)'\nexit \(exitCode)".write(to: executable, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
@@ -247,13 +271,15 @@ final class QwenCloudProviderTests: XCTestCase {
     }
 
     private func fixtureCLI(
-        _ folder: URL, keyring: String = "", hasKeychainItem: @escaping @Sendable () -> Bool?
+        _ folder: URL,
+        keyring: String = "",
+        hasKeychainItem: @escaping @Sendable () -> Bool?
     ) -> QwenCloudCLI {
         QwenCloudCLI(
             environment: {
                 [
                     "HOME": folder.path, "PATH": folder.path + ":/usr/bin:/bin",
-                    "QWENCLOUD_CONFIG_DIR": folder.path, "QWENCLOUD_KEYRING": keyring
+                    "QWENCLOUD_CONFIG_DIR": folder.path, "QWENCLOUD_KEYRING": keyring,
                 ]
             },
             hasKeychainItem: hasKeychainItem
@@ -270,13 +296,15 @@ private actor SuccessfulUsageRunner: StreamingProcessRunning {
     }
 
     func run(
-        _ request: StreamingProcessRequest, onOutput: @escaping @Sendable (String) -> Void
+        _ request: StreamingProcessRequest,
+        onOutput: @escaping @Sendable (String) -> Void
     ) async throws -> StreamingProcessResult {
         calls += 1
         try duringRequest()
         return .init(
             exitCode: 0,
-            output: #"{"individual":{"edition":"individual","status":"active","weeklyCredits":{"usedPct":17}}}"#)
+            output: #"{"individual":{"edition":"individual","status":"active","weeklyCredits":{"usedPct":17}}}"#
+        )
     }
 }
 
@@ -286,12 +314,16 @@ extension DashboardSnapshotTests {
         let reset = EgasuISO8601.string(from: Date().addingTimeInterval(8 * 86_400))
         let samples = [
             ("Weekly", 0, #""weeklyCredits":{"usedPct":0}"#),
-            ("Monthly", 100, #""monthlyCredits":{"usedPct":100,"resetTime":"\#(reset)"}"#)
+            ("Monthly", 100, #""monthlyCredits":{"usedPct":100,"resetTime":"\#(reset)"}"#),
         ]
         for (label, used, fields) in samples {
             let usage = try QwenCloudUsage.parse(payload(fields))
             let snapshot = ProviderSnapshot.make(
-                provider: runtime.provider, plan: usage.plan, lines: [usage.line], refreshedAt: Date())
+                provider: runtime.provider,
+                plan: usage.plan,
+                lines: [usage.line],
+                refreshedAt: Date()
+            )
             let rows = runtime.widgetDescriptors.map { descriptor in
                 let data = WidgetDataResolver.resolve(descriptor, snapshot: snapshot, codexResetWatch: .init())
                 return DashboardLine(descriptor: descriptor, data: data)
@@ -299,9 +331,17 @@ extension DashboardSnapshotTests {
             XCTAssertEqual(rows.map(\.descriptor.metricLabel), [label])
             XCTAssertEqual(rows.first?.data.used, Double(used))
             let account = DashboardAccount(
-                provider: runtime.provider, providerName: "QwenCloud", name: nil, lines: rows)
+                provider: runtime.provider,
+                providerName: "QwenCloud",
+                name: nil,
+                lines: rows
+            )
             let family = DashboardFamily(
-                id: "qwencloud", provider: runtime.provider, displayName: "QwenCloud", accounts: [account])
+                id: "qwencloud",
+                provider: runtime.provider,
+                displayName: "QwenCloud",
+                accounts: [account]
+            )
             let card = DashboardProviderSection(family: family) { DashboardAccountRows(account: $0, plan: usage.plan) }
             let image = try L10n.withLanguage(.korean) {
                 try render(card, appearance: .dark, name: "qwencloud-\(label.lowercased())-\(used)")
@@ -314,5 +354,6 @@ extension DashboardSnapshotTests {
 private func payload(_ fields: String) -> Data {
     Data(
         #"{"individual":{"edition":"individual","status":"active","name":"Lite","endAt":"2035-06-01T00:00:00Z",\#(fields)}}"#
-            .utf8)
+            .utf8
+    )
 }

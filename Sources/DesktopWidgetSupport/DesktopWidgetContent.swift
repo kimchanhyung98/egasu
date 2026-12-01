@@ -59,8 +59,14 @@ public struct DesktopWidgetAccount: Codable, Equatable, Sendable, Identifiable {
     public let metrics: [DesktopWidgetMetric]
 
     public init(
-        id: String, providerID: String, providerName: String? = nil, name: String, state: DesktopWidgetState,
-        observedAt: Date? = nil, staleAt: Date? = nil, metrics: [DesktopWidgetMetric]
+        id: String,
+        providerID: String,
+        providerName: String? = nil,
+        name: String,
+        state: DesktopWidgetState,
+        observedAt: Date? = nil,
+        staleAt: Date? = nil,
+        metrics: [DesktopWidgetMetric]
     ) {
         self.id = id
         self.providerID = providerID
@@ -87,7 +93,11 @@ public struct DesktopWidgetMetric: Codable, Equatable, Sendable, Identifiable {
     public let fill: Double?
 
     public init(
-        id: String, name: String, value: String? = nil, detail: String? = nil, resetsAt: Date? = nil,
+        id: String,
+        name: String,
+        value: String? = nil,
+        detail: String? = nil,
+        resetsAt: Date? = nil,
         fill: Double? = nil
     ) {
         self.id = id
@@ -134,8 +144,13 @@ public struct DesktopPriorityRow: Codable, Equatable, Sendable {
     }
 
     public init(
-        section: DesktopPrioritySection, accountID: String, metricID: String? = nil, title: String,
-        value: String? = nil, detail: String? = nil, estimatedExhaustionAt: Date? = nil
+        section: DesktopPrioritySection,
+        accountID: String,
+        metricID: String? = nil,
+        title: String,
+        value: String? = nil,
+        detail: String? = nil,
+        estimatedExhaustionAt: Date? = nil
     ) {
         self.section = section
         self.accountID = accountID

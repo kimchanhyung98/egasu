@@ -1,5 +1,6 @@
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 extension DashboardSnapshotTests {
@@ -26,24 +27,35 @@ extension DashboardSnapshotTests {
             [
                 "billingCycleStart": cycleEnd.addingTimeInterval(-7 * 86_400).timeIntervalSince1970 * 1_000,
                 "billingCycleEnd": cycleEnd.timeIntervalSince1970 * 1_000,
-                "planUsage": ["limit": 20_000, "totalSpend": 12_800]
+                "planUsage": ["limit": 20_000, "totalSpend": 12_800],
             ],
-            planName: "pro", token: "a.\(payload).c"
+            planName: "pro",
+            token: "a.\(payload).c"
         )
-        XCTAssertEqual(Set(http.requests.map(\.url)), [
-            CursorUsageClient.unifiedBalanceURL, CursorUsageClient.usageStatusURL
-        ])
+        XCTAssertEqual(
+            Set(http.requests.map(\.url)),
+            [
+                CursorUsageClient.unifiedBalanceURL, CursorUsageClient.usageStatusURL,
+            ]
+        )
         XCTAssertEqual(mapped.lines.map(\.label), ["Total usage", "Credits", "On-demand"])
         let snapshot = ProviderSnapshot(
-            providerID: provider.provider.id, displayName: provider.provider.displayName,
-            plan: mapped.plan, lines: mapped.lines)
+            providerID: provider.provider.id,
+            displayName: provider.provider.displayName,
+            plan: mapped.plan,
+            lines: mapped.lines
+        )
         let ids = ["cursor.usage", "cursor.credits", "cursor.onDemand"]
         let lines = try ids.map { id in
             let descriptor = try XCTUnwrap(provider.widgetDescriptors.first { $0.id == id })
             return DashboardLine(
                 descriptor: descriptor,
                 data: WidgetDataResolver.resolve(
-                    descriptor, snapshot: snapshot, codexResetWatch: .init(watch: nil, isAbsent: true)))
+                    descriptor,
+                    snapshot: snapshot,
+                    codexResetWatch: .init(watch: nil, isAbsent: true)
+                )
+            )
         }
         XCTAssertTrue(lines.allSatisfy { $0.data.hasData })
         XCTAssertEqual(lines[0].data.used, 64)
@@ -51,10 +63,18 @@ extension DashboardSnapshotTests {
         XCTAssertEqual(lines[1].data.values.first?.number, 37.5)
         XCTAssertEqual(lines[2].data.used, 23.5)
         let account = DashboardAccount(
-            provider: provider.provider, providerName: "Cursor", name: nil, lines: lines)
+            provider: provider.provider,
+            providerName: "Cursor",
+            name: nil,
+            lines: lines
+        )
         XCTAssertEqual(account.lines.count, 3)
         let family = DashboardFamily(
-            id: "cursor", provider: provider.provider, displayName: "Cursor", accounts: [account])
+            id: "cursor",
+            provider: provider.provider,
+            displayName: "Cursor",
+            accounts: [account]
+        )
         try L10n.withLanguage(.english) {
             let view = DashboardProviderSection(family: family) { account in
                 DashboardAccountRows(account: account, plan: snapshot.plan)

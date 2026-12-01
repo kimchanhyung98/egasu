@@ -16,15 +16,18 @@ final class DesktopWidgetPublisher {
     static func start(for container: AppContainer) -> DesktopWidgetPublisher? {
         guard Bundle.main.object(forInfoDictionaryKey: "EgasuWidgetAppGroup") is String else { return nil }
         let store = DesktopWidgetStore()
-        return DesktopWidgetPublisher(content: { container.desktopWidgetContent() }) { content in
-            do {
-                if try store.write(content) {
-                    WidgetCenter.shared.reloadTimelines(ofKind: DesktopWidgetStore.kind)
+        return DesktopWidgetPublisher(
+            content: { container.desktopWidgetContent() },
+            publish: { content in
+                do {
+                    if try store.write(content) {
+                        WidgetCenter.shared.reloadTimelines(ofKind: DesktopWidgetStore.kind)
+                    }
+                } catch {
+                    AppLog.error(.cache, "Desktop widget update failed: \(AppLog.errorDetails(error))")
                 }
-            } catch {
-                AppLog.error(.cache, "Desktop widget update failed: \(AppLog.errorDetails(error))")
             }
-        }
+        )
     }
 
     init(
@@ -34,7 +37,9 @@ final class DesktopWidgetPublisher {
         self.content = content
         self.publish = publish
         defaultsObserver = NotificationCenter.default.addObserver(
-            forName: UserDefaults.didChangeNotification, object: UserDefaults.standard, queue: .main
+            forName: UserDefaults.didChangeNotification,
+            object: UserDefaults.standard,
+            queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshTimeFormat() }
         }
@@ -64,6 +69,7 @@ final class DesktopWidgetPublisher {
     }
 
     /// 종료 직전 계정 삭제·개인정보 보호 변경도 마지막 파일에 반영.
+    /// 앞서 예약한 쓰기가 모두 끝난 뒤 최종 상태를 저장하고 반환.
     func finish() {
         guard !stopped else { return }
         stopped = true

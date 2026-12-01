@@ -10,7 +10,9 @@ struct ICloudSyncSettingsSection: View {
                 HStack(spacing: 7) {
                     SettingsTitle(
                         title: L10n.settings("Sync Across Macs"),
-                        info: L10n.settings("Shares usage history through iCloud, so you can see one combined summary for all your Macs.")
+                        info: L10n.settings(
+                            "Shares usage history through iCloud, so you can see one combined summary for all your Macs."
+                        )
                     )
                     if sync.enabled, sync.isSyncing, sync.serviceError == nil {
                         ProgressView()
@@ -27,7 +29,9 @@ struct ICloudSyncSettingsSection: View {
         } header: {
             SettingsTitle(
                 title: L10n.settings("iCloud Sync"),
-                info: L10n.settings("egasu calculates costs and tokens for Claude, Codex, and other providers from files stored on each Mac. Account limits, credentials, and logs are never shared.")
+                info: L10n.settings(
+                    "egasu calculates costs and tokens for Claude, Codex, and other providers from files stored on each Mac. Account limits, credentials, and logs are never shared."
+                )
             )
         } footer: {
             if let error = sync.enabled ? sync.serviceError : sync.deletionError {

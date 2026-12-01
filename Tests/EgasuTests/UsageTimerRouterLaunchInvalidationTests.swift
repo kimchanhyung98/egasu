@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 extension UsageTimerRouterRevalidationTests {
@@ -49,10 +50,16 @@ extension UsageTimerRouterRevalidationTests {
             let request = StreamingProcessRequest(
                 executableURL: URL(fileURLWithPath: "/bin/sh"),
                 arguments: ["-c", #"while [ ! -e "$1" ]; do /bin/sleep 0.02; done"#, "timer-child", release.path],
-                environment: [:], timeout: 8, outputLimit: 256)
+                environment: [:],
+                timeout: 8,
+                outputLimit: 256
+            )
             do {
                 let result = try await StreamingProcessRunner().run(
-                    request, onLaunch: { launched.fulfill() }, onOutput: { _ in })
+                    request,
+                    onLaunch: { launched.fulfill() },
+                    onOutput: { _ in }
+                )
                 return .init(launched: true, completed: result.exitCode == 0)
             } catch {
                 XCTFail("Unexpected process error: \(error)")
@@ -60,10 +67,16 @@ extension UsageTimerRouterRevalidationTests {
             }
         }
         let router = UsageTimerRouter(
-            providers: [provider], isProviderEnabled: { _ in true },
+            providers: [provider],
+            isProviderEnabled: { _ in true },
             usageTimerSetting: UsageTimerSetting(defaults: defaults),
-            executor: fixture.executor(), store: fixture.store, report: { _, _ in }, refresh: { _, _ in },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) })
+            executor: fixture.executor(),
+            store: fixture.store,
+            report: { _, _ in },
+            refresh: { _, _ in },
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
+        )
         router.receive(await provider.refresh(), trigger: .manual)
         await fulfillment(of: [launched], timeout: 3)
         fixture.clock.advance(.seconds(1))
@@ -112,8 +125,12 @@ extension UsageTimerRouterRevalidationTests {
 
         let marker = fixture.root.appendingPathComponent("child-started")
         let request = StreamingProcessRequest(
-            executableURL: URL(fileURLWithPath: "/usr/bin/touch"), arguments: [marker.path],
-            environment: [:], timeout: 3, outputLimit: 256)
+            executableURL: URL(fileURLWithPath: "/usr/bin/touch"),
+            arguments: [marker.path],
+            environment: [:],
+            timeout: 3,
+            outputLimit: 256
+        )
         let checked = expectation(description: "Last launch check passed")
         var releaseSpawn: CheckedContinuation<Void, Never>?
         provider.sendAfterCheck = {
@@ -133,11 +150,16 @@ extension UsageTimerRouterRevalidationTests {
         var enabledIDs = Set(providers.map(\.provider.id))
         var warnings: [String] = []
         let router = UsageTimerRouter(
-            providers: providers, isProviderEnabled: { enabledIDs.contains($0) },
+            providers: providers,
+            isProviderEnabled: { enabledIDs.contains($0) },
             usageTimerSetting: UsageTimerSetting(defaults: defaults),
-            executor: fixture.executor(), store: fixture.store,
-            report: { _, messages in warnings.append(contentsOf: messages ?? []) }, refresh: { _, _ in },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) })
+            executor: fixture.executor(),
+            store: fixture.store,
+            report: { _, messages in warnings.append(contentsOf: messages ?? []) },
+            refresh: { _, _ in },
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
+        )
         if let other = providers.dropFirst().first {
             router.receive(await other.refresh(), trigger: .manual)
             fixture.clock.advance(.seconds(1))
@@ -170,7 +192,8 @@ extension UsageTimerRouterRevalidationTests {
                 try manager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: fixture.root.path)
                 defer {
                     XCTAssertNoThrow(
-                        try manager.setAttributes([.posixPermissions: mode], ofItemAtPath: fixture.root.path))
+                        try manager.setAttributes([.posixPermissions: mode], ofItemAtPath: fixture.root.path)
+                    )
                 }
                 router.receive(snapshot, trigger: .manual)
                 XCTAssertEqual(try fixture.store.latestObservationAt(accountKey: accountKey), reservedAt)
@@ -198,7 +221,8 @@ extension UsageTimerRouterRevalidationTests {
         let budgetWindow = provider.observation.budgetWindow
         XCTAssertEqual(
             try restored.sendLimitResetsAt(accountKey: accountKey, now: reservedAt, budgetWindow: budgetWindow),
-            previousSend.addingTimeInterval(budgetWindow))
+            previousSend.addingTimeInterval(budgetWindow)
+        )
         await router.shutdown()
     }
 }

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class GrokCreditsConfigDecoderTests: XCTestCase {
@@ -7,10 +8,16 @@ final class GrokCreditsConfigDecoderTests: XCTestCase {
 
         XCTAssertEqual(config.periodType, GrokCreditsConfigDecoder.weeklyPeriodType)
         XCTAssertEqual(config.usedPercent, 99.0)
-        XCTAssertEqual(config.periodStart.timeIntervalSince1970,
-                       GrokCreditsFixtures.capturedPeriodStart.timeIntervalSince1970, accuracy: 0.001)
-        XCTAssertEqual(config.periodEnd.timeIntervalSince1970,
-                       GrokCreditsFixtures.capturedPeriodEnd.timeIntervalSince1970, accuracy: 0.001)
+        XCTAssertEqual(
+            config.periodStart.timeIntervalSince1970,
+            GrokCreditsFixtures.capturedPeriodStart.timeIntervalSince1970,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(
+            config.periodEnd.timeIntervalSince1970,
+            GrokCreditsFixtures.capturedPeriodEnd.timeIntervalSince1970,
+            accuracy: 0.001
+        )
         XCTAssertEqual(config.periodDurationMs, 7 * 24 * 60 * 60 * 1000)
     }
 
@@ -48,9 +55,12 @@ final class GrokCreditsConfigDecoderTests: XCTestCase {
 
     func testRejectsPeriodThatDoesNotMoveForward() {
         XCTAssertThrowsError(
-            try GrokCreditsConfigDecoder.decode(responseBody: GrokCreditsFixtures.responseBody(
-                start: "2026-07-07T21:36:52.140114+00:00", end: "2026-06-30T21:36:52.140114+00:00"
-            ))
+            try GrokCreditsConfigDecoder.decode(
+                responseBody: GrokCreditsFixtures.responseBody(
+                    start: "2026-07-07T21:36:52.140114+00:00",
+                    end: "2026-06-30T21:36:52.140114+00:00"
+                )
+            )
         ) { error in
             XCTAssertEqual(error as? GrokUsageError, .invalidResponse)
         }
@@ -71,24 +81,35 @@ final class GrokCreditsConfigDecoderTests: XCTestCase {
 
 final class GrokCreditsConfigMapperTests: XCTestCase {
     func testMapsWeeklyLineAndBadgeFromCapturedResponse() throws {
-        let mapped = try GrokUsageMapper.mapCreditsConfig(HTTPResponse(
-            statusCode: 200, headers: [:], body: GrokCreditsFixtures.capturedResponseBody
-        ))
+        let mapped = try GrokUsageMapper.mapCreditsConfig(
+            HTTPResponse(
+                statusCode: 200,
+                headers: [:],
+                body: GrokCreditsFixtures.capturedResponseBody
+            )
+        )
 
-        guard case .progress(let label, let used, let limit, let format, let resetsAt, let periodDurationMs, _)? =
-                mapped.lines.first(where: { $0.label == "Weekly limit" }) else {
+        guard
+            case .progress(let label, let used, let limit, let format, let resetsAt, let periodDurationMs, _)? =
+                mapped.lines.first(where: { $0.label == "Weekly limit" })
+        else {
             return XCTFail("expected a Weekly limit progress line, got \(mapped.lines)")
         }
         XCTAssertEqual(label, "Weekly limit")
         XCTAssertEqual(used, 99.0)
         XCTAssertEqual(limit, 100)
         XCTAssertEqual(format, .percent)
-        XCTAssertEqual(resetsAt?.timeIntervalSince1970 ?? 0,
-                       GrokCreditsFixtures.capturedPeriodEnd.timeIntervalSince1970, accuracy: 0.001)
+        XCTAssertEqual(
+            resetsAt?.timeIntervalSince1970 ?? 0,
+            GrokCreditsFixtures.capturedPeriodEnd.timeIntervalSince1970,
+            accuracy: 0.001
+        )
         XCTAssertEqual(periodDurationMs, 7 * 24 * 60 * 60 * 1000)
 
-        guard case .badge(_, let text, let colorHex, _)? =
-                mapped.lines.first(where: { $0.label == "Pay as you go" }) else {
+        guard
+            case .badge(_, let text, let colorHex, _)? =
+                mapped.lines.first(where: { $0.label == "Pay as you go" })
+        else {
             return XCTFail("expected a Pay as you go badge")
         }
         XCTAssertEqual(text, "Disabled", "captured cap is 0")
@@ -96,11 +117,17 @@ final class GrokCreditsConfigMapperTests: XCTestCase {
     }
 
     func testMapsEnabledPayAsYouGoCap() throws {
-        let mapped = try GrokUsageMapper.mapCreditsConfig(HTTPResponse(
-            statusCode: 200, headers: [:], body: GrokCreditsFixtures.responseBody(onDemandCap: 2500)
-        ))
-        guard case .badge(_, let text, let colorHex, _)? =
-                mapped.lines.first(where: { $0.label == "Pay as you go" }) else {
+        let mapped = try GrokUsageMapper.mapCreditsConfig(
+            HTTPResponse(
+                statusCode: 200,
+                headers: [:],
+                body: GrokCreditsFixtures.responseBody(onDemandCap: 2500)
+            )
+        )
+        guard
+            case .badge(_, let text, let colorHex, _)? =
+                mapped.lines.first(where: { $0.label == "Pay as you go" })
+        else {
             return XCTFail("expected a Pay as you go badge")
         }
         XCTAssertEqual(text, "$25.00 cap")
@@ -110,7 +137,9 @@ final class GrokCreditsConfigMapperTests: XCTestCase {
     func testPayAsYouGoCapPreservesCentsAndHandlesLargeFiniteValues() throws {
         for (cents, expected) in [(4299.0, "$42.99 cap"), (1e20, "$1,000,000,000,000,000,000.00 cap")] {
             let response = HTTPResponse(
-                statusCode: 200, headers: [:], body: GrokCreditsFixtures.responseBody(onDemandCap: cents)
+                statusCode: 200,
+                headers: [:],
+                body: GrokCreditsFixtures.responseBody(onDemandCap: cents)
             )
             let mapped = try GrokUsageMapper.mapCreditsConfig(response)
             guard case .badge(_, let text, _, _)? = mapped.lines.last else {
@@ -121,34 +150,56 @@ final class GrokCreditsConfigMapperTests: XCTestCase {
     }
 
     func testMonthlyPoolUsesItsOwnMeterAndReportedCalendarPeriod() throws {
-        let mapped = try GrokUsageMapper.mapCreditsConfig(HTTPResponse(
-            statusCode: 200, headers: [:],
+        let mapped = try GrokUsageMapper.mapCreditsConfig(
+            HTTPResponse(
+                statusCode: 200,
+                headers: [:],
                 body: GrokCreditsFixtures.responseBody(
-                    periodType: "USAGE_PERIOD_TYPE_MONTHLY", percent: 31,
-                    start: "2028-02-01T00:00:00Z", end: "2028-03-01T00:00:00Z")
-        ))
+                    periodType: "USAGE_PERIOD_TYPE_MONTHLY",
+                    percent: 31,
+                    start: "2028-02-01T00:00:00Z",
+                    end: "2028-03-01T00:00:00Z"
+                )
+            )
+        )
         XCTAssertNil(mapped.lines.first(where: { $0.label == "Weekly limit" }))
         XCTAssertEqual(
             mapped.lines.first,
             .progress(
-                label: "Monthly limit", used: 31, limit: 100, format: .percent,
-                resetsAt: EgasuISO8601.date(from: "2028-03-01T00:00:00Z"), periodDurationMs: 29 * MetricPeriod.dayMs))
+                label: "Monthly limit",
+                used: 31,
+                limit: 100,
+                format: .percent,
+                resetsAt: EgasuISO8601.date(from: "2028-03-01T00:00:00Z"),
+                periodDurationMs: 29 * MetricPeriod.dayMs
+            )
+        )
         XCTAssertNotNil(mapped.lines.first(where: { $0.label == "Pay as you go" }))
     }
 
     func testUnknownBillingPeriodHasNoSubscriptionMeter() throws {
         let mapped = try GrokUsageMapper.mapCreditsConfig(
             HTTPResponse(
-                statusCode: 200, headers: [:], body: GrokCreditsFixtures.responseBody(periodType: "UNKNOWN")))
+                statusCode: 200,
+                headers: [:],
+                body: GrokCreditsFixtures.responseBody(periodType: "UNKNOWN")
+            )
+        )
         XCTAssertEqual(mapped.lines.map(\.label), ["Pay as you go"])
     }
 
     func testClampsOutOfRangePercent() throws {
-        let mapped = try GrokUsageMapper.mapCreditsConfig(HTTPResponse(
-            statusCode: 200, headers: [:], body: GrokCreditsFixtures.responseBody(percent: 150)
-        ))
-        guard case .progress(_, let used, _, _, _, _, _)? =
-                mapped.lines.first(where: { $0.label == "Weekly limit" }) else {
+        let mapped = try GrokUsageMapper.mapCreditsConfig(
+            HTTPResponse(
+                statusCode: 200,
+                headers: [:],
+                body: GrokCreditsFixtures.responseBody(percent: 150)
+            )
+        )
+        guard
+            case .progress(_, let used, _, _, _, _, _)? =
+                mapped.lines.first(where: { $0.label == "Weekly limit" })
+        else {
             return XCTFail("expected a progress line")
         }
         XCTAssertEqual(used, 100)
@@ -156,18 +207,30 @@ final class GrokCreditsConfigMapperTests: XCTestCase {
 
     func testAuthStatusesThrowAuthExpired() {
         for status in [401, 403] {
-            XCTAssertThrowsError(try GrokUsageMapper.mapCreditsConfig(HTTPResponse(
-                statusCode: status, headers: [:], body: Data()
-            ))) { error in
+            XCTAssertThrowsError(
+                try GrokUsageMapper.mapCreditsConfig(
+                    HTTPResponse(
+                        statusCode: status,
+                        headers: [:],
+                        body: Data()
+                    )
+                )
+            ) { error in
                 XCTAssertEqual(error as? GrokAuthError, .expired, "HTTP \(status)")
             }
         }
     }
 
     func testOtherHTTPFailuresThrowRequestFailed() {
-        XCTAssertThrowsError(try GrokUsageMapper.mapCreditsConfig(HTTPResponse(
-            statusCode: 503, headers: [:], body: Data()
-        ))) { error in
+        XCTAssertThrowsError(
+            try GrokUsageMapper.mapCreditsConfig(
+                HTTPResponse(
+                    statusCode: 503,
+                    headers: [:],
+                    body: Data()
+                )
+            )
+        ) { error in
             XCTAssertEqual(error as? GrokUsageError, .requestFailed(503))
         }
     }

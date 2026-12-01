@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -10,7 +11,8 @@ final class StorageMigrationTests: XCTestCase {
     override func setUp() async throws {
         try await super.setUp()
         root = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "StorageMigrationTests-\(UUID().uuidString)")
+            "StorageMigrationTests-\(UUID().uuidString)"
+        )
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         suiteName = "EgasuTests.StorageMigration.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
@@ -28,17 +30,21 @@ final class StorageMigrationTests: XCTestCase {
         XCTAssertEqual(StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage").name, "egasu")
         XCTAssertEqual(StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage.dev").name, "egasu.dev")
         XCTAssertTrue(
-            StorageNamespace(bundleIdentifier: "com.apple.dt.xctest.tool").name.hasPrefix("egasu.suite."))
+            StorageNamespace(bundleIdentifier: "com.apple.dt.xctest.tool").name.hasPrefix("egasu.suite.")
+        )
         XCTAssertNotEqual(StorageNamespace.current.name, "egasu", "테스트는 실제 운영 저장소를 쓰지 않음")
         XCTAssertEqual(
             AccountCredentialVault.service(
-                family: "claude", profileID: "p1",
-                namespace: StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage.dev")),
+                family: "claude",
+                profileID: "p1",
+                namespace: StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage.dev")
+            ),
             "egasu.dev Account Authentication v1 claude p1"
         )
         XCTAssertEqual(
             AccountCredentialVault.legacyService(family: "claude", profileID: "p1"),
-            "OpenUsage Account Authentication v1 claude p1")
+            "OpenUsage Account Authentication v1 claude p1"
+        )
     }
 
     // MARK: - Files
@@ -51,7 +57,7 @@ final class StorageMigrationTests: XCTestCase {
 
         let target = root.appendingPathComponent("Application Support/egasu")
         for entry in [
-            "AccountSignIn/claude/p1/.claude.json", "log-scan-cache/index.json", "codex-weekly-timer-attempts.json"
+            "AccountSignIn/claude/p1/.claude.json", "log-scan-cache/index.json", "codex-weekly-timer-attempts.json",
         ] {
             XCTAssertTrue(exists(target.appendingPathComponent(entry)), entry)
             XCTAssertFalse(exists(legacy.appendingPathComponent(entry)), "운영은 이동: \(entry)")
@@ -135,23 +141,31 @@ final class StorageMigrationTests: XCTestCase {
             environment.applicationSupportRoot = root.appendingPathComponent(environment.namespace.name)
             let legacy = environment.applicationSupportRoot.appendingPathComponent("OpenUsage/claude-usage-state")
             let target = environment.applicationSupportRoot.appendingPathComponent(
-                "\(environment.namespace.name)/claude-usage-state")
+                "\(environment.namespace.name)/claude-usage-state"
+            )
             let now = Date(timeIntervalSince1970: 1_800_000_000)
             var original = ClaudeUsageStateStore.Record()
             original.rateLimited(now: now, retryAfterSeconds: 600)
             try await saveClaudeState(original, account: "account", directory: legacy)
             let lock = try XCTUnwrap(
                 FileManager.default.contentsOfDirectory(at: legacy, includingPropertiesForKeys: nil)
-                    .first { $0.lastPathComponent.hasSuffix(".json.lock") })
+                    .first { $0.lastPathComponent.hasSuffix(".json.lock") }
+            )
             let before = try XCTUnwrap(
-                FileManager.default.attributesOfItem(atPath: lock.path)[.systemFileNumber] as? NSNumber)
+                FileManager.default.attributesOfItem(atPath: lock.path)[.systemFileNumber] as? NSNumber
+            )
             let store = ClaudeUsageStateStore(directory: legacy)
             var lease: ClaudeUsageStateStore.Lease? = try await store.acquire(
-                accountKey: "account", usageURL: URL(string: "https://api.anthropic.com/api/oauth/usage")!)
+                accountKey: "account",
+                usageURL: URL(string: "https://api.anthropic.com/api/oauth/usage")!
+            )
             XCTAssertThrowsError(try StorageMigration.runForCLI(environment))
             XCTAssertThrowsError(try StorageMigration.runIfNeeded(environment))
             let usage = ClaudeMappedUsage(
-                plan: "Pro", lines: [.text(label: "Note", value: "Saved")], quotaObservedAt: now)
+                plan: "Pro",
+                lines: [.text(label: "Note", value: "Saved")],
+                quotaObservedAt: now
+            )
             var updated = ClaudeUsageStateStore.Record()
             updated.succeeded(usage, at: now)
             try lease?.save(updated)
@@ -160,7 +174,8 @@ final class StorageMigrationTests: XCTestCase {
             let restored = try await loadClaudeState(account: "account", directory: target)
             XCTAssertEqual(restored.lastGood, usage)
             let after = try XCTUnwrap(
-                FileManager.default.attributesOfItem(atPath: lock.path)[.systemFileNumber] as? NSNumber)
+                FileManager.default.attributesOfItem(atPath: lock.path)[.systemFileNumber] as? NSNumber
+            )
             XCTAssertEqual(before, after)
         }
     }
@@ -169,12 +184,15 @@ final class StorageMigrationTests: XCTestCase {
         let directory = root.appendingPathComponent("config/openusage")
         try write("fixture", to: directory.appendingPathComponent("actual.json"))
         try FileManager.default.createSymbolicLink(
-            atPath: directory.appendingPathComponent("openrouter.json").path, withDestinationPath: "actual.json")
+            atPath: directory.appendingPathComponent("openrouter.json").path,
+            withDestinationPath: "actual.json"
+        )
         let environment = makeEnvironment(namespace: "com.kimchanhyung98.openusage")
         try StorageMigration.runForCLI(environment)
         XCTAssertEqual(
             try String(contentsOf: root.appendingPathComponent("config/egasu/openrouter.json"), encoding: .utf8),
-            "fixture")
+            "fixture"
+        )
     }
 
     func testActiveLegacyLeaseStopsMigrationUntilSaved() async throws {
@@ -183,15 +201,20 @@ final class StorageMigrationTests: XCTestCase {
             environment.applicationSupportRoot = root.appendingPathComponent(environment.namespace.name)
             let legacy = environment.applicationSupportRoot.appendingPathComponent("OpenUsage/claude-usage-state")
             let target = environment.applicationSupportRoot.appendingPathComponent(
-                "\(environment.namespace.name)/claude-usage-state")
+                "\(environment.namespace.name)/claude-usage-state"
+            )
             let store = ClaudeUsageStateStore(directory: legacy)
             var lease: ClaudeUsageStateStore.Lease? = try await store.acquire(
-                accountKey: "account", usageURL: URL(string: "https://api.anthropic.com/api/oauth/usage")!)
+                accountKey: "account",
+                usageURL: URL(string: "https://api.anthropic.com/api/oauth/usage")!
+            )
             let lock = try XCTUnwrap(
                 FileManager.default.contentsOfDirectory(at: legacy, includingPropertiesForKeys: nil)
-                    .first { $0.lastPathComponent.hasSuffix(".json.lock") })
+                    .first { $0.lastPathComponent.hasSuffix(".json.lock") }
+            )
             let before = try XCTUnwrap(
-                FileManager.default.attributesOfItem(atPath: lock.path)[.systemFileNumber] as? NSNumber)
+                FileManager.default.attributesOfItem(atPath: lock.path)[.systemFileNumber] as? NSNumber
+            )
             XCTAssertThrowsError(try StorageMigration.runForCLI(environment))
             XCTAssertThrowsError(try StorageMigration.runIfNeeded(environment))
             var record = ClaudeUsageStateStore.Record()
@@ -202,7 +225,8 @@ final class StorageMigrationTests: XCTestCase {
             let migrated = try await loadClaudeState(account: "account", directory: target)
             XCTAssertEqual(migrated.retryAfter, record.retryAfter)
             let after = try XCTUnwrap(
-                FileManager.default.attributesOfItem(atPath: lock.path)[.systemFileNumber] as? NSNumber)
+                FileManager.default.attributesOfItem(atPath: lock.path)[.systemFileNumber] as? NSNumber
+            )
             XCTAssertEqual(before, after)
         }
     }
@@ -216,7 +240,10 @@ final class StorageMigrationTests: XCTestCase {
         let keychain = MigrationKeychain()
         let pending = PendingKeychainMigration(defaults: defaults)
         let environment = makeEnvironment(
-            namespace: "com.kimchanhyung98.openusage.dev", keychain: keychain, pending: pending)
+            namespace: "com.kimchanhyung98.openusage.dev",
+            keychain: keychain,
+            pending: pending
+        )
 
         try StorageMigration.runForCLI(environment)
 
@@ -292,7 +319,9 @@ final class StorageMigrationTests: XCTestCase {
     func testCLIFirstRunKeepsClaudeCooldownAndLastGoodUsageForProductionAndDevelopment() async throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let usage = ClaudeMappedUsage(
-            plan: "Pro", lines: [.text(label: "Note", value: "Saved usage")], quotaObservedAt: now
+            plan: "Pro",
+            lines: [.text(label: "Note", value: "Saved usage")],
+            quotaObservedAt: now
         )
         var record = ClaudeUsageStateStore.Record()
         record.succeeded(usage, at: now)
@@ -353,26 +382,34 @@ final class StorageMigrationTests: XCTestCase {
         try saveRegistry(["ready", "locked", "absent"])
         let keychain = MigrationKeychain()
         keychain.values[AccountCredentialVault.legacyService(family: "codex", profileID: "ready")] = entry(
-            "ready-token")
+            "ready-token"
+        )
         keychain.values[AccountCredentialVault.legacyService(family: "codex", profileID: "locked")] = entry(
-            "locked-token")
+            "locked-token"
+        )
         keychain.locked = [AccountCredentialVault.legacyService(family: "codex", profileID: "locked")]
         let pending = PendingKeychainMigration(defaults: defaults)
         let namespace = StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage.dev")
 
         try StorageMigration.runIfNeeded(
-            makeEnvironment(namespace: "com.kimchanhyung98.openusage.dev", keychain: keychain, pending: pending))
+            makeEnvironment(namespace: "com.kimchanhyung98.openusage.dev", keychain: keychain, pending: pending)
+        )
 
         XCTAssertEqual(
             keychain.values[AccountCredentialVault.service(family: "codex", profileID: "ready", namespace: namespace)]
-                .map(credential), "ready-token")
+                .map(credential),
+            "ready-token"
+        )
         XCTAssertNotNil(
-            keychain.values[AccountCredentialVault.legacyService(family: "codex", profileID: "ready")], "옛 항목은 지우지 않음")
+            keychain.values[AccountCredentialVault.legacyService(family: "codex", profileID: "ready")],
+            "옛 항목은 지우지 않음"
+        )
         XCTAssertFalse(pending.contains(family: "codex", profileID: "ready"))
         XCTAssertFalse(pending.contains(family: "codex", profileID: "absent"), "옮길 것이 없으면 대기 아님")
         XCTAssertTrue(pending.contains(family: "codex", profileID: "locked"), "승인이 필요한 항목만 대기")
         XCTAssertNil(
-            keychain.values[AccountCredentialVault.service(family: "codex", profileID: "locked", namespace: namespace)])
+            keychain.values[AccountCredentialVault.service(family: "codex", profileID: "locked", namespace: namespace)]
+        )
     }
 
     func testAnApprovedReadFinishesAWaitingSignIn() throws {
@@ -388,18 +425,23 @@ final class StorageMigrationTests: XCTestCase {
         XCTAssertTrue(pending.contains(family: "codex", profileID: "locked"))
 
         XCTAssertEqual(
-            try vault.load(family: "codex", profileID: "locked", allowInteraction: true)?.credential, "locked-token")
+            try vault.load(family: "codex", profileID: "locked", allowInteraction: true)?.credential,
+            "locked-token"
+        )
         XCTAssertFalse(pending.contains(family: "codex", profileID: "locked"))
         XCTAssertEqual(
             keychain.values[AccountCredentialVault.service(family: "codex", profileID: "locked")].map(credential),
-            "locked-token")
+            "locked-token"
+        )
     }
 
     func testAccountsThatAreNotWaitingNeverReadTheOldName() throws {
         let keychain = MigrationKeychain()
         keychain.values[AccountCredentialVault.legacyService(family: "claude", profileID: "p1")] = entry("old-token")
         let vault = AccountCredentialVault(
-            keychain: keychain, pendingMigration: PendingKeychainMigration(defaults: defaults))
+            keychain: keychain,
+            pendingMigration: PendingKeychainMigration(defaults: defaults)
+        )
 
         XCTAssertNil(try vault.load(family: "claude", profileID: "p1"), "옮긴 뒤 지운 계정이 옛 토큰으로 되살아나지 않음")
     }
@@ -445,11 +487,14 @@ final class StorageMigrationTests: XCTestCase {
     }
 
     private func saveClaudeState(
-        _ record: ClaudeUsageStateStore.Record, account: String, directory: URL
+        _ record: ClaudeUsageStateStore.Record,
+        account: String,
+        directory: URL
     ) async throws {
         let store = ClaudeUsageStateStore(directory: directory)
         let lease = try await store.acquire(
-            accountKey: account, usageURL: URL(string: "https://api.anthropic.com/api/oauth/usage")!
+            accountKey: account,
+            usageURL: URL(string: "https://api.anthropic.com/api/oauth/usage")!
         )
         try lease.save(record)
     }
@@ -457,13 +502,15 @@ final class StorageMigrationTests: XCTestCase {
     private func loadClaudeState(account: String, directory: URL) async throws -> ClaudeUsageStateStore.Record {
         let store = ClaudeUsageStateStore(directory: directory)
         let lease = try await store.acquire(
-            accountKey: account, usageURL: URL(string: "https://api.anthropic.com/api/oauth/usage")!
+            accountKey: account,
+            usageURL: URL(string: "https://api.anthropic.com/api/oauth/usage")!
         )
         return try lease.read()
     }
 
     private func makeEnvironment(
-        namespace bundleIdentifier: String, keychain: KeychainAccessing = MigrationKeychain(),
+        namespace bundleIdentifier: String,
+        keychain: KeychainAccessing = MigrationKeychain(),
         pending: PendingKeychainMigration? = nil
     ) -> StorageMigration.Environment {
         StorageMigration.Environment(
@@ -504,7 +551,10 @@ final class StorageMigrationTests: XCTestCase {
     private func entry(_ token: String) -> String {
         String(
             decoding: try! JSONEncoder().encode(
-                AccountCredentialVault.Entry(credential: token, claudeOAuthAccount: nil)), as: UTF8.self)
+                AccountCredentialVault.Entry(credential: token, claudeOAuthAccount: nil)
+            ),
+            as: UTF8.self
+        )
     }
 
     private func credential(_ stored: String) -> String {

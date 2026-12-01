@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -146,7 +147,7 @@ final class LaunchAtLoginSettingTests: XCTestCase {
         let expected: [(LanguageSetting, String)] = [
             (.english, "macOS wouldn't update Launch at Login. Check System Settings → Login Items."),
             (.korean, "macOS에서 로그인 시 실행 설정을 변경하지 못했습니다. 시스템 설정 → 로그인 항목을 확인하세요."),
-            (.japanese, "macOSでログイン時の起動設定を変更できませんでした。システム設定 → ログイン項目を確認してください。")
+            (.japanese, "macOSでログイン時の起動設定を変更できませんでした。システム設定 → ログイン項目を確認してください。"),
         ]
 
         for (language, message) in expected {

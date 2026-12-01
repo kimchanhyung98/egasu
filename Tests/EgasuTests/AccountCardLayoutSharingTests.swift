@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 /// 공통 이력·계정별 한도·기존 설정 이전의 계정 카드 호환성.
@@ -9,15 +10,22 @@ final class AccountCardLayoutSharingTests: XCTestCase {
     func testLegacyGroupingKeepsPrivateQuotaAndCanonicalSharedRows() {
         let defaults = makeDefaults("OnDemandSplit")
         defaults.set(["claude.today"], forKey: "layout.expandedMetrics")
-        saveStored(["claude": ["claude.today", "claude.trend", "claude.session"]],
-                   forKey: "layout.metricOrderByProvider", in: defaults)
+        saveStored(
+            ["claude": ["claude.today", "claude.trend", "claude.session"]],
+            forKey: "layout.metricOrderByProvider",
+            in: defaults
+        )
 
         let store = makeStore(defaults: defaults)
 
-        XCTAssertEqual(store.displayGroups.first { $0.provider.id == cardID }?.widgets.map(\.descriptorID),
-                       ["\(cardID).session"])
-        XCTAssertEqual(store.displayGroups.first { $0.provider.id == "claude" }?.widgets.map(\.descriptorID),
-                       ["claude.trend", "claude.session", "claude.today"])
+        XCTAssertEqual(
+            store.displayGroups.first { $0.provider.id == cardID }?.widgets.map(\.descriptorID),
+            ["\(cardID).session"]
+        )
+        XCTAssertEqual(
+            store.displayGroups.first { $0.provider.id == "claude" }?.widgets.map(\.descriptorID),
+            ["claude.trend", "claude.session", "claude.today"]
+        )
         XCTAssertFalse(LayoutPersistence(defaults: defaults, storageKey: "layout").hasOnDemandState)
     }
 
@@ -41,12 +49,18 @@ final class AccountCardLayoutSharingTests: XCTestCase {
 
         XCTAssertTrue(store.reorderMetric(dragged: "\(cardID).today", target: "\(cardID).trend", in: cardID))
 
-        XCTAssertEqual(store.orderedSupportedMetrics(for: "claude").map(\.id),
-                       ["claude.session", "claude.today", "claude.trend"])
-        XCTAssertEqual(store.displayGroups.first { $0.provider.id == cardID }?.widgets.map(\.descriptorID),
-                       ["\(cardID).session"])
-        XCTAssertEqual(makeStore(defaults: defaults).orderedSupportedMetrics(for: "claude").map(\.id),
-                       ["claude.session", "claude.today", "claude.trend"])
+        XCTAssertEqual(
+            store.orderedSupportedMetrics(for: "claude").map(\.id),
+            ["claude.session", "claude.today", "claude.trend"]
+        )
+        XCTAssertEqual(
+            store.displayGroups.first { $0.provider.id == cardID }?.widgets.map(\.descriptorID),
+            ["\(cardID).session"]
+        )
+        XCTAssertEqual(
+            makeStore(defaults: defaults).orderedSupportedMetrics(for: "claude").map(\.id),
+            ["claude.session", "claude.today", "claude.trend"]
+        )
     }
 
     func testEveryCardsMetricsFeedRefreshAndNotifications() {
@@ -138,12 +152,14 @@ final class AccountCardLayoutSharingTests: XCTestCase {
         )
         let profiles = [firstClaudeAccount, work]
         let presentation = AccountCardPresentationStore(defaults: defaults)
-        XCTAssertTrue(presentation.reorder(
-            dragged: work.id,
-            target: firstClaudeAccount.id,
-            family: "claude",
-            profiles: profiles
-        ))
+        XCTAssertTrue(
+            presentation.reorder(
+                dragged: work.id,
+                target: firstClaudeAccount.id,
+                family: "claude",
+                profiles: profiles
+            )
+        )
         let accountOrder = presentation.orderedProfiles(profiles, family: "claude").map(\.id)
 
         XCTAssertEqual(layout.customizeProviderRows.map(\.id), [cardID, "codex", "claude"])
@@ -210,19 +226,25 @@ final class AccountCardLayoutSharingTests: XCTestCase {
         let persistedPins = persistence.loadPriorityPins()
 
         let presentation = AccountCardPresentationStore(defaults: defaults)
-        XCTAssertTrue(presentation.reorder(
-            dragged: work.id,
-            target: firstClaudeAccount.id,
-            family: "claude",
-            profiles: profiles
-        ))
-        XCTAssertTrue(presentation.reorder(
-            dragged: secondCodexAccount.id,
-            target: personal.id,
-            family: "codex",
-            profiles: profiles
-        ))
-        let accountOrders = ["claude": [work.id, firstClaudeAccount.id], "codex": [secondCodexAccount.id, personal.id]]
+        XCTAssertTrue(
+            presentation.reorder(
+                dragged: work.id,
+                target: firstClaudeAccount.id,
+                family: "claude",
+                profiles: profiles
+            )
+        )
+        XCTAssertTrue(
+            presentation.reorder(
+                dragged: secondCodexAccount.id,
+                target: personal.id,
+                family: "codex",
+                profiles: profiles
+            )
+        )
+        let accountOrders = [
+            "claude": [work.id, firstClaudeAccount.id], "codex": [secondCodexAccount.id, personal.id],
+        ]
         for family in ["claude", "codex"] {
             XCTAssertEqual(presentation.orderedProfiles(profiles, family: family).map(\.id), accountOrders[family])
         }
@@ -267,13 +289,18 @@ final class AccountCardLayoutSharingTests: XCTestCase {
     func testFamilyGroupingWinsOverSharedAliasesBeforeFlattening() {
         let defaults = makeDefaults("FamilyExpansionWins")
         defaults.set(["claude.trend", "\(cardID).today"], forKey: "layout.expandedMetrics")
-        saveStored(["claude": ["claude.trend", "claude.today", "claude.session"]],
-                   forKey: "layout.metricOrderByProvider", in: defaults)
+        saveStored(
+            ["claude": ["claude.trend", "claude.today", "claude.session"]],
+            forKey: "layout.metricOrderByProvider",
+            in: defaults
+        )
 
         let store = makeStore(defaults: defaults)
 
-        XCTAssertEqual(store.orderedSupportedMetrics(for: "claude").map(\.id),
-                       ["claude.today", "claude.session", "claude.trend"])
+        XCTAssertEqual(
+            store.orderedSupportedMetrics(for: "claude").map(\.id),
+            ["claude.today", "claude.session", "claude.trend"]
+        )
         XCTAssertFalse(LayoutPersistence(defaults: defaults, storageKey: "layout").hasOnDemandState)
     }
 
@@ -286,12 +313,16 @@ final class AccountCardLayoutSharingTests: XCTestCase {
         let store = makeStore(defaults: defaults)
 
         XCTAssertEqual(store.migrateMenuBarStars(), 4)
-        XCTAssertEqual(store.priorityPinIDs, [
-            "claude.session", "\(cardID).session", "claude.today", "claude.trend"
-        ])
+        XCTAssertEqual(
+            store.priorityPinIDs,
+            [
+                "claude.session", "\(cardID).session", "claude.today", "claude.trend",
+            ]
+        )
         XCTAssertEqual(
             LayoutPersistence(defaults: defaults, storageKey: "layout").loadPriorityPins().map(Set.init),
-            store.priorityPinIDs)
+            store.priorityPinIDs
+        )
         XCTAssertNil(store.migrateMenuBarStars(), "저장된 Priority 고정은 다시 이전하지 않음")
     }
 
@@ -319,15 +350,17 @@ final class AccountCardLayoutSharingTests: XCTestCase {
     }
 }
 
-private extension WidgetRegistry {
+extension WidgetRegistry {
     /// 기본 Claude 카드 + 등록 계정 카드 하나(+ 순서 검증용 Codex) — 카드들이 같은 metric 3종을 제공
-    static func accountCards(includesCodexAccountCard: Bool) -> WidgetRegistry {
+    fileprivate static func accountCards(includesCodexAccountCard: Bool) -> WidgetRegistry {
         let claude = Provider(id: "claude", displayName: "Claude", icon: .providerMark("claude"))
         let card = Provider(id: "claude@profile-work", displayName: "Claude — Work", icon: .providerMark("claude"))
         let codex = Provider(id: "codex", displayName: "Codex", icon: .providerMark("codex"))
         var providers = [claude, card, codex]
         if includesCodexAccountCard {
-            providers.append(Provider(id: "codex@profile-account-2", displayName: "Codex — Account 2", icon: .providerMark("codex")))
+            providers.append(
+                Provider(id: "codex@profile-account-2", displayName: "Codex — Account 2", icon: .providerMark("codex"))
+            )
         }
         func descriptors(_ provider: Provider) -> [WidgetDescriptor] {
             ["session", "trend", "today"].map { suffix in

@@ -1,12 +1,16 @@
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 extension DashboardSnapshotTests {
     func testAllClearPriorityRendersAllUsageLinkWithoutPins() throws {
         let account = DashboardAccount(
-            provider: MockData.codex, providerName: "Codex", name: nil,
-            lines: [line("codex.weekly", meter("Weekly", used: 10, resetIn: 3 * 86_400))])
+            provider: MockData.codex,
+            providerName: "Codex",
+            name: nil,
+            lines: [line("codex.weekly", meter("Weekly", used: 10, resetIn: 3 * 86_400))]
+        )
         let board = PriorityBoard.make(accounts: [account], now: now)
         XCTAssertEqual(board.summary, .allClear)
         try L10n.withLanguage(.english) {
@@ -26,7 +30,9 @@ extension DashboardSnapshotTests {
             image.addRepresentation(try settingsBitmap(in: host))
             try export(image, name: "priority-all-clear-light")
             let shareImage = try render(
-                PriorityBoardList(board: board, now: now).padding(PanelMetrics.margin), appearance: .light)
+                PriorityBoardList(board: board, now: now).padding(PanelMetrics.margin),
+                appearance: .light
+            )
             XCTAssertGreaterThan(image.size.height, shareImage.size.height)
         }
     }

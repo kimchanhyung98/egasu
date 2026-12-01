@@ -17,11 +17,11 @@ final class PricingSnapshotScriptTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         let previous = """
-        {"retrieved_at":"2026-01-01T00:00:00Z","models":{
-          "retired":{"i":15,"o":75,"cw":18.75,"cr":1.5,"ia":30},
-          "active":{"i":99,"o":99,"cw":99,"cr":99}
-        }}
-        """
+            {"retrieved_at":"2026-01-01T00:00:00Z","models":{
+              "retired":{"i":15,"o":75,"cw":18.75,"cr":1.5,"ia":30},
+              "active":{"i":99,"o":99,"cw":99,"cr":99}
+            }}
+            """
         for name in Self.snapshotNames {
             try previous.write(to: resources.appendingPathComponent(name), atomically: true, encoding: .utf8)
         }

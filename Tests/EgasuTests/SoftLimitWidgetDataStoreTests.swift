@@ -1,6 +1,7 @@
 import Observation
-import os
 import XCTest
+import os
+
 @testable import Egasu
 
 @MainActor
@@ -13,16 +14,22 @@ final class SoftLimitWidgetDataStoreTests: XCTestCase {
         settings.enabled = true
         let now = Date()
         let snapshot = ProviderSnapshot.make(
-            provider: provider.provider, plan: "Go",
+            provider: provider.provider,
+            plan: "Go",
             lines: [
                 .progress(label: "Weekly", used: 29, limit: 30, format: .dollars, periodDurationMs: MetricPeriod.weekMs)
             ],
-            refreshedAt: now, liveQuotaObservedAt: now
+            refreshedAt: now,
+            liveQuotaObservedAt: now
         )
         let runtime = TestProviderRuntime(provider: provider.provider, descriptors: [weekly], snapshot: snapshot)
         let store = WidgetDataStore(
-            registry: .from([runtime]), providers: [runtime], cache: ProviderSnapshotCache(userDefaults: defaults),
-            defaults: defaults, now: { now }, softLimitSettings: { settings }
+            registry: .from([runtime]),
+            providers: [runtime],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
+            now: { now },
+            softLimitSettings: { settings }
         )
         await store.refreshAll(force: true)
         let data = store.data(for: weekly)
@@ -44,21 +51,34 @@ final class SoftLimitWidgetDataStoreTests: XCTestCase {
             let settings = SoftLimitSettingsStore(defaults: defaults, labsAvailable: true)
             settings.enabled = true
             let snapshot = ProviderSnapshot.make(
-                provider: provider.provider, plan: nil,
+                provider: provider.provider,
+                plan: nil,
                 lines: [
                     .progress(
-                        label: "Weekly", used: 96, limit: 100, format: .percent, resetsAt: reset,
-                        periodDurationMs: MetricPeriod.weekMs)
+                        label: "Weekly",
+                        used: 96,
+                        limit: 100,
+                        format: .percent,
+                        resetsAt: reset,
+                        periodDurationMs: MetricPeriod.weekMs
+                    )
                 ],
-                refreshedAt: now, liveQuotaObservedAt: now
+                refreshedAt: now,
+                liveQuotaObservedAt: now
             )
             cache.store(snapshot)
             let runtime = TogglingProviderRuntime(
-                provider: provider.provider, descriptors: [weekly], first: snapshot,
+                provider: provider.provider,
+                descriptors: [weekly],
+                first: snapshot,
                 second: .error(provider: provider.provider, message: "Refresh failed")
             )
             let store = WidgetDataStore(
-                registry: .from([runtime]), providers: [runtime], cache: cache, defaults: defaults, now: { now },
+                registry: .from([runtime]),
+                providers: [runtime],
+                cache: cache,
+                defaults: defaults,
+                now: { now },
                 softLimitSettings: { settings }
             )
             XCTAssertEqual(store.data(for: weekly).softLimitStatusText, guide)
@@ -84,7 +104,8 @@ final class SoftLimitWidgetDataStoreTests: XCTestCase {
             WidgetDescriptor
             .percent(id: "fixture.monthly", provider: provider, title: "Monthly")
             .supportingSoftLimit(.monthly)
-        let weekly = WidgetDescriptor
+        let weekly =
+            WidgetDescriptor
             .percent(id: "fixture.weekly", provider: provider, title: "Weekly")
             .supportingSoftLimit(.weekly)
         let snapshot = ProviderSnapshot(
@@ -92,13 +113,19 @@ final class SoftLimitWidgetDataStoreTests: XCTestCase {
             displayName: provider.displayName,
             lines: [
                 .progress(
-                    label: "Monthly", used: 40, limit: 100, format: .percent,
+                    label: "Monthly",
+                    used: 40,
+                    limit: 100,
+                    format: .percent,
                     periodDurationMs: MetricPeriod.monthMs
                 ),
                 .progress(
-                    label: "Weekly", used: 50, limit: 100, format: .percent,
+                    label: "Weekly",
+                    used: 50,
+                    limit: 100,
+                    format: .percent,
                     periodDurationMs: MetricPeriod.weekMs
-                )
+                ),
             ]
         )
         let runtime = TestProviderRuntime(
@@ -152,10 +179,12 @@ final class SoftLimitWidgetDataStoreTests: XCTestCase {
 
     func testDataRequiresResolvedWindowDurationToMatchDescriptorOptIn() async {
         let provider = Provider(id: "fixture", displayName: "Fixture", icon: .providerMark("codex"))
-        let exact = WidgetDescriptor
+        let exact =
+            WidgetDescriptor
             .percent(id: "fixture.exact", provider: provider, title: "Exact")
             .supportingSoftLimit(.monthly)
-        let dynamic = WidgetDescriptor
+        let dynamic =
+            WidgetDescriptor
             .percent(id: "fixture.dynamic", provider: provider, title: "Dynamic")
             .supportingSoftLimit(.monthly)
         let snapshot = ProviderSnapshot(
@@ -163,13 +192,19 @@ final class SoftLimitWidgetDataStoreTests: XCTestCase {
             displayName: provider.displayName,
             lines: [
                 .progress(
-                    label: "Exact", used: 40, limit: 100, format: .percent,
+                    label: "Exact",
+                    used: 40,
+                    limit: 100,
+                    format: .percent,
                     periodDurationMs: MetricPeriod.monthMs
                 ),
                 .progress(
-                    label: "Dynamic", used: 50, limit: 100, format: .percent,
+                    label: "Dynamic",
+                    used: 50,
+                    limit: 100,
+                    format: .percent,
                     periodDurationMs: 3 * 60 * 60 * 1000
-                )
+                ),
             ]
         )
         let runtime = TestProviderRuntime(
@@ -207,22 +242,37 @@ final class SoftLimitWidgetDataStoreTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let deadline = now.addingTimeInterval(300)
         let snapshot = ProviderSnapshot(
-            providerID: "codex", displayName: "Codex",
-            lines: [.progress(label: weekly.metricLabel, used: 95, limit: 100, format: .percent,
-                    periodDurationMs: MetricPeriod.weekMs)
+            providerID: "codex",
+            displayName: "Codex",
+            lines: [
+                .progress(
+                    label: weekly.metricLabel,
+                    used: 95,
+                    limit: 100,
+                    format: .percent,
+                    periodDurationMs: MetricPeriod.weekMs
+                )
             ],
-            refreshedAt: now, liveQuotaObservedAt: now
+            refreshedAt: now,
+            liveQuotaObservedAt: now
         )
         let runtime = TestProviderRuntime(provider: provider.provider, descriptors: descriptors, snapshot: snapshot)
         let store = WidgetDataStore(
-            registry: .from([runtime]), providers: [runtime], cache: ProviderSnapshotCache(userDefaults: defaults),
-            defaults: defaults, now: { now }, softLimitSettings: { settings }
+            registry: .from([runtime]),
+            providers: [runtime],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
+            now: { now },
+            softLimitSettings: { settings }
         )
         await store.refreshAll(force: true)
         store.setCodexResetWatch(
             CodexResetWatch(
-                chancePercent: 75, deadline: deadline, communityYesPercent: 79
-            ))
+                chancePercent: 75,
+                deadline: deadline,
+                communityYesPercent: 79
+            )
+        )
 
         for mode in [WidgetDisplayMode.used, .remaining] {
             store.meterStyle = mode
@@ -252,7 +302,7 @@ final class SoftLimitWidgetDataStoreTests: XCTestCase {
         settings.thresholdPercent = 95
         let cards = [
             AccountUsageSnapshotCard(id: "claude@profile-review", profileID: "review-claude", family: "claude"),
-            AccountUsageSnapshotCard(id: "codex@profile-review", profileID: "review-codex", family: "codex")
+            AccountUsageSnapshotCard(id: "codex@profile-review", profileID: "review-codex", family: "codex"),
         ]
         let runtimes = ProviderCatalog.make(defaults: defaults, snapshotCards: cards)
         let registry = WidgetRegistry.from(runtimes)
@@ -261,26 +311,42 @@ final class SoftLimitWidgetDataStoreTests: XCTestCase {
         let fixtures = try usage.map { id, used in
             let provider = try XCTUnwrap(registry.provider(id: id))
             let snapshot = ProviderSnapshot(
-                providerID: id, displayName: provider.displayName,
+                providerID: id,
+                displayName: provider.displayName,
                 lines: [
                     .progress(
-                        label: "Weekly", used: used, limit: 100, format: .percent,
-                        periodDurationMs: MetricPeriod.weekMs)
+                        label: "Weekly",
+                        used: used,
+                        limit: 100,
+                        format: .percent,
+                        periodDurationMs: MetricPeriod.weekMs
+                    )
                 ],
-                refreshedAt: now, liveQuotaObservedAt: now
+                refreshedAt: now,
+                liveQuotaObservedAt: now
             )
             return TestProviderRuntime(
-                provider: provider, descriptors: registry.descriptors(for: id), snapshot: snapshot)
+                provider: provider,
+                descriptors: registry.descriptors(for: id),
+                snapshot: snapshot
+            )
         }
         let store = WidgetDataStore(
-            registry: .from(fixtures), providers: fixtures, cache: ProviderSnapshotCache(userDefaults: defaults),
-            defaults: defaults, now: { now }, softLimitSettings: { settings }
+            registry: .from(fixtures),
+            providers: fixtures,
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
+            now: { now },
+            softLimitSettings: { settings }
         )
         await store.refreshAll(force: true)
         store.setCodexResetWatch(
             CodexResetWatch(
-                chancePercent: 45, deadline: now.addingTimeInterval(300), communityYesPercent: 79
-            ))
+                chancePercent: 45,
+                deadline: now.addingTimeInterval(300),
+                communityYesPercent: 79
+            )
+        )
 
         for (id, used) in usage {
             let descriptor = try XCTUnwrap(registry.descriptor(id: "\(id).weekly"))
@@ -292,7 +358,8 @@ final class SoftLimitWidgetDataStoreTests: XCTestCase {
             XCTAssertEqual(
                 data.softLimitStatusText,
                 used >= 95
-                    ? "Soft limit reached at 95% used" : "Soft limit at 95% used")
+                    ? "Soft limit reached at 95% used" : "Soft limit at 95% used"
+            )
         }
         for id in ["codex", cards[1].id] {
             let watch = store.data(for: try XCTUnwrap(registry.descriptor(id: "\(id).resetWatch")))
@@ -320,8 +387,12 @@ final class SoftLimitWidgetDataStoreTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         var posts: [String] = []
         let store = WidgetDataStore(
-            registry: registry, providers: [], defaults: defaults, now: { now },
-            notificationSettings: { notifications }, softLimitSettings: { settings },
+            registry: registry,
+            providers: [],
+            defaults: defaults,
+            now: { now },
+            notificationSettings: { notifications },
+            softLimitSettings: { settings },
             postNotification: { id, _, _, _, isCurrent in
                 guard isCurrent() else { return false }
                 posts.append(id)
@@ -331,17 +402,32 @@ final class SoftLimitWidgetDataStoreTests: XCTestCase {
         var reset = now.addingTimeInterval(600)
         func setUsage(_ used: Double) {
             store.snapshots["codex"] = ProviderSnapshot(
-                providerID: "codex", displayName: "Codex",
-                lines: [.progress(label: "Weekly", used: used, limit: 100, format: .percent,
-                                  resetsAt: reset, periodDurationMs: MetricPeriod.weekMs)],
+                providerID: "codex",
+                displayName: "Codex",
+                lines: [
+                    .progress(
+                        label: "Weekly",
+                        used: used,
+                        limit: 100,
+                        format: .percent,
+                        resetsAt: reset,
+                        periodDurationMs: MetricPeriod.weekMs
+                    )
+                ],
                 refreshedAt: now
             )
         }
         func limits() -> Data {
-            LocalLimitsAPI.encode(providerIDs: ["codex"], state: .init(
-                enabledOrderedIDs: ["codex"], knownIDs: ["codex"], snapshots: store.snapshots,
-                limitDescriptors: store.limitDescriptorsByProvider, generatedAt: now
-            ))
+            LocalLimitsAPI.encode(
+                providerIDs: ["codex"],
+                state: .init(
+                    enabledOrderedIDs: ["codex"],
+                    knownIDs: ["codex"],
+                    snapshots: store.snapshots,
+                    limitDescriptors: store.limitDescriptorsByProvider,
+                    generatedAt: now
+                )
+            )
         }
         setUsage(89)
         await store.evaluateNotifications(now: now)
@@ -403,16 +489,34 @@ final class SoftLimitWidgetDataStoreTests: XCTestCase {
         let registry = WidgetRegistry(providers: providers, descriptors: descriptors)
         let metricIDs = ["claude.weekly", "codex.weekly", "codex.resetWatch"]
         let layout = LayoutStore(
-            registry: registry, defaults: defaults, storageKey: "layout",
-            defaultMetricIDs: metricIDs, migrationBaselineMetricIDs: metricIDs,
+            registry: registry,
+            defaults: defaults,
+            storageKey: "layout",
+            defaultMetricIDs: metricIDs,
+            migrationBaselineMetricIDs: metricIDs,
             defaultPinnedMetricIDs: ["codex.weekly"]
         )
-        let store = WidgetDataStore(registry: registry, providers: [], defaults: defaults, softLimitSettings: { settings })
+        let store = WidgetDataStore(
+            registry: registry,
+            providers: [],
+            defaults: defaults,
+            softLimitSettings: { settings }
+        )
         let usage = ["claude": 30.0, "claude@profile-work": 40, "codex": 90, "codex@profile-work": 95]
         for (id, used) in usage {
-            store.snapshots[id] = .init(providerID: id, displayName: id, lines: [
-                .progress(label: "Weekly", used: used, limit: 100, format: .percent, periodDurationMs: MetricPeriod.weekMs)
-            ])
+            store.snapshots[id] = .init(
+                providerID: id,
+                displayName: id,
+                lines: [
+                    .progress(
+                        label: "Weekly",
+                        used: used,
+                        limit: 100,
+                        format: .percent,
+                        periodDurationMs: MetricPeriod.weekMs
+                    )
+                ]
+            )
         }
         store.setCodexResetWatch(.init(chancePercent: 75, deadline: .distantFuture, communityYesPercent: 60))
         layout.setMetric("codex.weekly", pinned: true)

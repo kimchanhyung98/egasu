@@ -29,22 +29,24 @@ struct OpenRouterUsageClient: Sendable {
             "metrics": ["total_usage", "tokens_total"],
             "time_range": [
                 "start": EgasuISO8601.string(from: start),
-                "end": EgasuISO8601.string(from: end)
+                "end": EgasuISO8601.string(from: end),
             ],
-            "limit": 10
+            "limit": 10,
         ]
 
-        return try await http.send(HTTPRequest(
-            method: "POST",
-            url: url,
-            headers: [
-                "Authorization": "Bearer \(apiKey)",
-                "Accept": "application/json",
-                "Content-Type": "application/json"
-            ],
-            body: try JSONSerialization.data(withJSONObject: body),
-            timeout: 15
-        ))
+        return try await http.send(
+            HTTPRequest(
+                method: "POST",
+                url: url,
+                headers: [
+                    "Authorization": "Bearer \(apiKey)",
+                    "Accept": "application/json",
+                    "Content-Type": "application/json",
+                ],
+                body: try JSONSerialization.data(withJSONObject: body),
+                timeout: 15
+            )
+        )
     }
 
     private func get(_ urlString: String, apiKey: String) async throws -> HTTPResponse {
@@ -52,15 +54,17 @@ struct OpenRouterUsageClient: Sendable {
             throw OpenRouterUsageError.invalidResponse
         }
 
-        return try await http.send(HTTPRequest(
-            method: "GET",
-            url: url,
-            headers: [
-                "Authorization": "Bearer \(apiKey)",
-                "Accept": "application/json"
-            ],
-            timeout: 15
-        ))
+        return try await http.send(
+            HTTPRequest(
+                method: "GET",
+                url: url,
+                headers: [
+                    "Authorization": "Bearer \(apiKey)",
+                    "Accept": "application/json",
+                ],
+                timeout: 15
+            )
+        )
     }
 }
 

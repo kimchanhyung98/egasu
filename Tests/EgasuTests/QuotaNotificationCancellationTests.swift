@@ -1,5 +1,6 @@
-import XCTest
 import UserNotifications
+import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -19,7 +20,9 @@ final class QuotaNotificationCancellationTests: XCTestCase {
             provider = Provider(id: id, displayName: id, icon: .providerMark("codex"))
             widgetDescriptors = [
                 WidgetDescriptor(
-                    id: "\(id).session", providerID: id, metricLabel: "Session",
+                    id: "\(id).session",
+                    providerID: id,
+                    metricLabel: "Session",
                     sample: WidgetData(title: "Session", icon: provider.icon, kind: .percent, used: 80, limit: 100)
                 )
             ]
@@ -27,14 +30,21 @@ final class QuotaNotificationCancellationTests: XCTestCase {
 
         func refresh() async -> ProviderSnapshot {
             ProviderSnapshot(
-                providerID: provider.id, displayName: provider.displayName,
+                providerID: provider.id,
+                displayName: provider.displayName,
                 lines: [
                     .progress(
-                        label: "Session", used: used, limit: 100, format: .percent,
+                        label: "Session",
+                        used: used,
+                        limit: 100,
+                        format: .percent,
                         resetsAt: QuotaNotificationCancellationTests.base.addingTimeInterval(
-                            QuotaNotificationCancellationTests.week * 0.10),
-                        periodDurationMs: Int(QuotaNotificationCancellationTests.week * 1000))
-                ])
+                            QuotaNotificationCancellationTests.week * 0.10
+                        ),
+                        periodDurationMs: Int(QuotaNotificationCancellationTests.week * 1000)
+                    )
+                ]
+            )
         }
     }
 
@@ -105,19 +115,24 @@ final class QuotaNotificationCancellationTests: XCTestCase {
         var delivered: [String] = []
         var liveRequests: Set<String> = ["previously-delivered"]
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([runtime, otherRuntime]), providers: [runtime, otherRuntime],
+            registry: WidgetRegistry.from([runtime, otherRuntime]),
+            providers: [runtime, otherRuntime],
             cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
-            defaults: defaults, isProviderEnabled: { enabledProviders.contains($0) },
+            defaults: defaults,
+            isProviderEnabled: { enabledProviders.contains($0) },
             notificationSettings: { settings },
             postNotification: { id, _, _, _, isCurrent in
                 let firstAttempt = attempts.isEmpty
                 let request = UNNotificationRequest(
-                    identifier: "\(id)-\(attempts.count)", content: UNMutableNotificationContent(), trigger: nil
+                    identifier: "\(id)-\(attempts.count)",
+                    content: UNMutableNotificationContent(),
+                    trigger: nil
                 )
                 attempts.append(request.identifier)
                 do {
                     let didDeliver = try await AppNotifications.deliver(
-                        request, isCurrent: isCurrent,
+                        request,
+                        isCurrent: isCurrent,
                         authorize: {
                             if firstAttempt, stage == .authorization {
                                 waiting.fulfill()
@@ -189,9 +204,11 @@ final class QuotaNotificationCancellationTests: XCTestCase {
         var enabledProviders: Set<String> = ["first", "second"]
         var attempts: [String] = []
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from(runtimes), providers: runtimes,
+            registry: WidgetRegistry.from(runtimes),
+            providers: runtimes,
             cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
-            defaults: defaults, isProviderEnabled: { enabledProviders.contains($0) },
+            defaults: defaults,
+            isProviderEnabled: { enabledProviders.contains($0) },
             orderedDescriptors: { runtimes.flatMap(\.widgetDescriptors) },
             notificationSettings: { settings },
             postNotification: { id, _, _, _, isCurrent in

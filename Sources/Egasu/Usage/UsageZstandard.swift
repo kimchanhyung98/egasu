@@ -8,12 +8,17 @@ enum UsageZstandard {
     }
 
     /// DSH의 작성 중 마지막 프레임만 허용. 완전한 프레임의 압축·checksum 오류는 유지.
-    static func decodePrefix(_ data: Data, maximumBytes: Int = 256 * 1024 * 1024) throws -> (data: Data, incomplete: Bool) {
+    static func decodePrefix(
+        _ data: Data,
+        maximumBytes: Int = 256 * 1024 * 1024
+    ) throws -> (data: Data, incomplete: Bool) {
         try decompress(data, maximumBytes: maximumBytes, allowIncompleteFinalFrame: true)
     }
 
     private static func decompress(
-        _ data: Data, maximumBytes: Int, allowIncompleteFinalFrame: Bool
+        _ data: Data,
+        maximumBytes: Int,
+        allowIncompleteFinalFrame: Bool
     ) throws -> (data: Data, incomplete: Bool) {
         guard let stream = ZSTD_createDStream() else { throw CocoaError(.coderReadCorrupt) }
         defer { ZSTD_freeDStream(stream) }
@@ -48,7 +53,8 @@ enum UsageZstandard {
 
     static func decodeIfNeeded(_ data: Data) throws -> Data {
         let magic = Array(data.prefix(4))
-        let skippable = magic.count == 4 && (0x50...0x5F).contains(magic[0]) && Array(magic.dropFirst()) == [0x2A, 0x4D, 0x18]
+        let skippable =
+            magic.count == 4 && (0x50...0x5F).contains(magic[0]) && Array(magic.dropFirst()) == [0x2A, 0x4D, 0x18]
         return magic == [0x28, 0xB5, 0x2F, 0xFD] || skippable ? try decode(data) : data
     }
 }

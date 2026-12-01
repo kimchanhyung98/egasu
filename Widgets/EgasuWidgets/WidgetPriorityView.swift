@@ -105,8 +105,8 @@ struct WidgetPriorityView: View {
     }
 }
 
-private extension DesktopPrioritySection {
-    var title: LocalizedStringKey {
+extension DesktopPrioritySection {
+    fileprivate var title: LocalizedStringKey {
         switch self {
         case .pinned: "Pinned"
         case .runningOut: "Running Out"
@@ -117,7 +117,7 @@ private extension DesktopPrioritySection {
         }
     }
 
-    var tint: Color {
+    fileprivate var tint: Color {
         switch self {
         case .pinned: .blue
         case .runningOut, .notice: .orange

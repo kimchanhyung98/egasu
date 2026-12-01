@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 /// 테스트별 임시 sink와 명시적 level로 전역 상태 경쟁 차단
@@ -18,7 +19,7 @@ final class AppLogTests: XCTestCase {
 
     override func tearDownWithError() throws {
         AppLog.sink = originalSink
-        AppLog.reloadLevel() // 이후 코드용으로 실제 저장된 floor 복원
+        AppLog.reloadLevel()  // 이후 코드용으로 실제 저장된 floor 복원
         if let tempDir, FileManager.default.fileExists(atPath: tempDir.path) {
             try FileManager.default.removeItem(at: tempDir)
         }
@@ -106,10 +107,13 @@ final class AppLogTests: XCTestCase {
             let url = try XCTUnwrap(URL(string: "https://egasu-log-test.invalid/\(status)?token=PRIVATE_QUERY_VALUE"))
             let response = try await client.send(
                 HTTPRequest(
-                    method: "POST", url: url,
+                    method: "POST",
+                    url: url,
                     headers: ["Authorization": "Bearer PRIVATE_AUTH_VALUE", "Cookie": "session=PRIVATE_COOKIE_VALUE"],
                     body: Data("PRIVATE_REQUEST_BODY".utf8)
-                ), using: session)
+                ),
+                using: session
+            )
             XCTAssertEqual(response.statusCode, status)
             XCTAssertEqual(String(decoding: response.body, as: UTF8.self), HTTPLogURLProtocol.body)
             XCTAssertEqual(response.header("x-private-header"), "PRIVATE_RESPONSE_HEADER")
@@ -122,7 +126,7 @@ final class AppLogTests: XCTestCase {
         }
         for value in [
             "PRIVATE_QUERY_VALUE", "PRIVATE_AUTH_VALUE", "PRIVATE_COOKIE_VALUE",
-            "PRIVATE_REQUEST_BODY", "PRIVATE_RESPONSE_HEADER", HTTPLogURLProtocol.body
+            "PRIVATE_REQUEST_BODY", "PRIVATE_RESPONSE_HEADER", HTTPLogURLProtocol.body,
         ] {
             XCTAssertFalse(contents.contains(value), contents)
         }
@@ -133,20 +137,26 @@ final class AppLogTests: XCTestCase {
         let tenant = "https://private-org.example.invalid/private-account"
         let config = ClaudeOAuthConfig(
             usageURL: try XCTUnwrap(URL(string: tenant + "/usage")),
-            refreshURL: try XCTUnwrap(URL(string: tenant + "/refresh")), clientID: "fixture")
+            refreshURL: try XCTUnwrap(URL(string: tenant + "/refresh")),
+            clientID: "fixture"
+        )
         let claude = ClaudeUsageClient(httpClient: http)
         _ = try await claude.fetchUsage(accessToken: "fixture", config: config)
         _ = try await claude.fetchProfile(accessToken: "fixture", config: config)
         _ = try await claude.refreshToken("fixture", config: config)
         _ = try await DevinUsageClient(http: http).fetchUserStatus(
-            auth: DevinAuth(apiKey: "fixture"), apiServerURL: tenant)
+            auth: DevinAuth(apiKey: "fixture"),
+            apiServerURL: tenant
+        )
         _ = try await CopilotOrgBillingClient(http: http).fetchUsageSummary(org: "private-org", token: "fixture")
         let service = KimiService(baseURL: tenant, oauthHost: tenant)
         let kimi = KimiUsageClient(http: http)
         _ = try await kimi.fetchUsage(accessToken: "fixture", service: service)
         http.response = HTTPResponse(
-            statusCode: 200, headers: [:],
-            body: Data(#"{"access_token":"fixture","refresh_token":"fixture","expires_in":3600}"#.utf8))
+            statusCode: 200,
+            headers: [:],
+            body: Data(#"{"access_token":"fixture","refresh_token":"fixture","expires_in":3600}"#.utf8)
+        )
         _ = try await kimi.refreshToken(refreshToken: "fixture", service: service)
 
         XCTAssertTrue(http.requests.allSatisfy { $0.url.absoluteString.contains("private-org") })
@@ -155,8 +165,9 @@ final class AppLogTests: XCTestCase {
             [
                 "claude.usage", "claude.profile", "claude.oauth_refresh", "devin.user_status",
                 "copilot.org_billing_summary",
-                "kimi.usage", "kimi.oauth_refresh"
-            ])
+                "kimi.usage", "kimi.oauth_refresh",
+            ]
+        )
     }
 
     @MainActor
@@ -282,7 +293,9 @@ private final class HTTPLogURLProtocol: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         guard let url = request.url, let status = Int(url.lastPathComponent),
             let response = HTTPURLResponse(
-                url: url, statusCode: status, httpVersion: nil,
+                url: url,
+                statusCode: status,
+                httpVersion: nil,
                 headerFields: ["X-Private-Header": "PRIVATE_RESPONSE_HEADER"]
             )
         else {

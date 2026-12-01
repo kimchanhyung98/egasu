@@ -5,7 +5,8 @@ struct OpenAIProjectField: View {
 
     var body: some View {
         TextField(
-            L10n.accounts("Project IDs"), text: $input,
+            L10n.accounts("Project IDs"),
+            text: $input,
             prompt: Text(L10n.accounts("Empty for the whole organization"))
         )
         .textFieldStyle(.roundedBorder)

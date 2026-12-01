@@ -22,10 +22,12 @@ enum SingleInstanceGuard {
         // stale entry 제거 — corpse에 양보 시 전체 copy 종료 cascade (#874).
         let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
             .filter(isAlive)
-        guard let survivorPID = instanceToYieldTo(
-            myPID: me.processIdentifier,
-            runningPIDs: running.map(\.processIdentifier)
-        ) else {
+        guard
+            let survivorPID = instanceToYieldTo(
+                myPID: me.processIdentifier,
+                runningPIDs: running.map(\.processIdentifier)
+            )
+        else {
             return false
         }
         // 판정과 동일 snapshot에서 resolve — 생존자 존재 보장.

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -19,18 +20,23 @@ final class AccountRecommendationSettingsStoreTests: XCTestCase {
     }
 
     private func recommendation(
-        _ settings: AccountRecommendationSettingsStore, family: String = "claude", at date: Date? = nil,
-        current: Double = 95, candidate: Double = 20
+        _ settings: AccountRecommendationSettingsStore,
+        family: String = "claude",
+        at date: Date? = nil,
+        current: Double = 95,
+        candidate: Double = 20
     ) -> AccountSwitchRecommendation? {
         let accounts = profiles(family)
         return settings.recommendation(current: accounts[0], profiles: accounts, at: date ?? now) { profile in
             .init(
                 windows: [
                     .weekly: .init(
-                        percent: profile.id == "current" ? current : candidate, reset: self.now.addingTimeInterval(7200)
+                        percent: profile.id == "current" ? current : candidate,
+                        reset: self.now.addingTimeInterval(7200)
                     )
                 ],
-                codexAccountKey: family == "codex" ? profile.id : nil)
+                codexAccountKey: family == "codex" ? profile.id : nil
+            )
         }
     }
 
@@ -142,7 +148,7 @@ final class AccountRecommendationSettingsStoreTests: XCTestCase {
         let choice = store.recommendation(current: accounts[0], profiles: accounts, at: now) { profile in
             .init(windows: [
                 .session: .init(percent: profile.id == "current" ? 95 : 20, reset: self.now.addingTimeInterval(60)),
-                .monthly: .init(percent: profile.id == "current" ? 0 : 50, reset: nil)
+                .monthly: .init(percent: profile.id == "current" ? 0 : 50, reset: nil),
             ])
         }
         XCTAssertNil(choice)

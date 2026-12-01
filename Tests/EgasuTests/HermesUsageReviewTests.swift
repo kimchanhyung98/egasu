@@ -1,5 +1,6 @@
 import SQLite3
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -9,7 +10,9 @@ final class HermesUsageReviewTests: XCTestCase {
         try database.model(input: 100, output: 10, task: "compression")
 
         let collection = try await database.collect()
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty)
+        )
 
         XCTAssertEqual(collection.records.count, 2)
         XCTAssertEqual(collection.records.first { $0.kind == "session-total" }?.totalTokens, 1100)
@@ -25,7 +28,9 @@ final class HermesUsageReviewTests: XCTestCase {
 
         let collection = try await database.collect()
         let residual = try XCTUnwrap(collection.records.first { $0.kind == "session-residual" })
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty)
+        )
 
         XCTAssertEqual(residual.totalTokens, 660)
         XCTAssertEqual(try XCTUnwrap(residual.recordedCostUSD), 0.3, accuracy: 1e-9)
@@ -42,7 +47,9 @@ final class HermesUsageReviewTests: XCTestCase {
         try database.model(input: 100, output: 10, task: "compression")
 
         let collection = try await database.collect()
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty)
+        )
 
         XCTAssertEqual(collection.records.count, 3)
         XCTAssertTrue(collection.records.allSatisfy { $0.kind == "model-total" })
@@ -54,11 +61,15 @@ final class HermesUsageReviewTests: XCTestCase {
         let database = try HermesReviewDatabase()
         try database.execute("UPDATE sessions SET cache_read_tokens=300,cache_write_tokens=50,reasoning_tokens=40")
         try database.model(input: 400, output: 40)
-        try database.execute("UPDATE session_model_usage SET cache_read_tokens=100,cache_write_tokens=20,reasoning_tokens=10")
+        try database.execute(
+            "UPDATE session_model_usage SET cache_read_tokens=100,cache_write_tokens=20,reasoning_tokens=10"
+        )
 
         let collection = try await database.collect()
         let residual = try XCTUnwrap(collection.records.first { $0.kind == "session-residual" })
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty)
+        )
 
         XCTAssertEqual(residual.totalTokens, 890)
         XCTAssertEqual(residual.tokens?.cacheRead, 200)
@@ -74,7 +85,9 @@ final class HermesUsageReviewTests: XCTestCase {
         try database.execute("UPDATE session_model_usage SET reasoning_tokens=15")
         let collection = try await database.collect()
         let original = try XCTUnwrap(collection.records.first { $0.kind == "session-total" })
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty)
+        )
         XCTAssertEqual(original.reasoningTokens, 10)
         XCTAssertTrue(original.issues.contains(.unresolvedMirror))
         XCTAssertNil(collection.records.first { $0.kind == "session-residual" })
@@ -89,7 +102,9 @@ final class HermesUsageReviewTests: XCTestCase {
 
         let collection = try await database.collect()
         let residual = try XCTUnwrap(collection.records.first { $0.kind == "session-residual" })
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty)
+        )
 
         XCTAssertEqual(residual.totalTokens, 660)
         XCTAssertTrue(residual.issues.contains(.invalidMetadata))
@@ -102,7 +117,9 @@ final class HermesUsageReviewTests: XCTestCase {
         try database.model(input: 1000, output: 100, cost: 0.2)
 
         let collection = try await database.collect()
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty)
+        )
 
         XCTAssertEqual(collection.records.count, 1)
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 1100)
@@ -118,7 +135,9 @@ final class HermesUsageReviewTests: XCTestCase {
 
             let collection = try await database.collect()
             let original = try XCTUnwrap(collection.records.first { $0.kind == "session-total" })
-            let scan = try XCTUnwrap(UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty))
+            let scan = try XCTUnwrap(
+                UsageHistoryBuilder.scan(collection, providerID: "claude", since: .distantPast, pricing: .empty)
+            )
 
             XCTAssertEqual(original.totalTokens, 1100)
             XCTAssertTrue(original.issues.contains(.unresolvedMirror))
@@ -134,29 +153,43 @@ final class HermesUsageReviewTests: XCTestCase {
 
         let collection = try await database.collect()
 
-        XCTAssertTrue(collection.records.first { $0.kind == "session-total" }?.issues.contains(.unresolvedMirror) == true)
+        XCTAssertTrue(
+            collection.records.first { $0.kind == "session-total" }?.issues.contains(.unresolvedMirror) == true
+        )
     }
 
     func testCodexBoundMainIsNotAddedToNativeRolloutButDirectAndAuxiliaryRemain() async throws {
         let directory = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let database = try HermesReviewDatabase(file: directory.appendingPathComponent(".hermes/state.db"))
-        try database.execute("""
-        UPDATE sessions SET model='gpt-5.2',billing_provider='openai-codex',input_tokens=100,output_tokens=10,
-            cost_status='included',billing_mode='subscription_included',model_config='{"codex_thread_id":"native-thread"}';
-        INSERT INTO sessions SELECT 'direct',model,billing_provider,started_at,ended_at,20,2,0,0,0,
-            estimated_cost_usd,actual_cost_usd,cost_status,billing_base_url,billing_mode,NULL FROM sessions WHERE id='s';
-        """)
+        try database.execute(
+            """
+            UPDATE sessions SET model='gpt-5.2',billing_provider='openai-codex',input_tokens=100,output_tokens=10,
+                cost_status='included',billing_mode='subscription_included',model_config='{"codex_thread_id":"native-thread"}';
+            INSERT INTO sessions SELECT 'direct',model,billing_provider,started_at,ended_at,20,2,0,0,0,
+                estimated_cost_usd,actual_cost_usd,cost_status,billing_base_url,billing_mode,NULL FROM sessions WHERE id='s';
+            """
+        )
         try database.model(input: 100, output: 10)
         try database.model(input: 10, output: 1, task: "compression")
-        try database.execute("UPDATE session_model_usage SET model='gpt-5.2',billing_provider='openai-codex',cost_status='included',billing_mode='subscription_included'")
+        try database.execute(
+            "UPDATE session_model_usage SET model='gpt-5.2',billing_provider='openai-codex',cost_status='included',billing_mode='subscription_included'"
+        )
         let nativeLog = CodexLogFixture.tokenCount(
-            timestamp: "2026-11-01T01:00:00Z", last: CodexLogFixture.usage(input: 100, output: 10), model: "gpt-5.2"
+            timestamp: "2026-11-01T01:00:00Z",
+            last: CodexLogFixture.usage(input: 100, output: 10),
+            model: "gpt-5.2"
         )
         try UsageRecordFixture.write(nativeLog, to: directory.appendingPathComponent(".codex/sessions/rollout.jsonl"))
-        let nativeScanner = CodexLogUsageScanner(environment: FakeEnvironment([:]), homeDirectory: { directory },
-                                                 incrementalScanner: IncrementalJSONLScanner())
-        let native = await nativeScanner.scan(now: Date(timeIntervalSince1970: 1793502000), pricing: TestPricing.bundled)
+        let nativeScanner = CodexLogUsageScanner(
+            environment: FakeEnvironment([:]),
+            homeDirectory: { directory },
+            incrementalScanner: IncrementalJSONLScanner()
+        )
+        let native = await nativeScanner.scan(
+            now: Date(timeIntervalSince1970: 1_793_502_000),
+            pricing: TestPricing.bundled
+        )
         let collection = try await database.collect()
         let shared = UsageHistoryBuilder.scan(collection, providerID: "codex", since: .distantPast, pricing: .empty)
         let merged = try XCTUnwrap(DailyUsageAccumulator.merged([native, shared]))
@@ -164,7 +197,10 @@ final class HermesUsageReviewTests: XCTestCase {
         let mirror = try XCTUnwrap(collection.records.first { $0.issues.contains(.unresolvedMirror) })
         XCTAssertEqual(mirror.mirroredSessionID, "native-thread")
         XCTAssertEqual(mirror.totalTokens, 110)
-        XCTAssertEqual(collection.records.filter { !$0.issues.contains(.unresolvedMirror) }.reduce(0) { $0 + $1.totalTokens }, 33)
+        XCTAssertEqual(
+            collection.records.filter { !$0.issues.contains(.unresolvedMirror) }.reduce(0) { $0 + $1.totalTokens },
+            33
+        )
         XCTAssertEqual(merged.series.daily.reduce(0) { $0 + $1.totalTokens }, 143)
         XCTAssertNotNil(merged.metadataWarning)
     }
@@ -182,15 +218,23 @@ final class HermesUsageReviewTests: XCTestCase {
     }
 
     func testIncludedAndActualZeroRemainReportedWhileUnknownZeroIsPriced() async throws {
-        for (status, mode, expected) in [("included", "subscription_included", 0.0), ("actual", "", 0), ("unknown", "", 0.7)] {
+        for (status, mode, expected) in [
+            ("included", "subscription_included", 0.0), ("actual", "", 0), ("unknown", "", 0.7),
+        ] {
             let database = try HermesReviewDatabase()
             try database.execute("UPDATE sessions SET cost_status='\(status)',billing_mode='\(mode)'")
 
             let collection = try await database.collect()
             let record = try XCTUnwrap(collection.records.first)
-            let scan = try XCTUnwrap(UsageHistoryBuilder.scan(
-                collection, providerID: "claude", since: .distantPast, pricing: .empty, costEstimator: { _, _ in .priced(0.7) }
-            ))
+            let scan = try XCTUnwrap(
+                UsageHistoryBuilder.scan(
+                    collection,
+                    providerID: "claude",
+                    since: .distantPast,
+                    pricing: .empty,
+                    costEstimator: { _, _ in .priced(0.7) }
+                )
+            )
 
             XCTAssertEqual(record.costOrigin, status == "unknown" ? .estimated : .reported)
             XCTAssertEqual(record.zeroCostIsUnknown, status == "unknown")
@@ -215,9 +259,15 @@ final class HermesUsageReviewTests: XCTestCase {
         try database.execute("UPDATE sessions SET estimated_cost_usd=0.12,actual_cost_usd=0,cost_status='actual'")
 
         let collection = try await database.collect()
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(
-            collection, providerID: "claude", since: .distantPast, pricing: .empty, allowEstimates: false
-        ))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(
+                collection,
+                providerID: "claude",
+                since: .distantPast,
+                pricing: .empty,
+                allowEstimates: false
+            )
+        )
 
         XCTAssertEqual(collection.records.first?.recordedCostUSD, 0.12)
         XCTAssertEqual(collection.records.first?.costOrigin, .reported)
@@ -225,17 +275,33 @@ final class HermesUsageReviewTests: XCTestCase {
     }
 
     func testMixedCostColumnsAndUnknownTotalsAreNotTreatedAsCompleteReportedCost() async throws {
-        for (estimated, actual, status) in [(0.2, 0.1, "actual"), (0.2, 0.1, "estimated"), (0.2, 0, "unknown"), (0.2, 0, "included")] {
+        for (estimated, actual, status) in [
+            (0.2, 0.1, "actual"), (0.2, 0.1, "estimated"), (0.2, 0, "unknown"), (0.2, 0, "included"),
+        ] {
             let database = try HermesReviewDatabase()
-            try database.execute("UPDATE sessions SET estimated_cost_usd=\(estimated),actual_cost_usd=\(actual),cost_status='\(status)'")
+            try database.execute(
+                "UPDATE sessions SET estimated_cost_usd=\(estimated),actual_cost_usd=\(actual),cost_status='\(status)'"
+            )
 
             let collection = try await database.collect()
-            let reported = try XCTUnwrap(UsageHistoryBuilder.scan(
-                collection, providerID: "claude", since: .distantPast, pricing: .empty, allowEstimates: false
-            ))
-            let estimatedScan = try XCTUnwrap(UsageHistoryBuilder.scan(
-                collection, providerID: "claude", since: .distantPast, pricing: .empty, costEstimator: { _, _ in .priced(0.7) }
-            ))
+            let reported = try XCTUnwrap(
+                UsageHistoryBuilder.scan(
+                    collection,
+                    providerID: "claude",
+                    since: .distantPast,
+                    pricing: .empty,
+                    allowEstimates: false
+                )
+            )
+            let estimatedScan = try XCTUnwrap(
+                UsageHistoryBuilder.scan(
+                    collection,
+                    providerID: "claude",
+                    since: .distantPast,
+                    pricing: .empty,
+                    costEstimator: { _, _ in .priced(0.7) }
+                )
+            )
 
             XCTAssertNil(collection.records.first?.recordedCostUSD)
             XCTAssertEqual(collection.records.first?.costOrigin, .estimated)
@@ -261,10 +327,12 @@ final class HermesUsageReviewTests: XCTestCase {
         let database = try HermesReviewDatabase()
         try database.execute("UPDATE sessions SET ended_at=1793667600")
         try database.model(input: 400, output: 40)
-        let since = Date(timeIntervalSince1970: 1793581200)
+        let since = Date(timeIntervalSince1970: 1_793_581_200)
 
         let collection = try await database.collect(since: since)
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(collection, providerID: "claude", since: since, pricing: .empty))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(collection, providerID: "claude", since: since, pricing: .empty)
+        )
 
         XCTAssertEqual(collection.records.count, 1)
         XCTAssertEqual(collection.records.first?.kind, "session-residual")
@@ -283,12 +351,16 @@ final class HermesUsageReviewTests: XCTestCase {
         try profile.execute("UPDATE sessions SET id='profile'")
         try custom.execute("UPDATE sessions SET id='custom'")
 
-        let defaults = await UsageCollectionCoordinator(environment: FakeEnvironment([:]), home: directory).collect(since: .distantPast)
+        let defaults = await UsageCollectionCoordinator(environment: FakeEnvironment([:]), home: directory).collect(
+            since: .distantPast
+        )
         let configured = await UsageCollectionCoordinator(
-            environment: FakeEnvironment(["HERMES_HOME": custom.file.deletingLastPathComponent().path]), home: directory
+            environment: FakeEnvironment(["HERMES_HOME": custom.file.deletingLastPathComponent().path]),
+            home: directory
         ).collect(since: .distantPast)
         let selectedProfile = await UsageCollectionCoordinator(
-            environment: FakeEnvironment(["HERMES_HOME": profile.file.deletingLastPathComponent().path]), home: directory
+            environment: FakeEnvironment(["HERMES_HOME": profile.file.deletingLastPathComponent().path]),
+            home: directory
         ).collect(since: .distantPast)
 
         XCTAssertEqual(Set(defaults?.records.map(\.sessionID) ?? []), ["s", "profile"])
@@ -306,10 +378,15 @@ final class HermesUsageReviewTests: XCTestCase {
         let customHome = directory.appendingPathComponent("custom")
         for home in [defaultHome, customHome] {
             try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
-            try FileManager.default.createSymbolicLink(at: home.appendingPathComponent("state.db"), withDestinationURL: database.file)
+            try FileManager.default.createSymbolicLink(
+                at: home.appendingPathComponent("state.db"),
+                withDestinationURL: database.file
+            )
         }
         for environment in [FakeEnvironment([:]), FakeEnvironment(["HERMES_HOME": customHome.path])] {
-            let collected = await UsageCollectionCoordinator(environment: environment, home: directory).collect(since: .distantPast)
+            let collected = await UsageCollectionCoordinator(environment: environment, home: directory).collect(
+                since: .distantPast
+            )
             let collection = try XCTUnwrap(collected)
             XCTAssertEqual(collection.records.filter { $0.sourceID == "hermes" }.map(\.totalTokens), [1100])
             XCTAssertEqual(collection.readFailureCount, 0)
@@ -387,12 +464,16 @@ final class HermesUsageReviewTests: XCTestCase {
         let realHome = directory.appendingPathComponent("real-home")
         let alias = directory.appendingPathComponent("home-alias")
         let profile = try HermesReviewDatabase(file: realHome.appendingPathComponent(".hermes/profiles/work/state.db"))
-        let nested = try HermesReviewDatabase(file: realHome.appendingPathComponent(".hermes/profiles/work/nested/state.db"))
+        let nested = try HermesReviewDatabase(
+            file: realHome.appendingPathComponent(".hermes/profiles/work/nested/state.db")
+        )
         try profile.execute("UPDATE sessions SET id='profile'")
         try nested.execute("UPDATE sessions SET id='nested'")
         try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: realHome)
 
-        let collected = await UsageCollectionCoordinator(environment: FakeEnvironment([:]), home: alias).collect(since: .distantPast)
+        let collected = await UsageCollectionCoordinator(environment: FakeEnvironment([:]), home: alias).collect(
+            since: .distantPast
+        )
         let collection = try XCTUnwrap(collected)
 
         XCTAssertEqual(collection.records.map(\.sessionID), ["profile"])
@@ -416,26 +497,33 @@ private final class HermesReviewDatabase {
             self.file = directory.appendingPathComponent("state.db")
             ownedDirectory = directory
         }
-        try FileManager.default.createDirectory(at: self.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: self.file.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         guard sqlite3_open(self.file.path, &handle) == SQLITE_OK else { throw CocoaError(.fileWriteUnknown) }
-        try execute("""
-        PRAGMA journal_mode=WAL;
-        PRAGMA wal_autocheckpoint=0;
-        CREATE TABLE sessions(id TEXT,model TEXT,billing_provider TEXT,started_at REAL,ended_at REAL,
-            input_tokens INTEGER,output_tokens INTEGER,cache_read_tokens INTEGER,cache_write_tokens INTEGER,reasoning_tokens INTEGER,
-            estimated_cost_usd REAL,actual_cost_usd REAL,cost_status TEXT,billing_base_url TEXT,billing_mode TEXT,model_config TEXT);
-        INSERT INTO sessions VALUES('s','claude-sonnet-4-6','anthropic',1793494800,1793494810,1000,100,0,0,0,0,0,'unknown','','',NULL);
-        CREATE TABLE session_model_usage(session_id TEXT,model TEXT,billing_provider TEXT,billing_base_url TEXT,billing_mode TEXT,
-            task TEXT,first_seen REAL,last_seen REAL,input_tokens INTEGER,output_tokens INTEGER,cache_read_tokens INTEGER,
-            cache_write_tokens INTEGER,reasoning_tokens INTEGER,estimated_cost_usd REAL,actual_cost_usd REAL,cost_status TEXT);
-        """)
+        try execute(
+            """
+            PRAGMA journal_mode=WAL;
+            PRAGMA wal_autocheckpoint=0;
+            CREATE TABLE sessions(id TEXT,model TEXT,billing_provider TEXT,started_at REAL,ended_at REAL,
+                input_tokens INTEGER,output_tokens INTEGER,cache_read_tokens INTEGER,cache_write_tokens INTEGER,reasoning_tokens INTEGER,
+                estimated_cost_usd REAL,actual_cost_usd REAL,cost_status TEXT,billing_base_url TEXT,billing_mode TEXT,model_config TEXT);
+            INSERT INTO sessions VALUES('s','claude-sonnet-4-6','anthropic',1793494800,1793494810,1000,100,0,0,0,0,0,'unknown','','',NULL);
+            CREATE TABLE session_model_usage(session_id TEXT,model TEXT,billing_provider TEXT,billing_base_url TEXT,billing_mode TEXT,
+                task TEXT,first_seen REAL,last_seen REAL,input_tokens INTEGER,output_tokens INTEGER,cache_read_tokens INTEGER,
+                cache_write_tokens INTEGER,reasoning_tokens INTEGER,estimated_cost_usd REAL,actual_cost_usd REAL,cost_status TEXT);
+            """
+        )
     }
 
     func model(input: Int, output: Int, task: String = "", cost: Double = 0) throws {
-        try execute("""
-        INSERT INTO session_model_usage VALUES('s','claude-sonnet-4-6','anthropic','','','\(task)',1793494800,1793494810,
-            \(input),\(output),0,0,0,\(cost),0,'estimated');
-        """)
+        try execute(
+            """
+            INSERT INTO session_model_usage VALUES('s','claude-sonnet-4-6','anthropic','','','\(task)',1793494800,1793494810,
+                \(input),\(output),0,0,0,\(cost),0,'estimated');
+            """
+        )
     }
 
     func execute(_ sql: String) throws {
@@ -443,7 +531,12 @@ private final class HermesReviewDatabase {
     }
 
     func collect(since: Date = .distantPast) async throws -> UsageCollection {
-        let collector = UsageSQLiteCollector(sourceID: "hermes", roots: [file], includeFile: { _ in true }, parse: HermesUsageParser.database)
+        let collector = UsageSQLiteCollector(
+            sourceID: "hermes",
+            roots: [file],
+            includeFile: { _ in true },
+            parse: HermesUsageParser.database
+        )
         let result = await UsageCollectionCoordinator(collectors: [collector]).collect(since: since)
         return try XCTUnwrap(result)
     }

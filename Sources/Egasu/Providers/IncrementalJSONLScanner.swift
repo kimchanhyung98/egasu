@@ -10,7 +10,7 @@ actor IncrementalJSONLScanner<Item: Codable & Sendable> {
         var continuation: CheckedContinuation<Bool, Never>
     }
 
-    /// provider/home identity당 in-memory partition 하나 — 같은 home의 multi-account 카드는 재사용, disjoint home끼리는 서로의 파일을 prune하지 못하게 분리.
+    /// 프로바이더·홈별 캐시 분리. 같은 홈의 카드는 재사용하고 다른 홈의 기록은 서로 제거하지 않음.
     private var caches: [String: [String: CachedFile]] = [:]
     private var unreportedRestoredPaths: [String: Set<String>] = [:]
     private var persistedMetadata: [String: [String: JSONLScanCacheFileMetadata]] = [:]
@@ -69,7 +69,10 @@ actor IncrementalJSONLScanner<Item: Codable & Sendable> {
         parse: @Sendable @escaping (Data) -> [Item]?
     ) async -> [Item]? {
         await scan(
-            from: files, since: since, cacheIdentity: cacheIdentity, onDiskCacheHit: onDiskCacheHit,
+            from: files,
+            since: since,
+            cacheIdentity: cacheIdentity,
+            onDiskCacheHit: onDiskCacheHit,
             parse: { data, _ in parse(data) }
         )?.items
     }
@@ -93,7 +96,7 @@ actor IncrementalJSONLScanner<Item: Codable & Sendable> {
         await loadCacheIfNeeded(identity: cacheIdentity)
         guard !Task.isCancelled else { return nil }
         let currentCache = caches[cacheIdentity] ?? [:]
-        // 같은 parser의 다른 scan 파일들도 window에서 벗어날 때까지 shared partition에 유지 — disjoint root의 multi-account 카드가 한 actor를 안전하게 공유. 반환은 현재 호출의 입력 경로만.
+        // 같은 캐시를 쓰는 다른 카드의 파일도 조회 기간까지 보존. 반환에는 이번 요청의 파일만 포함.
         var nextCache = currentCache.filter { $0.value.mtime >= since }
         var toParse: [JSONLScanning.DiscoveredFile] = []
         for file in files {
@@ -154,7 +157,10 @@ actor IncrementalJSONLScanner<Item: Codable & Sendable> {
         }
         // 전체 집계는 폐기하되 취소 전에 완료한 파일은 재사용 — 대용량 cold scan의 반복 시간 초과 방지.
         guard !Task.isCancelled, parseResults.allSatisfy(\.readAttempted) else {
-            AppLog.info(.cache, "cancelled \(persistence?.namespace ?? "local") scan; cached \(parsedPaths.count) completed files for retry")
+            AppLog.info(
+                .cache,
+                "cancelled \(persistence?.namespace ?? "local") scan; cached \(parsedPaths.count) completed files for retry"
+            )
             return nil
         }
 
@@ -206,8 +212,8 @@ actor IncrementalJSONLScanner<Item: Codable & Sendable> {
 
     // MARK: - Same-identity scan serialization
 
-    /// actor는 `await parseFiles`에서 reentrant — 이 gate가 없으면 동시 실행된 두 카드가 같은 home을 중복 cold-parse 후 cache 교체를 경합.
-    /// 같은 identity만 첫 parse 뒤에 줄 세워 cache hit 유도, 다른 identity는 독립.
+    /// 파싱 대기 중 액터 재진입에 대비해 같은 홈의 스캔만 직렬화.
+    /// 뒤의 스캔은 앞선 파싱 결과를 재사용하며 다른 홈의 스캔은 독립 진행.
     private func acquire(_ identity: String) async -> Bool {
         guard activeIdentities.contains(identity) else {
             activeIdentities.insert(identity)
@@ -231,7 +237,7 @@ actor IncrementalJSONLScanner<Item: Codable & Sendable> {
 
     private func cancelWaiter(identity: String, waiterID: UUID) {
         guard var waiters = identityWaiters[identity],
-              let index = waiters.firstIndex(where: { $0.id == waiterID })
+            let index = waiters.firstIndex(where: { $0.id == waiterID })
         else { return }
         let waiter = waiters.remove(at: index)
         identityWaiters[identity] = waiters.isEmpty ? nil : waiters
@@ -254,15 +260,17 @@ actor IncrementalJSONLScanner<Item: Codable & Sendable> {
     private func loadCacheIfNeeded(identity: String) async {
         guard loadedIdentities.insert(identity).inserted, let persistence else { return }
         do {
-            guard let snapshot = try JSONLScanCacheWriter.shared.load(
-                persistence: persistence,
-                identity: identity,
-                itemType: Item.self
-            ) else { return }
+            guard
+                let snapshot = try JSONLScanCacheWriter.shared.load(
+                    persistence: persistence,
+                    identity: identity,
+                    itemType: Item.self
+                )
+            else { return }
             let manifest = snapshot.manifest
             guard manifest.formatVersion == JSONLScanCachePaths.formatVersion,
-                  manifest.schemaVersion == persistence.schemaVersion,
-                  manifest.identity == identity
+                manifest.schemaVersion == persistence.schemaVersion,
+                manifest.identity == identity
             else {
                 AppLog.info(.cache, "\(persistence.namespace) log parse cache schema changed; rebuilding")
                 invalidPersistenceIdentities.insert(identity)
@@ -323,8 +331,8 @@ actor IncrementalJSONLScanner<Item: Codable & Sendable> {
 
     private func persistCache(identity: String, generation: Int) async {
         guard let persistence,
-              writeGenerations[identity] == generation,
-              let files = caches[identity]
+            writeGenerations[identity] == generation,
+            let files = caches[identity]
         else { return }
 
         let manifestFiles = metadata(for: files)
@@ -344,15 +352,17 @@ actor IncrementalJSONLScanner<Item: Codable & Sendable> {
             let upserts = try await Task.detached(priority: .utility) {
                 let encoder = PropertyListEncoder()
                 encoder.outputFormat = .binary
-                return try Dictionary(uniqueKeysWithValues: records.map { input in
-                    (
-                        input.path,
-                        JSONLScanCacheUpsert(
-                            metadata: input.metadata,
-                            recordData: try encoder.encode(input.record)
+                return try Dictionary(
+                    uniqueKeysWithValues: records.map { input in
+                        (
+                            input.path,
+                            JSONLScanCacheUpsert(
+                                metadata: input.metadata,
+                                recordData: try encoder.encode(input.record)
+                            )
                         )
-                    )
-                })
+                    }
+                )
             }.value
             guard !Task.isCancelled, writeGenerations[identity] == generation else { return }
             let result = try await JSONLScanCacheWriter.shared.commit(
@@ -406,7 +416,8 @@ actor IncrementalJSONLScanner<Item: Codable & Sendable> {
     ) async -> [(file: JSONLScanning.DiscoveredFile, items: [Item]?, readAttempted: Bool, readFailed: Bool)] {
         await withTaskGroup(
             of: (Int, [Item]?, Bool, Bool).self,
-            returning: [(file: JSONLScanning.DiscoveredFile, items: [Item]?, readAttempted: Bool, readFailed: Bool)].self
+            returning: [(file: JSONLScanning.DiscoveredFile, items: [Item]?, readAttempted: Bool, readFailed: Bool)]
+                .self
         ) { group in
             func addTask(at index: Int) {
                 let file = files[index]
@@ -439,7 +450,9 @@ actor IncrementalJSONLScanner<Item: Codable & Sendable> {
                 nextIndex += 1
             }
 
-            var results = files.map { (file: $0, items: Optional<[Item]>.none, readAttempted: false, readFailed: false) }
+            var results = files.map {
+                (file: $0, items: Optional<[Item]>.none, readAttempted: false, readFailed: false)
+            }
             for await (index, items, readAttempted, readFailed) in group {
                 results[index] = (files[index], items, readAttempted, readFailed)
                 if Task.isCancelled || group.isCancelled || !readAttempted {

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class ClaudeLogParsingTests: XCTestCase {
@@ -45,15 +46,24 @@ final class ClaudeLogParsingTests: XCTestCase {
         let capture = ClaudeParsingDiagnosticCapture()
         let observer = AppDiagnostics.observe { event, _ in capture.append(event) }
         defer { AppDiagnostics.removeObserver(observer) }
-        let valid = #"{"timestamp":"2026-09-17T03:00:00Z","costUSD":0.25,"message":{"id":"parent","model":"fixture-parent","usage" : {"input_tokens":10,"output_tokens":5,"iterations":[{"type":"advisor_message","model":"fixture-advisor","input_tokens":3,"output_tokens":2}]}}}"#
-        let invalid = ClaudeLogFixture.usageLine(timestamp: "2026-09-17T03:00:00Z", input: 1, output: 2, speed: "unknown")
+        let valid =
+            #"{"timestamp":"2026-09-17T03:00:00Z","costUSD":0.25,"message":{"id":"parent","model":"fixture-parent","usage" : {"input_tokens":10,"output_tokens":5,"iterations":[{"type":"advisor_message","model":"fixture-advisor","input_tokens":3,"output_tokens":2}]}}}"#
+        let invalid = ClaudeLogFixture.usageLine(
+            timestamp: "2026-09-17T03:00:00Z",
+            input: 1,
+            output: 2,
+            speed: "unknown"
+        )
         let lines = [valid, invalid, invalid, #"{"message":{"content":"usage"}}"#].joined(separator: "\n")
         let entries = ClaudeLogUsageScanner.parseFile(Data(lines.utf8))
         XCTAssertEqual(entries.count, 2)
         XCTAssertEqual(entries.first?.costUSD, 0.25)
         XCTAssertEqual(entries.last?.tokens.totalTokens, 5)
         XCTAssertEqual(entries.last?.messageID, "parent:advisor:0")
-        XCTAssertEqual(capture.events, [DiagnosticEvent(.historyScan, result: .degraded, category: .decoding, providerID: "claude")])
+        XCTAssertEqual(
+            capture.events,
+            [DiagnosticEvent(.historyScan, result: .degraded, category: .decoding, providerID: "claude")]
+        )
     }
 
     func testUnpricedUsagePreservesAllTokensAndEmitsOnlyFixedDiagnostic() throws {
@@ -62,14 +72,25 @@ final class ClaudeLogParsingTests: XCTestCase {
         defer { AppDiagnostics.removeObserver(observer) }
         let lines = [
             ClaudeLogFixture.usageLine(timestamp: "2026-09-17T03:00:00Z", input: 10, output: 5, costUSD: 0.25),
-            ClaudeLogFixture.usageLine(timestamp: "2026-09-17T03:00:00Z", model: "PRIVATE_MODEL", input: 100, output: 20, messageID: "unknown"),
+            ClaudeLogFixture.usageLine(
+                timestamp: "2026-09-17T03:00:00Z",
+                model: "PRIVATE_MODEL",
+                input: 100,
+                output: 20,
+                messageID: "unknown"
+            ),
         ]
         let entries = ClaudeLogUsageScanner.parseFile(Data(lines.joined(separator: "\n").utf8))
         let scan = ClaudeLogUsageScanner.aggregate(entries: entries, since: .distantPast, pricing: .empty)
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 135)
         XCTAssertNil(scan.series.daily.first?.costUSD)
-        XCTAssertEqual(capture.events, [DiagnosticEvent(.historyScan, result: .degraded, category: .other, providerID: "claude")])
-        XCTAssertFalse(String(decoding: try JSONEncoder().encode(capture.events), as: UTF8.self).contains("PRIVATE_MODEL"))
+        XCTAssertEqual(
+            capture.events,
+            [DiagnosticEvent(.historyScan, result: .degraded, category: .other, providerID: "claude")]
+        )
+        XCTAssertFalse(
+            String(decoding: try JSONEncoder().encode(capture.events), as: UTF8.self).contains("PRIVATE_MODEL")
+        )
     }
 
     func testMalformedUsageCandidatesReportOnceWithoutDiscardingValidEntries() {
@@ -84,8 +105,14 @@ final class ClaudeLogParsingTests: XCTestCase {
             XCTAssertEqual(ClaudeLogUsageScanner.parseFile(Data(lines.utf8)), expected)
         }
 
-        XCTAssertEqual(capture.events, Array(repeating:
-            DiagnosticEvent(.historyScan, result: .degraded, category: .decoding, providerID: "claude"), count: 2))
+        XCTAssertEqual(
+            capture.events,
+            Array(
+                repeating:
+                    DiagnosticEvent(.historyScan, result: .degraded, category: .decoding, providerID: "claude"),
+                count: 2
+            )
+        )
     }
 
     func testValidNonUsageObjectsDoNotEmitDecodingDiagnostics() {
@@ -99,18 +126,28 @@ final class ClaudeLogParsingTests: XCTestCase {
     }
 
     func testNewCacheVersionReparsesAnUnchangedFileWithNullableToolInput() async throws {
-        let line = #"{"timestamp":"2026-09-17T03:00:00Z","costUSD":0.25,"message":{"id":"fixture","model":"fixture","content":[{"type":"tool_use","input":{"id":null}}],"usage":{"input_tokens":10,"output_tokens":5}}}"#
+        let line =
+            #"{"timestamp":"2026-09-17T03:00:00Z","costUSD":0.25,"message":{"id":"fixture","model":"fixture","content":[{"type":"tool_use","input":{"id":null}}],"usage":{"input_tokens":10,"output_tokens":5}}}"#
         let home = try ClaudeLogFixture.makeHome(files: ["project/usage.jsonl": line])
         defer { try? FileManager.default.removeItem(at: home) }
         let files = JSONLScanning.jsonlFiles(under: home.appendingPathComponent("projects"))
-        var persistence = JSONLScanCachePersistence(namespace: "claude", schemaVersion: 4,
-            directory: home.appendingPathComponent("cache"), writeDebounce: .milliseconds(1))
+        var persistence = JSONLScanCachePersistence(
+            namespace: "claude",
+            schemaVersion: 4,
+            directory: home.appendingPathComponent("cache"),
+            writeDebounce: .milliseconds(1)
+        )
         let old = IncrementalJSONLScanner<ClaudeLogUsageScanner.Entry>(persistence: persistence)
         _ = await old.items(from: files, since: .distantPast, cacheIdentity: "fixture", parse: { _ in [] })
         await old.flushPendingWrites()
         persistence.schemaVersion = ClaudeLogUsageScanner.cacheSchemaVersion
         let updated = IncrementalJSONLScanner<ClaudeLogUsageScanner.Entry>(persistence: persistence)
-        let entries = await updated.items(from: files, since: .distantPast, cacheIdentity: "fixture", parse: ClaudeLogUsageScanner.parseFile)
+        let entries = await updated.items(
+            from: files,
+            since: .distantPast,
+            cacheIdentity: "fixture",
+            parse: ClaudeLogUsageScanner.parseFile
+        )
         XCTAssertEqual(entries?.first?.tokens.totalTokens, 15)
         await updated.flushPendingWrites()
     }

@@ -1,5 +1,6 @@
-import os
 import XCTest
+import os
+
 @testable import Egasu
 
 @MainActor
@@ -41,10 +42,15 @@ final class WidgetDataStoreCatalogRefreshTests: XCTestCase {
         await store.refreshAfterAccountSelection(providerID: "codex@second")
         await store.refreshAll(cadence: .claude)
 
-        XCTAssertEqual(replacementClaude.refreshCount, 1,
-                       "Discarding a live Claude snapshot must make its replacement due immediately")
-        XCTAssertNotNil(store.localSnapshots["claude"],
-                        "An unrelated Codex account addition must not leave Claude empty until its old 15-minute deadline")
+        XCTAssertEqual(
+            replacementClaude.refreshCount,
+            1,
+            "Discarding a live Claude snapshot must make its replacement due immediately"
+        )
+        XCTAssertNotNil(
+            store.localSnapshots["claude"],
+            "An unrelated Codex account addition must not leave Claude empty until its old 15-minute deadline"
+        )
     }
 
     func testCatalogReplacementPreservesKnownAccountRefreshSchedule() async throws {
@@ -55,9 +61,12 @@ final class WidgetDataStoreCatalogRefreshTests: XCTestCase {
         let clock = Clock(start)
         let original = runtime("claude", at: start)
         let store = WidgetDataStore(
-            registry: .from([original]), providers: [original],
+            registry: .from([original]),
+            providers: [original],
             cache: ProviderSnapshotCache(userDefaults: defaults, now: { clock.date }),
-            defaults: defaults, now: { clock.date }, providerIdentityKeys: ["claude": "account-a"]
+            defaults: defaults,
+            now: { clock.date },
+            providerIdentityKeys: ["claude": "account-a"]
         )
         await store.refreshAll(cadence: .claude)
         let originalSnapshot = store.localSnapshots["claude"]
@@ -65,7 +74,8 @@ final class WidgetDataStoreCatalogRefreshTests: XCTestCase {
         let replacement = runtime("claude", at: clock.date)
         let addedCodex = runtime("codex@second", at: clock.date)
         store.replaceProviderCatalog(
-            registry: .from([replacement, addedCodex]), providers: [replacement, addedCodex],
+            registry: .from([replacement, addedCodex]),
+            providers: [replacement, addedCodex],
             identityKeys: ["claude": "account-a", "codex@second": "codex-account-b"]
         )
 
@@ -88,14 +98,25 @@ final class WidgetDataStoreCatalogRefreshTests: XCTestCase {
         let usageRequests = OSAllocatedUnfairLock(initialState: 0)
         let http = RoutingHTTPClient { request in
             if request.url.path == "/api/oauth/profile" {
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"account":{"uuid":"account-a"},"organization":{"uuid":"org-a"}}"#.utf8
-                ))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        #"{"account":{"uuid":"account-a"},"organization":{"uuid":"org-a"}}"#.utf8
+                    )
+                )
             }
-            let count = usageRequests.withLock { $0 += 1; return $0 }
-            return HTTPResponse(statusCode: count == 2 ? 429 : 200, headers: [:], body: Data(
-                #"{"five_hour":{"utilization":40}}"#.utf8
-            ))
+            let count = usageRequests.withLock {
+                $0 += 1
+                return $0
+            }
+            return HTTPResponse(
+                statusCode: count == 2 ? 429 : 200,
+                headers: [:],
+                body: Data(
+                    #"{"five_hour":{"utilization":40}}"#.utf8
+                )
+            )
         }
         let files = FakeFiles([
             "/tmp/claude-catalog-fixture/.credentials.json":
@@ -106,18 +127,25 @@ final class WidgetDataStoreCatalogRefreshTests: XCTestCase {
             ClaudeProvider(
                 authStore: ClaudeAuthStore(
                     environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/tmp/claude-catalog-fixture"]),
-                    files: files, keychain: FakeKeychain(), allowsDesktopFallback: false
+                    files: files,
+                    keychain: FakeKeychain(),
+                    allowsDesktopFallback: false
                 ),
-                usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: usageState,
-                logUsageScanner: ClaudeLogFixture.scanner(home: nil), includeSharedUsage: false,
-                now: { clock.withLock { $0 } }, pricing: { TestPricing.bundled }
+                usageClient: ClaudeUsageClient(httpClient: http),
+                usageStateStore: usageState,
+                logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+                includeSharedUsage: false,
+                now: { clock.withLock { $0 } },
+                pricing: { TestPricing.bundled }
             )
         }
         let original = makeClaude()
         let store = WidgetDataStore(
-            registry: .from([original]), providers: [original],
+            registry: .from([original]),
+            providers: [original],
             cache: ProviderSnapshotCache(userDefaults: defaults, now: { clock.withLock { $0 } }),
-            defaults: defaults, now: { clock.withLock { $0 } }
+            defaults: defaults,
+            now: { clock.withLock { $0 } }
         )
         await store.refreshAll(cadence: .claude)
         clock.withLock { $0 = start.addingTimeInterval(1) }
@@ -131,7 +159,8 @@ final class WidgetDataStoreCatalogRefreshTests: XCTestCase {
         let replacement = makeClaude()
         let addedCodex = runtime("codex@second", at: clock.withLock { $0 })
         store.replaceProviderCatalog(
-            registry: .from([replacement, addedCodex]), providers: [replacement, addedCodex],
+            registry: .from([replacement, addedCodex]),
+            providers: [replacement, addedCodex],
             identityKeys: ["codex@second": "codex-account-b"]
         )
         XCTAssertNil(store.localSnapshots["claude"])
@@ -141,8 +170,11 @@ final class WidgetDataStoreCatalogRefreshTests: XCTestCase {
         XCTAssertEqual(store.localSnapshots["claude"]?.usageRetryAfter, retryAfter)
         XCTAssertEqual(store.localSnapshots["claude"]?.quotaObservedAt, start)
         XCTAssertNil(store.localSnapshots["claude"]?.liveQuotaObservedAt)
-        XCTAssertEqual(usageRequests.withLock { $0 }, 2,
-                       "Reloading the cleared card must not send usage during its persisted cooldown")
+        XCTAssertEqual(
+            usageRequests.withLock { $0 },
+            2,
+            "Reloading the cleared card must not send usage during its persisted cooldown"
+        )
         await store.refreshAll(cadence: .claude)
         XCTAssertEqual(usageRequests.withLock { $0 }, 2)
     }
@@ -153,9 +185,11 @@ final class WidgetDataStoreCatalogRefreshTests: XCTestCase {
             provider: provider,
             descriptors: [],
             snapshot: ProviderSnapshot(
-                providerID: id, displayName: id,
+                providerID: id,
+                displayName: id,
                 lines: [.progress(label: "Session", used: 40, limit: 100, format: .percent)],
-                refreshedAt: date, quotaObservedAt: date
+                refreshedAt: date,
+                quotaObservedAt: date
             )
         )
     }

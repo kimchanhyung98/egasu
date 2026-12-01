@@ -1,12 +1,18 @@
 import XCTest
+
 @testable import Egasu
 
 /// `yyyy-MM-dd` 날의 로컬 정오 — UTC `Z` timestamp가 KST에서 다음 날로 넘어가는 타임존 경계 함정 회피
 private func localNoon(_ day: String) -> Date {
     let parts = day.split(separator: "-").compactMap { Int($0) }
-    return Calendar.current.date(from: DateComponents(
-        year: parts[0], month: parts[1], day: parts[2], hour: 12
-    ))!
+    return Calendar.current.date(
+        from: DateComponents(
+            year: parts[0],
+            month: parts[1],
+            day: parts[2],
+            hour: 12
+        )
+    )!
 }
 
 final class CodexAuthStoreTests: XCTestCase {
@@ -81,8 +87,14 @@ final class CodexAuthStoreTests: XCTestCase {
     }
 
     func testCodexHomeNormalizesAuthenticationOverrides() {
-        for (value, expected) in [("", nil), (" \n", nil), (" /tmp/codex-home \n", "/tmp/codex-home")] as [(String, String?)] {
-            let store = CodexAuthStore(environment: FakeEnvironment(["CODEX_HOME": value]), files: FakeFiles([:]), keychain: FakeKeychain())
+        for (value, expected) in [("", nil), (" \n", nil), (" /tmp/codex-home \n", "/tmp/codex-home")]
+            as [(String, String?)]
+        {
+            let store = CodexAuthStore(
+                environment: FakeEnvironment(["CODEX_HOME": value]),
+                files: FakeFiles([:]),
+                keychain: FakeKeychain()
+            )
             XCTAssertEqual(store.codexHome(), expected)
         }
     }
@@ -110,7 +122,9 @@ final class CodexUsageMapperTests: XCTestCase {
             let body = Data(#"{"rate_limit":null,"spend_control":{"individual_limit":\#(quota)}}"#.utf8)
             return try CodexUsageMapper.mapUsageResponse(.init(statusCode: 200, headers: [:], body: body)).lines
         }
-        let reading = try mapped(#"{"unit":"credit","limit":"2500","used":"898.3861949443817","used_percent":36,"reset_at":1796083200}"#)
+        let reading = try mapped(
+            #"{"unit":"credit","limit":"2500","used":"898.3861949443817","used_percent":36,"reset_at":1796083200}"#
+        )
         guard case .progress(_, let used, let limit, let format, let reset, let duration, _) = reading.first else {
             return XCTFail("Missing individual credit allowance")
         }
@@ -119,8 +133,10 @@ final class CodexUsageMapperTests: XCTestCase {
         XCTAssertEqual(format, .count(suffix: "credits"))
         XCTAssertEqual(reset, Date(timeIntervalSince1970: 1_796_083_200))
         XCTAssertNil(duration)
-        for quota in ["null", #"{"unit":"usd","limit":100,"used":10}"#, #"{"unit":"credit","limit":0,"used":0}"#,
-                      #"{"unit":"credit","limit":2500,"used":"invalid"}"#] {
+        for quota in [
+            "null", #"{"unit":"usd","limit":100,"used":10}"#, #"{"unit":"credit","limit":0,"used":0}"#,
+            #"{"unit":"credit","limit":2500,"used":"invalid"}"#,
+        ] {
             XCTAssertTrue(try mapped(quota).isEmpty)
         }
     }
@@ -131,9 +147,12 @@ final class CodexUsageMapperTests: XCTestCase {
             #"""
             {"rate_limit":{"primary_window":{"used_percent":12,"limit_window_seconds":604800,
               "reset_at":"invalid","reset_after_seconds":3600}}}
-            """#.utf8)
+            """#.utf8
+        )
         let mapped = try CodexUsageMapper.mapUsageResponse(
-            HTTPResponse(statusCode: 200, headers: [:], body: body), now: now)
+            HTTPResponse(statusCode: 200, headers: [:], body: body),
+            now: now
+        )
 
         XCTAssertTrue(mapped.incompleteQuotaWindows.isEmpty)
         XCTAssertEqual(progress(mapped.lines, "Weekly")?.resetsAt, now.addingTimeInterval(3600))
@@ -141,18 +160,20 @@ final class CodexUsageMapperTests: XCTestCase {
 
     func testFreshSessionWindowPreservesReportedOnePercent() throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let body = Data("""
-        {
-          "rate_limit": {
-            "primary_window": {
-              "used_percent": 1,
-              "limit_window_seconds": 18000,
-              "reset_after_seconds": 18000,
-              "reset_at": \(Int(now.timeIntervalSince1970) + 18000)
+        let body = Data(
+            """
+            {
+              "rate_limit": {
+                "primary_window": {
+                  "used_percent": 1,
+                  "limit_window_seconds": 18000,
+                  "reset_after_seconds": 18000,
+                  "reset_at": \(Int(now.timeIntervalSince1970) + 18000)
+                }
+              }
             }
-          }
-        }
-        """.utf8)
+            """.utf8
+        )
         let response = HTTPResponse(statusCode: 200, headers: [:], body: body)
         let mapped = try CodexUsageMapper.mapUsageResponse(response, now: now)
         XCTAssertEqual(progress(mapped.lines, "Session")?.used, 1)
@@ -161,17 +182,19 @@ final class CodexUsageMapperTests: XCTestCase {
     func testFreshSessionWindowUsesDefaultPeriodWhenLimitWindowIsMissing() throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let resetAfterSeconds = CodexUsageMapper.sessionPeriodMs / 1000
-        let body = Data("""
-        {
-          "rate_limit": {
-            "primary_window": {
-              "used_percent": 1,
-              "reset_after_seconds": \(resetAfterSeconds),
-              "reset_at": \(Int(now.timeIntervalSince1970) + resetAfterSeconds)
+        let body = Data(
+            """
+            {
+              "rate_limit": {
+                "primary_window": {
+                  "used_percent": 1,
+                  "reset_after_seconds": \(resetAfterSeconds),
+                  "reset_at": \(Int(now.timeIntervalSince1970) + resetAfterSeconds)
+                }
+              }
             }
-          }
-        }
-        """.utf8)
+            """.utf8
+        )
         let response = HTTPResponse(statusCode: 200, headers: [:], body: body)
 
         let mapped = try CodexUsageMapper.mapUsageResponse(response, now: now)
@@ -181,17 +204,19 @@ final class CodexUsageMapperTests: XCTestCase {
     }
 
     func testMapsLimitWindowSecondsFromAPI() throws {
-        let body = Data("""
-        {
-          "rate_limit": {
-            "primary_window": {
-              "reset_after_seconds": 60,
-              "used_percent": 1,
-              "limit_window_seconds": 18000
+        let body = Data(
+            """
+            {
+              "rate_limit": {
+                "primary_window": {
+                  "reset_after_seconds": 60,
+                  "used_percent": 1,
+                  "limit_window_seconds": 18000
+                }
+              }
             }
-          }
-        }
-        """.utf8)
+            """.utf8
+        )
         let response = HTTPResponse(statusCode: 200, headers: [:], body: body)
         let mapped = try CodexUsageMapper.mapUsageResponse(
             response,
@@ -201,18 +226,20 @@ final class CodexUsageMapperTests: XCTestCase {
     }
 
     func testMapsWeeklyOnlyPrimaryWindowByDuration() throws {
-        let body = Data("""
-        {
-          "rate_limit": {
-            "primary_window": {
-              "used_percent": 5,
-              "limit_window_seconds": 604800,
-              "reset_after_seconds": 60
-            },
-            "secondary_window": null
-          }
-        }
-        """.utf8)
+        let body = Data(
+            """
+            {
+              "rate_limit": {
+                "primary_window": {
+                  "used_percent": 5,
+                  "limit_window_seconds": 604800,
+                  "reset_after_seconds": 60
+                },
+                "secondary_window": null
+              }
+            }
+            """.utf8
+        )
         let mapped = try CodexUsageMapper.mapUsageResponse(
             HTTPResponse(statusCode: 200, headers: [:], body: body),
             now: Date(timeIntervalSince1970: 1_800_000_000)
@@ -236,7 +263,8 @@ final class CodexUsageMapperTests: XCTestCase {
                 "secondary_window": {"used_percent": 78, "limit_window_seconds": 2419200}
               }}]
             }
-            """#.utf8)
+            """#.utf8
+        )
         let mapped = try CodexUsageMapper.mapUsageResponse(HTTPResponse(statusCode: 200, headers: [:], body: body))
 
         XCTAssertNil(progress(mapped.lines, "Session"))
@@ -261,11 +289,15 @@ final class CodexUsageMapperTests: XCTestCase {
                 "primary_window": {"limit_window_seconds": 604800}
               }}]
             }
-            """#.utf8)
+            """#.utf8
+        )
         let mapped = try CodexUsageMapper.mapUsageResponse(
             HTTPResponse(
-                statusCode: 200, headers: ["x-codex-secondary-used-percent": "90"], body: body
-            ))
+                statusCode: 200,
+                headers: ["x-codex-secondary-used-percent": "90"],
+                body: body
+            )
+        )
         XCTAssertEqual(mapped.incompleteQuotaWindows, [.weekly, .monthly])
         XCTAssertEqual(progress(mapped.lines, "Weekly")?.used, 15)
         XCTAssertEqual(progress(mapped.lines, "Monthly")?.used, 90)
@@ -290,7 +322,8 @@ final class CodexUsageMapperTests: XCTestCase {
                 "secondary_window": { "used_percent": 22, "limit_window_seconds": 2591940 }
               }
             }
-            """.utf8)
+            """.utf8
+        )
         let mapped = try CodexUsageMapper.mapUsageResponse(
             HTTPResponse(statusCode: 200, headers: [:], body: body)
         )
@@ -301,21 +334,23 @@ final class CodexUsageMapperTests: XCTestCase {
     }
 
     func testMapsWindowsCreditsAndPlan() throws {
-        let body = Data("""
-        {
-          "plan_type": "prolite",
-          "rate_limit": {
-            "primary_window": { "reset_after_seconds": 60, "used_percent": 10 },
-            "secondary_window": { "reset_after_seconds": 120, "used_percent": 20 }
-          },
-          "credits": { "balance": "100" }
-        }
-        """.utf8)
+        let body = Data(
+            """
+            {
+              "plan_type": "prolite",
+              "rate_limit": {
+                "primary_window": { "reset_after_seconds": 60, "used_percent": 10 },
+                "secondary_window": { "reset_after_seconds": 120, "used_percent": 20 }
+              },
+              "credits": { "balance": "100" }
+            }
+            """.utf8
+        )
         let response = HTTPResponse(
             statusCode: 200,
             headers: [
                 "x-codex-primary-used-percent": "25",
-                "x-codex-secondary-used-percent": "50"
+                "x-codex-secondary-used-percent": "50",
             ],
             body: body
         )
@@ -330,23 +365,27 @@ final class CodexUsageMapperTests: XCTestCase {
         XCTAssertEqual(progress(mapped.lines, "Weekly")?.used, 20)
         // Credits는 달러 값(4¢/credit) 선두 + 원시 count — 뒤집힌 가짜 cap 없음
         XCTAssertNil(progress(mapped.lines, "Credits"))
-        XCTAssertEqual(values(mapped.lines, "Credits"),
-                       [MetricValue(number: 4.0, kind: .dollars), MetricValue(number: 100, kind: .count, label: "credits")])
+        XCTAssertEqual(
+            values(mapped.lines, "Credits"),
+            [MetricValue(number: 4.0, kind: .dollars), MetricValue(number: 100, kind: .count, label: "credits")]
+        )
         XCTAssertNotNil(progress(mapped.lines, "Session")?.resetsAt)
         XCTAssertEqual(progress(mapped.lines, "Session")?.periodDurationMs, CodexUsageMapper.sessionPeriodMs)
     }
 
     func testHeadersFillMissingWindows() throws {
-        let body = Data("""
-        {
-          "rate_limit": {}
-        }
-        """.utf8)
+        let body = Data(
+            """
+            {
+              "rate_limit": {}
+            }
+            """.utf8
+        )
         let response = HTTPResponse(
             statusCode: 200,
             headers: [
                 "x-codex-primary-used-percent": "25",
-                "x-codex-secondary-used-percent": "50"
+                "x-codex-secondary-used-percent": "50",
             ],
             body: body
         )
@@ -362,19 +401,21 @@ final class CodexUsageMapperTests: XCTestCase {
     }
 
     func testSessionWindowBeatsStaleHeader() throws {
-        let body = Data("""
-        {
-          "rate_limit": {
-            "primary_window": { "reset_after_seconds": 60, "used_percent": 0 },
-            "secondary_window": { "reset_after_seconds": 120, "used_percent": 7 }
-          }
-        }
-        """.utf8)
+        let body = Data(
+            """
+            {
+              "rate_limit": {
+                "primary_window": { "reset_after_seconds": 60, "used_percent": 0 },
+                "secondary_window": { "reset_after_seconds": 120, "used_percent": 7 }
+              }
+            }
+            """.utf8
+        )
         let response = HTTPResponse(
             statusCode: 200,
             headers: [
                 "x-codex-primary-used-percent": "99",
-                "x-codex-secondary-used-percent": "99"
+                "x-codex-secondary-used-percent": "99",
             ],
             body: body
         )
@@ -392,42 +433,46 @@ final class CodexUsageMapperTests: XCTestCase {
         // `additional_rate_limits`의 Spark 항목이 Spark(5시간)·Spark Weekly 미터가 됨 — issue #796 회귀
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let nowSec = Int(now.timeIntervalSince1970)
-        let body = Data("""
-        {
-          "rate_limit": {
-            "primary_window": { "used_percent": 5, "reset_after_seconds": 60 },
-            "secondary_window": { "used_percent": 10, "reset_after_seconds": 120 }
-          },
-          "additional_rate_limits": [
+        let body = Data(
+            """
             {
-              "limit_name": "GPT-5.3-Codex-Spark",
-              "metered_feature": "codex_bengalfox",
               "rate_limit": {
-                "primary_window": {
-                  "used_percent": 25,
-                  "limit_window_seconds": 18000,
-                  "reset_after_seconds": 3600,
-                  "reset_at": \(nowSec + 3600)
-                },
-                "secondary_window": {
-                  "used_percent": 40,
-                  "limit_window_seconds": 604800,
-                  "reset_after_seconds": 86400,
-                  "reset_at": \(nowSec + 86400)
+                "primary_window": { "used_percent": 5, "reset_after_seconds": 60 },
+                "secondary_window": { "used_percent": 10, "reset_after_seconds": 120 }
+              },
+              "additional_rate_limits": [
+                {
+                  "limit_name": "GPT-5.3-Codex-Spark",
+                  "metered_feature": "codex_bengalfox",
+                  "rate_limit": {
+                    "primary_window": {
+                      "used_percent": 25,
+                      "limit_window_seconds": 18000,
+                      "reset_after_seconds": 3600,
+                      "reset_at": \(nowSec + 3600)
+                    },
+                    "secondary_window": {
+                      "used_percent": 40,
+                      "limit_window_seconds": 604800,
+                      "reset_after_seconds": 86400,
+                      "reset_at": \(nowSec + 86400)
+                    }
+                  }
                 }
-              }
+              ]
             }
-          ]
-        }
-        """.utf8)
+            """.utf8
+        )
         let response = HTTPResponse(statusCode: 200, headers: [:], body: body)
 
         let mapped = try CodexUsageMapper.mapUsageResponse(response, now: now)
 
         XCTAssertEqual(progress(mapped.lines, "Spark")?.used, 25)
         XCTAssertEqual(progress(mapped.lines, "Spark")?.periodDurationMs, 18_000_000)
-        XCTAssertEqual(progress(mapped.lines, "Spark")?.resetsAt,
-                       Date(timeIntervalSince1970: TimeInterval(nowSec + 3600)))
+        XCTAssertEqual(
+            progress(mapped.lines, "Spark")?.resetsAt,
+            Date(timeIntervalSince1970: TimeInterval(nowSec + 3600))
+        )
         XCTAssertEqual(progress(mapped.lines, "Spark Weekly")?.used, 40)
         XCTAssertEqual(progress(mapped.lines, "Spark Weekly")?.periodDurationMs, 604_800_000)
         // 새 파싱이 핵심 Session/Weekly window에 영향 없음
@@ -436,21 +481,23 @@ final class CodexUsageMapperTests: XCTestCase {
     }
 
     func testMapsWeeklyOnlySparkPrimaryWindowByDuration() throws {
-        let body = Data("""
-        {
-          "additional_rate_limits": [{
-            "limit_name": "GPT-5.3-Codex-Spark",
-            "rate_limit": {
-              "primary_window": {
-                "used_percent": 7,
-                "limit_window_seconds": 604800,
-                "reset_after_seconds": 60
-              },
-              "secondary_window": null
+        let body = Data(
+            """
+            {
+              "additional_rate_limits": [{
+                "limit_name": "GPT-5.3-Codex-Spark",
+                "rate_limit": {
+                  "primary_window": {
+                    "used_percent": 7,
+                    "limit_window_seconds": 604800,
+                    "reset_after_seconds": 60
+                  },
+                  "secondary_window": null
+                }
+              }]
             }
-          }]
-        }
-        """.utf8)
+            """.utf8
+        )
         let mapped = try CodexUsageMapper.mapUsageResponse(
             HTTPResponse(statusCode: 200, headers: [:], body: body),
             now: Date(timeIntervalSince1970: 1_800_000_000)
@@ -464,17 +511,19 @@ final class CodexUsageMapperTests: XCTestCase {
     func testMatchesSparkByMeteredFeatureWhenLimitNameLacksSpark() throws {
         // `limit_name` 문구는 변할 수 있음 — `metered_feature` 매칭으로 행 해석 유지
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let body = Data("""
-        {
-          "additional_rate_limits": [
+        let body = Data(
+            """
             {
-              "limit_name": "Research Preview",
-              "metered_feature": "codex_spark_preview",
-              "rate_limit": { "primary_window": { "used_percent": 12, "reset_after_seconds": 60 } }
+              "additional_rate_limits": [
+                {
+                  "limit_name": "Research Preview",
+                  "metered_feature": "codex_spark_preview",
+                  "rate_limit": { "primary_window": { "used_percent": 12, "reset_after_seconds": 60 } }
+                }
+              ]
             }
-          ]
-        }
-        """.utf8)
+            """.utf8
+        )
         let response = HTTPResponse(statusCode: 200, headers: [:], body: body)
 
         let mapped = try CodexUsageMapper.mapUsageResponse(response, now: now)
@@ -485,15 +534,17 @@ final class CodexUsageMapperTests: XCTestCase {
     func testIgnoresNonSparkAndMalformedAdditionalRateLimits() throws {
         // 비Spark 한도 미노출, null/비dictionary 요소는 sibling 유지한 채 skip, `rate_limit` 없는 Spark는 라인 없음 — throw 금지
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let body = Data("""
-        {
-          "additional_rate_limits": [
-            null,
-            { "limit_name": "Some Other Model", "rate_limit": { "primary_window": { "used_percent": 50, "reset_after_seconds": 60 } } },
-            { "limit_name": "GPT-5.3-Codex-Spark" }
-          ]
-        }
-        """.utf8)
+        let body = Data(
+            """
+            {
+              "additional_rate_limits": [
+                null,
+                { "limit_name": "Some Other Model", "rate_limit": { "primary_window": { "used_percent": 50, "reset_after_seconds": 60 } } },
+                { "limit_name": "GPT-5.3-Codex-Spark" }
+              ]
+            }
+            """.utf8
+        )
         let response = HTTPResponse(statusCode: 200, headers: [:], body: body)
 
         let mapped = try CodexUsageMapper.mapUsageResponse(response, now: now)
@@ -507,7 +558,7 @@ final class CodexUsageMapperTests: XCTestCase {
         var lines: [MetricLine] = []
         let usage = DailyUsageSeries(daily: [
             DailyUsageEntry(date: "2026-02-20", totalTokens: 150, costUSD: 0.75),
-            DailyUsageEntry(date: "2026-02-01", totalTokens: 300, costUSD: 1.0)
+            DailyUsageEntry(date: "2026-02-01", totalTokens: 300, costUSD: 1.0),
         ])
 
         SpendTileMapper.appendTokenUsage(
@@ -516,14 +567,22 @@ final class CodexUsageMapperTests: XCTestCase {
             now: localNoon("2026-02-20")
         )
 
-        XCTAssertEqual(values(lines, "Today"),
-                       [MetricValue(number: 0.75, kind: .dollars, estimated: true),
-                        MetricValue(number: 150, kind: .count, label: "tokens")])
+        XCTAssertEqual(
+            values(lines, "Today"),
+            [
+                MetricValue(number: 0.75, kind: .dollars, estimated: true),
+                MetricValue(number: 150, kind: .count, label: "tokens"),
+            ]
+        )
         // 어제 usage 없음 → "No data"(백킹 라인 없음), 조작된 "$0.00 · 0 tokens" 아님
         XCTAssertNil(values(lines, "Yesterday"))
-        XCTAssertEqual(values(lines, "Last 30 Days"),
-                       [MetricValue(number: 1.75, kind: .dollars, estimated: true),
-                        MetricValue(number: 450, kind: .count, label: "tokens")])
+        XCTAssertEqual(
+            values(lines, "Last 30 Days"),
+            [
+                MetricValue(number: 1.75, kind: .dollars, estimated: true),
+                MetricValue(number: 450, kind: .count, label: "tokens"),
+            ]
+        )
     }
 
     func testZeroUsageLeavesTilesUnbacked() {
@@ -560,12 +619,14 @@ final class CodexUsageMapperTests: XCTestCase {
     }
 
     func testShowsRateLimitResetsBeforeCredits() throws {
-        let body = Data("""
-        {
-          "rate_limit_reset_credits": { "available_count": 1 },
-          "credits": { "balance": 100 }
-        }
-        """.utf8)
+        let body = Data(
+            """
+            {
+              "rate_limit_reset_credits": { "available_count": 1 },
+              "credits": { "balance": 100 }
+            }
+            """.utf8
+        )
         let response = HTTPResponse(statusCode: 200, headers: [:], body: body)
 
         let mapped = try CodexUsageMapper.mapUsageResponse(
@@ -573,8 +634,10 @@ final class CodexUsageMapperTests: XCTestCase {
             now: Date(timeIntervalSince1970: 1_800_000_000)
         )
 
-        XCTAssertEqual(values(mapped.lines, "Rate Limit Resets"),
-                       [MetricValue(number: 1, kind: .count, label: "available")])
+        XCTAssertEqual(
+            values(mapped.lines, "Rate Limit Resets"),
+            [MetricValue(number: 1, kind: .count, label: "available")]
+        )
 
         let resetIndex = mapped.lines.firstIndex { $0.label == "Rate Limit Resets" }
         let creditsIndex = mapped.lines.firstIndex { $0.label == "Credits" }
@@ -594,23 +657,31 @@ final class CodexUsageMapperTests: XCTestCase {
             now: Date(timeIntervalSince1970: 1_800_000_000)
         )
 
-        XCTAssertEqual(values(mapped.lines, "Rate Limit Resets"),
-                       [MetricValue(number: 0, kind: .count, label: "available")])
+        XCTAssertEqual(
+            values(mapped.lines, "Rate Limit Resets"),
+            [MetricValue(number: 0, kind: .count, label: "available")]
+        )
     }
 
     func testDedicatedEndpointSuppliesCountAndSortedExpiries() throws {
         // dedicated endpoint의 per-credit expiry 목록 사용 — available만 빠른 순 정렬, non-available 제외
         let usage = HTTPResponse(statusCode: 200, headers: [:], body: Data("{}".utf8))
-        let resetCredits = HTTPResponse(statusCode: 200, headers: [:], body: Data("""
-        {
-          "available_count": 2,
-          "credits": [
-            { "status": "available", "expires_at": "2026-02-20T19:00:00.000Z" },
-            { "status": "available", "expires_at": "2026-02-20T17:30:00.000Z" },
-            { "status": "consumed", "expires_at": "2026-02-20T16:10:00.000Z" }
-          ]
-        }
-        """.utf8))
+        let resetCredits = HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                """
+                {
+                  "available_count": 2,
+                  "credits": [
+                    { "status": "available", "expires_at": "2026-02-20T19:00:00.000Z" },
+                    { "status": "available", "expires_at": "2026-02-20T17:30:00.000Z" },
+                    { "status": "consumed", "expires_at": "2026-02-20T16:10:00.000Z" }
+                  ]
+                }
+                """.utf8
+            )
+        )
 
         let mapped = try CodexUsageMapper.mapUsageResponse(
             usage,
@@ -618,29 +689,42 @@ final class CodexUsageMapperTests: XCTestCase {
             now: EgasuISO8601.date(from: "2026-02-20T16:00:00.000Z")!
         )
 
-        guard case .values(_, let vals, _, let expiriesAt, _, _) = mapped.lines.first(where: { $0.label == "Rate Limit Resets" }) else {
+        guard
+            case .values(_, let vals, _, let expiriesAt, _, _) = mapped.lines.first(where: {
+                $0.label == "Rate Limit Resets"
+            })
+        else {
             return XCTFail("expected a Rate Limit Resets values line")
         }
         XCTAssertEqual(vals, [MetricValue(number: 2, kind: .count, label: "available")])
-        XCTAssertEqual(expiriesAt, [
-            EgasuISO8601.date(from: "2026-02-20T17:30:00.000Z")!,
-            EgasuISO8601.date(from: "2026-02-20T19:00:00.000Z")!
-        ])
+        XCTAssertEqual(
+            expiriesAt,
+            [
+                EgasuISO8601.date(from: "2026-02-20T17:30:00.000Z")!,
+                EgasuISO8601.date(from: "2026-02-20T19:00:00.000Z")!,
+            ]
+        )
     }
 
     func testExpiriesPreservedWhenStatusOmitted() throws {
         // `status`는 optional — `expires_at`만 있는 credit도 expiry 목록에 포함, 명시적 non-available은 제외 (회귀)
         let usage = HTTPResponse(statusCode: 200, headers: [:], body: Data("{}".utf8))
-        let resetCredits = HTTPResponse(statusCode: 200, headers: [:], body: Data("""
-        {
-          "available_count": 2,
-          "credits": [
-            { "expires_at": "2026-02-20T19:00:00.000Z" },
-            { "expires_at": "2026-02-20T17:30:00.000Z" },
-            { "status": "consumed", "expires_at": "2026-02-20T16:10:00.000Z" }
-          ]
-        }
-        """.utf8))
+        let resetCredits = HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                """
+                {
+                  "available_count": 2,
+                  "credits": [
+                    { "expires_at": "2026-02-20T19:00:00.000Z" },
+                    { "expires_at": "2026-02-20T17:30:00.000Z" },
+                    { "status": "consumed", "expires_at": "2026-02-20T16:10:00.000Z" }
+                  ]
+                }
+                """.utf8
+            )
+        )
 
         let mapped = try CodexUsageMapper.mapUsageResponse(
             usage,
@@ -648,20 +732,28 @@ final class CodexUsageMapperTests: XCTestCase {
             now: EgasuISO8601.date(from: "2026-02-20T16:00:00.000Z")!
         )
 
-        guard case .values(_, _, _, let expiriesAt, _, _) = mapped.lines.first(where: { $0.label == "Rate Limit Resets" }) else {
+        guard
+            case .values(_, _, _, let expiriesAt, _, _) = mapped.lines.first(where: { $0.label == "Rate Limit Resets" })
+        else {
             return XCTFail("expected a Rate Limit Resets values line")
         }
         // status 없는 credit 2건 유지(정렬), "consumed"는 제외
-        XCTAssertEqual(expiriesAt, [
-            EgasuISO8601.date(from: "2026-02-20T17:30:00.000Z")!,
-            EgasuISO8601.date(from: "2026-02-20T19:00:00.000Z")!
-        ])
+        XCTAssertEqual(
+            expiriesAt,
+            [
+                EgasuISO8601.date(from: "2026-02-20T17:30:00.000Z")!,
+                EgasuISO8601.date(from: "2026-02-20T19:00:00.000Z")!,
+            ]
+        )
     }
 
     func testFallsBackToUsageBodyCountWhenDedicatedFetchUnavailable() throws {
         // dedicated 응답 없음(fetch 실패): count는 usage body의 내장 객체로 fallback, `expiriesAt`은 빈 목록
-        let usage = HTTPResponse(statusCode: 200, headers: [:],
-                                 body: Data(#"{ "rate_limit_reset_credits": { "available_count": 3 } }"#.utf8))
+        let usage = HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(#"{ "rate_limit_reset_credits": { "available_count": 3 } }"#.utf8)
+        )
 
         let mapped = try CodexUsageMapper.mapUsageResponse(
             usage,
@@ -669,7 +761,11 @@ final class CodexUsageMapperTests: XCTestCase {
             now: Date(timeIntervalSince1970: 1_800_000_000)
         )
 
-        guard case .values(_, let vals, _, let expiriesAt, _, _) = mapped.lines.first(where: { $0.label == "Rate Limit Resets" }) else {
+        guard
+            case .values(_, let vals, _, let expiriesAt, _, _) = mapped.lines.first(where: {
+                $0.label == "Rate Limit Resets"
+            })
+        else {
             return XCTFail("expected a Rate Limit Resets values line")
         }
         XCTAssertEqual(vals, [MetricValue(number: 3, kind: .count, label: "available")])
@@ -678,10 +774,16 @@ final class CodexUsageMapperTests: XCTestCase {
 
     func testDedicatedNullCountFallsBackToUsageBodyCount() throws {
         // `available_count`가 JSON null(NSNull, non-nil)인 2xx payload는 source 선택 금지 — usage body count로 fallback
-        let usage = HTTPResponse(statusCode: 200, headers: [:],
-                                 body: Data(#"{ "rate_limit_reset_credits": { "available_count": 2 } }"#.utf8))
-        let resetCredits = HTTPResponse(statusCode: 200, headers: [:],
-                                        body: Data(#"{ "available_count": null }"#.utf8))
+        let usage = HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(#"{ "rate_limit_reset_credits": { "available_count": 2 } }"#.utf8)
+        )
+        let resetCredits = HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(#"{ "available_count": null }"#.utf8)
+        )
 
         let mapped = try CodexUsageMapper.mapUsageResponse(
             usage,
@@ -689,14 +791,19 @@ final class CodexUsageMapperTests: XCTestCase {
             now: Date(timeIntervalSince1970: 1_800_000_000)
         )
 
-        XCTAssertEqual(values(mapped.lines, "Rate Limit Resets"),
-                       [MetricValue(number: 2, kind: .count, label: "available")])
+        XCTAssertEqual(
+            values(mapped.lines, "Rate Limit Resets"),
+            [MetricValue(number: 2, kind: .count, label: "available")]
+        )
     }
 
     func testDedicatedNon2xxFallsBackToUsageBodyCount() throws {
         // non-2xx dedicated 응답은 무시 — count는 usage body로 fallback, 행 누락 금지
-        let usage = HTTPResponse(statusCode: 200, headers: [:],
-                                 body: Data(#"{ "rate_limit_reset_credits": { "available_count": 1 } }"#.utf8))
+        let usage = HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(#"{ "rate_limit_reset_credits": { "available_count": 1 } }"#.utf8)
+        )
         let resetCredits = HTTPResponse(statusCode: 500, headers: [:], body: Data("<html>oops</html>".utf8))
 
         let mapped = try CodexUsageMapper.mapUsageResponse(
@@ -705,8 +812,10 @@ final class CodexUsageMapperTests: XCTestCase {
             now: Date(timeIntervalSince1970: 1_800_000_000)
         )
 
-        XCTAssertEqual(values(mapped.lines, "Rate Limit Resets"),
-                       [MetricValue(number: 1, kind: .count, label: "available")])
+        XCTAssertEqual(
+            values(mapped.lines, "Rate Limit Resets"),
+            [MetricValue(number: 1, kind: .count, label: "available")]
+        )
     }
 
     func testOmitsRateLimitResetsWhenCountMalformed() throws {
@@ -721,8 +830,15 @@ final class CodexUsageMapperTests: XCTestCase {
         XCTAssertNil(values(mapped.lines, "Rate Limit Resets"))
     }
 
-    private func progress(_ lines: [MetricLine], _ label: String) -> (used: Double, limit: Double, resetsAt: Date?, periodDurationMs: Int?)? {
-        guard case .progress(_, let used, let limit, _, let resetsAt, let periodDurationMs, _) = lines.first(where: { $0.label == label }) else {
+    private func progress(
+        _ lines: [MetricLine],
+        _ label: String
+    ) -> (used: Double, limit: Double, resetsAt: Date?, periodDurationMs: Int?)? {
+        guard
+            case .progress(_, let used, let limit, _, let resetsAt, let periodDurationMs, _) = lines.first(where: {
+                $0.label == label
+            })
+        else {
             return nil
         }
         return (used, limit, resetsAt, periodDurationMs)
@@ -746,12 +862,13 @@ final class CodexProviderTests: XCTestCase {
         let home = try CodexLogFixture.makeHome(files: [
             "sessions/rollout-1.jsonl": [
                 CodexLogFixture.turnContext(
-                    timestamp: EgasuISO8601.string(from: turnStart), model: "gpt-5.2"
+                    timestamp: EgasuISO8601.string(from: turnStart),
+                    model: "gpt-5.2"
                 ),
                 CodexLogFixture.tokenCount(
                     timestamp: EgasuISO8601.string(from: turnStart.addingTimeInterval(60)),
                     last: CodexLogFixture.usage(input: 100, output: 50)
-                )
+                ),
             ].joined(separator: "\n")
         ])
         let provider = CodexProvider(
@@ -767,10 +884,14 @@ final class CodexProviderTests: XCTestCase {
                 // 이 픽스처 요율로 150 tokens -> $0.25: (100 x 1000 + 50 x 3000) / 1M
                 ModelPricing(
                     supplement: PricingSupplement(),
-                    primary: PricingCatalog(entries: ["gpt-5.2": ModelRates(
-                        inputPerMillion: 1000, outputPerMillion: 3000,
-                        cacheWritePerMillion: 1000, cacheReadPerMillion: 100
-                    )]),
+                    primary: PricingCatalog(entries: [
+                        "gpt-5.2": ModelRates(
+                            inputPerMillion: 1000,
+                            outputPerMillion: 3000,
+                            cacheWritePerMillion: 1000,
+                            cacheReadPerMillion: 100
+                        )
+                    ]),
                     secondary: PricingCatalog(entries: [:])
                 )
             }
@@ -779,13 +900,19 @@ final class CodexProviderTests: XCTestCase {
         let snapshot = await provider.refresh()
 
         // ...로컬 스캔 spend 존재 → spend 라인 표시, "No usage data" badge 없음 — badge가 spend보다 먼저 붙던 회귀
-        XCTAssertEqual(values(snapshot.lines, "Today"),
-                       [MetricValue(number: 0.25, kind: .dollars, estimated: true),
-                        MetricValue(number: 150, kind: .count, label: "tokens")])
-        XCTAssertFalse(snapshot.lines.contains { line in
-            if case .badge(_, let value, _, _) = line { return value == "No usage data" }
-            return false
-        })
+        XCTAssertEqual(
+            values(snapshot.lines, "Today"),
+            [
+                MetricValue(number: 0.25, kind: .dollars, estimated: true),
+                MetricValue(number: 150, kind: .count, label: "tokens"),
+            ]
+        )
+        XCTAssertFalse(
+            snapshot.lines.contains { line in
+                if case .badge(_, let value, _, _) = line { return value == "No usage data" }
+                return false
+            }
+        )
     }
 
     private func values(_ lines: [MetricLine], _ label: String) -> [MetricValue]? {
@@ -798,11 +925,13 @@ final class CodexProviderTests: XCTestCase {
 
 final class CodexUsageClientRefreshTests: XCTestCase {
     func testRefreshFormEncodesReservedCharactersInRequestBody() async throws {
-        let http = FakeHTTPClient(response: HTTPResponse(
-            statusCode: 200,
-            headers: [:],
-            body: Data(#"{"access_token":"new-token"}"#.utf8)
-        ))
+        let http = FakeHTTPClient(
+            response: HTTPResponse(
+                statusCode: 200,
+                headers: [:],
+                body: Data(#"{"access_token":"new-token"}"#.utf8)
+            )
+        )
         let client = CodexUsageClient(http: http)
 
         _ = try await client.refreshToken("refresh token&=+/?%")
@@ -812,14 +941,16 @@ final class CodexUsageClientRefreshTests: XCTestCase {
         XCTAssertEqual(request.headers["Content-Type"], "application/x-www-form-urlencoded")
         XCTAssertEqual(
             String(data: try XCTUnwrap(request.body), encoding: .utf8),
-            "grant_type=refresh_token&client_id=app_EMoamEEZ73f0CkXaXp7hrann" +
-                "&refresh_token=refresh%20token%26%3D%2B%2F%3F%25"
+            "grant_type=refresh_token&client_id=app_EMoamEEZ73f0CkXaXp7hrann"
+                + "&refresh_token=refresh%20token%26%3D%2B%2F%3F%25"
         )
     }
 
     func testRefreshReportsRequestFailureForUnrecognizedErrorBody() async {
         // non-OAuth body(HTML proxy/WAF 페이지)의 400은 request failure로 노출 — re-login으로 해결 불가한 transport 오류
-        let http = FakeHTTPClient(response: HTTPResponse(statusCode: 400, headers: [:], body: Data("<html>Bad Gateway</html>".utf8)))
+        let http = FakeHTTPClient(
+            response: HTTPResponse(statusCode: 400, headers: [:], body: Data("<html>Bad Gateway</html>".utf8))
+        )
         let client = CodexUsageClient(http: http)
         do {
             _ = try await client.refreshToken("refresh")

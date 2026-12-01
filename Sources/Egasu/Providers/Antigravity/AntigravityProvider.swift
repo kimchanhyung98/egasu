@@ -29,23 +29,27 @@ final class AntigravityProvider: ProviderRuntime {
         self.authStore = authStore
         self.usageClient = usageClient
         self.discovery = discovery
-        self.usageScan = usageScan ?? { now, pricing in
-            var native: LogUsageScan?
-            do {
-                native = try await usageScanner.scan(now: now, pricing: pricing)
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch {
-                native = DailyUsageAccumulator().build(source: "antigravity", readFailureCount: 1)
-                AppDiagnostics.record(
-                    .historyScan, result: .degraded, providerID: "antigravity", error: error,
-                    localContext: "native conversation history could not be read"
-                )
+        self.usageScan =
+            usageScan ?? { now, pricing in
+                var native: LogUsageScan?
+                do {
+                    native = try await usageScanner.scan(now: now, pricing: pricing)
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    native = DailyUsageAccumulator().build(source: "antigravity", readFailureCount: 1)
+                    AppDiagnostics.record(
+                        .historyScan,
+                        result: .degraded,
+                        providerID: "antigravity",
+                        error: error,
+                        localContext: "native conversation history could not be read"
+                    )
+                }
+                let shared = await usageCollection.scan(providerID: "antigravity", now: now, pricing: pricing)
+                try Task.checkCancellation()
+                return DailyUsageAccumulator.merged([native, shared])
             }
-            let shared = await usageCollection.scan(providerID: "antigravity", now: now, pricing: pricing)
-            try Task.checkCancellation()
-            return DailyUsageAccumulator.merged([native, shared])
-        }
         self.now = now
         self.pricing = pricing
     }
@@ -55,20 +59,34 @@ final class AntigravityProvider: ProviderRuntime {
 
     var widgetDescriptors: [WidgetDescriptor] {
         [
-            .percent(id: AntigravityMetric.geminiID, provider: provider, title: AntigravityMetric.sessionLabel, sessionStartSignal: .zeroUsage)
-                .exportingLimit("geminiSession", unit: "percent")
-                .exportingHistory(scope: .machineLocal, estimatedCost: true, sourceNote: Self.historySourceNote),
+            .percent(
+                id: AntigravityMetric.geminiID,
+                provider: provider,
+                title: AntigravityMetric.sessionLabel,
+                sessionStartSignal: .zeroUsage
+            )
+            .exportingLimit("geminiSession", unit: "percent")
+            .exportingHistory(scope: .machineLocal, estimatedCost: true, sourceNote: Self.historySourceNote),
             .percent(id: AntigravityMetric.geminiWeeklyID, provider: provider, title: AntigravityMetric.weeklyLabel)
                 .supportingSoftLimit(.weekly)
                 .exportingLimit("geminiWeekly", unit: "percent"),
-            .percent(id: AntigravityMetric.claudeID, provider: provider, title: AntigravityMetric.claudeLabel, sessionStartSignal: .zeroUsage)
-                .exportingLimit("nonGeminiSession", unit: "percent"),
-            .percent(id: AntigravityMetric.claudeWeeklyID, provider: provider, title: AntigravityMetric.claudeWeeklyLabel)
-                .supportingSoftLimit(.weekly)
-                .exportingLimit("nonGeminiWeekly", unit: "percent"),
+            .percent(
+                id: AntigravityMetric.claudeID,
+                provider: provider,
+                title: AntigravityMetric.claudeLabel,
+                sessionStartSignal: .zeroUsage
+            )
+            .exportingLimit("nonGeminiSession", unit: "percent"),
+            .percent(
+                id: AntigravityMetric.claudeWeeklyID,
+                provider: provider,
+                title: AntigravityMetric.claudeWeeklyLabel
+            )
+            .supportingSoftLimit(.weekly)
+            .exportingLimit("nonGeminiWeekly", unit: "percent"),
             .percent(id: AntigravityMetric.argonWeeklyID, provider: provider, title: AntigravityMetric.argonWeeklyLabel)
                 .supportingSoftLimit(.weekly)
-                .exportingLimit("argonWeekly", unit: "percent")
+                .exportingLimit("argonWeekly", unit: "percent"),
         ]
     }
 
@@ -101,15 +119,18 @@ final class AntigravityProvider: ProviderRuntime {
             quota = try await probe()
             quotaObservedAt = usageTimerObservations.first?.observedAt ?? now()
             if usageTimerCredential == nil, let quota,
-               quota.lines.contains(where: {
-                   guard [
-                       AntigravityMetric.sessionLabel, AntigravityMetric.weeklyLabel,
-                       AntigravityMetric.claudeLabel, AntigravityMetric.claudeWeeklyLabel
-                   ].contains($0.label) else { return false }
-                   if case .progress(_, let used, _, .percent, _, _, _) = $0 { return used == 0 }
-                   return false
-               }), let credentials = try await loadOffMainActor({ [authStore] in try authStore.loadKeychainToken() }),
-               credentials.refreshToken?.isEmpty == false {
+                quota.lines.contains(where: {
+                    guard
+                        [
+                            AntigravityMetric.sessionLabel, AntigravityMetric.weeklyLabel,
+                            AntigravityMetric.claudeLabel, AntigravityMetric.claudeWeeklyLabel,
+                        ].contains($0.label)
+                    else { return false }
+                    if case .progress(_, let used, _, .percent, _, _, _) = $0 { return used == 0 }
+                    return false
+                }), let credentials = try await loadOffMainActor({ [authStore] in try authStore.loadKeychainToken() }),
+                credentials.refreshToken?.isEmpty == false
+            {
                 // LS 응답에는 인증 주체가 없음. 자동 전송 후보만 Keychain 인증으로 다시 조회.
                 _ = try await probeCloudCode()
             }
@@ -134,13 +155,17 @@ final class AntigravityProvider: ProviderRuntime {
             }
             scanError = error
             AppDiagnostics.record(
-                .historyScan, result: .degraded, providerID: provider.id, error: error,
+                .historyScan,
+                result: .degraded,
+                providerID: provider.id,
+                error: error,
                 localContext: "local conversation history could not be read"
             )
         }
 
         let history = scan?.usageHistory
-        let hasLocalUsage = history?.series.daily.contains { $0.totalTokens > 0 || ($0.costUSD ?? 0) > 0 } == true
+        let hasLocalUsage =
+            history?.series.daily.contains { $0.totalTokens > 0 || ($0.costUSD ?? 0) > 0 } == true
             || history?.unknownModelsByDay.values.contains(where: { !$0.isEmpty }) == true
         if let quotaError, quota == nil, !hasLocalUsage {
             return ProviderSnapshot.error(provider: provider, error: quotaError)
@@ -172,14 +197,19 @@ final class AntigravityProvider: ProviderRuntime {
         var lines = quota?.lines ?? []
         if let history {
             SpendTileMapper.appendTokenUsage(
-                history.series, to: &lines, now: refreshedAt,
+                history.series,
+                to: &lines,
+                now: refreshedAt,
                 unknownModelsByDay: history.unknownModelsByDay,
                 modelUsage: history.modelUsage,
                 modelSourceNote: Self.historySourceNote
             )
         }
         var snapshot = ProviderSnapshot.make(
-            provider: provider, plan: quota?.plan, lines: lines, refreshedAt: refreshedAt,
+            provider: provider,
+            plan: quota?.plan,
+            lines: lines,
+            refreshedAt: refreshedAt,
             usageHistory: history,
             warning: warnings.isEmpty ? nil : warnings.joined(separator: " "),
             warningPresentation: warningPresentations.isEmpty ? nil : warningPresentations,
@@ -208,7 +238,13 @@ final class AntigravityProvider: ProviderRuntime {
         ) {
             return result
         }
-        if let result = await probeLS(processName: "agy", markers: [], csrfFlag: "--csrf_token", portFlag: nil, csrfRequired: false) {
+        if let result = await probeLS(
+            processName: "agy",
+            markers: [],
+            csrfFlag: "--csrf_token",
+            portFlag: nil,
+            csrfRequired: false
+        ) {
             return result
         }
         return try await probeCloudCode()
@@ -217,7 +253,11 @@ final class AntigravityProvider: ProviderRuntime {
     // MARK: - Language server
 
     private func probeLS(
-        processName: String, markers: [String], csrfFlag: String, portFlag: String?, csrfRequired: Bool = true
+        processName: String,
+        markers: [String],
+        csrfFlag: String,
+        portFlag: String?,
+        csrfRequired: Bool = true
     ) async -> StrategyResult? {
         let discovery = self.discovery
         let options = LanguageServerDiscovery.Options(
@@ -241,27 +281,50 @@ final class AntigravityProvider: ProviderRuntime {
 
         for endpoint in endpoints {
             // quota summary가 authoritative(병합 pool + weekly window)라 최우선. 파싱된 summary는 usable bucket이 0이어도 probe 종료 — 아래 legacy endpoint는 quota 정보 부재를 "fully used"로 지어내므로 authoritative 답이 거기로 흘러가면 안 됨. 빈 lines는 "No data" 행으로 렌더.
-            if let summary = await usageClient.callLS(scheme: endpoint.scheme, port: endpoint.port, csrf: discovered.csrf, method: "RetrieveUserQuotaSummary") {
+            if let summary = await usageClient.callLS(
+                scheme: endpoint.scheme,
+                port: endpoint.port,
+                csrf: discovered.csrf,
+                method: "RetrieveUserQuotaSummary"
+            ) {
                 if (200..<300).contains(summary.statusCode) {
                     if let parsed = AntigravityUsageMapper.parseQuotaSummary(summary.body) {
                         // plan은 독립적인 GetUserStatus 호출 — summary는 이에 gate되지 않고, plan 조회 실패는 빈 plan으로만 남음.
                         var plan: String?
-                        if let status = await usageClient.callLS(scheme: endpoint.scheme, port: endpoint.port, csrf: discovered.csrf, method: "GetUserStatus"),
-                           (200..<300).contains(status.statusCode) {
+                        if let status = await usageClient.callLS(
+                            scheme: endpoint.scheme,
+                            port: endpoint.port,
+                            csrf: discovered.csrf,
+                            method: "GetUserStatus"
+                        ),
+                            (200..<300).contains(status.statusCode)
+                        {
                             plan = AntigravityUsageMapper.parseUserStatus(status.body)?.plan
                         }
                         return StrategyResult(
-                            plan: plan, lines: parsed.lines, hasIncompleteWeeklyQuota: parsed.hasIncompleteWeeklyQuota)
+                            plan: plan,
+                            lines: parsed.lines,
+                            hasIncompleteWeeklyQuota: parsed.hasIncompleteWeeklyQuota
+                        )
                     }
                     // 2xx지만 summary payload 아님 — parser가 경고, legacy 흐름으로 진행.
                 } else if summary.statusCode != 404 {
                     // 404 = RPC 없는 빌드(기대된 상황, legacy가 진실, 재시도 없음). 그 외는 5h 전용 데이터로 강등 전에 알릴 만큼 이례적.
-                    AppLog.warn(LogTag.plugin("antigravity"), "RetrieveUserQuotaSummary HTTP \(summary.statusCode); falling back to legacy quota endpoints")
+                    AppLog.warn(
+                        LogTag.plugin("antigravity"),
+                        "RetrieveUserQuotaSummary HTTP \(summary.statusCode); falling back to legacy quota endpoints"
+                    )
                 }
             }
 
-            guard let response = await usageClient.callLS(scheme: endpoint.scheme, port: endpoint.port, csrf: discovered.csrf, method: "GetUserStatus"),
-                  (200..<300).contains(response.statusCode)
+            guard
+                let response = await usageClient.callLS(
+                    scheme: endpoint.scheme,
+                    port: endpoint.port,
+                    csrf: discovered.csrf,
+                    method: "GetUserStatus"
+                ),
+                (200..<300).contains(response.statusCode)
             else {
                 continue
             }
@@ -272,9 +335,15 @@ final class AntigravityProvider: ProviderRuntime {
             }
 
             // endpoint는 응답했지만 GetUserStatus에 쓸 게 없음 — 문서화된 fallback 시도.
-            if let fallback = await usageClient.callLS(scheme: endpoint.scheme, port: endpoint.port, csrf: discovered.csrf, method: "GetCommandModelConfigs"),
-               (200..<300).contains(fallback.statusCode),
-               let configs = AntigravityUsageMapper.parseCommandModelConfigs(fallback.body) {
+            if let fallback = await usageClient.callLS(
+                scheme: endpoint.scheme,
+                port: endpoint.port,
+                csrf: discovered.csrf,
+                method: "GetCommandModelConfigs"
+            ),
+                (200..<300).contains(fallback.statusCode),
+                let configs = AntigravityUsageMapper.parseCommandModelConfigs(fallback.body)
+            {
                 let lines = AntigravityUsageMapper.buildLines(configs)
                 if !lines.isEmpty { return StrategyResult(plan: nil, lines: lines) }
             }
@@ -299,7 +368,8 @@ final class AntigravityProvider: ProviderRuntime {
             tokens.append(access)
         }
         if let cached = await loadOffMainActor({ authStore.loadCachedToken(matching: keychainToken) }),
-           !tokens.contains(cached) {
+            !tokens.contains(cached)
+        {
             tokens.append(cached)
         }
 
@@ -365,16 +435,23 @@ final class AntigravityProvider: ProviderRuntime {
             if let parsed = AntigravityUsageMapper.parseQuotaSummaries(bodies) {
                 return .success(
                     StrategyResult(
-                        plan: await loadPlan(token: token), lines: parsed.lines,
+                        plan: await loadPlan(token: token),
+                        lines: parsed.lines,
                         hasIncompleteWeeklyQuota: parsed.hasIncompleteWeeklyQuota
-                    ))
+                    )
+                )
             }
         case .unavailable:
             break
         }
 
         // legacy: fetchAvailableModels — Antigravity 전체 모델 집합 (Gemini + Claude + GPT-OSS).
-        switch await usageClient.cloudCode(path: AntigravityUsageClient.fetchModelsPath, token: token, userAgent: "antigravity", body: [:]) {
+        switch await usageClient.cloudCode(
+            path: AntigravityUsageClient.fetchModelsPath,
+            token: token,
+            userAgent: "antigravity",
+            body: [:]
+        ) {
         case .authFailed:
             return .authFailed
         case .ok(let data):
@@ -405,7 +482,12 @@ final class AntigravityProvider: ProviderRuntime {
             body: project.map { ["project": $0] } ?? [:]
         )
         if case .unavailable = quota, project != nil {
-            quota = await usageClient.cloudCode(path: AntigravityUsageClient.retrieveQuotaPath, token: token, userAgent: "agy", body: [:])
+            quota = await usageClient.cloudCode(
+                path: AntigravityUsageClient.retrieveQuotaPath,
+                token: token,
+                userAgent: "agy",
+                body: [:]
+            )
         }
         switch quota {
         case .authFailed: return .authFailed
@@ -422,7 +504,10 @@ final class AntigravityProvider: ProviderRuntime {
         case .ok(let data):
             return AntigravityUsageMapper.parseLoadCodeAssistPlan(data)
         case .authFailed:
-            AppLog.warn(LogTag.plugin("antigravity"), "loadCodeAssist rejected credentials; keeping quota without a plan")
+            AppLog.warn(
+                LogTag.plugin("antigravity"),
+                "loadCodeAssist rejected credentials; keeping quota without a plan"
+            )
         case .unavailable:
             AppLog.warn(LogTag.plugin("antigravity"), "loadCodeAssist unavailable; keeping quota without a plan")
         }

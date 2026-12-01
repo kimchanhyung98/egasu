@@ -12,7 +12,10 @@ final class DesktopWidgetSupportTests: XCTestCase {
 
     private func content(_ accounts: [DesktopWidgetAccount]) -> DesktopWidgetContent {
         DesktopWidgetContent(
-            accounts: accounts, priority: DesktopWidgetPriority(state: .allClear, rows: []), language: "en")
+            accounts: accounts,
+            priority: DesktopWidgetPriority(state: .allClear, rows: []),
+            language: "en"
+        )
     }
 
     private func selection(_ account: String, _ metric: String) -> DesktopWidgetSelection {
@@ -23,7 +26,7 @@ final class DesktopWidgetSupportTests: XCTestCase {
         let content = content([account("personal", [session, weekly]), account("work", [session, weekly])])
         let selections = [
             selection("work", weekly.id), selection("personal", weekly.id),
-            selection("work", session.id), selection("work", weekly.id)
+            selection("work", session.id), selection("work", weekly.id),
         ]
         let page = content.selectedAccounts(selections, maximumAccounts: 2, maximumMetrics: 2)
         XCTAssertEqual(page.accounts.map(\.id), ["work", "personal"])
@@ -35,11 +38,11 @@ final class DesktopWidgetSupportTests: XCTestCase {
 
     func testOnlySelectedVisibleMetricsOnVisibleAccountsCountTowardOverflow() {
         let content = content([
-            account("a", [session, weekly]), account("b", [session, weekly]), account("c", [session, weekly])
+            account("a", [session, weekly]), account("b", [session, weekly]), account("c", [session, weekly]),
         ])
         let selections = [
             selection("a", weekly.id), selection("a", session.id), selection("a", "hidden"),
-            selection("b", weekly.id), selection("c", weekly.id), selection("c", session.id)
+            selection("b", weekly.id), selection("c", weekly.id), selection("c", session.id),
         ]
         let page = content.selectedAccounts(selections, maximumAccounts: 2, maximumMetrics: 1)
         XCTAssertEqual(page.accounts.map { $0.metrics.map(\.id) }, [[session.id], [weekly.id]])
@@ -79,17 +82,27 @@ final class DesktopWidgetSupportTests: XCTestCase {
             DesktopWidgetMetric(id: "one", name: "One", value: "0%", resetsAt: reset),
             DesktopWidgetMetric(id: "two", name: "Two", value: "18%", resetsAt: reset),
             DesktopWidgetMetric(id: "three", name: "Three", resetsAt: unselectedReset),
-            DesktopWidgetMetric(id: "past", name: "Past", resetsAt: now)
+            DesktopWidgetMetric(id: "past", name: "Past", resetsAt: now),
         ]
         let account = DesktopWidgetAccount(
-            id: "work", providerID: "codex", name: "Work", state: .current, observedAt: now,
-            staleAt: staleAt, metrics: metrics
+            id: "work",
+            providerID: "codex",
+            name: "Work",
+            state: .current,
+            observedAt: now,
+            staleAt: staleAt,
+            metrics: metrics
         )
         let otherStaleAt = now.addingTimeInterval(360)
         let otherReset = now.addingTimeInterval(480)
         let other = DesktopWidgetAccount(
-            id: "personal", providerID: "codex", name: "Personal", state: .current, observedAt: now,
-            staleAt: otherStaleAt, metrics: [DesktopWidgetMetric(id: "one", name: "One", resetsAt: otherReset)]
+            id: "personal",
+            providerID: "codex",
+            name: "Personal",
+            state: .current,
+            observedAt: now,
+            staleAt: otherStaleAt,
+            metrics: [DesktopWidgetMetric(id: "one", name: "One", resetsAt: otherReset)]
         )
         let content = content([account, other])
         XCTAssertEqual(account.state(at: staleAt.addingTimeInterval(-1)), .current)
@@ -134,7 +147,7 @@ final class DesktopWidgetSupportTests: XCTestCase {
 
         for invalid in [
             content([account("work", []), account("work", [])]),
-            content([account("work", [weekly, weekly])])
+            content([account("work", [weekly, weekly])]),
         ] {
             XCTAssertThrowsError(try store.write(invalid, at: later))
             XCTAssertEqual(store.read(), .snapshot(updated))

@@ -38,6 +38,8 @@ struct StorageNamespace: Equatable, Sendable {
     static func applicationSupportRoot(_ fileManager: FileManager = .default) -> URL {
         fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? fileManager.homeDirectoryForCurrentUser.appendingPathComponent(
-                "Library/Application Support", isDirectory: true)
+                "Library/Application Support",
+                isDirectory: true
+            )
     }
 }

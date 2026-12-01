@@ -45,7 +45,8 @@ struct RegisteredAccountRows: View {
                     .accountSwitchConfirmation(
                         selection: $recoverySelection,
                         onError: { actionError = $0?.text(concealsAccountNames: false).message },
-                        allowsRecoveryRetry: true)
+                        allowsRecoveryRetry: true
+                    )
             }
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
@@ -62,8 +63,11 @@ struct RegisteredAccountRows: View {
                         .settingsSwitchStyle()
                         .disabled(
                             Self.blocksSelection(
-                                status: status, isBusy: isBusy, hasUnreadableRegistry: store.hasUnreadableRegistry
-                            ))
+                                status: status,
+                                isBusy: isBusy,
+                                hasUnreadableRegistry: store.hasUnreadableRegistry
+                            )
+                        )
                 }
                 .accountActionRowPadding()
                 if Self.offersKeychainApproval(signInState) {
@@ -83,13 +87,16 @@ struct RegisteredAccountRows: View {
                         Text(
                             L10n.accounts(
                                 "egasu deletes its saved Keychain authentication and sign-in workspace for this account. Your Claude and Codex settings, sessions, and the current terminal login stay in place."
-                            ))
+                            )
+                        )
                     }
             }
             .cardSurface()
             .accountSwitchConfirmation(
-                selection: $pendingSelection, onError: { actionError = $0?.text(concealsAccountNames: false).message },
-                localStates: localStates)
+                selection: $pendingSelection,
+                onError: { actionError = $0?.text(concealsAccountNames: false).message },
+                localStates: localStates
+            )
             if let message = actionError ?? status.message {
                 Text(message)
                     .font(.caption)
@@ -106,7 +113,9 @@ struct RegisteredAccountRows: View {
         .onChange(of: container.dataStore.refreshResults) { _, _ in refreshSwitchRecovery() }
         .onChange(of: container.dataStore.refreshingProviderIDs) { previous, current in
             if Self.needsSignInRecheck(
-                state: signInState, finishedCardIDs: previous.subtracting(current), profileID: profile.id,
+                state: signInState,
+                finishedCardIDs: previous.subtracting(current),
+                profileID: profile.id,
                 profileIDForCard: container.accountProfileID(for:)
             ) {
                 probeRefreshID &+= 1
@@ -121,8 +130,10 @@ struct RegisteredAccountRows: View {
 
     private var probeRequest: ProbeRequest {
         ProbeRequest(
-            profile: profile, isSelected: isSelected,
-            authenticationRevision: store.authenticationRevision, refreshID: probeRefreshID
+            profile: profile,
+            isSelected: isSelected,
+            authenticationRevision: store.authenticationRevision,
+            refreshID: probeRefreshID
         )
     }
 
@@ -216,7 +227,9 @@ struct RegisteredAccountRows: View {
 
     /// 이 계정의 새로 고침이 끝나면 확인하지 못한 로그인을 다시 확인.
     static func needsSignInRecheck(
-        state: AccountSignInProbe.State?, finishedCardIDs: Set<String>, profileID: String,
+        state: AccountSignInProbe.State?,
+        finishedCardIDs: Set<String>,
+        profileID: String,
         profileIDForCard: (String) -> String?
     ) -> Bool {
         switch state {
@@ -230,8 +243,10 @@ struct RegisteredAccountRows: View {
         guard !container.accountSwitch.isSwitching else { return }
         // 다른 계정이 있는 동안 선택된 계정은 제거 불가 — 먼저 전환 필요.
         if Self.blocksRemoval(
-            of: profile, isSelected: isSelected, familyCount: store.profiles(family: profile.family).count)
-        {
+            of: profile,
+            isSelected: isSelected,
+            familyCount: store.profiles(family: profile.family).count
+        ) {
             actionError = UserFacingErrors.message(AccountProfileError.removeSelectedProfile)
             return
         }

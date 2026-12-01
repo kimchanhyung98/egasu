@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class LegacyClaudeShellSetupTests: XCTestCase {
@@ -25,7 +26,9 @@ final class LegacyClaudeShellSetupTests: XCTestCase {
 
         func route() throws -> ClaudeSharedLoginRoute {
             try ClaudeSharedLoginRoute.resolve(
-                homeDirectory: home, files: LocalTextFileAccessor(), environment: FakeEnvironment(["SHELL": "/bin/zsh"])
+                homeDirectory: home,
+                files: LocalTextFileAccessor(),
+                environment: FakeEnvironment(["SHELL": "/bin/zsh"])
             )
         }
         XCTAssertEqual(try route(), .legacy(configDir: home.appendingPathComponent(".claude").path))
@@ -47,17 +50,22 @@ final class LegacyClaudeShellSetupTests: XCTestCase {
             .replacingOccurrences(of: "\n}", with: "\nend")
         for (shell, block, prefix) in [
             (ClaudeLegacyShellProfile.Shell.zsh, zsh, "PROMPT='first\n# second'\nexport NAME=\\\nvalue\n"),
-            (.fish, fish, "set -g greeting \"first\n# second\"\nset name \\\nvalue\n")
+            (.fish, fish, "set -g greeting \"first\n# second\"\nset name \\\nvalue\n"),
         ] {
             let file = home.appendingPathComponent(shell.relativePath)
             try FileManager.default.createDirectory(
-                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                at: file.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
             try Data((prefix + block).utf8).write(to: file)
             XCTAssertEqual(
                 try ClaudeSharedLoginRoute.resolve(
-                    homeDirectory: home, files: LocalTextFileAccessor(),
-                    environment: FakeEnvironment(["SHELL": "/bin/" + shell.rawValue])),
-                .legacy(configDir: home.appendingPathComponent(".claude").path))
+                    homeDirectory: home,
+                    files: LocalTextFileAccessor(),
+                    environment: FakeEnvironment(["SHELL": "/bin/" + shell.rawValue])
+                ),
+                .legacy(configDir: home.appendingPathComponent(".claude").path)
+            )
             try XCTUnwrap(ClaudeLegacyShellProfile.find(in: home).first).remove()
             XCTAssertEqual(try Data(contentsOf: file), Data(prefix.utf8))
         }
@@ -72,8 +80,11 @@ final class LegacyClaudeShellSetupTests: XCTestCase {
             XCTAssertThrowsError(try ClaudeLegacyShellProfile.find(in: home))
             XCTAssertThrowsError(
                 try ClaudeSharedLoginRoute.resolve(
-                    homeDirectory: home, files: LocalTextFileAccessor(),
-                    environment: FakeEnvironment(["SHELL": "/bin/zsh"])))
+                    homeDirectory: home,
+                    files: LocalTextFileAccessor(),
+                    environment: FakeEnvironment(["SHELL": "/bin/zsh"])
+                )
+            )
             XCTAssertEqual(try Data(contentsOf: rc), contents)
         }
     }
@@ -89,7 +100,9 @@ final class LegacyClaudeShellSetupTests: XCTestCase {
         }
         XCTAssertThrowsError(
             try ClaudeSharedLoginRoute.resolve(
-                homeDirectory: home, files: LocalTextFileAccessor(), environment: FakeEnvironment(["SHELL": "/bin/zsh"])
+                homeDirectory: home,
+                files: LocalTextFileAccessor(),
+                environment: FakeEnvironment(["SHELL": "/bin/zsh"])
             )
         ) {
             XCTAssertTrue($0 is ClaudeSharedLoginRoute.UnrecognizedSetup)
@@ -108,7 +121,11 @@ final class LegacyClaudeShellSetupTests: XCTestCase {
             try later.write(to: target)
             XCTAssertThrowsError(
                 try ClaudeLegacyShellProfile.verifyDisplacedProfile(
-                    at: displaced, target: target, original: original, updated: updated)
+                    at: displaced,
+                    target: target,
+                    original: original,
+                    updated: updated
+                )
             ) {
                 XCTAssertEqual($0 as? ClaudeShellLoginMigrationError, .concurrentProfileEdit)
             }

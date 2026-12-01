@@ -109,8 +109,10 @@ struct ClaudeCredentialLoad: Sendable {
     let generation: ClaudeCredentialGeneration
 
     init(
-        candidates: [ClaudeCredentialState], desktopStatus: ClaudeDesktopCredentialStatus,
-        credentialError: Error? = nil, storedCandidates: [ClaudeCredentialState]? = nil
+        candidates: [ClaudeCredentialState],
+        desktopStatus: ClaudeDesktopCredentialStatus,
+        credentialError: Error? = nil,
+        storedCandidates: [ClaudeCredentialState]? = nil
     ) {
         self.candidates = candidates
         self.desktopStatus = desktopStatus

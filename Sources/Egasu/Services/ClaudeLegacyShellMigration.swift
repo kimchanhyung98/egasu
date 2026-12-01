@@ -63,7 +63,8 @@ enum ClaudeLegacyShellMigration {
 
     @MainActor
     static func runIfNeeded(
-        defaults: UserDefaults = .standard, switcher: AccountCredentialSwitcher = .init()
+        defaults: UserDefaults = .standard,
+        switcher: AccountCredentialSwitcher = .init()
     ) async throws {
         guard !defaults.bool(forKey: completedKey) else { return }
         let home = switcher.homeDirectory
@@ -78,7 +79,7 @@ enum ClaudeLegacyShellMigration {
             // 이전은 새 터미널의 설정과 이번 앱이 실제로 쓸 Keychain·프로필 서버 설정이 일치할 때만 진행.
             let scopeKeys = [
                 "CLAUDE_CONFIG_DIR", "USER_TYPE", "USE_LOCAL_OAUTH", "USE_STAGING_OAUTH",
-                "CLAUDE_LOCAL_OAUTH_API_BASE", "CLAUDE_CODE_CUSTOM_OAUTH_URL"
+                "CLAUDE_LOCAL_OAUTH_API_BASE", "CLAUDE_CODE_CUSTOM_OAUTH_URL",
             ]
             guard scopeKeys.allSatisfy({ reader.value(for: $0) == reader.shellEnvironment.value(for: $0) }) else {
                 throw ClaudeShellLoginMigrationError.shellEnvironmentChanged
@@ -109,18 +110,24 @@ enum ClaudeLegacyShellMigration {
 
     private static func checkPendingSwitch(defaults: UserDefaults, switcher: AccountCredentialSwitcher) throws {
         try checkPendingSharedLoginChanges(
-            home: switcher.homeDirectory, defaults: defaults, ownJournal: switcher.switchJournal)
+            home: switcher.homeDirectory,
+            defaults: defaults,
+            ownJournal: switcher.switchJournal
+        )
     }
 
     static func checkPendingSharedLoginChanges(
-        home: URL, defaults: UserDefaults = .standard, ownJournal: AccountSwitchJournal? = nil,
+        home: URL,
+        defaults: UserDefaults = .standard,
+        ownJournal: AccountSwitchJournal? = nil,
         checkingPeersOnly: Bool = false
     ) throws {
         if !checkingPeersOnly {
             guard try ownJournal?.load() == nil else { throw ClaudeShellLoginMigrationError.pendingSwitch }
             try checkIdentityReplacement(
                 defaults.object(forKey: AccountProfilesStore.identityReplacementKey),
-                profiles: defaults.data(forKey: AccountProfilesStore.storageKey))
+                profiles: defaults.data(forKey: AccountProfilesStore.storageKey)
+            )
         }
         // 공유 인증의 위치나 세대가 바뀌면 다른 번들의 복구 기록도 무효화됨.
         let support = home.appendingPathComponent("Library/Application Support")
@@ -138,7 +145,8 @@ enum ClaudeLegacyShellMigration {
             {
                 try checkIdentityReplacement(
                     domain[AccountProfilesStore.identityReplacementKey],
-                    profiles: domain[AccountProfilesStore.storageKey] as? Data)
+                    profiles: domain[AccountProfilesStore.storageKey] as? Data
+                )
             }
         }
     }
@@ -161,11 +169,13 @@ extension AccountCredentialSwitcher {
     /// 다른 기본 계정은 보존. 같은 계정의 OAuth가 둘이면 더 늦은 만료 시각을 우선.
     @MainActor
     fileprivate func preparePlainClaudeLogin(
-        from source: AccountSwitchJournal.SharedState, route: ClaudeSharedLoginRoute
+        from source: AccountSwitchJournal.SharedState,
+        route: ClaudeSharedLoginRoute
     ) async throws -> String? {
         // macOS CLI의 기본 Keychain에 복사. 파일에 남은 토큰만으로 이전 완료를 판정하지 않음.
         let destination = try sharedClaudeLogin(
-            route: .plain, allowInteraction: true,
+            route: .plain,
+            allowInteraction: true,
             fallbacks: source.credentials[0] == nil ? .legacyKeychainAndFile : .disabled
         ).state
         guard let login = source.credentials[0] else {
@@ -178,7 +188,9 @@ extension AccountCredentialSwitcher {
         if let existing = destination.accounts[0] {
             guard
                 let existingID = self.identity(
-                    of: .init(credential: login, claudeOAuthAccount: existing), family: "claude")
+                    of: .init(credential: login, claudeOAuthAccount: existing),
+                    family: "claude"
+                )
             else {
                 throw ClaudeShellLoginMigrationError.defaultIdentity
             }
@@ -222,16 +234,23 @@ extension AccountCredentialSwitcher {
             }
         }
         try applySharedClaudeLogin(
-            .init(credential: login, claudeOAuthAccount: destination.accounts[0] ?? account), expecting: destination,
-            allowInteraction: true, route: .plain)
+            .init(credential: login, claudeOAuthAccount: destination.accounts[0] ?? account),
+            expecting: destination,
+            allowInteraction: true,
+            route: .plain
+        )
         return login
     }
 
-    fileprivate func verifyPlainClaudeLogin(from source: AccountSwitchJournal.SharedState, expecting login: String?)
+    fileprivate func verifyPlainClaudeLogin(
+        from source: AccountSwitchJournal.SharedState,
+        expecting login: String?
+    )
         throws
     {
         let destination = try sharedClaudeLogin(
-            route: .plain, allowInteraction: true,
+            route: .plain,
+            allowInteraction: true,
             fallbacks: source.credentials[0] == nil ? .legacyKeychainAndFile : .disabled
         ).state
         if source.credentials[0] == nil {

@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -63,7 +64,10 @@ final class CodexWeeklyTimerComparisonTests: XCTestCase {
         await settle { probe.finished.count == 1 }
         XCTAssertEqual(probe.verificationTimes.count, 3)
         XCTAssertEqual(probe.executed.count, 1)
-        XCTAssertEqual(probe.reports, ["Usage timer message completed, but the server reset time could not be confirmed."])
+        XCTAssertEqual(
+            probe.reports,
+            ["Usage timer message completed, but the server reset time could not be confirmed."]
+        )
     }
 
     func testFailedMiddleReadBreaksConsecutivePostComparison() async throws {
@@ -274,7 +278,9 @@ final class CodexWeeklyTimerComparisonTests: XCTestCase {
         defer { probe.cleanup() }
         let reset = probe.start.addingTimeInterval(900)
         probe.preparationReset = reset
-        probe.verification = [probe.observation(reset: reset), probe.observation(reset: reset), probe.observation(reset: reset)]
+        probe.verification = [
+            probe.observation(reset: reset), probe.observation(reset: reset), probe.observation(reset: reset),
+        ]
         probe.verificationHook = {
             if probe.verificationTimes.isEmpty { probe.now = probe.now.addingTimeInterval(131) }
         }
@@ -283,7 +289,10 @@ final class CodexWeeklyTimerComparisonTests: XCTestCase {
         await settle { probe.finished.count == 1 }
         XCTAssertEqual(probe.verificationTimes.count, 3)
         XCTAssertEqual(probe.waits, [.seconds(65)])
-        XCTAssertEqual(probe.reports, ["Usage timer message completed, but the server reset time could not be confirmed."])
+        XCTAssertEqual(
+            probe.reports,
+            ["Usage timer message completed, but the server reset time could not be confirmed."]
+        )
     }
 
     func testAllFailedPostReadsNeedTwoLateSamplesEvenIfResetMatchesBeforeMessage() async throws {

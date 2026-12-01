@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class PopoverKeyReaderTests: XCTestCase {

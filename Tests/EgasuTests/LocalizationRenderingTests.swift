@@ -1,5 +1,6 @@
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -8,8 +9,14 @@ final class LocalizationRenderingTests: XCTestCase {
         let suite = "EgasuTests.UnpricedUsage.Rendering.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        var row = WidgetData(title: "Today", icon: MockData.codex.icon, kind: .count, used: 123456, limit: nil,
-                             values: [MetricValue(number: 123456, kind: .count, label: "tokens")])
+        var row = WidgetData(
+            title: "Today",
+            icon: MockData.codex.icon,
+            kind: .count,
+            used: 123456,
+            limit: nil,
+            values: [MetricValue(number: 123456, kind: .count, label: "tokens")]
+        )
         row.isUsagePeriod = true
         for layoutStyle in DashboardLayoutStyle.allCases {
             for appearance in [ColorScheme.light, .dark] {
@@ -49,7 +56,11 @@ final class LocalizationRenderingTests: XCTestCase {
                         let variant = "\(language.rawValue)-\(layoutStyle.rawValue)-\(appearance)"
                         let dashboard = VStack(spacing: 0) {
                             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                                DashboardMetricRow(model: row.dashboardRow(), chartPoints: row.chartPoints, layoutStyle: layoutStyle)
+                                DashboardMetricRow(
+                                    model: row.dashboardRow(),
+                                    chartPoints: row.chartPoints,
+                                    layoutStyle: layoutStyle
+                                )
                             }
                         }
                         .padding(14)
@@ -59,24 +70,38 @@ final class LocalizationRenderingTests: XCTestCase {
                         .environment(\.hoverTooltipsDisabled, true)
                         .defaultAppStorage(defaults)
                         let share = ShareCardView(
-                            family: sampleFamily(rows), plans: ["codex": "Plus"], appearance: appearance, layoutStyle: layoutStyle
+                            family: sampleFamily(rows),
+                            plans: ["codex": "Plus"],
+                            appearance: appearance,
+                            layoutStyle: layoutStyle
                         )
                         .defaultAppStorage(defaults)
 
                         renderedBySurface["dashboard", default: [:]][language] = try rasterize(
-                            dashboard, width: 320, name: "dashboard-\(variant)", export: export
+                            dashboard,
+                            width: 320,
+                            name: "dashboard-\(variant)",
+                            export: export
                         )
                         renderedBySurface["share", default: [:]][language] = try rasterize(
-                            share, width: Int(ShareCardView.width), name: "share-\(variant)", export: export
+                            share,
+                            width: Int(ShareCardView.width),
+                            name: "share-\(variant)",
+                            export: export
                         )
                         for metric in TotalSpendMetric.allCases {
                             let total = TotalSpendShareCardView(
-                                total: sampleTotal(), metric: metric, appearance: appearance
+                                total: sampleTotal(),
+                                metric: metric,
+                                appearance: appearance
                             )
                             .defaultAppStorage(defaults)
                             let surface = "total-\(metric.rawValue)"
                             renderedBySurface[surface, default: [:]][language] = try rasterize(
-                                total, width: Int(ShareCardView.width), name: "\(surface)-\(variant)", export: export
+                                total,
+                                width: Int(ShareCardView.width),
+                                name: "\(surface)-\(variant)",
+                                export: export
                             )
                         }
                     }
@@ -84,7 +109,7 @@ final class LocalizationRenderingTests: XCTestCase {
                 for (surface, renders) in renderedBySurface {
                     for (first, second) in [
                         (LanguageSetting.english, LanguageSetting.korean),
-                        (.english, .japanese), (.korean, .japanese)
+                        (.english, .japanese), (.korean, .japanese),
                     ] {
                         let firstRaster = try XCTUnwrap(renders[first])
                         let secondRaster = try XCTUnwrap(renders[second])
@@ -100,7 +125,12 @@ final class LocalizationRenderingTests: XCTestCase {
     private func sampleFamily(_ rows: [WidgetData]) -> DashboardFamily {
         let lines = rows.enumerated().map { index, data in
             DashboardLine(
-                descriptor: WidgetDescriptor(id: "codex.row\(index)", providerID: "codex", metricLabel: data.title, sample: data),
+                descriptor: WidgetDescriptor(
+                    id: "codex.row\(index)",
+                    providerID: "codex",
+                    metricLabel: data.title,
+                    sample: data
+                ),
                 data: data
             )
         }
@@ -117,7 +147,7 @@ final class LocalizationRenderingTests: XCTestCase {
         spend.isUsagePeriod = true
         spend.values = [
             MetricValue(number: 125.42, kind: .dollars),
-            MetricValue(number: 1234567, kind: .count, label: "tokens")
+            MetricValue(number: 1_234_567, kind: .count, label: "tokens"),
         ]
         var resets = WidgetData(title: "Rate Limit Resets", icon: icon, kind: .count, used: 3, limit: nil)
         resets.values = [MetricValue(number: 3, kind: .count, label: "available")]
@@ -131,16 +161,25 @@ final class LocalizationRenderingTests: XCTestCase {
     }
 
     private func sampleTotal() -> TotalSpend {
-        TotalSpend(period: .last30, slices: [
-            TotalSpendSlice(
-                provider: MockData.claude, title: "Claude", amountUSD: 125.42,
-                tokenCount: 12_345_678, estimated: true
-            ),
-            TotalSpendSlice(
-                provider: MockData.codex, title: "Codex", amountUSD: 78.64,
-                tokenCount: 8_765_432, estimated: false
-            )
-        ])
+        TotalSpend(
+            period: .last30,
+            slices: [
+                TotalSpendSlice(
+                    provider: MockData.claude,
+                    title: "Claude",
+                    amountUSD: 125.42,
+                    tokenCount: 12_345_678,
+                    estimated: true
+                ),
+                TotalSpendSlice(
+                    provider: MockData.codex,
+                    title: "Codex",
+                    amountUSD: 78.64,
+                    tokenCount: 8_765_432,
+                    estimated: false
+                ),
+            ]
+        )
     }
 
     private struct Raster {
@@ -150,7 +189,10 @@ final class LocalizationRenderingTests: XCTestCase {
     }
 
     private func rasterize<Content: View>(
-        _ view: Content, width: Int, name: String, export: URL?
+        _ view: Content,
+        width: Int,
+        name: String,
+        export: URL?
     ) throws -> Raster {
         let image = try XCTUnwrap(ShareCardRenderer.image(for: view), name)
         let png = try XCTUnwrap(ShareCardRenderer.pngData(from: image), name)
@@ -164,16 +206,23 @@ final class LocalizationRenderingTests: XCTestCase {
         }
 
         let cgImage = try XCTUnwrap(bitmap.cgImage, name)
-        let context = try XCTUnwrap(CGContext(
-            data: nil, width: cgImage.width, height: cgImage.height,
-            bitsPerComponent: 8, bytesPerRow: cgImage.width * 4,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
-        ), name)
+        let context = try XCTUnwrap(
+            CGContext(
+                data: nil,
+                width: cgImage.width,
+                height: cgImage.height,
+                bitsPerComponent: 8,
+                bytesPerRow: cgImage.width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+            ),
+            name
+        )
         context.draw(cgImage, in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height))
         let pixels = try XCTUnwrap(context.data, name)
         return Raster(
-            width: cgImage.width, height: cgImage.height,
+            width: cgImage.width,
+            height: cgImage.height,
             pixels: Data(bytes: pixels, count: context.bytesPerRow * context.height)
         )
     }

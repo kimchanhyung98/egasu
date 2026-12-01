@@ -1,10 +1,11 @@
 import XCTest
+
 @testable import Egasu
 
 final class OpenCodeLayoutTests: XCTestCase {
     private let metrics = [
         "opencode.session", "opencode.weekly", "opencode.monthly", "opencode.trend",
-        "opencode.today", "opencode.yesterday", "opencode.last30"
+        "opencode.today", "opencode.yesterday", "opencode.last30",
     ]
 
     @MainActor

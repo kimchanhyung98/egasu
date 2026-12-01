@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -48,8 +49,14 @@ final class LayoutPersistenceTests: XCTestCase {
         persistence.saveSeededDefaults(["claude.session"])
         persistence.savePriorityPins(["claude.weekly"])
 
-        XCTAssertEqual(try decode([PlacedWidget].self, key: "layout", defaults: defaults).map(\.descriptorID), ["claude.session"])
-        XCTAssertEqual(try decode([String].self, key: "layout.providerOrder", defaults: defaults), ["cursor", "claude"])
+        XCTAssertEqual(
+            try decode([PlacedWidget].self, key: "layout", defaults: defaults).map(\.descriptorID),
+            ["claude.session"]
+        )
+        XCTAssertEqual(
+            try decode([String].self, key: "layout.providerOrder", defaults: defaults),
+            ["cursor", "claude"]
+        )
         XCTAssertEqual(
             try decode([String: [String]].self, key: "layout.metricOrderByProvider", defaults: defaults)["claude"],
             ["claude.weekly", "claude.session"]
@@ -64,7 +71,7 @@ final class LayoutPersistenceTests: XCTestCase {
         persistence.saveDisabledMetrics([])
         persistence.reconcileAccountProfiles(["codex": "personal"], registry: .mock)
         let claudeOrder = [
-            "claude.session", "claude.trend", "claude.weekly", "claude.today", "claude.extra"
+            "claude.session", "claude.trend", "claude.weekly", "claude.today", "claude.extra",
         ]
         persistence.saveMetricOrder(["claude": claudeOrder])
 

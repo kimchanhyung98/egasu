@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -55,7 +56,7 @@ final class CursorRefreshedTokenCacheTests: XCTestCase {
         _ = await fixture.provider.refresh()
         fixture.sqlite.values = [
             CursorAuthStore.accessTokenKey: fixture.keychain.values[CursorAuthStore.keychainAccessTokenService]!,
-            CursorAuthStore.refreshTokenKey: "original-refresh"
+            CursorAuthStore.refreshTokenKey: "original-refresh",
         ]
 
         let snapshot = await fixture.provider.refresh()
@@ -152,7 +153,7 @@ private final class CursorCacheFixture {
     init(rotatedTokens: [String]) {
         let keychain = ServiceKeychain(values: [
             CursorAuthStore.keychainAccessTokenService: cacheToken(expiresAt: 1),
-            CursorAuthStore.keychainRefreshTokenService: "original-refresh"
+            CursorAuthStore.keychainRefreshTokenService: "original-refresh",
         ])
         let sqlite = CursorCacheSQLite()
         let responses = CursorCacheResponses(rotatedTokens: rotatedTokens)
@@ -162,9 +163,13 @@ private final class CursorCacheFixture {
         self.responses = responses
         self.http = http
         self.provider = CursorProvider(
-            authStore: CursorAuthStore(sqlite: sqlite, keychain: keychain, now: {
-                Date(timeIntervalSince1970: responses.now)
-            }),
+            authStore: CursorAuthStore(
+                sqlite: sqlite,
+                keychain: keychain,
+                now: {
+                    Date(timeIntervalSince1970: responses.now)
+                }
+            ),
             usageClient: CursorUsageClient(http: http),
             now: { Date(timeIntervalSince1970: responses.now) },
             pricing: { .empty }
@@ -197,9 +202,13 @@ private final class CursorCacheResponses: @unchecked Sendable {
         case CursorUsageClient.refreshURL:
             let token = rotatedTokens[min(refreshCount, rotatedTokens.count - 1)]
             refreshCount += 1
-            return HTTPResponse(statusCode: 200, headers: [:], body: try JSONSerialization.data(
-                withJSONObject: ["access_token": token]
-            ))
+            return HTTPResponse(
+                statusCode: 200,
+                headers: [:],
+                body: try JSONSerialization.data(
+                    withJSONObject: ["access_token": token]
+                )
+            )
         case CursorUsageClient.usageURL:
             if rejectedTokens.contains(where: { request.headers["Authorization"] == "Bearer \($0)" }) {
                 return HTTPResponse(statusCode: 401, headers: [:], body: Data())
@@ -234,8 +243,9 @@ private final class CursorCacheSQLite: SQLiteAccessing, @unchecked Sendable {
 
     func executeChanges(path: String, sql: String, bindings: [String?]) throws -> Int {
         guard bindings.count == 8, let key = bindings[0], let value = bindings[1],
-              values[CursorAuthStore.accessTokenKey] == bindings[4],
-              values[CursorAuthStore.refreshTokenKey] == bindings[7] else { return 0 }
+            values[CursorAuthStore.accessTokenKey] == bindings[4],
+            values[CursorAuthStore.refreshTokenKey] == bindings[7]
+        else { return 0 }
         values[key] = value
         return 1
     }

@@ -29,8 +29,13 @@ actor UsageLogReadFailureReporter {
         guard !newlyFailing.isEmpty else { return [] }
         let count = newlyFailing.count
         let noun = count == 1 ? "file" : "files"
-        AppDiagnostics.record(.historyScan, result: .degraded, category: .storage, providerID: provider,
-                              localContext: "source=\(logTag); Could not read \(count) local usage log \(noun); skipped for this refresh")
+        AppDiagnostics.record(
+            .historyScan,
+            result: .degraded,
+            category: .storage,
+            providerID: provider,
+            localContext: "source=\(logTag); Could not read \(count) local usage log \(noun); skipped for this refresh"
+        )
         warning?(count)
         return newlyFailing
     }

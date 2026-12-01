@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -14,24 +15,30 @@ final class ICloudUsageHistoryDirectoryFailureTests: XCTestCase {
 
     private func assertPartialRead(blocked: String, valid: String, blockedName: String) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "HistoryDirectory-\(UUID().uuidString)")
+            "HistoryDirectory-\(UUID().uuidString)"
+        )
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let blockedURL = root.appendingPathComponent(blocked)
         try FileManager.default.createDirectory(
-            at: blockedURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            at: blockedURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try Data("not a directory".utf8).write(to: blockedURL)
         let directory = root.appendingPathComponent(valid)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let document = UsageHistoryDocument(
-            deviceID: UUID().uuidString.lowercased(), deviceName: "Fixture",
+            deviceID: UUID().uuidString.lowercased(),
+            deviceName: "Fixture",
             updatedAt: Date(timeIntervalSince1970: 100),
             providers: [
                 "claude": ProviderUsageHistory(
                     series: DailyUsageSeries(daily: [
                         DailyUsageEntry(date: "2026-11-13", totalTokens: 100, costUSD: 1.25)
-                    ]))
-            ])
+                    ])
+                )
+            ]
+        )
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         try encoder.encode(document).write(to: directory.appendingPathComponent("valid.json"))

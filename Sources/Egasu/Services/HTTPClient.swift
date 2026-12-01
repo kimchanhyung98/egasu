@@ -35,6 +35,7 @@ enum HTTPDateFormatter {
 }
 
 protocol HTTPClient: Sendable {
+    /// HTTP 오류 상태도 응답으로 반환하며, 상태별 처리는 호출부에서 담당.
     func send(_ request: HTTPRequest) async throws -> HTTPResponse
 }
 
@@ -84,7 +85,8 @@ struct URLSessionHTTPClient: HTTPClient {
     }
 
     func send(_ request: HTTPRequest) async throws -> HTTPResponse {
-        let session = allowsInsecureLoopback
+        let session =
+            allowsInsecureLoopback
             ? Self.loopbackSession
             : (sendsCookies ? Self.session : Self.cookieFreeSession)
         return try await send(request, using: session)
@@ -100,11 +102,12 @@ struct URLSessionHTTPClient: HTTPClient {
 
         let data: Data
         let response: URLResponse
-        do { (data, response) = try await session.data(for: urlRequest) }
-        catch {
+        do { (data, response) = try await session.data(for: urlRequest) } catch {
             if (error as? URLError)?.code != .cancelled {
                 AppLog.debug(
-                    .http, "\(request.method) \(request.logTarget) transport failed \(AppLog.errorDetails(error))")
+                    .http,
+                    "\(request.method) \(request.logTarget) transport failed \(AppLog.errorDetails(error))"
+                )
             }
             throw error
         }
@@ -118,7 +121,9 @@ struct URLSessionHTTPClient: HTTPClient {
         }
 
         AppLog.debug(
-            .http, "\(request.method) \(request.logTarget) -> \(http.statusCode)")
+            .http,
+            "\(request.method) \(request.logTarget) -> \(http.statusCode)"
+        )
         return HTTPResponse(statusCode: http.statusCode, headers: headers, body: data)
     }
 }
@@ -153,8 +158,8 @@ private final class LoopbackTLSDelegate: NSObject, URLSessionDelegate, @unchecke
         completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) {
         guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-              challenge.protectionSpace.host == "127.0.0.1",
-              let trust = challenge.protectionSpace.serverTrust
+            challenge.protectionSpace.host == "127.0.0.1",
+            let trust = challenge.protectionSpace.serverTrust
         else {
             completionHandler(.performDefaultHandling, nil)
             return

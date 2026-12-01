@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -12,16 +13,22 @@ final class AccountMetricReorderTests: XCTestCase {
             providers: [provider],
             descriptors: ["first", "second"].map {
                 WidgetDescriptor.percent(id: "test." + $0, provider: provider, title: $0)
-            })
+            }
+        )
         let store = LayoutStore(
-            registry: registry, defaults: defaults, storageKey: "layout"
+            registry: registry,
+            defaults: defaults,
+            storageKey: "layout"
         )
         let originalOrder = store.orderedSupportedMetrics(for: "test").map(\.id)
 
         XCTAssertTrue(
             store.reorderMetric(
-                dragged: "test.second", target: "test.first", in: "test"
-            ))
+                dragged: "test.second",
+                target: "test.first",
+                in: "test"
+            )
+        )
         XCTAssertEqual(store.orderedSupportedMetrics(for: "test").map(\.id), ["test.second", "test.first"])
         let restored = LayoutStore(registry: registry, defaults: defaults, storageKey: "layout")
         XCTAssertEqual(restored.orderedSupportedMetrics(for: "test").map(\.id), ["test.second", "test.first"])

@@ -42,6 +42,7 @@ enum CursorUsageSummaryMapper {
         let hasWeeklySummary =
             cycle.periodDurationMs.map { SoftLimitWindow.weekly.matches(periodDurationMs: $0, allowsDSTOffset: true) }
             ?? false
+        // 주간 요약과 월간 요청 수는 서로 다른 기간의 한도이므로 함께 표시.
         if requests == nil || hasWeeklySummary {
             recoveryScopes["Total usage"] = appendSummaryTotal(summary, cycle: cycle, to: &lines)
         }
@@ -51,9 +52,14 @@ enum CursorUsageSummaryMapper {
             for label in labels {
                 lines.append(
                     .progress(
-                        label: label, used: requests.used, limit: requests.limit,
-                        format: .count(suffix: "requests"), resetsAt: requestCycle.resetsAt,
-                        periodDurationMs: requestCycle.periodDurationMs))
+                        label: label,
+                        used: requests.used,
+                        limit: requests.limit,
+                        format: .count(suffix: "requests"),
+                        resetsAt: requestCycle.resetsAt,
+                        periodDurationMs: requestCycle.periodDurationMs
+                    )
+                )
             }
         }
         appendStructuredPercentages(summary, cycle: cycle, to: &lines)
@@ -67,13 +73,19 @@ enum CursorUsageSummaryMapper {
             plan: planLabel(planName) ?? planLabel(summary?["membershipType"] as? String),
             lines: lines,
             incompleteQuotaWindows: incompleteQuotaWindows(
-                summary: summary, requestUsage: requestUsage, cycle: cycle, lines: lines),
+                summary: summary,
+                requestUsage: requestUsage,
+                cycle: cycle,
+                lines: lines
+            ),
             recoveryScopes: recoveryScopes
         )
     }
 
     private static func incompleteQuotaWindows(
-        summary: [String: Any]?, requestUsage: [String: Any]?, cycle: CursorUsageMapper.BillingCycle,
+        summary: [String: Any]?,
+        requestUsage: [String: Any]?,
+        cycle: CursorUsageMapper.BillingCycle,
         lines: [MetricLine]
     ) -> Set<SoftLimitWindow> {
         let individual = summary?["individualUsage"] as? [String: Any]
@@ -122,14 +134,16 @@ enum CursorUsageSummaryMapper {
             return .team
         }
         if let percent = CursorPlanUsageFacts.percent((individual?["plan"] as? [String: Any])?["totalPercentUsed"]) {
-            lines.append(.progress(
-                label: "Total usage",
-                used: percent,
-                limit: 100,
-                format: .percent,
-                resetsAt: cycle.resetsAt,
-                periodDurationMs: cycle.periodDurationMs
-            ))
+            lines.append(
+                .progress(
+                    label: "Total usage",
+                    used: percent,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: cycle.resetsAt,
+                    periodDurationMs: cycle.periodDurationMs
+                )
+            )
             return nil
         }
         if let overall = dollarMeter(individual?["overall"]) {
@@ -151,14 +165,16 @@ enum CursorUsageSummaryMapper {
         let plan = ((summary?["individualUsage"] as? [String: Any])?["plan"] as? [String: Any])
         for (key, label) in [("autoPercentUsed", "Auto usage"), ("apiPercentUsed", "API usage")] {
             guard let percent = CursorPlanUsageFacts.percent(plan?[key]) else { continue }
-            lines.append(.progress(
-                label: label,
-                used: percent,
-                limit: 100,
-                format: .percent,
-                resetsAt: cycle.resetsAt,
-                periodDurationMs: cycle.periodDurationMs
-            ))
+            lines.append(
+                .progress(
+                    label: label,
+                    used: percent,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: cycle.resetsAt,
+                    periodDurationMs: cycle.periodDurationMs
+                )
+            )
         }
     }
 
@@ -190,10 +206,12 @@ enum CursorUsageSummaryMapper {
             return true
         }
         if let usedCents = ProviderParse.number(bucket["used"]), usedCents > 0 {
-            lines.append(.values(
-                label: "On-demand",
-                values: [MetricValue(number: ProviderParse.centsToDollars(usedCents), kind: .dollars)]
-            ))
+            lines.append(
+                .values(
+                    label: "On-demand",
+                    values: [MetricValue(number: ProviderParse.centsToDollars(usedCents), kind: .dollars)]
+                )
+            )
             return true
         }
         return false
@@ -201,9 +219,9 @@ enum CursorUsageSummaryMapper {
 
     private static func dollarMeter(_ value: Any?) -> (used: Double, limit: Double)? {
         guard let bucket = value as? [String: Any],
-              bucket["enabled"] as? Bool != false,
-              let limit = ProviderParse.number(bucket["limit"]),
-              limit > 0
+            bucket["enabled"] as? Bool != false,
+            let limit = ProviderParse.number(bucket["limit"]),
+            limit > 0
         else {
             return nil
         }
@@ -228,14 +246,16 @@ enum CursorUsageSummaryMapper {
         cycle: CursorUsageMapper.BillingCycle,
         to lines: inout [MetricLine]
     ) {
-        lines.append(.progress(
-            label: label,
-            used: ProviderParse.centsToDollars(meter.used),
-            limit: ProviderParse.centsToDollars(meter.limit),
-            format: .dollars,
-            resetsAt: cycle.resetsAt,
-            periodDurationMs: cycle.periodDurationMs
-        ))
+        lines.append(
+            .progress(
+                label: label,
+                used: ProviderParse.centsToDollars(meter.used),
+                limit: ProviderParse.centsToDollars(meter.limit),
+                format: .dollars,
+                resetsAt: cycle.resetsAt,
+                periodDurationMs: cycle.periodDurationMs
+            )
+        )
     }
 
     private static func billingCycle(_ summary: [String: Any]?) -> CursorUsageMapper.BillingCycle {
@@ -243,7 +263,8 @@ enum CursorUsageSummaryMapper {
         let end = (summary?["billingCycleEnd"] as? String).flatMap(EgasuISO8601.date(from:))
         if let start, let end, end > start {
             return CursorUsageMapper.BillingCycle(
-                resetsAt: end, periodDurationMs: Int((end.timeIntervalSince(start) * 1000).rounded())
+                resetsAt: end,
+                periodDurationMs: Int((end.timeIntervalSince(start) * 1000).rounded())
             )
         }
 

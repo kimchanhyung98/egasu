@@ -14,7 +14,8 @@ extension AppContainer {
         let mapping = Dictionary(
             uniqueKeysWithValues: dataStore.knownProviderIDs.compactMap { cardID in
                 accountProfileID(for: cardID).map { (cardID, $0) }
-            })
+            }
+        )
         return AccountUsageCardPlanner.statusCardID(for: profile, profileIDsByCard: mapping)
     }
 
@@ -29,9 +30,11 @@ extension AppContainer {
     @discardableResult
     func refreshReauthenticatedAccounts(alreadyScheduledCardIDs: Set<String>) -> [String: Task<Void, Never>] {
         let revisions = accountProfiles.authenticationRevisionsByProfileID
-        let changedIDs = Set(revisions.compactMap { profileID, revision in
-            observedAuthenticationRevisions[profileID] != revision ? profileID : nil
-        })
+        let changedIDs = Set(
+            revisions.compactMap { profileID, revision in
+                observedAuthenticationRevisions[profileID] != revision ? profileID : nil
+            }
+        )
         observedAuthenticationRevisions = revisions
         var refreshes: [String: Task<Void, Never>] = [:]
         for cardID in dataStore.knownProviderIDs {
@@ -46,7 +49,10 @@ extension AppContainer {
         return refreshes
     }
 
-    static func externalClaudeReconciliationFailure(for error: Error, family: String = "claude") -> ProviderRefreshFailure {
+    static func externalClaudeReconciliationFailure(
+        for error: Error,
+        family: String = "claude"
+    ) -> ProviderRefreshFailure {
         let category = ErrorCategory.classify(error)
         if family == "codex" || error is CodexAuthError {
             let presentation = UserFacingErrors.presentation(error)
@@ -63,7 +69,8 @@ extension AppContainer {
             presentation = UserFacingErrors.presentation(error)
         } else if case KeychainError.readFailed = error {
             presentation = .init(
-                "Couldn't read the Claude login from Keychain. Refresh Claude manually and allow access if macOS asks.")
+                "Couldn't read the Claude login from Keychain. Refresh Claude manually and allow access if macOS asks."
+            )
         } else {
             presentation = .init(fallback)
         }
@@ -71,8 +78,11 @@ extension AppContainer {
     }
 
     static func applyExternalClaudeReconciliationError(
-        _ failure: ProviderRefreshFailure?, to dataStore: WidgetDataStore,
-        accountSwitch: AccountSwitchCoordinator, startedAt generation: Int, family: String = "claude"
+        _ failure: ProviderRefreshFailure?,
+        to dataStore: WidgetDataStore,
+        accountSwitch: AccountSwitchCoordinator,
+        startedAt generation: Int,
+        family: String = "claude"
     ) {
         guard !accountSwitch.isSwitching, accountSwitch.generation == generation else { return }
         dataStore.setAccountReconciliationFailure(failure, for: family)

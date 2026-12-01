@@ -32,7 +32,8 @@ extension WidgetDataStore {
         case .succeeded:
             let snapshot = localSnapshots[providerID]
             switch snapshot?.authenticationIssue {
-            case .sessionExpired: return .sessionExpired(snapshot?.localizedWarning ?? L10n.errors("Sign in again to restore usage."))
+            case .sessionExpired:
+                return .sessionExpired(snapshot?.localizedWarning ?? L10n.errors("Sign in again to restore usage."))
             case .signInNeeded: return .signInNeeded(snapshot?.localizedWarning)
             case nil:
                 if let warning = snapshot?.localizedWarning { return .refreshFailed(warning) }

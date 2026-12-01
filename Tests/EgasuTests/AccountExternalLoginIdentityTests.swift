@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -7,7 +8,10 @@ final class AccountExternalLoginIdentityTests: XCTestCase {
         for status in [200, 500] {
             let fixture = try AccountSwitchRecoveryFixture(test: self)
             let other = try fixture.store.add(
-                family: "claude", label: "Other Organization", identityKey: "acct-a|other-org", id: "other-org"
+                family: "claude",
+                label: "Other Organization",
+                identityKey: "acct-a|other-org",
+                id: "other-org"
             )
             let previousOther = AccountCredentialVault.Entry(
                 credential: AccountSwitchRecoveryFixture.entry("a", token: "saved-other").credential,
@@ -26,8 +30,11 @@ final class AccountExternalLoginIdentityTests: XCTestCase {
                 http.response = HTTPResponse(statusCode: status, headers: [:], body: Data())
             }
             let importer = AccountCredentialImporter(
-                keychain: fixture.keychain, environment: FakeEnvironment(),
-                homeDirectory: fixture.root, workspace: fixture.workspace, httpClient: http
+                keychain: fixture.keychain,
+                environment: FakeEnvironment(),
+                homeDirectory: fixture.root,
+                workspace: fixture.workspace,
+                httpClient: http
             )
 
             let result = await claudeReconciliationResult(importer, in: fixture.store)
@@ -42,7 +49,9 @@ final class AccountExternalLoginIdentityTests: XCTestCase {
                 let snapshot = try XCTUnwrap(fixture.switcher.loadSnapshot(for: other))
                 XCTAssertEqual(snapshot.credential, fixture.entryA.credential)
                 XCTAssertEqual(
-                    fixture.switcher.identity(of: snapshot, family: "claude")?.identityKey, other.identityKey)
+                    fixture.switcher.identity(of: snapshot, family: "claude")?.identityKey,
+                    other.identityKey
+                )
                 let home = try fixture.workspace.directory(family: "claude", profileID: other.id).path
                 XCTAssertEqual(try fixture.switcher.readAuthentication(family: "claude", home: home), snapshot)
             } else {

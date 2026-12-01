@@ -5,15 +5,18 @@ final class DevelopmentSigningScriptTests: XCTestCase {
     func testPinnedIdentityUsesNativeNameHashPartialNameAndPreferenceResolution() throws {
         for identity in [
             Self.identityName, Self.identityFingerprint, "Fixture Developer", "fixture-signing-preference",
-            "Native-only identity"
+            "Native-only identity",
         ] {
             let result = try preflight(pin: identity + "\n")
 
             XCTAssertEqual(result.status, 0, result.output)
             XCTAssertTrue(result.output.contains("PREFLIGHT_OK:" + identity), result.output)
-            XCTAssertEqual(Array(result.probeArguments.prefix(5)), [
-                "--dryrun", "--force", "--sign", identity, "--timestamp=none"
-            ])
+            XCTAssertEqual(
+                Array(result.probeArguments.prefix(5)),
+                [
+                    "--dryrun", "--force", "--sign", identity, "--timestamp=none",
+                ]
+            )
             XCTAssertEqual(result.probeArguments.count, 6)
             XCTAssertEqual(result.remainingProbeCount, 0)
         }
@@ -72,12 +75,21 @@ final class DevelopmentSigningScriptTests: XCTestCase {
         let scripts = root.appendingPathComponent("script")
         try FileManager.default.createDirectory(at: scripts, withIntermediateDirectories: true)
         let script = scripts.appendingPathComponent("build_and_run.sh")
-        try FileManager.default.copyItem(at: Self.repositoryRoot.appendingPathComponent("script/build_and_run.sh"), to: script)
+        try FileManager.default.copyItem(
+            at: Self.repositoryRoot.appendingPathComponent("script/build_and_run.sh"),
+            to: script
+        )
         try "touch \"$ROOT_DIR/version-sourced\"\nexit 91\n".write(
-            to: scripts.appendingPathComponent("version.sh"), atomically: true, encoding: .utf8
+            to: scripts.appendingPathComponent("version.sh"),
+            atomically: true,
+            encoding: .utf8
         )
 
-        let result = try run("/bin/bash", arguments: [script.path, "invalid-mode"], environment: ["PATH": "/usr/bin:/bin"])
+        let result = try run(
+            "/bin/bash",
+            arguments: [script.path, "invalid-mode"],
+            environment: ["PATH": "/usr/bin:/bin"]
+        )
 
         XCTAssertEqual(result.status, 2, result.output)
         XCTAssertTrue(result.output.contains("[run|build|logs|verify]"), result.output)
@@ -88,7 +100,7 @@ final class DevelopmentSigningScriptTests: XCTestCase {
         for processes in [
             "123 /Applications/egasu.app/Contents/MacOS/egasu\n",
             "456 /tmp/other-checkout/dist/egasu.app/Contents/MacOS/egasu\n",
-            ""
+            "",
         ] {
             let result = try verify(processes: processes)
 
@@ -100,8 +112,11 @@ final class DevelopmentSigningScriptTests: XCTestCase {
 
     func testVerifyAcceptsOnlyThisCheckoutsExecutablePath() throws {
         for useAlias in [false, true] {
-            let result = try verify(processes: "123 /Applications/egasu.app/Contents/MacOS/egasu\n",
-                                    includeCheckout: true, useAlias: useAlias)
+            let result = try verify(
+                processes: "123 /Applications/egasu.app/Contents/MacOS/egasu\n",
+                includeCheckout: true,
+                useAlias: useAlias
+            )
             XCTAssertEqual(result.status, 0, result.output)
             XCTAssertTrue(result.output.contains("==> running"), result.output)
         }
@@ -109,7 +124,9 @@ final class DevelopmentSigningScriptTests: XCTestCase {
 
     func testRunningAppQuitsOnlyAfterTheBuildSucceedsAndBeforeStaging() throws {
         let source = try String(
-            contentsOf: Self.repositoryRoot.appendingPathComponent("script/build_and_run.sh"), encoding: .utf8)
+            contentsOf: Self.repositoryRoot.appendingPathComponent("script/build_and_run.sh"),
+            encoding: .utf8
+        )
         let build = try XCTUnwrap(source.range(of: "\nswift build -c \"$CONFIG\"\n"))
         let quit = try XCTUnwrap(source.range(of: "os.kill(int(pid), signal.SIGTERM)"))
         let staging = try XCTUnwrap(source.range(of: "\nrm -rf \"$APP_BUNDLE\"\n"))
@@ -127,7 +144,9 @@ final class DevelopmentSigningScriptTests: XCTestCase {
         try "old bundle".write(to: bundle, atomically: true, encoding: .utf8)
 
         let source = try String(
-            contentsOf: Self.repositoryRoot.appendingPathComponent("script/build_and_run.sh"), encoding: .utf8)
+            contentsOf: Self.repositoryRoot.appendingPathComponent("script/build_and_run.sh"),
+            encoding: .utf8
+        )
         let start = try XCTUnwrap(source.range(of: "python3 - \"$APP_BINARY\""))
         let end = try XCTUnwrap(source.range(of: "\nrm -rf \"$APP_BUNDLE\"\n"))
         let script = directory.appendingPathComponent("build-fixture.sh")
@@ -144,18 +163,23 @@ final class DevelopmentSigningScriptTests: XCTestCase {
             """
         try mocks.write(to: directory.appendingPathComponent("sitecustomize.py"), atomically: true, encoding: .utf8)
         let result = try run(
-            "/bin/bash", arguments: [script.path],
+            "/bin/bash",
+            arguments: [script.path],
             environment: [
                 "APP_BINARY": bundle.appendingPathComponent("Contents/MacOS/egasu").path, "DIST_DIR": directory.path,
-                "APP_BUNDLE": bundle.path, "PYTHONPATH": directory.path, "PATH": "/usr/bin:/bin"
-            ])
+                "APP_BUNDLE": bundle.path, "PYTHONPATH": directory.path, "PATH": "/usr/bin:/bin",
+            ]
+        )
 
         XCTAssertNotEqual(result.status, 0, result.output)
         XCTAssertTrue(result.output.contains("did not quit within 25 seconds"), result.output)
         XCTAssertEqual(try String(contentsOf: bundle, encoding: .utf8), "old bundle")
     }
 
-    private func preflight(pin: String?, requested: String? = nil) throws -> (
+    private func preflight(
+        pin: String?,
+        requested: String? = nil
+    ) throws -> (
         status: Int32, output: String, probeArguments: [String], remainingProbeCount: Int
     ) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("egasu-signing-\(UUID().uuidString)")
@@ -170,10 +194,15 @@ final class DevelopmentSigningScriptTests: XCTestCase {
         )
         if let pin {
             try pin.write(
-                to: root.appendingPathComponent(".env.local.codesign-identity"), atomically: true, encoding: .utf8)
+                to: root.appendingPathComponent(".env.local.codesign-identity"),
+                atomically: true,
+                encoding: .utf8
+            )
         }
         let source = try String(
-            contentsOf: Self.repositoryRoot.appendingPathComponent("script/build_and_run.sh"), encoding: .utf8)
+            contentsOf: Self.repositoryRoot.appendingPathComponent("script/build_and_run.sh"),
+            encoding: .utf8
+        )
         let boundary = try XCTUnwrap(source.range(of: "\nTARGET_NAME="))
         let preflight = String(source[..<boundary.lowerBound])
             .replacingOccurrences(of: "/usr/bin/security", with: "\"$ROOT_DIR/security-fixture\"")
@@ -207,7 +236,7 @@ final class DevelopmentSigningScriptTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: codesign.path)
         var environment = [
             "PATH": "/usr/bin:/bin", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
-            "TMPDIR": temporary.path
+            "TMPDIR": temporary.path,
         ]
         environment["CODESIGN_IDENTITY"] = requested
         let initialized = try run("/usr/bin/git", arguments: ["init", "--quiet", root.path], environment: environment)
@@ -215,7 +244,8 @@ final class DevelopmentSigningScriptTests: XCTestCase {
         let result = try run("/bin/bash", arguments: [script.path], environment: environment)
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("security-called").path))
         let argumentsFile = root.appendingPathComponent("codesign-arguments")
-        let arguments = FileManager.default.fileExists(atPath: argumentsFile.path)
+        let arguments =
+            FileManager.default.fileExists(atPath: argumentsFile.path)
             ? try String(contentsOf: argumentsFile, encoding: .utf8).split(separator: "\n").map(String.init) : []
         return (
             result.status, result.output, arguments,
@@ -224,7 +254,9 @@ final class DevelopmentSigningScriptTests: XCTestCase {
     }
 
     private func verify(
-        processes: String, includeCheckout: Bool = false, useAlias: Bool = false
+        processes: String,
+        includeCheckout: Bool = false,
+        useAlias: Bool = false
     ) throws -> (status: Int32, output: String) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("egasu verify \(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -238,7 +270,8 @@ final class DevelopmentSigningScriptTests: XCTestCase {
         try "#!/bin/sh\ncat \"$ROOT_DIR/ps-output\"\n".write(to: ps, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: ps.path)
         let source = try String(
-            contentsOf: Self.repositoryRoot.appendingPathComponent("script/build_and_run.sh"), encoding: .utf8
+            contentsOf: Self.repositoryRoot.appendingPathComponent("script/build_and_run.sh"),
+            encoding: .utf8
         )
         let boundary = try XCTUnwrap(source.range(of: "\ncase \"$MODE\" in", options: .backwards))
         let dispatch = String(source[boundary.lowerBound...])
@@ -254,12 +287,20 @@ final class DevelopmentSigningScriptTests: XCTestCase {
         pgrep() { return 0; }
         \(dispatch)
         """.write(to: script, atomically: true, encoding: .utf8)
-        return try run("/bin/bash", arguments: [script.path], environment: [
-            "PATH": ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin", "ROOT_DIR": root.path
-        ])
+        return try run(
+            "/bin/bash",
+            arguments: [script.path],
+            environment: [
+                "PATH": ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin", "ROOT_DIR": root.path,
+            ]
+        )
     }
 
-    private func run(_ executable: String, arguments: [String], environment: [String: String]) throws -> (
+    private func run(
+        _ executable: String,
+        arguments: [String],
+        environment: [String: String]
+    ) throws -> (
         status: Int32, output: String
     ) {
         let process = Process()

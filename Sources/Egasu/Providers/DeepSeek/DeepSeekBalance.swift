@@ -38,13 +38,20 @@ struct DeepSeekBalance: Decodable, Sendable {
                     label: currency.balanceLabel,
                     values: [
                         MetricValue(number: total, kind: currency.valueKind, label: currency.rawValue)
-                    ]))
+                    ]
+                )
+            )
             presentations[currency.balanceLabel] = .verbatim("\(currency.rawValue) \(entry.totalBalance)")
             lines.append(.text(label: currency.toppedUpLabel, value: entry.toppedUpBalance))
             lines.append(.text(label: currency.grantedLabel, value: entry.grantedBalance))
         }
         lines.append(.badge(label: "API Access", text: isAvailable ? "Available" : "Insufficient Balance"))
         return .make(
-            provider: provider, plan: nil, lines: lines, refreshedAt: Date(), metricPresentations: presentations)
+            provider: provider,
+            plan: nil,
+            lines: lines,
+            refreshedAt: Date(),
+            metricPresentations: presentations
+        )
     }
 }

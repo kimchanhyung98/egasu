@@ -106,7 +106,8 @@ struct URLSessionBunInstallerDownloader: BunInstallerDownloading {
         guard response.statusCode == 200 else {
             throw BunInstallerError.unexpectedHTTPStatus(response.statusCode)
         }
-        guard response.expectedContentLength < 0
+        guard
+            response.expectedContentLength < 0
                 || response.expectedContentLength <= Int64(maximumBytes)
         else {
             throw BunInstallerError.installerTooLarge
@@ -156,9 +157,9 @@ final class BunInstallerRedirectDelegate: NSObject, URLSessionTaskDelegate, @unc
 
     static func isAllowed(_ url: URL) -> Bool {
         guard url.scheme?.lowercased() == "https",
-              let host = url.host?.lowercased(),
-              allowedHosts.contains(host),
-              url.port == nil || url.port == 443
+            let host = url.host?.lowercased(),
+            allowedHosts.contains(host),
+            url.port == nil || url.port == 443
         else { return false }
         return true
     }
@@ -250,7 +251,8 @@ actor BunInstaller: BunInstalling {
             break
         }
 
-        let installRoot = try configuredAutomaticInstallRoot()
+        let installRoot =
+            try configuredAutomaticInstallRoot()
             ?? validatedAutomaticInstallRoot(homeDirectoryURL.appendingPathComponent(".bun").path)
         let download: BunInstallerDownload
         do {
@@ -292,8 +294,16 @@ actor BunInstaller: BunInstalling {
         guard let runtime = runtime(in: binDirectory) else {
             throw BunInstallerError.verificationFailed
         }
-        try await verify(runtime.bunURL, environment: verificationEnvironment(environment, runtime: runtime), in: workspace)
-        try await verify(runtime.bunxURL, environment: verificationEnvironment(environment, runtime: runtime), in: workspace)
+        try await verify(
+            runtime.bunURL,
+            environment: verificationEnvironment(environment, runtime: runtime),
+            in: workspace
+        )
+        try await verify(
+            runtime.bunxURL,
+            environment: verificationEnvironment(environment, runtime: runtime),
+            in: workspace
+        )
         return runtime
     }
 
@@ -314,8 +324,8 @@ actor BunInstaller: BunInstalling {
 
     private func safeAbsoluteDirectory(_ path: String) -> URL? {
         guard !path.isEmpty,
-              (path as NSString).isAbsolutePath,
-              !path.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
+            (path as NSString).isAbsolutePath,
+            !path.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
         else { return nil }
         return URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
     }
@@ -354,12 +364,13 @@ actor BunInstaller: BunInstalling {
         let homeComponents = home.pathComponents
         let candidateComponents = resolvedCandidate.pathComponents
         guard candidateComponents.count > homeComponents.count,
-              candidateComponents.starts(with: homeComponents),
-              candidateComponents.dropFirst(homeComponents.count).allSatisfy({ component in
-                  !component.isEmpty && component.unicodeScalars.allSatisfy {
-                      Self.automaticInstallPathCharacters.contains($0)
-                  }
-              })
+            candidateComponents.starts(with: homeComponents),
+            candidateComponents.dropFirst(homeComponents.count).allSatisfy({ component in
+                !component.isEmpty
+                    && component.unicodeScalars.allSatisfy {
+                        Self.automaticInstallPathCharacters.contains($0)
+                    }
+            })
         else { throw BunInstallerError.unsafeInstallDirectory }
         return resolvedCandidate
     }
@@ -413,7 +424,7 @@ actor BunInstaller: BunInstalling {
     private func isExecutableFile(_ url: URL) -> Bool {
         var isDirectory: ObjCBool = false
         guard fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory),
-              !isDirectory.boolValue
+            !isDirectory.boolValue
         else { return false }
         return fileManager.isExecutableFile(atPath: url.path)
     }
@@ -438,9 +449,9 @@ actor BunInstaller: BunInstalling {
             throw BunInstallerError.installerTooLarge
         }
         guard let script = String(data: download.data, encoding: .utf8),
-              let firstLine = script.split(whereSeparator: \Character.isNewline).first,
-              firstLine.hasPrefix("#!"),
-              firstLine.lowercased().contains("bash")
+            let firstLine = script.split(whereSeparator: \Character.isNewline).first,
+            firstLine.hasPrefix("#!"),
+            firstLine.lowercased().contains("bash")
         else { throw BunInstallerError.invalidInstaller }
     }
 
@@ -476,7 +487,7 @@ actor BunInstaller: BunInstalling {
         )
         let result = try await processRunner.run(request, onOutput: { _ in })
         guard result.exitCode == 0,
-              !result.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            !result.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { throw BunInstallerError.verificationFailed }
     }
 
@@ -484,9 +495,9 @@ actor BunInstaller: BunInstalling {
         let candidates = [processEnvironment["SHELL"], loginShellValue("SHELL"), "/bin/zsh"]
         for candidate in candidates {
             guard let candidate,
-                  let url = safeAbsoluteDirectory(candidate),
-                  Self.supportedInstallerShells.contains(url.lastPathComponent.lowercased()),
-                  isExecutableFile(url)
+                let url = safeAbsoluteDirectory(candidate),
+                Self.supportedInstallerShells.contains(url.lastPathComponent.lowercased()),
+                isExecutableFile(url)
             else { continue }
             return url.path
         }

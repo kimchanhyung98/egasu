@@ -23,11 +23,15 @@ enum CodexUsageMapper {
             .first { $0.timerID == "codex.default.weekly" }
     }
 
+    /// 자동 실행에는 기간이 명시된 단일 구간의 원본 사용률만 사용. 표시용 대체값과 중복 구간은 제외.
     static func timerObservations(
-        response: HTTPResponse, accountKey: String, observedAt: Date
+        response: HTTPResponse,
+        accountKey: String,
+        observedAt: Date
     ) -> [UsageTimerObservation] {
         guard (200..<300).contains(response.statusCode),
-              let body = ProviderParse.jsonObject(response.body) else { return [] }
+            let body = ProviderParse.jsonObject(response.body)
+        else { return [] }
         var pools: [(String, [String: Any])] = []
         if let rate = body["rate_limit"] as? [String: Any] { pools.append(("default", rate)) }
         let additional = (body["additional_rate_limits"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
@@ -39,16 +43,22 @@ enum CodexUsageMapper {
                 let windows = ["primary_window", "secondary_window"].compactMap { rate[$0] as? [String: Any] }
                     .filter { ProviderParse.number($0["limit_window_seconds"]) == seconds }
                 guard windows.count == 1, let window = windows.first,
-                      let used = ProviderParse.number(window["used_percent"]), (0...100).contains(used) else { return nil }
+                    let used = ProviderParse.number(window["used_percent"]), (0...100).contains(used)
+                else { return nil }
                 return UsageTimerObservation(
-                    accountKey: accountKey, usedPercent: used, resetsAt: resetDate(window, now: observedAt),
-                    observedAt: observedAt, rawResetAt: ProviderParse.number(window["reset_at"]).map { Date(timeIntervalSince1970: $0) },
-                    timerID: "codex.\(pool).\(period)", duration: seconds
+                    accountKey: accountKey,
+                    usedPercent: used,
+                    resetsAt: resetDate(window, now: observedAt),
+                    observedAt: observedAt,
+                    rawResetAt: ProviderParse.number(window["reset_at"]).map { Date(timeIntervalSince1970: $0) },
+                    timerID: "codex.\(pool).\(period)",
+                    duration: seconds
                 )
             }
         }
     }
 
+    /// 표시 가능한 한도를 정규화하며, 자동 한도 판정에 부족한 기간은 별도로 반환.
     static func mapUsageResponse(
         _ response: HTTPResponse,
         resetCredits: HTTPResponse? = nil,
@@ -75,8 +85,10 @@ enum CodexUsageMapper {
                     primary: ProviderParse.number(response.header("x-codex-primary-used-percent")),
                     secondary: ProviderParse.number(response.header("x-codex-secondary-used-percent"))
                 ),
-                now: now, incompleteWindows: &incompleteWindows
-            ))
+                now: now,
+                incompleteWindows: &incompleteWindows
+            )
+        )
 
         // Spark는 기본 계정 한도와 별도로 모델별 한도를 제공.
         lines.append(contentsOf: sparkLines(body: body, now: now, incompleteWindows: &incompleteWindows))
@@ -84,11 +96,13 @@ enum CodexUsageMapper {
 
         // On-demand reset credit은 Credits 앞에 표시 — count는 raw 전달(menu-bar tile과 동일 숫자), 각 credit의 expiry는 `expiriesAt`로 hover tooltip에 노출.
         if let resets = readResetCredits(body: body, resetCredits: resetCredits) {
-            lines.append(.values(
-                label: "Rate Limit Resets",
-                values: [MetricValue(number: Double(resets.count), kind: .count, label: "available")],
-                expiriesAt: resets.expiries
-            ))
+            lines.append(
+                .values(
+                    label: "Rate Limit Resets",
+                    values: [MetricValue(number: Double(resets.count), kind: .count, label: "available")],
+                    expiriesAt: resets.expiries
+                )
+            )
         }
 
         if let remaining = readCreditsRemaining(response: response, body: body) {
@@ -97,17 +111,20 @@ enum CodexUsageMapper {
 
         // "no usage data" badge는 `CodexProvider.probe`가 스캔된 spend line *뒤에* 추가 — 빈 live 응답의 badge가 Today/Yesterday와 공존 불가.
         return CodexMappedUsage(
-            plan: formatCodexPlan(body["plan_type"]), lines: lines,
+            plan: formatCodexPlan(body["plan_type"]),
+            lines: lines,
             switchQuota: switchQuota(body: body, response: response, now: now),
-            incompleteQuotaWindows: incompleteWindows)
+            incompleteQuotaWindows: incompleteWindows
+        )
     }
 
     /// 워크스페이스의 개인 크레딧 상한. Flex 잔액·일반 rate limit과 별개.
     private static func individualCreditLimit(_ body: [String: Any], now: Date) -> MetricLine? {
         guard let control = body["spend_control"] as? [String: Any],
-              let quota = control["individual_limit"] as? [String: Any],
-              quota["unit"] as? String == "credit",
-              let limit = ProviderParse.number(quota["limit"]), limit > 0 else { return nil }
+            let quota = control["individual_limit"] as? [String: Any],
+            quota["unit"] as? String == "credit",
+            let limit = ProviderParse.number(quota["limit"]), limit > 0
+        else { return nil }
         let used: Double
         if let reported = ProviderParse.number(quota["used"]), reported >= 0 {
             used = reported
@@ -116,8 +133,14 @@ enum CodexUsageMapper {
         } else {
             return nil
         }
-        return .progress(label: "Individual Credits", used: used, limit: limit, format: .count(suffix: "credits"),
-                         resetsAt: resetDate(quota, now: now), periodDurationMs: readPeriodMs(quota))
+        return .progress(
+            label: "Individual Credits",
+            used: used,
+            limit: limit,
+            format: .count(suffix: "credits"),
+            resetsAt: resetDate(quota, now: now),
+            periodDurationMs: readPeriodMs(quota)
+        )
     }
 
     private static func progress(
@@ -178,7 +201,8 @@ enum CodexUsageMapper {
         rateLimit value: Any?,
         labels: (session: String, weekly: String, monthly: String),
         headerPercents: (primary: Double?, secondary: Double?) = (nil, nil),
-        now: Date, incompleteWindows: inout Set<SoftLimitWindow>
+        now: Date,
+        incompleteWindows: inout Set<SoftLimitWindow>
     ) -> [MetricLine] {
         let rateLimit = value as? [String: Any]
         if let value, !(value is NSNull), rateLimit == nil {
@@ -186,19 +210,30 @@ enum CodexUsageMapper {
         }
         let candidates = [
             windowCandidate(
-                rateLimit?["primary_window"], headerPercent: headerPercents.primary, fallbackKind: .session,
-                incompleteWindows: &incompleteWindows),
+                rateLimit?["primary_window"],
+                headerPercent: headerPercents.primary,
+                fallbackKind: .session,
+                incompleteWindows: &incompleteWindows
+            ),
             windowCandidate(
-                rateLimit?["secondary_window"], headerPercent: headerPercents.secondary, fallbackKind: .weekly,
-                incompleteWindows: &incompleteWindows)
+                rateLimit?["secondary_window"],
+                headerPercent: headerPercents.secondary,
+                fallbackKind: .weekly,
+                incompleteWindows: &incompleteWindows
+            ),
         ].compactMap { $0 }
 
         let rows: [(WindowKind, String)] = [
-            (.session, labels.session), (.weekly, labels.weekly), (.monthly, labels.monthly)
+            (.session, labels.session), (.weekly, labels.weekly), (.monthly, labels.monthly),
         ]
         return rows.compactMap { kind, label in
             classifiedWindowLine(
-                kind: kind, label: label, candidates: candidates, now: now, incompleteWindows: &incompleteWindows)
+                kind: kind,
+                label: label,
+                candidates: candidates,
+                now: now,
+                incompleteWindows: &incompleteWindows
+            )
         }
     }
 
@@ -258,7 +293,11 @@ enum CodexUsageMapper {
 
     /// Spark 한도의 primary/secondary window도 계정 한도와 같은 기간 규칙 적용.
     /// 비-dictionary·null 요소는 유효한 형제를 버리지 않고 skip; Spark entry 없으면 빈 목록 반환 — 해당 row는 "No data".
-    private static func sparkLines(body: [String: Any], now: Date, incompleteWindows: inout Set<SoftLimitWindow>)
+    private static func sparkLines(
+        body: [String: Any],
+        now: Date,
+        incompleteWindows: inout Set<SoftLimitWindow>
+    )
         -> [MetricLine]
     {
         guard let raw = body["additional_rate_limits"], !(raw is NSNull) else { return [] }
@@ -275,7 +314,8 @@ enum CodexUsageMapper {
         return classifiedWindowLines(
             rateLimit: spark["rate_limit"],
             labels: (session: "Spark", weekly: "Spark Weekly", monthly: "Spark Monthly"),
-            now: now, incompleteWindows: &incompleteWindows
+            now: now,
+            incompleteWindows: &incompleteWindows
         )
     }
 
@@ -320,7 +360,7 @@ enum CodexUsageMapper {
         let usd = credits * creditUSDRate
         return [
             MetricValue(number: usd, kind: .dollars),
-            MetricValue(number: credits, kind: .count, label: "credits")
+            MetricValue(number: credits, kind: .count, label: "credits"),
         ]
     }
 
@@ -331,8 +371,8 @@ enum CodexUsageMapper {
         resetCredits: HTTPResponse?
     ) -> (count: Int, expiries: [Date])? {
         guard let source = resetCreditsSource(body: body, resetCredits: resetCredits),
-              let count = ProviderParse.number(source["available_count"]), count >= 0,
-              let available = Int(exactly: count.rounded(.down))
+            let count = ProviderParse.number(source["available_count"]), count >= 0,
+            let available = Int(exactly: count.rounded(.down))
         else {
             return nil
         }
@@ -353,9 +393,9 @@ enum CodexUsageMapper {
 
     static func resetCreditsPayload(_ response: HTTPResponse) -> [String: Any]? {
         guard (200..<300).contains(response.statusCode),
-              let body = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any],
-              let count = ProviderParse.number(body["available_count"]), count >= 0,
-              Int(exactly: count.rounded(.down)) != nil
+            let body = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any],
+            let count = ProviderParse.number(body["available_count"]), count >= 0,
+            Int(exactly: count.rounded(.down)) != nil
         else { return nil }
         return body
     }
@@ -364,7 +404,8 @@ enum CodexUsageMapper {
     /// `== "available"` hard filter는 status 생략 응답에서 expiry 목록(tooltip + 24h 경고) 전체를 비움. `expires_at`은 ISO-8601 문자열 또는 epoch 숫자로 파싱.
     private static func availableExpiries(in value: Any?) -> [Date] {
         guard let credits = value as? [[String: Any]] else { return [] }
-        return credits
+        return
+            credits
             .filter { credit in
                 guard let status = credit["status"] as? String else { return true }
                 return status == "available"
@@ -397,7 +438,7 @@ enum CodexUsageMapper {
 
     static func formatCodexPlan(_ value: Any?) -> String? {
         guard let raw = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty
+            !raw.isEmpty
         else {
             return nil
         }

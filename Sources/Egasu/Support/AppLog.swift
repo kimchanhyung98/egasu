@@ -70,8 +70,10 @@ package enum AppLog {
         let level = LogLevelSetting.current
         // 홈 경로를 `~`로 표시해 사용자 이름 노출 방지.
         let displayPath = (LogFile.url.path as NSString).abbreviatingWithTildeInPath
-        info(LogTag.config.rawValue,
-             "egasu v\(AppInfo.version) starting (level=\(level.rawValue), log=\(displayPath))")
+        info(
+            LogTag.config.rawValue,
+            "egasu v\(AppInfo.version) starting (level=\(level.rawValue), log=\(displayPath))"
+        )
     }
 
     /// 앱은 현재 설정, 독립 실행하는 CLI는 설치된 앱의 설정에서 기록 수준을 읽어 적용.

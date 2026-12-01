@@ -1,6 +1,7 @@
 import Foundation
 import SQLite3
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -35,7 +36,8 @@ final class KiroUsageCompletenessTests: XCTestCase {
     }
 
     func testUnreportedV3MeteringOmitsMixedPeriodCost() throws {
-        let data = try v3History(turn: "paid", credits: [["unit": "credit", "usage": 1]])
+        let data =
+            try v3History(turn: "paid", credits: [["unit": "credit", "usage": 1]])
             + v3History(turn: "unreported", credits: [])
         let parsed = try KiroUsageScanner.parse(data)
         let result = KiroUsageScanner.aggregate(parsed, now: now)
@@ -55,10 +57,17 @@ final class KiroUsageCompletenessTests: XCTestCase {
         let cases: [(entries: [[String: Any]], cost: Double?)] = [([], nil), ([["unit": "credit", "value": 0]], 0)]
         for entry in cases {
             let session = try JSONSerialization.data(withJSONObject: [
-                "session_id": "legacy", "session_state": ["conversation_metadata": ["user_turn_metadatas": [[
-                    "message_ids": ["message"], "end_timestamp": now.timeIntervalSince1970 - 1,
-                    "input_token_count": 10, "output_token_count": 5, "metering_usage": entry.entries
-                ]]]]
+                "session_id": "legacy",
+                "session_state": [
+                    "conversation_metadata": [
+                        "user_turn_metadatas": [
+                            [
+                                "message_ids": ["message"], "end_timestamp": now.timeIntervalSince1970 - 1,
+                                "input_token_count": 10, "output_token_count": 5, "metering_usage": entry.entries,
+                            ]
+                        ]
+                    ]
+                ],
             ])
             let records = try KiroLegacyUsageParser.session(session, path: "fixture/session.json")
             XCTAssertEqual(records.count, 1)
@@ -69,7 +78,10 @@ final class KiroUsageCompletenessTests: XCTestCase {
             var conversation = legacyConversation(credits: entry.entries)
             conversation["user_turn_metadata"] = ["usage_info": [[String: Any]]()]
             try fixture.replaceConversation(conversation)
-            let databaseRecords = try KiroLegacyUsageParser.database(UsageDatabase(path: fixture.database.path), path: fixture.database.path)
+            let databaseRecords = try KiroLegacyUsageParser.database(
+                UsageDatabase(path: fixture.database.path),
+                path: fixture.database.path
+            )
             XCTAssertEqual(databaseRecords.count, 1)
             XCTAssertEqual(databaseRecords.first?.totalTokens, 15)
             XCTAssertEqual(databaseRecords.first?.recordedCostUSD, entry.cost)
@@ -80,14 +92,23 @@ final class KiroUsageCompletenessTests: XCTestCase {
     func testLegacyInvalidNumbersRemainVisibleWithoutAnotherValidMeasurement() async throws {
         let fixture = try KiroCompletenessFixture()
         let turns: [[String: Any]] = [
-            ["request_metadata": ["request_start_timestamp_ms": now.timeIntervalSince1970 * 1_000,
-                                  "token_usage": ["input_tokens": -1, "output_tokens": 5]]],
-            ["request_metadata": ["request_start_timestamp_ms": now.timeIntervalSince1970 * 1_000],
-             "user_turn_metadata": ["usage_info": [["unit": "credit", "value": -1]]]]
+            [
+                "request_metadata": [
+                    "request_start_timestamp_ms": now.timeIntervalSince1970 * 1_000,
+                    "token_usage": ["input_tokens": -1, "output_tokens": 5],
+                ]
+            ],
+            [
+                "request_metadata": ["request_start_timestamp_ms": now.timeIntervalSince1970 * 1_000],
+                "user_turn_metadata": ["usage_info": [["unit": "credit", "value": -1]]],
+            ],
         ]
         for turn in turns {
             try fixture.replaceConversation(["history": [turn]])
-            let records = try KiroLegacyUsageParser.database(UsageDatabase(path: fixture.database.path), path: fixture.database.path)
+            let records = try KiroLegacyUsageParser.database(
+                UsageDatabase(path: fixture.database.path),
+                path: fixture.database.path
+            )
             XCTAssertEqual(records.count, 1)
             XCTAssertTrue(records.first?.issues.contains(.invalidNumbers) == true)
             XCTAssertNil(records.first?.tokens)
@@ -108,7 +129,10 @@ final class KiroUsageCompletenessTests: XCTestCase {
         let metadataRows: [[String: Any]] = [[:], ["request_start_timestamp_ms": now.timeIntervalSince1970 * 1_000]]
         for metadata in metadataRows {
             try fixture.replaceConversation(["history": [["request_metadata": metadata]]])
-            let records = try KiroLegacyUsageParser.database(UsageDatabase(path: fixture.database.path), path: fixture.database.path)
+            let records = try KiroLegacyUsageParser.database(
+                UsageDatabase(path: fixture.database.path),
+                path: fixture.database.path
+            )
             XCTAssertTrue(records.isEmpty)
         }
     }
@@ -209,7 +233,10 @@ final class KiroUsageCompletenessTests: XCTestCase {
         try fixture.writeV3(v3History(), profile: first)
         try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: first)
-        let scanner = KiroUsageScanner(environment: FakeEnvironment(["KIRO_HOME": alias.path]), homeDirectory: fixture.home)
+        let scanner = KiroUsageScanner(
+            environment: FakeEnvironment(["KIRO_HOME": alias.path]),
+            homeDirectory: fixture.home
+        )
         let initial = try await scanner.scan(now: now)
         XCTAssertEqual(initial?.daily.first?.tokens, 4)
         try FileManager.default.removeItem(at: alias)
@@ -222,18 +249,21 @@ final class KiroUsageCompletenessTests: XCTestCase {
     }
 
     private func v3History(
-        turn: String = "turn", credits: [[String: Any]] = [["unit": "credit", "usage": 1]], response: Bool = true
+        turn: String = "turn",
+        credits: [[String: Any]] = [["unit": "credit", "usage": 1]],
+        response: Bool = true
     ) throws -> Data {
         var payloads: [[String: Any]] = [
-            ["type": "user", "content": "abcdefgh"], ["type": "turn_start", "executionId": turn]
+            ["type": "user", "content": "abcdefgh"], ["type": "turn_start", "executionId": turn],
         ]
         if response { payloads.append(["type": "assistant", "content": "abcdefgh", "executionId": turn]) }
         payloads.append(["type": "usage_summary", "executionId": turn, "promptTurnSummaries": credits])
         return try payloads.enumerated().reduce(into: Data()) { data, entry in
-            data += try JSONSerialization.data(withJSONObject: [
-                "id": "\(turn)-\(entry.offset)", "timestamp": EgasuISO8601.string(from: now.addingTimeInterval(-1)),
-                "payload": entry.element
-            ]) + Data([0x0A])
+            data +=
+                try JSONSerialization.data(withJSONObject: [
+                    "id": "\(turn)-\(entry.offset)", "timestamp": EgasuISO8601.string(from: now.addingTimeInterval(-1)),
+                    "payload": entry.element,
+                ]) + Data([0x0A])
         }
     }
 
@@ -242,7 +272,7 @@ final class KiroUsageCompletenessTests: XCTestCase {
         let parsed = KiroUsageScanner.Parsed(records: [
             .init(id: "cost", timestamp: date, costUSD: 0.5, tokens: 10),
             .init(id: "empty", timestamp: date, costUSD: nil, tokens: 0),
-            .init(id: "zero", timestamp: date, costUSD: 0, tokens: 0)
+            .init(id: "zero", timestamp: date, costUSD: 0, tokens: 0),
         ])
         let result = KiroUsageScanner.aggregate(parsed, now: now)
         XCTAssertEqual(result.daily.first?.costUSD, 0.5)
@@ -256,7 +286,7 @@ final class KiroUsageCompletenessTests: XCTestCase {
         for session in [
             #"{"session_id":"s","session_state":"broken"}"#,
             #"{"session_id":"s","session_state":{"conversation_metadata":"broken"}}"#,
-            #"{"session_id":"s","session_state":{"conversation_metadata":{"user_turn_metadatas":"broken"}}}"#
+            #"{"session_id":"s","session_state":{"conversation_metadata":{"user_turn_metadatas":"broken"}}}"#,
         ] {
             let records = try KiroLegacyUsageParser.session(Data(session.utf8), path: path.path)
             XCTAssertEqual(records.count, 1)
@@ -264,25 +294,35 @@ final class KiroUsageCompletenessTests: XCTestCase {
         }
         for session in [
             #"{"session_id":"s"}"#,
-            #"{"session_id":"s","session_state":{"conversation_metadata":{"user_turn_metadatas":[]}}}"#
+            #"{"session_id":"s","session_state":{"conversation_metadata":{"user_turn_metadatas":[]}}}"#,
         ] {
             XCTAssertTrue(try KiroLegacyUsageParser.session(Data(session.utf8), path: path.path).isEmpty)
         }
-        try UsageRecordFixture.write(#"{"session_id":"s","session_state":{"conversation_metadata":{"user_turn_metadatas":"broken"}}}"#,
-                                     to: path)
+        try UsageRecordFixture.write(
+            #"{"session_id":"s","session_state":{"conversation_metadata":{"user_turn_metadatas":"broken"}}}"#,
+            to: path
+        )
         let scanner = KiroUsageScanner(environment: FakeEnvironment(), homeDirectory: fixture.home)
         let fileScan = try await scanner.scan(now: now)
         XCTAssertEqual(fileScan?.invalidRows, 1)
         XCTAssertTrue(fileScan?.daily.isEmpty == true)
         try FileManager.default.removeItem(at: path)
         try fixture.replaceConversation(["history": "broken"])
-        let databaseRecords = try KiroLegacyUsageParser.database(UsageDatabase(path: fixture.database.path), path: fixture.database.path)
+        let databaseRecords = try KiroLegacyUsageParser.database(
+            UsageDatabase(path: fixture.database.path),
+            path: fixture.database.path
+        )
         XCTAssertEqual(databaseRecords.count, 1)
         XCTAssertTrue(databaseRecords[0].issues.contains(.invalidMetadata))
-        let databaseScan = try await KiroUsageScanner(environment: FakeEnvironment(), homeDirectory: fixture.home).scan(now: now)
+        let databaseScan = try await KiroUsageScanner(environment: FakeEnvironment(), homeDirectory: fixture.home).scan(
+            now: now
+        )
         XCTAssertEqual(databaseScan?.invalidRows, 1)
         try fixture.replaceConversation(["history": [[String: Any]]()])
-        XCTAssertTrue(try KiroLegacyUsageParser.database(UsageDatabase(path: fixture.database.path), path: fixture.database.path).isEmpty)
+        XCTAssertTrue(
+            try KiroLegacyUsageParser.database(UsageDatabase(path: fixture.database.path), path: fixture.database.path)
+                .isEmpty
+        )
     }
 
     func testCancelledLegacySessionParsingThrows() async throws {
@@ -302,7 +342,10 @@ final class KiroUsageCompletenessTests: XCTestCase {
         let fixture = try KiroCompletenessFixture()
         try fixture.replaceConversation(legacyConversation())
         try fixture.addMalformedConversation()
-        let records = try KiroLegacyUsageParser.database(UsageDatabase(path: fixture.database.path), path: fixture.database.path)
+        let records = try KiroLegacyUsageParser.database(
+            UsageDatabase(path: fixture.database.path),
+            path: fixture.database.path
+        )
         XCTAssertEqual(records.filter { $0.issues.isEmpty }.first?.totalTokens, 15)
         XCTAssertEqual(records.filter { $0.issues.contains(.invalidMetadata) }.count, 1)
         let scanner = KiroUsageScanner(environment: FakeEnvironment(), homeDirectory: fixture.home)
@@ -318,7 +361,10 @@ final class KiroUsageCompletenessTests: XCTestCase {
         let profile = fixture.home.appendingPathComponent("v3-profile")
         try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true)
         try Data("not a directory".utf8).write(to: profile.appendingPathComponent("sessions"))
-        let scanner = KiroUsageScanner(environment: FakeEnvironment(["KIRO_HOME": profile.path]), homeDirectory: fixture.home)
+        let scanner = KiroUsageScanner(
+            environment: FakeEnvironment(["KIRO_HOME": profile.path]),
+            homeDirectory: fixture.home
+        )
         let scan = try await scanner.scan(now: now)
         XCTAssertEqual(scan?.daily.first?.tokens, 15)
         XCTAssertEqual(scan?.readFailureCount, 1)
@@ -326,22 +372,38 @@ final class KiroUsageCompletenessTests: XCTestCase {
     }
 
     private func legacyConversation(credits: [[String: Any]] = [["unit": "credit", "value": 1]]) -> [String: Any] {
-        ["model_info": ["model_id": "fixture-model"], "history": [[
-            "request_metadata": ["request_start_timestamp_ms": (now.timeIntervalSince1970 - 1) * 1_000,
-                                 "token_usage": ["input_tokens": 10, "output_tokens": 5]],
-            "user_turn_metadata": ["usage_info": credits]
-        ]]]
+        [
+            "model_info": ["model_id": "fixture-model"],
+            "history": [
+                [
+                    "request_metadata": [
+                        "request_start_timestamp_ms": (now.timeIntervalSince1970 - 1) * 1_000,
+                        "token_usage": ["input_tokens": 10, "output_tokens": 5],
+                    ],
+                    "user_turn_metadata": ["usage_info": credits],
+                ]
+            ],
+        ]
     }
 
     private func quotaResponse() -> HTTPResponse {
-        HTTPResponse(statusCode: 200, headers: [:], body: Data(
-            #"{"subscriptionInfo":{"subscriptionTitle":"Kiro Pro"},"usageBreakdownList":[{"resourceType":"CREDIT","currentUsageWithPrecision":10,"usageLimitWithPrecision":50}]}"#.utf8
-        ))
+        HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"subscriptionInfo":{"subscriptionTitle":"Kiro Pro"},"usageBreakdownList":[{"resourceType":"CREDIT","currentUsageWithPrecision":10,"usageLimitWithPrecision":50}]}"#
+                    .utf8
+            )
+        )
     }
 
     private func provider(scanner: KiroUsageScanner, http: FakeHTTPClient) -> KiroProvider {
-        KiroProvider(authStore: KiroAuthStore(sqlite: KiroCompletenessAuth()),
-                     usageClient: KiroUsageClient(http: http), usageScanner: scanner, now: { [now] in now })
+        KiroProvider(
+            authStore: KiroAuthStore(sqlite: KiroCompletenessAuth()),
+            usageClient: KiroUsageClient(http: http),
+            usageScanner: scanner,
+            now: { [now] in now }
+        )
     }
 
     private func store(_ runtime: KiroProvider) -> (WidgetDataStore, UserDefaults, String) {
@@ -349,8 +411,15 @@ final class KiroUsageCompletenessTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suite)!
         let now = now
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", now: { now })
-        return (WidgetDataStore(registry: .from([runtime]), providers: [runtime], cache: cache,
-                                defaults: defaults, now: { now }), defaults, suite)
+        return (
+            WidgetDataStore(
+                registry: .from([runtime]),
+                providers: [runtime],
+                cache: cache,
+                defaults: defaults,
+                now: { now }
+            ), defaults, suite
+        )
     }
 
     private func value(_ lines: [MetricLine], label: String = "Today", kind: MetricKind) -> Double? {
@@ -369,9 +438,14 @@ private final class KiroCompletenessFixture {
     init() throws {
         home = try UsageRecordFixture.temporaryDirectory()
         database = home.appendingPathComponent("Library/Application Support/kiro-cli/data.sqlite3")
-        try FileManager.default.createDirectory(at: database.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: database.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         guard sqlite3_open(database.path, &handle) == SQLITE_OK else { throw CocoaError(.fileWriteUnknown) }
-        try execute("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; CREATE TABLE conversations_v2(conversation_id TEXT,value TEXT)")
+        try execute(
+            "PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; CREATE TABLE conversations_v2(conversation_id TEXT,value TEXT)"
+        )
     }
 
     func replaceConversation(_ object: [String: Any]?) throws {

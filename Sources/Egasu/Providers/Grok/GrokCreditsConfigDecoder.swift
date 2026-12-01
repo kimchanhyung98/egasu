@@ -28,13 +28,13 @@ enum GrokCreditsConfigDecoder {
     /// config/period 누락, 비유한 percent, 잘못된 timestamp, 진행하지 않는 period는 `invalidResponse`.
     static func decode(responseBody: Data) throws -> GrokCreditsConfig {
         guard let body = ProviderParse.jsonObject(responseBody),
-              let config = body["config"] as? [String: Any],
-              let period = config["currentPeriod"] as? [String: Any],
-              let periodType = (period["type"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !periodType.isEmpty,
-              let start = date(period["start"]),
-              let end = date(period["end"]),
-              end > start
+            let config = body["config"] as? [String: Any],
+            let period = config["currentPeriod"] as? [String: Any],
+            let periodType = (period["type"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+            !periodType.isEmpty,
+            let start = date(period["start"]),
+            let end = date(period["end"]),
+            end > start
         else {
             throw GrokUsageError.invalidResponse
         }
@@ -65,8 +65,11 @@ enum GrokCreditsConfigDecoder {
         }
 
         return GrokCreditsConfig(
-            periodType: periodType, usedPercent: percent,
-            periodStart: start, periodEnd: end, onDemandCap: onDemandCap
+            periodType: periodType,
+            usedPercent: percent,
+            periodStart: start,
+            periodEnd: end,
+            onDemandCap: onDemandCap
         )
     }
 

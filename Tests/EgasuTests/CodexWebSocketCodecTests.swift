@@ -1,8 +1,12 @@
 import XCTest
+
 @testable import Egasu
 
 final class CodexWebSocketCodecTests: XCTestCase {
-    private let handshake = Data("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n".utf8)
+    private let handshake = Data(
+        "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n"
+            .utf8
+    )
 
     func testSplitHandshakeAndFragmentedTextWithInterleavedPing() throws {
         var codec = CodexWebSocketCodec(key: "dGhlIHNhbXBsZSBub25jZQ==")
@@ -14,13 +18,19 @@ final class CodexWebSocketCodecTests: XCTestCase {
         let events = try codec.receive(Data([0x89, 1, 65, 0x80, 4, 97, 34, 58, 49]))
         XCTAssertEqual(events.count, 2)
         if case .ping(let data) = events[0] { XCTAssertEqual(data, Data([65])) } else { XCTFail() }
-        if case .message(let data) = events[1] { XCTAssertEqual(String(decoding: data, as: UTF8.self), "{\"a\":1") } else { XCTFail() }
+        if case .message(let data) = events[1] {
+            XCTAssertEqual(String(decoding: data, as: UTF8.self), "{\"a\":1")
+        } else {
+            XCTFail()
+        }
     }
 
     func testRejectsWrongHandshakeMaskedServerFramesAndOversizedPayloads() throws {
         var wrong = CodexWebSocketCodec(key: "different")
         XCTAssertThrowsError(try wrong.receive(handshake))
-        for payload in [Data([0x81, 0x80]), Data([0x81, 0x7f, 0, 0, 0, 0, 1, 0, 0, 0]), Data([0x09, 0]), Data([0xc1, 0])] {
+        for payload in [
+            Data([0x81, 0x80]), Data([0x81, 0x7f, 0, 0, 0, 0, 1, 0, 0, 0]), Data([0x09, 0]), Data([0xc1, 0]),
+        ] {
             var codec = CodexWebSocketCodec(key: "dGhlIHNhbXBsZSBub25jZQ==")
             _ = try codec.receive(handshake)
             XCTAssertThrowsError(try codec.receive(payload))
@@ -58,7 +68,10 @@ final class CodexWebSocketCodecTests: XCTestCase {
         for payload in invalid {
             var codec = CodexWebSocketCodec(key: "dGhlIHNhbXBsZSBub25jZQ==")
             _ = try codec.receive(handshake)
-            XCTAssertThrowsError(try codec.receive(Data([0x88, UInt8(payload.count)] + payload)), "Payload: \(payload)")
+            XCTAssertThrowsError(
+                try codec.receive(Data([0x88, UInt8(payload.count)] + payload)),
+                "Payload: \(payload)"
+            )
         }
     }
 

@@ -2,6 +2,7 @@ import CommonCrypto
 import CryptoKit
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class ClaudeDesktopAuthStoreTests: XCTestCase {
@@ -15,10 +16,10 @@ final class ClaudeDesktopAuthStoreTests: XCTestCase {
 
     func testDesktopCredentialErrorsLogAccessAndInvalidDataSeparately() {
         let accessErrors: [ClaudeDesktopCredentialError] = [
-            .permissionRequired, .invalidSafeStorageKey, .keychainFailure(-50)
+            .permissionRequired, .invalidSafeStorageKey, .keychainFailure(-50),
         ]
         let invalidErrors: [ClaudeDesktopCredentialError] = [
-            .invalidCiphertext, .invalidAccountMetadata, .decryptionFailed(-1)
+            .invalidCiphertext, .invalidAccountMetadata, .decryptionFailed(-1),
         ]
 
         for error in accessErrors {
@@ -43,7 +44,7 @@ final class ClaudeDesktopAuthStoreTests: XCTestCase {
             activeOrganization: organization,
             v2: [
                 cacheKey(organization: organization): tokenEntry("desktop-token", expiresIn: 3_600),
-                cacheKey(organization: otherOrganization): tokenEntry("other-token", expiresIn: 7_200)
+                cacheKey(organization: otherOrganization): tokenEntry("other-token", expiresIn: 7_200),
             ],
             v1: [
                 cacheKey(organization: organization): tokenEntry("old-token", expiresIn: 10_800)
@@ -77,7 +78,9 @@ final class ClaudeDesktopAuthStoreTests: XCTestCase {
         let fixture = try makeFixture(
             activeOrganization: organization,
             activeAccountUUID: account,
-            v2: ["acct:\(account)|\(cacheKey(organization: organization))": tokenEntry("scoped-token", expiresIn: 3_600)]
+            v2: [
+                "acct:\(account)|\(cacheKey(organization: organization))": tokenEntry("scoped-token", expiresIn: 3_600)
+            ]
         )
 
         let result = fixture.store.load(allowInteraction: false)
@@ -92,12 +95,19 @@ final class ClaudeDesktopAuthStoreTests: XCTestCase {
         let replacement = "ffffffff-ffff-4fff-8fff-ffffffffffff"
         let caches = [
             "acct:\(account)|\(cacheKey(organization: organization))": tokenEntry("previous-owner", expiresIn: 7_200),
-            "acct:\(replacement)|\(cacheKey(organization: organization))": tokenEntry("current-owner", expiresIn: 3_600)
+            "acct:\(replacement)|\(cacheKey(organization: organization))": tokenEntry(
+                "current-owner",
+                expiresIn: 3_600
+            ),
         ]
         let fixture = try makeFixture(activeOrganization: organization, activeAccountUUID: account, v2: caches)
         XCTAssertEqual(fixture.store.load(allowInteraction: false).oauth?.accessToken, "previous-owner")
 
-        let replacementFixture = try makeFixture(activeOrganization: organization, activeAccountUUID: replacement, v2: caches)
+        let replacementFixture = try makeFixture(
+            activeOrganization: organization,
+            activeAccountUUID: replacement,
+            v2: caches
+        )
         fixture.files.files = replacementFixture.files.files
 
         XCTAssertEqual(fixture.store.load(allowInteraction: false).oauth?.accessToken, "current-owner")
@@ -110,7 +120,12 @@ final class ClaudeDesktopAuthStoreTests: XCTestCase {
             let fixture = try makeFixture(
                 activeOrganization: organization,
                 activeAccountUUID: metadata,
-                v2: ["acct:\(account)|\(cacheKey(organization: organization))": tokenEntry("unverified-owner", expiresIn: 7_200)],
+                v2: [
+                    "acct:\(account)|\(cacheKey(organization: organization))": tokenEntry(
+                        "unverified-owner",
+                        expiresIn: 7_200
+                    )
+                ],
                 v1: [cacheKey(organization: organization): tokenEntry("legacy-token", expiresIn: 3_600)]
             )
 
@@ -122,13 +137,18 @@ final class ClaudeDesktopAuthStoreTests: XCTestCase {
 
     func testWrongTypedAccountMetadataCannotEnableLegacyFallback() throws {
         for metadata: Any in [NSNull(), 7, true, ["unexpected"]] {
-            let fixture = try makeFixture(activeOrganization: organization,
-                                          v2: [cacheKey(organization: organization): tokenEntry("legacy-token", expiresIn: 3_600)])
+            let fixture = try makeFixture(
+                activeOrganization: organization,
+                v2: [cacheKey(organization: organization): tokenEntry("legacy-token", expiresIn: 3_600)]
+            )
             let path = home.appendingPathComponent("Library/Application Support/Claude/config.json").path
             let text = try XCTUnwrap(fixture.files.files[path])
             var config = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
             config["lastKnownAccountUuid"] = metadata
-            fixture.files.files[path] = String(decoding: try JSONSerialization.data(withJSONObject: config), as: UTF8.self)
+            fixture.files.files[path] = String(
+                decoding: try JSONSerialization.data(withJSONObject: config),
+                as: UTF8.self
+            )
             let result = fixture.store.load(allowInteraction: false)
             XCTAssertEqual(result.status, .invalid)
             XCTAssertNil(result.oauth)
@@ -140,17 +160,26 @@ final class ClaudeDesktopAuthStoreTests: XCTestCase {
         let cases: [(ClaudeCredentialScope, Bool)] = [
             (.standard, false),
             (.configDir(path: "/empty-home", keychainLiteral: "/empty-home"), true),
-            (.accountSnapshot(profileID: "inactive"), true)
+            (.accountSnapshot(profileID: "inactive"), true),
         ]
         for (scope, allowsDesktopFallback) in cases {
             let fixture = try makeFixture(
                 activeOrganization: organization,
                 activeAccountUUID: account,
-                v2: ["acct:\(account)|\(cacheKey(organization: organization))": tokenEntry("desktop-token", expiresIn: 3_600)]
+                v2: [
+                    "acct:\(account)|\(cacheKey(organization: organization))": tokenEntry(
+                        "desktop-token",
+                        expiresIn: 3_600
+                    )
+                ]
             )
             let authStore = ClaudeAuthStore(
-                environment: FakeEnvironment([:]), files: fixture.files, keychain: FakeKeychain(nil),
-                desktop: fixture.store, scope: scope, allowsDesktopFallback: allowsDesktopFallback
+                environment: FakeEnvironment([:]),
+                files: fixture.files,
+                keychain: FakeKeychain(nil),
+                desktop: fixture.store,
+                scope: scope,
+                allowsDesktopFallback: allowsDesktopFallback
             )
 
             let load = authStore.loadCredentialSet(forceDesktopFallback: true)
@@ -174,7 +203,7 @@ final class ClaudeDesktopAuthStoreTests: XCTestCase {
                     clientID: productionClientID,
                     scopes: "user:profile user:inference"
                 ):
-                    tokenEntry("current-20x-token", expiresIn: 1_800, rateLimitTier: "default_claude_max_20x")
+                    tokenEntry("current-20x-token", expiresIn: 1_800, rateLimitTier: "default_claude_max_20x"),
             ],
             v1: nil,
             now: now
@@ -194,7 +223,7 @@ final class ClaudeDesktopAuthStoreTests: XCTestCase {
                 cacheKey(organization: organization, scopes: "user:profile"):
                     tokenEntry("profile-only-token", expiresIn: 86_400),
                 cacheKey(organization: organization, clientID: otherClientID, scopes: "user:profile user:inference"):
-                    tokenEntry("full-scope-token", expiresIn: 1_800)
+                    tokenEntry("full-scope-token", expiresIn: 1_800),
             ],
             v1: nil,
             now: now
@@ -425,8 +454,10 @@ final class ClaudeDesktopAuthStoreTests: XCTestCase {
         XCTAssertEqual(
             snapshot.liveQuotaAccountKey,
             UsageTimerObservation.accountKey(
-                family: "claude", identity: "11111111-1111-4111-8111-111111111111|\(organization)"
-            ))
+                family: "claude",
+                identity: "11111111-1111-4111-8111-111111111111|\(organization)"
+            )
+        )
     }
 
     @MainActor
@@ -453,7 +484,7 @@ final class ClaudeDesktopAuthStoreTests: XCTestCase {
             authStore: ClaudeAuthStore(
                 environment: FakeEnvironment([
                     "CLAUDE_CONFIG_DIR": "/tmp/claude",
-                    "CLAUDE_CODE_OAUTH_TOKEN": "inference-only-env"
+                    "CLAUDE_CODE_OAUTH_TOKEN": "inference-only-env",
                 ]),
                 files: fixture.files,
                 keychain: FakeKeychain(

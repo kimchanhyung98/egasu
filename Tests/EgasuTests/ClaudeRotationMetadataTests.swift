@@ -14,7 +14,11 @@ final class ClaudeRotationMetadataTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_771_603_200)
         let home = try ClaudeLogFixture.makeHome(files: [
             "project/session.jsonl": ClaudeLogFixture.usageLine(
-                timestamp: EgasuISO8601.string(from: now), input: 100, output: 50, costUSD: 0.25)
+                timestamp: EgasuISO8601.string(from: now),
+                input: 100,
+                output: 50,
+                costUSD: 0.25
+            )
         ])
         let path = "/fixture/claude/.credentials.json"
         let rotation = """
@@ -24,7 +28,7 @@ final class ClaudeRotationMetadataTests: XCTestCase {
         let cases: [(expired: Bool, knownAccount: Bool, requests: [String])] = [
             (true, true, [tokenPath]),
             (false, true, ["/api/oauth/usage", tokenPath]),
-            (false, false, ["/api/oauth/profile", tokenPath])
+            (false, false, ["/api/oauth/profile", tokenPath]),
         ]
         for scenario in cases {
             let expiry = scenario.expired ? 1 : 4_102_444_800_000
@@ -42,11 +46,18 @@ final class ClaudeRotationMetadataTests: XCTestCase {
             }
             let runtime = ClaudeProvider(
                 authStore: ClaudeAuthStore(
-                    environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/fixture/claude"]), files: files,
-                    keychain: FakeKeychain(), now: { now }),
-                usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: isolatedClaudeUsageStore(),
-                logUsageScanner: ClaudeLogFixture.scanner(home: home), includeSharedUsage: false,
-                now: { now }, pricing: { TestPricing.bundled })
+                    environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/fixture/claude"]),
+                    files: files,
+                    keychain: FakeKeychain(),
+                    now: { now }
+                ),
+                usageClient: ClaudeUsageClient(httpClient: http),
+                usageStateStore: isolatedClaudeUsageStore(),
+                logUsageScanner: ClaudeLogFixture.scanner(home: home),
+                includeSharedUsage: false,
+                now: { now },
+                pricing: { TestPricing.bundled }
+            )
 
             let snapshot = await runtime.refresh()
 
@@ -72,12 +83,15 @@ final class ClaudeRotationMetadataTests: XCTestCase {
                 let files = FakeFiles([
                     "\(path)/.claude.json": claudeUsageTestIdentity("account-a"),
                     "\(path)/.credentials.json":
-                        #"{"claudeAiOauth":{"accessToken":"file-token","scopes":["user:profile"]}}"#
+                        #"{"claudeAiOauth":{"accessToken":"file-token","scopes":["user:profile"]}}"#,
                 ])
                 let keychain = ServiceKeychain()
                 let auth = ClaudeAuthStore(
-                    environment: FakeEnvironment(environment), files: files, keychain: keychain,
-                    allowsDesktopFallback: false)
+                    environment: FakeEnvironment(environment),
+                    files: files,
+                    keychain: keychain,
+                    allowsDesktopFallback: false
+                )
                 let service = try XCTUnwrap(auth.keychainServiceCandidates().first)
                 keychain.currentUserValues[service] = """
                     {"claudeAiOauth":{"accessToken":"cli","refreshToken":"refresh","expiresAt":1,"scopes":["user:profile"]}}
@@ -98,17 +112,25 @@ final class ClaudeRotationMetadataTests: XCTestCase {
                 }
                 let usageStore = isolatedClaudeUsageStore()
                 let runtime = ClaudeProvider(
-                    authStore: auth, usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: usageStore,
-                    logUsageScanner: ClaudeLogFixture.scanner(home: nil), includeSharedUsage: false,
-                    pricing: { TestPricing.bundled })
+                    authStore: auth,
+                    usageClient: ClaudeUsageClient(httpClient: http),
+                    usageStateStore: usageStore,
+                    logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+                    includeSharedUsage: false,
+                    pricing: { TestPricing.bundled }
+                )
 
                 let snapshot = await runtime.refresh()
 
                 let matches = fileAccount == "account-a"
-                let expectedRequests = ["/v1/oauth/token", "/api/oauth/profile"] + (matches ? ["/api/oauth/usage"] : [])
+                let expectedRequests =
+                    ["/v1/oauth/token", "/api/oauth/profile"] + (matches ? ["/api/oauth/usage"] : [])
                 XCTAssertEqual(http.requests.map(\.url.path), expectedRequests)
                 XCTAssertEqual(snapshot.line(label: "Session") != nil, matches)
-                let lease = try await usageStore.acquire(accountKey: "account-a|test-org", usageURL: auth.oauthConfig().usageURL)
+                let lease = try await usageStore.acquire(
+                    accountKey: "account-a|test-org",
+                    usageURL: auth.oauthConfig().usageURL
+                )
                 XCTAssertEqual(try lease.read().lastGood != nil, matches)
             }
         }
@@ -118,7 +140,11 @@ final class ClaudeRotationMetadataTests: XCTestCase {
         let service = "Claude Code-credentials"
         let keychain = ServiceKeychain(currentUserValues: [service: credential])
         let store = ClaudeAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain, allowsDesktopFallback: false)
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
+            keychain: keychain,
+            allowsDesktopFallback: false
+        )
         let candidates = store.loadCredentialSet().candidates
         var updated = try XCTUnwrap(candidates.first)
         updated.oauth.accessToken = "a2"
@@ -145,8 +171,11 @@ final class ClaudeRotationMetadataTests: XCTestCase {
         let files = FakeFiles([path: "0x" + credential.utf8.map { String(format: "%02x", $0) }.joined()])
         let keychain = ServiceKeychain(currentUserValues: ["Claude Code-credentials": "other account"])
         let store = ClaudeAuthStore(
-            environment: FakeEnvironment(), files: files, keychain: keychain,
-            scope: .configDir(path: directory, keychainLiteral: directory))
+            environment: FakeEnvironment(),
+            files: files,
+            keychain: keychain,
+            scope: .configDir(path: directory, keychainLiteral: directory)
+        )
         let candidates = store.loadCredentialSet().candidates
         var updated = try XCTUnwrap(candidates.first)
         updated.oauth.accessToken = "a2"
@@ -163,16 +192,26 @@ final class ClaudeRotationMetadataTests: XCTestCase {
 
     func testRefreshWaitsForAccountReplacementAndRejectsThePreviousGeneration() throws {
         let profile = AccountProfile(
-            id: UUID().uuidString, family: "claude", label: "Test", identityKey: "account|org", createdAt: .distantPast)
+            id: UUID().uuidString,
+            family: "claude",
+            label: "Test",
+            identityKey: "account|org",
+            createdAt: .distantPast
+        )
         let keychain = ServiceKeychain()
         let vault = AccountCredentialVault(keychain: keychain)
         let original = AccountCredentialVault.Entry(credential: credential, claudeOAuthAccount: nil)
         let replacement = AccountCredentialVault.Entry(
-            credential: credential.replacingOccurrences(of: "a1", with: "new-login"), claudeOAuthAccount: nil)
+            credential: credential.replacingOccurrences(of: "a1", with: "new-login"),
+            claudeOAuthAccount: nil
+        )
         try vault.save(original, profile: profile)
         let store = ClaudeAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-            scope: .accountSnapshot(profileID: profile.id))
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
+            keychain: keychain,
+            scope: .accountSnapshot(profileID: profile.id)
+        )
         let candidates = store.loadCredentialSet().candidates
         var updated = try XCTUnwrap(candidates.first)
         updated.oauth.accessToken = "old-account-rotation"
@@ -211,8 +250,11 @@ final class ClaudeRotationMetadataTests: XCTestCase {
             service: String(decoding: try JSONEncoder().encode(entry), as: UTF8.self)
         ])
         let store = ClaudeAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-            scope: .accountSnapshot(profileID: profileID))
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
+            keychain: keychain,
+            scope: .accountSnapshot(profileID: profileID)
+        )
         let candidates = store.loadCredentialSet().candidates
         var updated = try XCTUnwrap(candidates.first)
         updated.oauth.accessToken = "a2"
@@ -220,7 +262,8 @@ final class ClaudeRotationMetadataTests: XCTestCase {
         XCTAssertTrue(try store.save(updated, ifUnchanged: ClaudeCredentialGeneration(candidates)))
 
         let saved = try XCTUnwrap(
-            AccountCredentialVault(keychain: keychain).load(family: "claude", profileID: profileID))
+            AccountCredentialVault(keychain: keychain).load(family: "claude", profileID: profileID)
+        )
         XCTAssertEqual(saved.claudeOAuthAccount, account)
         let document = try XCTUnwrap(ProviderParse.jsonObjectWithHexFallback(saved.credential))
         XCTAssertEqual(document["mcpOAuth"] as? [String: String], ["server": "mcp1"])

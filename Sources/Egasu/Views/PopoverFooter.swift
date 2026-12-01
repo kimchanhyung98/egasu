@@ -57,7 +57,9 @@ struct PopoverFooter: View {
 
     private var liveBoard: PriorityBoard {
         dataStore.priorityBoard(
-            accounts: container.dashboardAccounts(), pinned: layout.priorityPinIDs, now: Date(),
+            accounts: container.dashboardAccounts(),
+            pinned: layout.priorityPinIDs,
+            now: Date(),
             hidingEmails: true
         )
     }
@@ -65,10 +67,16 @@ struct PopoverFooter: View {
     /// Priority 탭을 이미지로 복사 — 누른 순간의 보드를 읽음.
     private var copyPriorityButton: some View {
         Button {
-            guard ShareCardRenderer.copy(PriorityShareCard(
-                board: liveBoard, now: Date(), appearance: colorScheme,
-                blursAccountNames: container.privacy.hideUsageWhileScreenSharing
-            )) else { return }
+            guard
+                ShareCardRenderer.copy(
+                    PriorityShareCard(
+                        board: liveBoard,
+                        now: Date(),
+                        appearance: colorScheme,
+                        blursAccountNames: container.privacy.hideUsageWhileScreenSharing
+                    )
+                )
+            else { return }
             popover.shareNotice.present(true)
         } label: {
             Image(systemName: "doc.on.doc")
@@ -86,19 +94,25 @@ struct PopoverFooter: View {
     /// ⌘Q는 다른 소유자가 없어 메뉴 항목이 직접 처리.
     private var optionsMenu: some View {
         Menu {
-            Button { popover.toggle(.accounts) } label: {
+            Button {
+                popover.toggle(.accounts)
+            } label: {
                 Label(L10n.common("Accounts"), systemImage: "person.crop.circle")
             }
             .keyboardShortcut(.return, modifiers: [])
 
-            Button { popover.toggle(.settings) } label: {
+            Button {
+                popover.toggle(.settings)
+            } label: {
                 Label(L10n.common("Settings"), systemImage: "gearshape")
             }
             .keyboardShortcut(",")
 
             Divider()
 
-            Button { updater.checkForUpdates() } label: {
+            Button {
+                updater.checkForUpdates()
+            } label: {
                 Label(L10n.dashboard("Check for Updates…"), systemImage: "arrow.triangle.2.circlepath")
             }
             .disabled(!updater.canCheckForUpdates)
@@ -109,10 +123,14 @@ struct PopoverFooter: View {
                 Label(L10n.dashboard("Report an Issue…"), systemImage: "ladybug")
             }
 
-            Button { AboutPanel.present() } label: {
+            Button {
+                AboutPanel.present()
+            } label: {
                 Label(L10n.dashboard("About egasu"), systemImage: "info.circle")
             }
-            Button(role: .destructive) { NSApplication.shared.terminate(nil) } label: {
+            Button(role: .destructive) {
+                NSApplication.shared.terminate(nil)
+            } label: {
                 Label(L10n.dashboard("Quit egasu"), systemImage: "power")
             }
             .keyboardShortcut("q")

@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -9,7 +10,7 @@ final class CodexResetWatchResultTests: XCTestCase {
         let bodies = [
             #"{"data":{"active_watch":null}}"#,
             #"{"data":{"active_watch":{"reset_chance_percent":null,"expires_at":"2099-01-01T00:00:00Z"}}}"#,
-            #"{"data":{"active_watch":{"reset_chance_percent":75,"expires_at":"2026-01-01T00:00:00Z"}}}"#
+            #"{"data":{"active_watch":{"reset_chance_percent":75,"expires_at":"2026-01-01T00:00:00Z"}}}"#,
         ]
         let suiteName = "EgasuTests.ResetWatchResult.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -18,7 +19,8 @@ final class CodexResetWatchResultTests: XCTestCase {
         let descriptor = WidgetDescriptor.forecast(id: "codex.resetWatch", provider: provider, title: "Reset Watch")
         let store = WidgetDataStore(
             registry: WidgetRegistry(providers: [provider], descriptors: [descriptor]),
-            providers: [], defaults: defaults
+            providers: [],
+            defaults: defaults
         )
         XCTAssertFalse(store.data(for: descriptor).hasData)
         for body in bodies {
@@ -50,9 +52,18 @@ final class CodexResetWatchResultTests: XCTestCase {
             (HTTPResponse(statusCode: 503, headers: [:], body: Data()), true),
             (HTTPResponse(statusCode: 200, headers: [:], body: Data("invalid".utf8)), true),
             (HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"data":{}}"#.utf8)), true),
-            (HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"data":{"active_watch":{"reset_chance_percent":101,"expires_at":"2099-01-01T00:00:00Z"}}}"#.utf8)), true),
+            (
+                HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        #"{"data":{"active_watch":{"reset_chance_percent":101,"expires_at":"2099-01-01T00:00:00Z"}}}"#
+                            .utf8
+                    )
+                ), true
+            ),
             (HTTPResponse(statusCode: 429, headers: [:], body: Data()), true),
-            (HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"data":{"active_watch":null}}"#.utf8)), false)
+            (HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"data":{"active_watch":null}}"#.utf8)), false),
         ] {
             let store = CodexResetWatchStore(http: FakeHTTPClient(response: response))
             let result = await store.currentResult()
@@ -63,10 +74,13 @@ final class CodexResetWatchResultTests: XCTestCase {
     }
 
     func testSuccessfulAbsenceSurvivesCacheAndRevalidationButNotFailure() async {
-        let http = FakeHTTPClient(response: HTTPResponse(
-            statusCode: 200, headers: ["etag": "empty-watch", "cache-control": "max-age=60"],
-            body: Data(#"{"data":{"active_watch":null}}"#.utf8)
-        ))
+        let http = FakeHTTPClient(
+            response: HTTPResponse(
+                statusCode: 200,
+                headers: ["etag": "empty-watch", "cache-control": "max-age=60"],
+                body: Data(#"{"data":{"active_watch":null}}"#.utf8)
+            )
+        )
         let source = CodexResetWatchStore(http: http)
         let initial = await source.currentResult()
         let cached = await source.currentResult()
@@ -93,17 +107,24 @@ final class CodexResetWatchResultTests: XCTestCase {
 
     func testCancelledRefreshPreservesReusableForecastAbsenceAndFailure() async {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let active = HTTPResponse(statusCode: 200, headers: [:], body: Data(
-            #"{"data":{"active_watch":{"reset_chance_percent":75,"expires_at":"2099-01-01T00:00:00Z"}}}"#.utf8
-        ))
+        let active = HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"data":{"active_watch":{"reset_chance_percent":75,"expires_at":"2099-01-01T00:00:00Z"}}}"#.utf8
+            )
+        )
         let absent = HTTPResponse(
-            statusCode: 200, headers: [:], body: Data(#"{"data":{"active_watch":null}}"#.utf8)
+            statusCode: 200,
+            headers: [:],
+            body: Data(#"{"data":{"active_watch":null}}"#.utf8)
         )
         let failure = HTTPResponse(statusCode: 429, headers: ["retry-after": "0"], body: Data())
 
         for responses in [[active], [absent], [failure], [active, failure], [absent, failure]] {
             let source = CodexResetWatchStore(
-                http: CancelledResetWatchHTTPClient(responses: responses), now: { now }
+                http: CancelledResetWatchHTTPClient(responses: responses),
+                now: { now }
             )
             var previous = CodexResetWatchResult()
             for _ in responses {
@@ -120,15 +141,18 @@ final class CodexResetWatchResultTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let bodies = [
             #"{"data":{"active_watch":{"reset_chance_percent":75,"expires_at":"2099-01-01T00:00:00Z"}}}"#,
-            #"{"data":{"active_watch":null}}"#
+            #"{"data":{"active_watch":null}}"#,
         ]
         for policy in ["no-cache", "no-store"] {
             for body in bodies {
                 let response = HTTPResponse(
-                    statusCode: 200, headers: ["cache-control": policy], body: Data(body.utf8)
+                    statusCode: 200,
+                    headers: ["cache-control": policy],
+                    body: Data(body.utf8)
                 )
                 let source = CodexResetWatchStore(
-                    http: CancelledResetWatchHTTPClient(responses: [response]), now: { now }
+                    http: CancelledResetWatchHTTPClient(responses: [response]),
+                    now: { now }
                 )
                 _ = await source.currentResult()
 
@@ -143,7 +167,10 @@ final class CodexResetWatchResultTests: XCTestCase {
         var result = CodexResetWatchResult()
         let coordinator = CodexResetWatchCoordinator(
             load: { _ in CodexResetWatchResult(refreshFailed: true) },
-            publish: { result = $0; if $0.refreshFailed { published.fulfill() } },
+            publish: {
+                result = $0
+                if $0.refreshFailed { published.fulfill() }
+            },
             wait: { _ in false }
         )
         coordinator.setActive(true)
@@ -161,14 +188,18 @@ final class CodexResetWatchResultTests: XCTestCase {
         let descriptor = WidgetDescriptor.forecast(id: "codex.resetWatch", provider: provider, title: "Reset Watch")
         let store = WidgetDataStore(
             registry: WidgetRegistry(providers: [provider], descriptors: [descriptor]),
-            providers: [], defaults: defaults
+            providers: [],
+            defaults: defaults
         )
         store.setCodexResetWatch(nil, refreshFailed: true)
         XCTAssertEqual(store.data(for: descriptor).forecast, WidgetData.Forecast(refreshFailed: true))
         XCTAssertEqual(store.data(for: descriptor).boundedTrailingText(), "Unavailable · Retry later")
         let watch = CodexResetWatch(chancePercent: 75, deadline: .distantFuture)
         store.setCodexResetWatch(watch, refreshFailed: true)
-        XCTAssertEqual(store.data(for: descriptor).forecast, WidgetData.Forecast(deadline: .distantFuture, refreshFailed: true))
+        XCTAssertEqual(
+            store.data(for: descriptor).forecast,
+            WidgetData.Forecast(deadline: .distantFuture, refreshFailed: true)
+        )
         XCTAssertEqual(store.data(for: descriptor).boundedTrailingText(), "Cached forecast · Refresh failed")
         XCTAssertTrue(store.data(for: descriptor).hasData)
         var withVotes = watch

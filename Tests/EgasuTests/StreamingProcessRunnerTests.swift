@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class StreamingProcessRunnerTests: XCTestCase {
@@ -106,8 +107,11 @@ final class StreamingProcessRunnerTests: XCTestCase {
         let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         for request in [
             makeRequest(executableURL: missing, standardInput: Data("n\n".utf8)),
-            makeRequest(executableURL: URL(fileURLWithPath: "/bin/cat"), currentDirectoryURL: missing,
-                        standardInput: Data("n\n".utf8)),
+            makeRequest(
+                executableURL: URL(fileURLWithPath: "/bin/cat"),
+                currentDirectoryURL: missing,
+                standardInput: Data("n\n".utf8)
+            ),
         ] {
             do {
                 _ = try await StreamingProcessRunner().run(request)
@@ -231,7 +235,8 @@ final class StreamingProcessRunnerTests: XCTestCase {
     }
 
     func testSanitizerRemovesCSIOSCAndUnsafeControls() {
-        let input = "\u{1B}[31mCODE-AB12\u{1B}[0m\n"
+        let input =
+            "\u{1B}[31mCODE-AB12\u{1B}[0m\n"
             + "\u{1B}]8;;https://hidden.example\u{07}https://tokscale.com/u/test\u{1B}]8;;\u{07}"
             + "\u{00}\u{08}\t"
 
@@ -399,7 +404,7 @@ final class StreamingProcessRunnerTests: XCTestCase {
     }
 
     private func assertProcessIsGone(_ pid: pid_t) async {
-        for _ in 0 ..< 100 {
+        for _ in 0..<100 {
             errno = 0
             if Darwin.kill(pid, 0) == -1, errno == ESRCH {
                 return
@@ -454,8 +459,9 @@ private final class PIDCapture: @unchecked Sendable {
         lock.lock()
         text.append(chunk)
         if pid == nil,
-           let line = text.split(whereSeparator: \.isNewline).first,
-           let parsed = pid_t(line) {
+            let line = text.split(whereSeparator: \.isNewline).first,
+            let parsed = pid_t(line)
+        {
             pid = parsed
             let waiters = self.waiters
             self.waiters.removeAll()

@@ -1,6 +1,7 @@
 import Observation
-import os
 import XCTest
+import os
+
 @testable import Egasu
 
 @MainActor
@@ -11,12 +12,14 @@ final class StaleWhileRevalidateTests: XCTestCase {
         let defaults = makeUserDefaults("stale-launch")
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", ttl: 600, now: { Date() })
 
-        cache.store(ProviderSnapshot(
-            providerID: provider.id,
-            displayName: provider.displayName,
-            lines: [.progress(label: "Alpha", used: 40, limit: 100, format: .percent)],
-            refreshedAt: Date(timeIntervalSinceNow: -7200)
-        ))
+        cache.store(
+            ProviderSnapshot(
+                providerID: provider.id,
+                displayName: provider.displayName,
+                lines: [.progress(label: "Alpha", used: 40, limit: 100, format: .percent)],
+                refreshedAt: Date(timeIntervalSinceNow: -7200)
+            )
+        )
 
         let runtime = CountingProviderRuntime(
             provider: provider,
@@ -180,11 +183,13 @@ final class StaleWhileRevalidateTests: XCTestCase {
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", ttl: 600, now: { Date() })
 
         // TTL 이내 cached snapshot — store init 시 `snapshots`에 로드됨
-        cache.store(ProviderSnapshot(
-            providerID: provider.id,
-            displayName: provider.displayName,
-            lines: [.progress(label: "Alpha", used: 40, limit: 100, format: .percent)]
-        ))
+        cache.store(
+            ProviderSnapshot(
+                providerID: provider.id,
+                displayName: provider.displayName,
+                lines: [.progress(label: "Alpha", used: 40, limit: 100, format: .percent)]
+            )
+        )
 
         let runtime = CountingProviderRuntime(
             provider: provider,
@@ -323,7 +328,10 @@ final class StaleWhileRevalidateTests: XCTestCase {
         let store = WidgetDataStore(
             registry: WidgetRegistry(providers: [provider], descriptors: [descriptor]),
             providers: [runtime],
-            cache: ProviderSnapshotCache(userDefaults: makeUserDefaults("account-selection-race"), storageKey: "snapshots")
+            cache: ProviderSnapshotCache(
+                userDefaults: makeUserDefaults("account-selection-race"),
+                storageKey: "snapshots"
+            )
         )
 
         runtime.blockNextRefresh = true
@@ -351,14 +359,21 @@ final class StaleWhileRevalidateTests: XCTestCase {
         _ = await inFlight.value
         await selected.value
 
-        XCTAssertEqual(runtime.refreshCount, 2, "the selected account must receive its own refresh after the overlap clears")
+        XCTAssertEqual(
+            runtime.refreshCount,
+            2,
+            "the selected account must receive its own refresh after the overlap clears"
+        )
         XCTAssertEqual(store.data(for: descriptor).used, 55)
     }
 
     func testReplacingCatalogWithANewIdentityClearsTheSameCardsState() async {
         let provider = Self.testProvider
         let descriptor = Self.descriptor(provider, id: "test.alpha", metric: "Alpha")
-        let cache = ProviderSnapshotCache(userDefaults: makeUserDefaults("identity-swap-purge"), storageKey: "snapshots")
+        let cache = ProviderSnapshotCache(
+            userDefaults: makeUserDefaults("identity-swap-purge"),
+            storageKey: "snapshots"
+        )
         let runtime = MutableProviderRuntime(
             provider: provider,
             descriptors: [descriptor],
@@ -383,10 +398,14 @@ final class StaleWhileRevalidateTests: XCTestCase {
             identityKeys: [provider.id: "acct-b"]
         )
 
-        XCTAssertNil(store.localSnapshots[provider.id],
-                     "the previous account's snapshot must not survive behind the unchanged card id")
-        XCTAssertFalse(store.data(for: descriptor).hasData,
-                       "the persisted cache, stamped by the old account, must not repaint either")
+        XCTAssertNil(
+            store.localSnapshots[provider.id],
+            "the previous account's snapshot must not survive behind the unchanged card id"
+        )
+        XCTAssertFalse(
+            store.data(for: descriptor).hasData,
+            "the persisted cache, stamped by the old account, must not repaint either"
+        )
     }
 
     func testAFetchFinishingAfterACatalogSwapIsDiscardedAndNotStamped() async throws {
@@ -445,14 +464,19 @@ final class StaleWhileRevalidateTests: XCTestCase {
         XCTAssertEqual(invalidationCount, 1)
         store.providerEnablementDidChange()
         XCTAssertEqual(invalidationCount, 2)
-        XCTAssertTrue(cache.loadSnapshots(providerIDs: [provider.id]).isEmpty,
-                      "the late result must never be stamped with the new account's identity")
+        XCTAssertTrue(
+            cache.loadSnapshots(providerIDs: [provider.id]).isEmpty,
+            "the late result must never be stamped with the new account's identity"
+        )
     }
 
     func testNewAccountFetchFailureShowsAnErrorInsteadOfTheOldAccountsData() async {
         let provider = Self.testProvider
         let descriptor = Self.descriptor(provider, id: "test.alpha", metric: "Alpha")
-        let cache = ProviderSnapshotCache(userDefaults: makeUserDefaults("new-account-failure"), storageKey: "snapshots")
+        let cache = ProviderSnapshotCache(
+            userDefaults: makeUserDefaults("new-account-failure"),
+            storageKey: "snapshots"
+        )
         let runtime = MutableProviderRuntime(
             provider: provider,
             descriptors: [descriptor],
@@ -483,8 +507,10 @@ final class StaleWhileRevalidateTests: XCTestCase {
             return XCTFail("expected the new account's refresh to fail, got \(outcome)")
         }
         XCTAssertEqual(store.errorMessage(for: provider.id), "Not signed in")
-        XCTAssertFalse(store.data(for: descriptor).hasData,
-                       "the previous account's values must not stand in for the failed new account")
+        XCTAssertFalse(
+            store.data(for: descriptor).hasData,
+            "the previous account's values must not stand in for the failed new account"
+        )
     }
 
     func testReplacingProviderCatalogMakesANewAccountCardRefreshableWithoutRestart() async {
@@ -495,7 +521,11 @@ final class StaleWhileRevalidateTests: XCTestCase {
         let defaultRuntime = MutableProviderRuntime(
             provider: defaultProvider,
             descriptors: [defaultDescriptor],
-            snapshot: ProviderSnapshot(providerID: defaultProvider.id, displayName: defaultProvider.displayName, lines: [])
+            snapshot: ProviderSnapshot(
+                providerID: defaultProvider.id,
+                displayName: defaultProvider.displayName,
+                lines: []
+            )
         )
         let accountRuntime = MutableProviderRuntime(
             provider: accountProvider,
@@ -509,7 +539,10 @@ final class StaleWhileRevalidateTests: XCTestCase {
         let store = WidgetDataStore(
             registry: WidgetRegistry(providers: [defaultProvider], descriptors: [defaultDescriptor]),
             providers: [defaultRuntime],
-            cache: ProviderSnapshotCache(userDefaults: makeUserDefaults("runtime-account-card"), storageKey: "snapshots")
+            cache: ProviderSnapshotCache(
+                userDefaults: makeUserDefaults("runtime-account-card"),
+                storageKey: "snapshots"
+            )
         )
 
         store.replaceProviderCatalog(

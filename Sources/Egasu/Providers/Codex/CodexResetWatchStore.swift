@@ -140,7 +140,7 @@ actor CodexResetWatchStore {
         var request = HTTPRequest(method: "GET", url: endpoint, timeout: 8)
         request.headers = [
             "Accept": "application/json",
-            "User-Agent": "egasu"
+            "User-Agent": "egasu",
         ]
         if representation != nil, let etag {
             request.headers["If-None-Match"] = etag
@@ -178,13 +178,16 @@ actor CodexResetWatchStore {
                 AppDiagnostics.record(.resetWatchFetch, result: .success, providerID: "codex")
                 return result(watch(from: representation, at: now()))
             case 429:
-                let retrySeconds = Self.retryAfterSeconds(response, now: receivedAt)
+                let retrySeconds =
+                    Self.retryAfterSeconds(response, now: receivedAt)
                     ?? Self.rateLimitFallbackAge
                 retryNotBefore = receivedAt.addingTimeInterval(retrySeconds)
                 extendStaleUntilRetry()
                 refreshFailed = true
                 AppDiagnostics.record(.resetWatchFetch, result: .failure, category: .rateLimited, providerID: "codex")
-                return result(lastPolicy.requiresValidation ? nil : representation.flatMap { watch(from: $0, at: now()) })
+                return result(
+                    lastPolicy.requiresValidation ? nil : representation.flatMap { watch(from: $0, at: now()) }
+                )
             default:
                 throw FetchError.httpStatus(response.statusCode)
             }
@@ -221,13 +224,21 @@ actor CodexResetWatchStore {
         guard now() >= votesRetryNotBefore else { return .watch(watch) }
         if let episodeID = watch.episodeID {
             let votes = await CodexResetWatchVotes.load(
-                http: http, endpoint: votesEndpoint, episodeID: episodeID, now: now
+                http: http,
+                endpoint: votesEndpoint,
+                episodeID: episodeID,
+                now: now
             )
             watch.communityYesPercent = votes.percent
             votesRetryNotBefore = votes.retryNotBefore ?? .distantPast
         } else {
-            AppDiagnostics.record(.resetVoteFetch, result: .degraded, category: .decoding, providerID: "codex",
-                                  localContext: "Active forecast has no recognized source post; community votes unavailable")
+            AppDiagnostics.record(
+                .resetVoteFetch,
+                result: .degraded,
+                category: .decoding,
+                providerID: "codex",
+                localContext: "Active forecast has no recognized source post; community votes unavailable"
+            )
         }
         return .watch(watch)
     }
@@ -269,13 +280,15 @@ actor CodexResetWatchStore {
                 scheduledFor = nil
             }
             let watch = CodexResetWatch(
-                chancePercent: 99, deadline: scheduledFor, isScheduled: true,
+                chancePercent: 99,
+                deadline: scheduledFor,
+                isScheduled: true,
                 eventID: scheduled.id.map { "scheduled:\($0)" }
             )
             if !watch.isExpired(at: date) { return .watch(watch) }
         }
         guard let activeWatch = payload.data.activeWatch,
-              let chance = activeWatch.resetChancePercent
+            let chance = activeWatch.resetChancePercent
         else {
             return .absent
         }
@@ -287,40 +300,48 @@ actor CodexResetWatchStore {
         let episodeID = activeWatch.source.flatMap { CodexResetWatchVotes.episodeID(from: $0.url) }
         let observedAt = activeWatch.observedAt.flatMap(EgasuISO8601.date(from:))
         let observationID = observedAt.map { "watch-observed:\(EgasuISO8601.string(from: $0))" }
-        return .watch(CodexResetWatch(
-            chancePercent: Double(chance), deadline: deadline,
-            episodeID: episodeID,
-            eventID: episodeID.map { "watch:\($0)" } ?? observationID,
-            eventAliases: observationID.map { [$0] } ?? []
-        ))
+        return .watch(
+            CodexResetWatch(
+                chancePercent: Double(chance),
+                deadline: deadline,
+                episodeID: episodeID,
+                eventID: episodeID.map { "watch:\($0)" } ?? observationID,
+                eventAliases: observationID.map { [$0] } ?? []
+            )
+        )
     }
 
     private static func cachePolicy(_ value: String?, fallback: CachePolicy) -> CachePolicy {
         guard let value else { return fallback }
-        let names = Set(value.split(separator: ",").map {
-            $0.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)[0]
-                .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        })
+        let names = Set(
+            value.split(separator: ",").map {
+                $0.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)[0]
+                    .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            }
+        )
         let directives = value.split(separator: ",").reduce(into: [String: TimeInterval]()) { result, part in
             let pair = part.split(separator: "=", maxSplits: 1).map {
                 $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             }
             guard pair.count == 2,
-                  let seconds = TimeInterval(pair[1].trimmingCharacters(in: CharacterSet(charactersIn: "\""))),
-                  seconds.isFinite, seconds >= 0
+                let seconds = TimeInterval(pair[1].trimmingCharacters(in: CharacterSet(charactersIn: "\""))),
+                seconds.isFinite, seconds >= 0
             else { return }
             result[pair[0]] = seconds
         }
         let fresh = min(directives["max-age"] ?? fallback.freshAge, maximumFreshAge)
         let stale = min(directives["stale-while-revalidate"] ?? fallback.staleAge, maximumStaleAge)
-        return CachePolicy(freshAge: fresh, staleAge: stale,
-                           allowsStorage: !names.contains("no-store"),
-                           requiresValidation: names.contains("no-cache"))
+        return CachePolicy(
+            freshAge: fresh,
+            staleAge: stale,
+            allowsStorage: !names.contains("no-store"),
+            requiresValidation: names.contains("no-cache")
+        )
     }
 
     private static func retryAfterSeconds(_ response: HTTPResponse, now: Date) -> TimeInterval? {
         guard let raw = response.header("retry-after")?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty
+            !raw.isEmpty
         else { return nil }
         if let seconds = TimeInterval(raw), seconds.isFinite, seconds >= 0 {
             return min(seconds, maximumRetryAge)

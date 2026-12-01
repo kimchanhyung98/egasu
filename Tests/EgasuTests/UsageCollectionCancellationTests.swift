@@ -1,11 +1,13 @@
 import Foundation
 import SQLite3
 import XCTest
+
 @testable import Egasu
 
 final class UsageCollectionCancellationTests: XCTestCase {
     func testCancelledGrokParsingDoesNotPublishMetadataDiagnostics() async {
-        let log = #"{"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"unattributed","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":100}}"#
+        let log =
+            #"{"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"unattributed","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":100}}"#
         let diagnostics = DiagnosticEventRecorder()
         let cancelled = await Task {
             withUnsafeCurrentTask { $0?.cancel() }
@@ -13,21 +15,33 @@ final class UsageCollectionCancellationTests: XCTestCase {
         }.value
         XCTAssertEqual(cancelled.rejectedMetadataRows, 0)
         XCTAssertTrue(diagnostics.events.isEmpty)
-        let completed = GrokLogUsageScanner.parse(log, since: .distantPast, pricing: .empty, reportNumericFailures: false)
+        let completed = GrokLogUsageScanner.parse(
+            log,
+            since: .distantPast,
+            pricing: .empty,
+            reportNumericFailures: false
+        )
         XCTAssertEqual(completed.rejectedMetadataRows, 1)
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .decoding, providerID: "grok")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .decoding, providerID: "grok")
+            ]
+        )
     }
 
     func testGrokCancellationDuringParsingStopsAtCancelledLine() async {
-        let line = #"{"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"unattributed","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":100}}"#
+        let line =
+            #"{"ts":"2026-06-12T09:00:00Z","pid":7,"sid":"unattributed","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":100}}"#
         let log = Array(repeating: line, count: 8).joined(separator: "\n")
         let diagnostics = DiagnosticEventRecorder()
         let cancelled = await Task {
             var visited = 0
             let scan = GrokLogUsageScanner.parse(
-                log, since: .distantPast, pricing: .empty, reportNumericFailures: false,
+                log,
+                since: .distantPast,
+                pricing: .empty,
+                reportNumericFailures: false,
                 onLine: {
                     visited += 1
                     if visited == 3 { withUnsafeCurrentTask { $0?.cancel() } }
@@ -38,11 +52,19 @@ final class UsageCollectionCancellationTests: XCTestCase {
         XCTAssertEqual(cancelled.1, 3)
         XCTAssertEqual(cancelled.0.rejectedMetadataRows, 2)
         XCTAssertTrue(diagnostics.events.isEmpty)
-        let completed = GrokLogUsageScanner.parse(log, since: .distantPast, pricing: .empty, reportNumericFailures: false)
+        let completed = GrokLogUsageScanner.parse(
+            log,
+            since: .distantPast,
+            pricing: .empty,
+            reportNumericFailures: false
+        )
         XCTAssertEqual(completed.rejectedMetadataRows, 8)
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .decoding, providerID: "grok")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .decoding, providerID: "grok")
+            ]
+        )
     }
 
     func testSQLiteCancellationAfterParsingDiscardsRowsAndDiagnostics() async throws {
@@ -58,7 +80,9 @@ final class UsageCollectionCancellationTests: XCTestCase {
         let diagnostics = DiagnosticEventRecorder()
         let calls = CollectionCancellationCounter()
         let collector = UsageSQLiteCollector(
-            sourceID: "pi", roots: [root], includeFile: { $0.pathExtension == "db" },
+            sourceID: "pi",
+            roots: [root],
+            includeFile: { $0.pathExtension == "db" },
             parse: { _, _ in
                 calls.increment()
                 withUnsafeCurrentTask { $0?.cancel() }
@@ -72,7 +96,12 @@ final class UsageCollectionCancellationTests: XCTestCase {
     }
 
     func testCancelledEmptySQLiteCollectionReturnsNil() async {
-        let collector = UsageSQLiteCollector(sourceID: "pi", roots: [], includeFile: { _ in true }, parse: { _, _ in [] })
+        let collector = UsageSQLiteCollector(
+            sourceID: "pi",
+            roots: [],
+            includeFile: { _ in true },
+            parse: { _, _ in [] }
+        )
         let result = await Task {
             withUnsafeCurrentTask { $0?.cancel() }
             return await collector.collect(since: .distantPast)
@@ -89,13 +118,18 @@ final class UsageCollectionCancellationTests: XCTestCase {
         let discovered = CollectionCancellationCounter()
         let parsed = CollectionCancellationCounter()
         let collector = UsageFileCollector(
-            sourceID: "pi", roots: [root], scanner: IncrementalJSONLScanner(),
+            sourceID: "pi",
+            roots: [root],
+            scanner: IncrementalJSONLScanner(),
             includeFile: { _ in
                 discovered.increment()
                 withUnsafeCurrentTask { $0?.cancel() }
                 return true
             },
-            parse: { _, _ in parsed.increment(); return [] }
+            parse: { _, _ in
+                parsed.increment()
+                return []
+            }
         )
         let result = await Task { await collector.collect(since: .distantPast) }.value
         XCTAssertNil(result)
@@ -138,9 +172,12 @@ final class UsageCollectionCancellationTests: XCTestCase {
             throw CocoaError(.fileReadUnknown)
         }
         XCTAssertEqual(failed?.failedPaths, Set([file.path]))
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex")
+            ]
+        )
     }
 
     func testIndependentParserCancellationRetainsCompletedCacheWithoutPublishingPartialResult() async throws {
@@ -152,7 +189,9 @@ final class UsageCollectionCancellationTests: XCTestCase {
         let files = JSONLScanning.jsonlFiles(under: root).sorted { $0.path < $1.path }
         XCTAssertEqual(files.count, 3)
         let persistence = JSONLScanCachePersistence(
-            namespace: "test", schemaVersion: 1, directory: root.appendingPathComponent("cache"),
+            namespace: "test",
+            schemaVersion: 1,
+            directory: root.appendingPathComponent("cache"),
             writeDebounce: .milliseconds(1)
         )
         let scanner = IncrementalJSONLScanner<Int>(logTag: "plugin:codex", persistence: persistence)
@@ -224,7 +263,9 @@ final class UsageCollectionCancellationTests: XCTestCase {
             files: CollectionCancellationFiles {
                 if calls.increment() == 1 { withUnsafeCurrentTask { $0?.cancel() } }
                 throw CocoaError(.fileReadUnknown)
-            }, environment: FakeEnvironment([:]), homeDirectory: { URL(fileURLWithPath: "/test") }
+            },
+            environment: FakeEnvironment([:]),
+            homeDirectory: { URL(fileURLWithPath: "/test") }
         )
         let diagnostics = DiagnosticEventRecorder()
         let cancelled = await Task { await scanner.scan(pricing: TestPricing.bundled) }.value
@@ -232,15 +273,19 @@ final class UsageCollectionCancellationTests: XCTestCase {
         XCTAssertTrue(diagnostics.events.isEmpty)
         let failed = await scanner.scan(pricing: TestPricing.bundled)
         XCTAssertEqual(failed?.readFailureCount, 1)
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "grok")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "grok")
+            ]
+        )
     }
 
     func testGrokExplicitCancellationErrorIsNotReadFailure() async {
         let scanner = GrokLogUsageScanner(
             files: CollectionCancellationFiles { throw CancellationError() },
-            environment: FakeEnvironment([:]), homeDirectory: { URL(fileURLWithPath: "/test") }
+            environment: FakeEnvironment([:]),
+            homeDirectory: { URL(fileURLWithPath: "/test") }
         )
         let diagnostics = DiagnosticEventRecorder()
         let result = await scanner.scan(pricing: TestPricing.bundled)
@@ -258,7 +303,8 @@ final class UsageCollectionCancellationTests: XCTestCase {
                 values: ["PI_CODING_AGENT_DIR": root.path, "OMP_PROFILE": "../invalid"],
                 cancelledReads: cancelledReads
             ),
-            homeDirectory: { root }, incrementalScanner: IncrementalJSONLScanner()
+            homeDirectory: { root },
+            incrementalScanner: IncrementalJSONLScanner()
         )
         let diagnostics = DiagnosticEventRecorder()
         let result = await Task { await scanner.collect(since: .distantPast) }.value
@@ -295,7 +341,12 @@ private final class CollectionCancellationCounter: @unchecked Sendable {
     var count: Int { lock.withLock { value } }
 
     @discardableResult
-    func increment() -> Int { lock.withLock { value += 1; return value } }
+    func increment() -> Int {
+        lock.withLock {
+            value += 1
+            return value
+        }
+    }
 }
 
 private final class CollectionCancellationGate: @unchecked Sendable {

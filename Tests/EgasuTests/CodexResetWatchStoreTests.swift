@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class CodexResetWatchStoreTests: XCTestCase {
@@ -38,10 +39,12 @@ final class CodexResetWatchStoreTests: XCTestCase {
         let deadline = Self.start.addingTimeInterval(3_600)
         let bodies = [
             Data(#"{"data":{"active_watch":null}}"#.utf8),
-            Data("""
-            {"data":{"active_watch":{"reset_chance_percent":null,
-            "expires_at":"\(EgasuISO8601.string(from: deadline))"}}}
-            """.utf8)
+            Data(
+                """
+                {"data":{"active_watch":{"reset_chance_percent":null,
+                "expires_at":"\(EgasuISO8601.string(from: deadline))"}}}
+                """.utf8
+            ),
         ]
 
         for body in bodies {
@@ -67,7 +70,7 @@ final class CodexResetWatchStoreTests: XCTestCase {
             ("negative chance", Self.activeBody(chanceJSON: "-1", deadline: future)),
             ("chance above 100", Self.activeBody(chanceJSON: "101", deadline: future)),
             ("invalid deadline", Self.activeBody(chanceJSON: "75", deadlineJSON: "not-a-date")),
-            ("expired deadline", Self.activeBody(chanceJSON: "75", deadline: expired))
+            ("expired deadline", Self.activeBody(chanceJSON: "75", deadline: expired)),
         ]
 
         for (name, body) in cases {
@@ -87,12 +90,14 @@ final class CodexResetWatchStoreTests: XCTestCase {
     func testFreshCacheSkipsNetwork() async throws {
         let deadline = Self.start.addingTimeInterval(3_600)
         let http = ResetWatchHTTPClient([
-            .init(response: Self.activeResponse(
-                chance: 75,
-                deadline: deadline,
-                headers: ["cache-control": "public, max-age=30, stale-while-revalidate=300"]
-            )),
-            .init(response: HTTPResponse(statusCode: 500, headers: [:], body: Data()))
+            .init(
+                response: Self.activeResponse(
+                    chance: 75,
+                    deadline: deadline,
+                    headers: ["cache-control": "public, max-age=30, stale-while-revalidate=300"]
+                )
+            ),
+            .init(response: HTTPResponse(statusCode: 500, headers: [:], body: Data())),
         ])
         let clock = ResetWatchClock(Self.start)
         let store = CodexResetWatchStore(http: http, now: clock.read)
@@ -111,12 +116,14 @@ final class CodexResetWatchStoreTests: XCTestCase {
     func testSuccessfulResponseWithoutCacheLifetimeReturnsWatchForCurrentRead() async throws {
         let deadline = Self.start.addingTimeInterval(3_600)
         let http = ResetWatchHTTPClient([
-            .init(response: Self.activeResponse(
-                chance: 75,
-                deadline: deadline,
-                headers: ["cache-control": "max-age=0, stale-while-revalidate=0"]
-            )),
-            .init(response: Self.activeResponse(chance: 80, deadline: deadline))
+            .init(
+                response: Self.activeResponse(
+                    chance: 75,
+                    deadline: deadline,
+                    headers: ["cache-control": "max-age=0, stale-while-revalidate=0"]
+                )
+            ),
+            .init(response: Self.activeResponse(chance: 80, deadline: deadline)),
         ])
         let clock = ResetWatchClock(Self.start)
         let store = CodexResetWatchStore(http: http, now: clock.read)
@@ -136,19 +143,23 @@ final class CodexResetWatchStoreTests: XCTestCase {
     func testExpiredFreshCacheIsRevalidatedWithETagAnd304KeepsWatch() async throws {
         let deadline = Self.start.addingTimeInterval(3_600)
         let http = ResetWatchHTTPClient([
-            .init(response: Self.activeResponse(
-                chance: 75,
-                deadline: deadline,
-                headers: [
-                    "cache-control": "max-age=1, stale-while-revalidate=300",
-                    "etag": "\"reset-v1\""
-                ]
-            )),
-            .init(response: HTTPResponse(
-                statusCode: 304,
-                headers: ["cache-control": "max-age=30, stale-while-revalidate=300"],
-                body: Data()
-            ))
+            .init(
+                response: Self.activeResponse(
+                    chance: 75,
+                    deadline: deadline,
+                    headers: [
+                        "cache-control": "max-age=1, stale-while-revalidate=300",
+                        "etag": "\"reset-v1\"",
+                    ]
+                )
+            ),
+            .init(
+                response: HTTPResponse(
+                    statusCode: 304,
+                    headers: ["cache-control": "max-age=30, stale-while-revalidate=300"],
+                    body: Data()
+                )
+            ),
         ])
         let clock = ResetWatchClock(Self.start)
         let store = CodexResetWatchStore(http: http, now: clock.read)
@@ -175,18 +186,22 @@ final class CodexResetWatchStoreTests: XCTestCase {
     func testRateLimitAndServiceFailureServeStaleWatchAndHonorBackoff() async throws {
         let deadline = Self.start.addingTimeInterval(3_600)
         let http = ResetWatchHTTPClient([
-            .init(response: Self.activeResponse(
-                chance: 75,
-                deadline: deadline,
-                headers: ["cache-control": "max-age=1, stale-while-revalidate=300"]
-            )),
-            .init(response: HTTPResponse(
-                statusCode: 429,
-                headers: ["retry-after": "10"],
-                body: Data()
-            )),
+            .init(
+                response: Self.activeResponse(
+                    chance: 75,
+                    deadline: deadline,
+                    headers: ["cache-control": "max-age=1, stale-while-revalidate=300"]
+                )
+            ),
+            .init(
+                response: HTTPResponse(
+                    statusCode: 429,
+                    headers: ["retry-after": "10"],
+                    body: Data()
+                )
+            ),
             .init(response: HTTPResponse(statusCode: 503, headers: [:], body: Data())),
-            .init(response: Self.activeResponse(chance: 80, deadline: deadline))
+            .init(response: Self.activeResponse(chance: 80, deadline: deadline)),
         ])
         let clock = ResetWatchClock(Self.start)
         let store = CodexResetWatchStore(http: http, now: clock.read)
@@ -233,14 +248,16 @@ final class CodexResetWatchStoreTests: XCTestCase {
     func testFailureAtCoordinatorCadenceKeepsWatchUntilForecastDeadline() async throws {
         let deadline = Self.start.addingTimeInterval(3_600)
         let http = ResetWatchHTTPClient([
-            .init(response: Self.activeResponse(
-                chance: 75,
-                deadline: deadline,
-                headers: ["cache-control": "max-age=300, stale-while-revalidate=300"]
-            )),
+            .init(
+                response: Self.activeResponse(
+                    chance: 75,
+                    deadline: deadline,
+                    headers: ["cache-control": "max-age=300, stale-while-revalidate=300"]
+                )
+            ),
             .init(response: HTTPResponse(statusCode: 503, headers: [:], body: Data())),
             .init(response: HTTPResponse(statusCode: 503, headers: [:], body: Data())),
-            .init(response: HTTPResponse(statusCode: 503, headers: [:], body: Data()))
+            .init(response: HTTPResponse(statusCode: 503, headers: [:], body: Data())),
         ])
         let clock = ResetWatchClock(Self.start)
         let store = CodexResetWatchStore(http: http, now: clock.read)
@@ -282,16 +299,20 @@ final class CodexResetWatchStoreTests: XCTestCase {
     func testZeroRetryAfterKeepsWatchForRateLimitedRead() async throws {
         let deadline = Self.start.addingTimeInterval(3_600)
         let http = ResetWatchHTTPClient([
-            .init(response: Self.activeResponse(
-                chance: 75,
-                deadline: deadline,
-                headers: ["cache-control": "max-age=300, stale-while-revalidate=300"]
-            )),
-            .init(response: HTTPResponse(
-                statusCode: 429,
-                headers: ["retry-after": "0"],
-                body: Data()
-            ))
+            .init(
+                response: Self.activeResponse(
+                    chance: 75,
+                    deadline: deadline,
+                    headers: ["cache-control": "max-age=300, stale-while-revalidate=300"]
+                )
+            ),
+            .init(
+                response: HTTPResponse(
+                    statusCode: 429,
+                    headers: ["retry-after": "0"],
+                    body: Data()
+                )
+            ),
         ])
         let clock = ResetWatchClock(Self.start)
         let store = CodexResetWatchStore(http: http, now: clock.read)
@@ -311,17 +332,21 @@ final class CodexResetWatchStoreTests: XCTestCase {
         for retryAfter in ["inf", "999999"] {
             let deadline = Self.start.addingTimeInterval(3_600)
             let http = ResetWatchHTTPClient([
-                .init(response: Self.activeResponse(
-                    chance: 75,
-                    deadline: deadline,
-                    headers: ["cache-control": "max-age=1, stale-while-revalidate=300"]
-                )),
-                .init(response: HTTPResponse(
-                    statusCode: 429,
-                    headers: ["retry-after": retryAfter],
-                    body: Data()
-                )),
-                .init(response: Self.activeResponse(chance: 80, deadline: deadline))
+                .init(
+                    response: Self.activeResponse(
+                        chance: 75,
+                        deadline: deadline,
+                        headers: ["cache-control": "max-age=1, stale-while-revalidate=300"]
+                    )
+                ),
+                .init(
+                    response: HTTPResponse(
+                        statusCode: 429,
+                        headers: ["retry-after": retryAfter],
+                        body: Data()
+                    )
+                ),
+                .init(response: Self.activeResponse(chance: 80, deadline: deadline)),
             ])
             let clock = ResetWatchClock(Self.start)
             let store = CodexResetWatchStore(http: http, now: clock.read)
@@ -402,9 +427,14 @@ final class CodexResetWatchStoreTests: XCTestCase {
 
     func testNoStoreDoesNotRetainForecastOrETag() async {
         let http = ResetWatchHTTPClient([
-            .init(response: Self.activeResponse(chance: 75, deadline: Self.start.addingTimeInterval(3_600),
-                headers: ["cache-control": "no-store, max-age=300", "etag": "private"])),
-            .init(response: HTTPResponse(statusCode: 503, headers: [:], body: Data()))
+            .init(
+                response: Self.activeResponse(
+                    chance: 75,
+                    deadline: Self.start.addingTimeInterval(3_600),
+                    headers: ["cache-control": "no-store, max-age=300", "etag": "private"]
+                )
+            ),
+            .init(response: HTTPResponse(statusCode: 503, headers: [:], body: Data())),
         ])
         let store = CodexResetWatchStore(http: http, now: { Self.start })
         let initial = await store.current()
@@ -418,10 +448,15 @@ final class CodexResetWatchStoreTests: XCTestCase {
 
     func testNoCacheRequiresValidationAndDoesNotServeFailedCache() async {
         let http = ResetWatchHTTPClient([
-            .init(response: Self.activeResponse(chance: 75, deadline: Self.start.addingTimeInterval(3_600),
-                headers: ["cache-control": "no-cache, max-age=300", "etag": "validate"])),
+            .init(
+                response: Self.activeResponse(
+                    chance: 75,
+                    deadline: Self.start.addingTimeInterval(3_600),
+                    headers: ["cache-control": "no-cache, max-age=300", "etag": "validate"]
+                )
+            ),
             .init(response: HTTPResponse(statusCode: 304, headers: [:], body: Data())),
-            .init(response: HTTPResponse(statusCode: 503, headers: [:], body: Data()))
+            .init(response: HTTPResponse(statusCode: 503, headers: [:], body: Data())),
         ])
         let store = CodexResetWatchStore(http: http, now: { Self.start })
         let initial = await store.current()
@@ -448,10 +483,12 @@ final class CodexResetWatchStoreTests: XCTestCase {
     }
 
     private static func activeBody(chanceJSON: String, deadlineJSON: String) -> Data {
-        Data("""
-        {"data":{"active_watch":{"reset_chance_percent":\(chanceJSON),
-        "expires_at":"\(deadlineJSON)"}}}
-        """.utf8)
+        Data(
+            """
+            {"data":{"active_watch":{"reset_chance_percent":\(chanceJSON),
+            "expires_at":"\(deadlineJSON)"}}}
+            """.utf8
+        )
     }
 
     private static func response(

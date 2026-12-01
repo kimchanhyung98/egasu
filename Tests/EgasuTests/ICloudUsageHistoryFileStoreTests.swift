@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -179,17 +180,23 @@ final class ICloudUsageHistoryFileStoreTests: XCTestCase {
             .exportingHistory(scope: .machineLocal, estimatedCost: true, sourceNote: "Fixture history")
         let registry = WidgetRegistry(providers: [provider], descriptors: [descriptor])
         let dataStore = WidgetDataStore(
-            registry: registry, providers: [],
+            registry: registry,
+            providers: [],
             cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
-            defaults: defaults, providerIdentityKeys: ["claude": "account-a"])
+            defaults: defaults,
+            providerIdentityKeys: ["claude": "account-a"]
+        )
         let sync = ICloudUsageSyncStore(
-            dataStore: dataStore, defaults: defaults, fileStore: fileStore,
+            dataStore: dataStore,
+            defaults: defaults,
+            fileStore: fileStore,
             deviceIDStore: HistoryIdentityDeviceIDStore(deviceID: previous.deviceID.lowercased()),
-            observesMetadataChanges: false)
+            observesMetadataChanges: false
+        )
 
         sync.enabled = true
         let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while (sync.documents.isEmpty || sync.isSyncing), ContinuousClock.now < deadline {
+        while sync.documents.isEmpty || sync.isSyncing, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -239,7 +246,9 @@ final class ICloudUsageHistoryFileStoreTests: XCTestCase {
         try save(old, to: legacyURL(root, old.deviceID))
         let blocked = root.appendingPathComponent("egasu/History")
         try FileManager.default.createDirectory(
-            at: blocked.deletingLastPathComponent(), withIntermediateDirectories: true)
+            at: blocked.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         let marker = Data("existing file".utf8)
         try marker.write(to: blocked)
         var updated = old
@@ -349,7 +358,7 @@ final class ICloudUsageHistoryFileStoreTests: XCTestCase {
         let errors = [
             await assertFailure { _ = try await store.loadDocuments() },
             await assertFailure { try await store.write(own, replacing: nil) },
-            await assertFailure { try await store.delete(deviceID: own.deviceID) }
+            await assertFailure { try await store.delete(deviceID: own.deviceID) },
         ]
 
         for error in errors {
@@ -362,7 +371,8 @@ final class ICloudUsageHistoryFileStoreTests: XCTestCase {
 
     private func makeFixture() throws -> (URL, ICloudUsageHistoryFileStore) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "ICloudHistoryTests-\(UUID().uuidString)")
+            "ICloudHistoryTests-\(UUID().uuidString)"
+        )
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         addTeardownBlock { try FileManager.default.removeItem(at: root) }
         return (root, ICloudUsageHistoryFileStore(containerURL: { root }))
@@ -370,13 +380,15 @@ final class ICloudUsageHistoryFileStoreTests: XCTestCase {
 
     private func document(updatedAt: TimeInterval) -> UsageHistoryDocument {
         UsageHistoryDocument(
-            deviceID: UUID().uuidString.lowercased(), deviceName: "Test Mac",
+            deviceID: UUID().uuidString.lowercased(),
+            deviceName: "Test Mac",
             updatedAt: Date(timeIntervalSince1970: updatedAt),
             providers: [
                 "claude": ProviderUsageHistory(
                     series: DailyUsageSeries(daily: [
                         DailyUsageEntry(date: "2026-11-13", totalTokens: 100, costUSD: 1.25)
-                    ]))
+                    ])
+                )
             ]
         )
     }
@@ -407,7 +419,9 @@ final class ICloudUsageHistoryFileStoreTests: XCTestCase {
     }
 
     private func assertFailure(
-        _ operation: () async throws -> Void, file: StaticString = #filePath, line: UInt = #line
+        _ operation: () async throws -> Void,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) async -> Error? {
         do {
             try await operation()

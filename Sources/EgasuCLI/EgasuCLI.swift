@@ -1,6 +1,6 @@
 import Darwin
-import Foundation
 import Egasu
+import Foundation
 
 @main
 struct EgasuCLI {
@@ -22,6 +22,7 @@ struct EgasuCLI {
                 throw CLIError.appDefaultsUnavailable
             }
             AppLog.reloadLevel(defaults: defaults)
+            // 계정 목록 조회는 사용량 조회의 인증 준비·이전 경로를 실행하지 않음.
             if let account = arguments.account {
                 let code = try AccountCommandRunner(defaults: defaults).run(account)
                 exit(code)
@@ -39,7 +40,10 @@ struct EgasuCLI {
             )
             writeJSON(result.data)
             if !result.warnings.isEmpty {
-                result.warnings.forEach { writeError("warning: \($0)") }
+                // 일부 조회 실패도 사용 가능한 JSON은 stdout에 유지하고 경고는 stderr로 분리.
+                for warning in result.warnings {
+                    writeError("warning: \(warning)")
+                }
                 exit(4)
             }
         } catch CLIError.usage(let message) {

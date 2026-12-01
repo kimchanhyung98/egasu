@@ -55,7 +55,8 @@ struct GrokSessionUsageScanner: Sendable {
             let info = summary?["info"] as? [String: Any]
             let id = UsageJSON.string(info?["id"])
             let kind = UsageJSON.string(summary?["session_kind"])
-            let standalone = id == parsed.sessionID && id == directory.lastPathComponent
+            let standalone =
+                id == parsed.sessionID && id == directory.lastPathComponent
                 && Self.absent(summary?["parent_session_id"]) && Self.absent(summary?["forked_at"])
                 && (kind == nil || kind == "worktree")
                 && !parents.contains(parsed.sessionID)
@@ -83,15 +84,27 @@ struct GrokSessionUsageScanner: Sendable {
         UsageRecordDiagnostics.report(records)
         if failed > 0 || incomplete > 0 {
             AppDiagnostics.record(
-                .historyScan, result: .degraded, category: failed > 0 ? .storage : .decoding, providerID: "grok",
+                .historyScan,
+                result: .degraded,
+                category: failed > 0 ? .storage : .decoding,
+                providerID: "grok",
                 localContext: "source=grok-session; unreadable_stores=\(failed); incomplete_turns=\(incomplete)"
             )
         }
         return Result(
-            collection: UsageCollection(records: records, sources: [UsageSourceState(
-                sourceID: "grok-session", providerID: "grok", completedStores: completed, failedStores: failed
-            )]),
-            preferredSessionIDs: preferred, incompleteRows: incomplete
+            collection: UsageCollection(
+                records: records,
+                sources: [
+                    UsageSourceState(
+                        sourceID: "grok-session",
+                        providerID: "grok",
+                        completedStores: completed,
+                        failedStores: failed
+                    )
+                ]
+            ),
+            preferredSessionIDs: preferred,
+            incompleteRows: incomplete
         )
     }
 
@@ -103,14 +116,16 @@ struct GrokSessionUsageScanner: Sendable {
         var incompleteRows: Int
     }
 
-    static func parse(_ text: String, path: String, since: Date = .distantPast, until: Date = .distantFuture) -> Parsed {
+    static func parse(_ text: String, path: String, since: Date = .distantPast, until: Date = .distantFuture) -> Parsed
+    {
         let fallbackID = URL(fileURLWithPath: path).deletingLastPathComponent().lastPathComponent
         var id = fallbackID
         do {
             let object = try UsageJSON.object(Data(text.utf8))
             guard let session = UsageJSON.string(object["sessionId"]), session == fallbackID,
-                  let turns = object["turns"] as? [[String: Any]],
-                  let sessionUsage = object["session"] as? [String: Any] else { throw ParseError.metadata }
+                let turns = object["turns"] as? [[String: Any]],
+                let sessionUsage = object["session"] as? [String: Any]
+            else { throw ParseError.metadata }
             id = session
             var seen: Set<Int> = []
             var records: [UsageRecord] = []
@@ -118,8 +133,8 @@ struct GrokSessionUsageScanner: Sendable {
             var incomplete = 0
             for turn in turns {
                 guard let number = UsageLogNumbers.count(turn["turnNumber"]), number <= Int(UInt32.max),
-                      seen.insert(number).inserted,
-                      let timestamp = UsageJSON.string(turn["endedAt"]).flatMap(EgasuISO8601.date(from:))
+                    seen.insert(number).inserted,
+                    let timestamp = UsageJSON.string(turn["endedAt"]).flatMap(EgasuISO8601.date(from:))
                 else { throw ParseError.metadata }
                 let models = turn["modelUsage"] as? [String: [String: Any]] ?? [:]
                 guard turn["modelUsage"] == nil || turn["modelUsage"] is [String: [String: Any]] else {
@@ -133,15 +148,28 @@ struct GrokSessionUsageScanner: Sendable {
                     let values = try Totals(row)
                     modelTotals.append(values)
                     var record = UsageRecord(
-                        sourceID: "grok-session", formatID: "grok.session-usage.v1", granularity: .aggregate,
-                        filePath: path, sessionID: id, id: "\(id):\(number):\(model)", kind: "completed-turn",
-                        timestamp: timestamp, intervalEnd: timestamp, providerID: "grok", model: model,
+                        sourceID: "grok-session",
+                        formatID: "grok.session-usage.v1",
+                        granularity: .aggregate,
+                        filePath: path,
+                        sessionID: id,
+                        id: "\(id):\(number):\(model)",
+                        kind: "completed-turn",
+                        timestamp: timestamp,
+                        intervalEnd: timestamp,
+                        providerID: "grok",
+                        model: model,
                         tokens: TokenBreakdown(
                             input: values.input - values.cacheRead - values.cacheWrite,
-                            cacheWrite5m: values.cacheWrite, cacheRead: values.cacheRead, output: values.output
+                            cacheWrite5m: values.cacheWrite,
+                            cacheRead: values.cacheRead,
+                            output: values.output
                         ),
-                        totalTokens: values.total, reasoningTokens: values.reasoning,
-                        recordedCostUSD: values.cost, costOrigin: .reported, zeroCostIsUnknown: true
+                        totalTokens: values.total,
+                        reasoningTokens: values.reasoning,
+                        recordedCostUSD: values.cost,
+                        costOrigin: .reported,
+                        zeroCostIsUnknown: true
                     )
                     if totals.partial || totals.incomplete { record.recordedCostUSD = nil }
                     records.append(record)
@@ -153,7 +181,10 @@ struct GrokSessionUsageScanner: Sendable {
                 }
                 turnTotals.append(totals)
                 if timestamp >= since, timestamp <= until,
-                   totals.incomplete || modelTotals.contains(where: \.incomplete) { incomplete += 1 }
+                    totals.incomplete || modelTotals.contains(where: \.incomplete)
+                {
+                    incomplete += 1
+                }
             }
             let turnSum = try Totals.sum(turnTotals)
             let sessionTotals = try Totals(sessionUsage)
@@ -165,8 +196,14 @@ struct GrokSessionUsageScanner: Sendable {
         } catch {
             let issue: UsageRecord.Issue = (error as? ParseError) == .numbers ? .invalidNumbers : .invalidMetadata
             let record = UsageRecord(
-                sourceID: "grok-session", formatID: "grok.session-usage.v1", granularity: .aggregate,
-                filePath: path, sessionID: id, kind: "invalid-session", providerID: "grok", issues: [issue]
+                sourceID: "grok-session",
+                formatID: "grok.session-usage.v1",
+                granularity: .aggregate,
+                filePath: path,
+                sessionID: id,
+                kind: "invalid-session",
+                providerID: "grok",
+                issues: [issue]
             )
             return Parsed(sessionID: id, records: [record], usable: false, incompleteRows: 0)
         }
@@ -193,14 +230,15 @@ struct GrokSessionUsageScanner: Sendable {
 
         init(_ object: [String: Any]) throws {
             guard let input = UsageLogNumbers.count(object["inputTokens"], missing: 0),
-                  let output = UsageLogNumbers.count(object["outputTokens"], missing: 0),
-                  let read = UsageLogNumbers.count(object["cachedReadTokens"], missing: 0),
-                  let write = UsageLogNumbers.count(object["cacheCreationTokens"], missing: 0),
-                  let reasoning = UsageLogNumbers.count(object["reasoningTokens"], missing: 0),
-                  let total = UsageLogNumbers.count(object["totalTokens"], missing: 0),
-                  let calls = UsageLogNumbers.count(object["modelCalls"], missing: 0),
-                  let expected = UsageLogNumbers.sum(input, output), total == expected,
-                  let cache = UsageLogNumbers.sum(read, write), cache <= input else { throw ParseError.numbers }
+                let output = UsageLogNumbers.count(object["outputTokens"], missing: 0),
+                let read = UsageLogNumbers.count(object["cachedReadTokens"], missing: 0),
+                let write = UsageLogNumbers.count(object["cacheCreationTokens"], missing: 0),
+                let reasoning = UsageLogNumbers.count(object["reasoningTokens"], missing: 0),
+                let total = UsageLogNumbers.count(object["totalTokens"], missing: 0),
+                let calls = UsageLogNumbers.count(object["modelCalls"], missing: 0),
+                let expected = UsageLogNumbers.sum(input, output), total == expected,
+                let cache = UsageLogNumbers.sum(read, write), cache <= input
+            else { throw ParseError.numbers }
             self.input = input
             self.output = output
             cacheRead = read
@@ -210,7 +248,8 @@ struct GrokSessionUsageScanner: Sendable {
             self.calls = calls
             if let raw = object["costUsdTicks"], !(raw is NSNull) {
                 guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-                      let value = Int(number.stringValue) else { throw ParseError.numbers }
+                    let value = Int(number.stringValue)
+                else { throw ParseError.numbers }
                 ticks = value > 0 ? value : nil
             } else {
                 ticks = nil

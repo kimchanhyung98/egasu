@@ -1,17 +1,22 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
 final class ProviderRefreshDeadlineTests: XCTestCase {
     func testSynchronousProviderPrefixConsumesDeadline() async {
         let gate = Gate()
-        let result = await ProviderRefreshDeadline.run(timeout: .milliseconds(10), sleep: { remaining in
-            XCTAssertEqual(remaining, .zero)
-        }) {
-            Self.blockMainActor()
-            await gate.wait()
-            return ProviderSnapshot(providerID: "codex", displayName: "Codex", lines: [])
-        }
+        let result = await ProviderRefreshDeadline.run(
+            timeout: .milliseconds(10),
+            sleep: { remaining in
+                XCTAssertEqual(remaining, .zero)
+            },
+            operation: {
+                Self.blockMainActor()
+                await gate.wait()
+                return ProviderSnapshot(providerID: "codex", displayName: "Codex", lines: [])
+            }
+        )
         guard case .timedOut = result else { return XCTFail("Expected timeout") }
         gate.open()
     }
@@ -34,14 +39,20 @@ final class ProviderRefreshDeadlineTests: XCTestCase {
         let gate = Gate()
         let snapshot = ProviderSnapshot(providerID: "codex", displayName: "Codex", lines: [])
         let task = Task {
-            await ProviderRefreshDeadline.run(timeout: .seconds(120), sleep: { _ in
-                timerStarted.fulfill()
-                do { try await Task.sleep(for: .seconds(60)) }
-                catch { timerCancelled.fulfill(); throw error }
-            }) {
-                await gate.wait()
-                return snapshot
-            }
+            await ProviderRefreshDeadline.run(
+                timeout: .seconds(120),
+                sleep: { _ in
+                    timerStarted.fulfill()
+                    do { try await Task.sleep(for: .seconds(60)) } catch {
+                        timerCancelled.fulfill()
+                        throw error
+                    }
+                },
+                operation: {
+                    await gate.wait()
+                    return snapshot
+                }
+            )
         }
         await fulfillment(of: [timerStarted], timeout: 2)
         gate.open()
@@ -57,14 +68,20 @@ final class ProviderRefreshDeadlineTests: XCTestCase {
         let timerGate = Gate()
         let workGate = Gate()
         let task = Task {
-            await ProviderRefreshDeadline.run(timeout: .seconds(120), sleep: { _ in await timerGate.wait() }) {
-                await withTaskCancellationHandler {
-                    started.fulfill()
-                    await workGate.wait()
-                    finished.fulfill()
-                    return ProviderSnapshot(providerID: "codex", displayName: "Codex", lines: [])
-                } onCancel: { cancelled.fulfill() }
-            }
+            await ProviderRefreshDeadline.run(
+                timeout: .seconds(120),
+                sleep: { _ in await timerGate.wait() },
+                operation: {
+                    await withTaskCancellationHandler {
+                        started.fulfill()
+                        await workGate.wait()
+                        finished.fulfill()
+                        return ProviderSnapshot(providerID: "codex", displayName: "Codex", lines: [])
+                    } onCancel: {
+                        cancelled.fulfill()
+                    }
+                }
+            )
         }
         await fulfillment(of: [started], timeout: 2)
         timerGate.open()
@@ -94,12 +111,16 @@ final class ProviderRefreshDeadlineTests: XCTestCase {
             let timerGate = Gate()
             let workGate = Gate()
             let task = Task {
-                await ProviderRefreshDeadline.run(timeout: .seconds(120), sleep: { _ in await timerGate.wait() }) {
-                    started.fulfill()
-                    await workGate.wait()
-                    finished.fulfill()
-                    return ProviderSnapshot(providerID: "codex", displayName: "Codex", lines: [])
-                }
+                await ProviderRefreshDeadline.run(
+                    timeout: .seconds(120),
+                    sleep: { _ in await timerGate.wait() },
+                    operation: {
+                        started.fulfill()
+                        await workGate.wait()
+                        finished.fulfill()
+                        return ProviderSnapshot(providerID: "codex", displayName: "Codex", lines: [])
+                    }
+                )
             }
             await fulfillment(of: [started], timeout: 2)
             task.cancel()

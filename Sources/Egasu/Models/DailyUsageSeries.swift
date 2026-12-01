@@ -19,10 +19,12 @@ enum UsageHistoryWindow {
 
     static func dayKeys(through now: Date, calendar: Calendar = .current) -> Set<String> {
         let today = calendar.startOfDay(for: now)
-        return Set((0...previousDays).compactMap { offset in
-            calendar.date(byAdding: .day, value: -offset, to: today)
-                .map { DailyUsageAccumulator.dayKey(from: $0, calendar: calendar) }
-        })
+        return Set(
+            (0...previousDays).compactMap { offset in
+                calendar.date(byAdding: .day, value: -offset, to: today)
+                    .map { DailyUsageAccumulator.dayKey(from: $0, calendar: calendar) }
+            }
+        )
     }
 }
 
@@ -129,9 +131,13 @@ struct LogUsageScan: Sendable {
     var readFailureCount: Int
 
     init(
-        series: DailyUsageSeries, modelUsage: ModelUsageSeries? = nil,
-        unknownModelsByDay: [String: Set<String>], rejectedNumericRows: Int = 0,
-        unsupportedPricingRows: Int = 0, rejectedMetadataRows: Int = 0, readFailureCount: Int = 0
+        series: DailyUsageSeries,
+        modelUsage: ModelUsageSeries? = nil,
+        unknownModelsByDay: [String: Set<String>],
+        rejectedNumericRows: Int = 0,
+        unsupportedPricingRows: Int = 0,
+        rejectedMetadataRows: Int = 0,
+        readFailureCount: Int = 0
     ) {
         self.series = series
         self.modelUsage = modelUsage
@@ -143,7 +149,8 @@ struct LogUsageScan: Sendable {
     }
 
     var numericWarning: String? {
-        rejectedNumericRows > 0 ? "Some local usage records contain invalid numbers. Usage history may be incomplete." : nil
+        rejectedNumericRows > 0
+            ? "Some local usage records contain invalid numbers. Usage history may be incomplete." : nil
     }
 
     var readWarning: String? {

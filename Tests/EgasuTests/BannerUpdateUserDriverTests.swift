@@ -1,6 +1,7 @@
 import Foundation
 import Sparkle
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -367,7 +368,8 @@ final class BannerUpdateUserDriverTests: XCTestCase {
     }
 
     private func makeState(
-        userInitiated: Bool = false, stage: SPUUserUpdateStage = .notDownloaded
+        userInitiated: Bool = false,
+        stage: SPUUserUpdateStage = .notDownloaded
     ) throws -> SPUUserUpdateState {
         let encoder = NSKeyedArchiver(requiringSecureCoding: true)
         encoder.encode(stage.rawValue, forKey: "SPUUserUpdateStateStage")
@@ -419,7 +421,8 @@ private final class RecordingUpdateUserDriver: NSObject, SPUUserDriver {
     var focusCount = 0
 
     func showUpdateFound(
-        with appcastItem: SUAppcastItem, state: SPUUserUpdateState,
+        with appcastItem: SUAppcastItem,
+        state: SPUUserUpdateState,
         reply: @escaping (SPUUserUpdateChoice) -> Void
     ) {
         foundItem = appcastItem
@@ -428,9 +431,13 @@ private final class RecordingUpdateUserDriver: NSObject, SPUUserDriver {
         if let immediateChoice { reply(immediateChoice) }
     }
 
-    func dismissUpdateInstallation() { dismissCount += 1; onDismiss?() }
+    func dismissUpdateInstallation() {
+        dismissCount += 1
+        onDismiss?()
+    }
     func show(
-        _ request: SPUUpdatePermissionRequest, reply: @escaping (SUUpdatePermissionResponse) -> Void
+        _ request: SPUUpdatePermissionRequest,
+        reply: @escaping (SUUpdatePermissionResponse) -> Void
     ) {
         permissionRequest = request
         permissionReply = reply
@@ -458,7 +465,8 @@ private final class RecordingUpdateUserDriver: NSObject, SPUUserDriver {
     func showExtractionReceivedProgress(_ progress: Double) { self.progress = progress }
     func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) { installReply = reply }
     func showInstallingUpdate(
-        withApplicationTerminated applicationTerminated: Bool, retryTerminatingApplication: @escaping () -> Void
+        withApplicationTerminated applicationTerminated: Bool,
+        retryTerminatingApplication: @escaping () -> Void
     ) {
         self.applicationTerminated = applicationTerminated
         retryTermination = retryTerminatingApplication

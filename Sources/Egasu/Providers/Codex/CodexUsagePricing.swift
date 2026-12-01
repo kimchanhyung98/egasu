@@ -4,10 +4,10 @@ import Foundation
 enum CodexUsagePricing {
     private static let specializedLongContextModels: Set<String> = [
         "gpt-6-cyber", "gpt-6.2-astra-law", "gpt-6-astra-law", "gpt-6.2-astra-healthcare",
-        "gpt-6.2-sol-healthcare", "gpt-6-astra-healthcare", "gpt-6.1-sol-healthcare"
+        "gpt-6.2-sol-healthcare", "gpt-6-astra-healthcare", "gpt-6.1-sol-healthcare",
     ]
     private static let publishedLongContextCacheWriteModels: Set<String> = [
-        "gpt-6.2-astra-law", "gpt-6.2-astra-healthcare", "gpt-6.2-sol-healthcare"
+        "gpt-6.2-astra-law", "gpt-6.2-astra-healthcare", "gpt-6.2-sol-healthcare",
     ]
 
     /// 한 집계에서 같은 가격 스냅샷 사용. 모델과 Ultrafast 여부별로 단가 조회 결과 재사용.
@@ -20,7 +20,10 @@ enum CodexUsagePricing {
         }
 
         mutating func estimate(
-            model: String, tokens: TokenBreakdown, isUltrafast: Bool = false, applyLongContextRates: Bool = true
+            model: String,
+            tokens: TokenBreakdown,
+            isUltrafast: Bool = false,
+            applyLongContextRates: Bool = true
         ) -> Double? {
             let key = Key(model: model, isUltrafast: isUltrafast)
             let resolution: Resolution?
@@ -64,7 +67,10 @@ enum CodexUsagePricing {
     }
 
     static func estimate(
-        model: String, tokens: TokenBreakdown, pricing: ModelPricing, isUltrafast: Bool = false
+        model: String,
+        tokens: TokenBreakdown,
+        pricing: ModelPricing,
+        isUltrafast: Bool = false
     ) -> Double? {
         resolve(model: model, pricing: pricing, isUltrafast: isUltrafast)?.cost(for: tokens)
     }
@@ -79,12 +85,17 @@ enum CodexUsagePricing {
         if isUltrafast || isUltrafastAlias {
             let base = canonical.replacingOccurrences(
                 of: #"-(?:ultrafast|fast)(?=(?:-\d{4}-?\d{2}-?\d{2})?$)"#,
-                with: "", options: .regularExpression)
+                with: "",
+                options: .regularExpression
+            )
             let qualified = normalized.replacingOccurrences(
                 of: #"-(?:ultrafast|fast)(?=(?:-\d{4}-?\d{2}-?\d{2})?$)"#,
-                with: "", options: .regularExpression
+                with: "",
+                options: .regularExpression
             ).replacingOccurrences(
-                of: #"^(.+?)(-\d{4}-?\d{2}-?\d{2})?$"#, with: "$1-ultrafast$2", options: .regularExpression
+                of: #"^(.+?)(-\d{4}-?\d{2}-?\d{2})?$"#,
+                with: "$1-ultrafast$2",
+                options: .regularExpression
             )
             let aliasRates =
                 isUltrafastAlias ? exactQualifiedRates(model: model, pricing: pricing) : nil
@@ -94,7 +105,8 @@ enum CodexUsagePricing {
                     ?? resolveRates(model: base + "-ultrafast", pricing: pricing)
             else { return nil }
             return Resolution(
-                rates: adjusted(rates: rates, model: base), fastOverride: false,
+                rates: adjusted(rates: rates, model: base),
+                fastOverride: false,
                 requiresExplicitLongContextCacheWriteRate: specializedLongContextModels.contains(datedBaseModel(base))
             )
         }
@@ -112,11 +124,17 @@ enum CodexUsagePricing {
         } else {
             prefixedBase = isFastAlias ? rateModel : model
         }
-        let qualifiedBase = isFastAlias
-            ? normalized.replacingOccurrences(of: #"-fast(?=(?:-\d{4}-?\d{2}-?\d{2})?$)"#, with: "", options: .regularExpression)
+        let qualifiedBase =
+            isFastAlias
+            ? normalized.replacingOccurrences(
+                of: #"-fast(?=(?:-\d{4}-?\d{2}-?\d{2})?$)"#,
+                with: "",
+                options: .regularExpression
+            )
             : model
         let qualifiedRates = qualifiedBase != model ? exactQualifiedRates(model: qualifiedBase, pricing: pricing) : nil
-        let baseRates = qualifiedRates ?? exactQualifiedRates(model: prefixedBase, pricing: pricing)
+        let baseRates =
+            qualifiedRates ?? exactQualifiedRates(model: prefixedBase, pricing: pricing)
             ?? resolveRates(model: rateModel, pricing: pricing)
         guard let rates = baseRates ?? resolveRates(model: model, pricing: pricing) else { return nil }
 
@@ -136,7 +154,9 @@ enum CodexUsagePricing {
         guard var tokens = record.tokens else { return .unpriced }
         guard tokens.cacheWrite1h == 0 else { return .unsupportedUsage }
         let tier = record.serviceTier?.lowercased()
-        if let tier, !["default", "standard", "priority", "fast", "ultrafast"].contains(tier) { return .unsupportedUsage }
+        if let tier, !["default", "standard", "priority", "fast", "ultrafast"].contains(tier) {
+            return .unsupportedUsage
+        }
         if tier == "priority" || tier == "fast" { tokens.isFast = true }
         guard let model = record.effectiveModel else { return .unpriced }
         guard let resolution = resolve(model: model, pricing: pricing, isUltrafast: tier == "ultrafast") else {

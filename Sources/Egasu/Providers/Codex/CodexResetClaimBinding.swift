@@ -21,8 +21,11 @@ struct CodexResetClaimBinding: Hashable, Sendable {
     private static func identity(for auth: CodexAuth) -> Identity? {
         guard let tokens = auth.tokens, tokens.accessToken?.isEmpty == false else { return nil }
         let payloads = [tokens.accessToken, tokens.idToken].compactMap { $0.flatMap(ProviderParse.jwtPayload) }
-        let subjects = payloads.compactMap { ($0["sub"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty }
-        let accounts = ([tokens.accountID] + payloads.map { DefaultAccountObserver.chatGPTAccountID(inIDTokenPayload: $0) })
+        let subjects = payloads.compactMap {
+            ($0["sub"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        }
+        let accounts =
+            ([tokens.accountID] + payloads.map { DefaultAccountObserver.chatGPTAccountID(inIDTokenPayload: $0) })
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty?.lowercased() }
         guard Set(subjects).count <= 1, Set(accounts).count <= 1 else { return nil }
         // ID 토큰은 충돌 검사에만 사용. 액세스 토큰이 증명하지 못한 주체로 토큰 교체를 허용하지 않음.

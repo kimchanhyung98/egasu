@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -33,13 +34,19 @@ final class AccountLayoutSwitchTests: XCTestCase {
     }
 
     private func assertWorkSettings(
-        _ layout: LayoutStore, cardID: String, file: StaticString = #filePath, line: UInt = #line
+        _ layout: LayoutStore,
+        cardID: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) {
         XCTAssertFalse(layout.isMetricEnabled("\(cardID).weekly"), file: file, line: line)
         XCTAssertTrue(layout.isMetricEnabled("\(cardID).credits"), file: file, line: line)
         XCTAssertEqual(
-            layout.metricOrder(for: cardID), ["credits", "session", "weekly"].map { "\(cardID).\($0)" }, file: file,
-            line: line)
+            layout.metricOrder(for: cardID),
+            ["credits", "session", "weekly"].map { "\(cardID).\($0)" },
+            file: file,
+            line: line
+        )
     }
 
     func testSwitchWhileAppIsClosedKeepsAnAccountsMetricsFullyHidden() {
@@ -72,15 +79,20 @@ final class AccountLayoutSwitchTests: XCTestCase {
         XCTAssertFalse(relaunched.isMetricEnabled("codex.weekly"), "복귀한 계정은 보관된 설정 사용")
     }
 
-    private func catalog(selected: String, profileIDs: [String] = ["personal", "work"]) -> (
+    private func catalog(
+        selected: String,
+        profileIDs: [String] = ["personal", "work"]
+    ) -> (
         registry: WidgetRegistry, mapping: [String: String]
     ) {
         let profiles = profileIDs.map {
             AccountProfile(id: $0, family: "codex", label: $0, identityKey: $0, createdAt: .distantPast)
         }
         let cards = AccountUsageCardPlanner.snapshotCards(
-            profiles: profiles, preferredProfileIDs: ["codex": selected],
-            availableSnapshotProfileIDs: Set(profileIDs), sharedHomeIdentityKeys: ["codex": selected]
+            profiles: profiles,
+            preferredProfileIDs: ["codex": selected],
+            availableSnapshotProfileIDs: Set(profileIDs),
+            sharedHomeIdentityKeys: ["codex": selected]
         )
         var mapping = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0.profileID) })
         mapping["codex"] = selected
@@ -90,7 +102,9 @@ final class AccountLayoutSwitchTests: XCTestCase {
         let descriptors = providers.flatMap { provider in
             ["session", "weekly", "credits"].map { suffix in
                 WidgetDescriptor(
-                    id: "\(provider.id).\(suffix)", providerID: provider.id, metricLabel: suffix,
+                    id: "\(provider.id).\(suffix)",
+                    providerID: provider.id,
+                    metricLabel: suffix,
                     sample: WidgetData(title: suffix, icon: provider.icon, kind: .percent, used: 0, limit: 100)
                 )
             }
@@ -98,14 +112,20 @@ final class AccountLayoutSwitchTests: XCTestCase {
         return (WidgetRegistry(providers: providers, descriptors: descriptors), mapping)
     }
 
-    private func makeLayout(defaults: UserDefaults, catalog: (registry: WidgetRegistry, mapping: [String: String]))
+    private func makeLayout(
+        defaults: UserDefaults,
+        catalog: (registry: WidgetRegistry, mapping: [String: String])
+    )
         -> LayoutStore
     {
         LayoutStore(
-            registry: catalog.registry, defaults: defaults, storageKey: "layout",
+            registry: catalog.registry,
+            defaults: defaults,
+            storageKey: "layout",
             defaultMetricIDs: ["codex.session", "codex.weekly", "codex.credits"],
             migrationBaselineMetricIDs: ["codex.session", "codex.weekly", "codex.credits"],
-            defaultPinnedMetricIDs: [], profileIDsByCardID: catalog.mapping
+            defaultPinnedMetricIDs: [],
+            profileIDsByCardID: catalog.mapping
         )
     }
 

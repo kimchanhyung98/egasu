@@ -1,5 +1,6 @@
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -29,11 +30,18 @@ final class ServerIssueIconTests: XCTestCase {
 
     func testServiceIssueWithoutStatusLinkExposesItsSummaryAsText() throws {
         let provider = Provider(
-            id: "test", displayName: "Test", icon: .providerMark("codex"),
-            links: [.init(label: "Dashboard", url: "https://example.invalid/dashboard")])
+            id: "test",
+            displayName: "Test",
+            icon: .providerMark("codex"),
+            links: [.init(label: "Dashboard", url: "https://example.invalid/dashboard")]
+        )
         let issue = ProviderServiceIssue(severity: .partial, componentName: "CLI", checkedAt: .distantPast)
         let family = DashboardFamily(
-            id: provider.id, provider: provider, displayName: provider.displayName, accounts: [])
+            id: provider.id,
+            provider: provider,
+            displayName: provider.displayName,
+            accounts: []
+        )
         let host = NSHostingView(rootView: DashboardProviderHeader(family: family, serviceIssue: issue))
         let panel = MenuBarPanel(contentRect: .init(x: 0, y: 0, width: 320, height: DashboardGrid.headerHeight))
         panel.isReleasedWhenClosed = false
@@ -53,7 +61,11 @@ final class ServerIssueIconTests: XCTestCase {
     func testHeaderRoutesTheSkullCopyAndDragIndependently() async throws {
         let provider = CodexProvider.makeProvider()
         let family = DashboardFamily(
-            id: provider.id, provider: provider, displayName: provider.displayName, accounts: [])
+            id: provider.id,
+            provider: provider,
+            displayName: provider.displayName,
+            accounts: []
+        )
         let issue = ProviderServiceIssue(severity: .partial, componentName: "CLI", checkedAt: .distantPast)
         var urls: [URL] = []
         var copies = 0
@@ -63,8 +75,12 @@ final class ServerIssueIconTests: XCTestCase {
         let panelSize = CGSize(width: size.width, height: 2 * size.height)
         let nextRow = CGRect(x: 0, y: size.height, width: size.width, height: size.height)
         let reorder = reorderDragGesture(
-            id: family.id, coordinateSpaceName: "section", rowFrames: ["other": nextRow],
-            active: .constant(nil), lift: .constant(nil), makeLift: { _ in nil },
+            id: family.id,
+            coordinateSpaceName: "section",
+            rowFrames: ["other": nextRow],
+            active: .constant(nil),
+            lift: .constant(nil),
+            makeLift: { _ in nil },
             orderedIDs: { order },
             reorder: { target in
                 guard target == "other", order.first == family.id else { return false }
@@ -73,7 +89,9 @@ final class ServerIssueIconTests: XCTestCase {
             }
         )
         let header = DashboardProviderHeader(
-            family: family, serviceIssue: issue, isRevealed: true,
+            family: family,
+            serviceIssue: issue,
+            isRevealed: true,
             onCopyScreenshot: {
                 copies += 1
                 didCopy.fulfill()
@@ -86,7 +104,8 @@ final class ServerIssueIconTests: XCTestCase {
             OpenURLAction {
                 urls.append($0)
                 return .handled
-            })
+            }
+        )
         let laidOut = expectation(description: "Header laid out at panel size")
         let host = NSHostingView(
             rootView: VStack(spacing: 0) {
@@ -99,7 +118,8 @@ final class ServerIssueIconTests: XCTestCase {
                 $0.size
             } action: { value in
                 if value == panelSize { laidOut.fulfill() }
-            })
+            }
+        )
         let panel = MenuBarPanel(contentRect: CGRect(origin: .zero, size: panelSize))
         panel.isReleasedWhenClosed = false
         panel.host(host)
@@ -124,11 +144,17 @@ final class ServerIssueIconTests: XCTestCase {
         func send(_ type: NSEvent.EventType, at x: CGFloat, y: CGFloat = DashboardGrid.headerHeight / 2) throws {
             let event = try XCTUnwrap(
                 NSEvent.mouseEvent(
-                    with: type, location: host.convert(CGPoint(x: x, y: y), to: nil),
-                    modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                    windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                    with: type,
+                    location: host.convert(CGPoint(x: x, y: y), to: nil),
+                    modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: panel.windowNumber,
+                    context: nil,
+                    eventNumber: 0,
+                    clickCount: 1,
                     pressure: type == .leftMouseUp ? 0 : 1
-                ))
+                )
+            )
             panel.sendEvent(event)
         }
 

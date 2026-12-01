@@ -1,5 +1,5 @@
-import SwiftUI
 import Observation
+import SwiftUI
 
 /// Mutable 레이아웃 상태 — enabled widget 집합(`placed`), provider 순서, provider별 custom metric 순서.
 @MainActor
@@ -78,9 +78,13 @@ final class LayoutStore {
     /// 새 카드·프로필 연결에 맞춰 저장된 숨김·순서를 다시 읽고 화면 연결 유지.
     /// 개인 한도와 공통 이력을 구분하고, 프로필 변경 시 undo 이력 초기화.
     func replaceRegistry(_ registry: WidgetRegistry, profileIDsByCardID: [String: String]? = nil) {
-        let profilesChanged = profileIDsByCardID.map { persistence.reconcileAccountProfiles($0, registry: registry) } ?? false
+        let profilesChanged =
+            profileIDsByCardID.map { persistence.reconcileAccountProfiles($0, registry: registry) } ?? false
         hasUnreadableAccountRemapJournal = persistence.hasUnreadableAccountRemapJournal
-        guard profilesChanged || registry.providers != self.registry.providers || registry.descriptors != self.registry.descriptors else {
+        guard
+            profilesChanged || registry.providers != self.registry.providers
+                || registry.descriptors != self.registry.descriptors
+        else {
             return
         }
         self.registry = registry
@@ -110,8 +114,6 @@ final class LayoutStore {
     static func canonical(_ metricID: String) -> String {
         ProviderAccountID.canonicalMetricID(metricID)
     }
-
-
 
     // MARK: - Customize mutations
 
@@ -246,8 +248,11 @@ final class LayoutStore {
                     ProviderAccountID.isSharedMetric(cardMetricID) ? Self.canonical(cardMetricID) : cardMetricID
                 guard !declined.contains(settingsID) else { continue }
                 if registry.descriptor(id: cardMetricID)?.pinnable == true,
-                   isMetricEnabled(cardMetricID), !isHiddenOnCard(cardMetricID, provider.id) {
-                    pins.insert(ProviderAccountID.isSharedMetric(cardMetricID) ? Self.canonical(cardMetricID) : cardMetricID)
+                    isMetricEnabled(cardMetricID), !isHiddenOnCard(cardMetricID, provider.id)
+                {
+                    pins.insert(
+                        ProviderAccountID.isSharedMetric(cardMetricID) ? Self.canonical(cardMetricID) : cardMetricID
+                    )
                 }
             }
         }
@@ -275,7 +280,8 @@ final class LayoutStore {
         recordingUndoStep {
             if pinned {
                 guard registry.descriptor(id: descriptorID)?.pinnable == true, isMetricEnabled(descriptorID),
-                      priorityPinIDs.insert(settingsID).inserted else { return }
+                    priorityPinIDs.insert(settingsID).inserted
+                else { return }
             } else {
                 guard priorityPinIDs.remove(settingsID) != nil else { return }
             }
@@ -284,13 +290,6 @@ final class LayoutStore {
             persistence.savePriorityPins(priorityPinIDs)
         }
     }
-
-
-
-
-
-
-
 
     // MARK: - Mutations
 
@@ -358,25 +357,30 @@ final class LayoutStore {
             LayoutOrdering.family(ofMetric: $0.id) == family && !ProviderAccountID.isSharedMetricAlias($0.id)
         }
         let layoutOwned = Set(familyDescriptors.map(\.id))
-        placed = placed.filter { !layoutOwned.contains($0.descriptorID) }
+        placed =
+            placed.filter { !layoutOwned.contains($0.descriptorID) }
             + familyDescriptors.filter { currentDefaults.contains(Self.canonical($0.id)) }
-                .map { PlacedWidget(descriptorID: $0.id) }
+            .map { PlacedWidget(descriptorID: $0.id) }
 
         persistence.recordDeferredVisibility(
-            Dictionary(uniqueKeysWithValues: layoutOwned.map { ($0, currentDefaults.contains(Self.canonical($0))) }))
+            Dictionary(uniqueKeysWithValues: layoutOwned.map { ($0, currentDefaults.contains(Self.canonical($0))) })
+        )
 
         // metric 순서는 이 family만 registry 순서로 복귀.
         metricOrderByProvider[family] = canonicalIDs
-        for provider in registry.providers where ProviderAccountID.family(of: provider.id) == family && provider.id != family {
+        for provider in registry.providers
+        where ProviderAccountID.family(of: provider.id) == family && provider.id != family {
             metricOrderByProvider[provider.id] = familyDescriptors.filter { $0.providerID == provider.id }.map(\.id)
         }
         persistMetricOrder()
 
         // 해당 프로바이더의 Priority 고정만 해제.
-        priorityPinIDs = priorityPinIDs.filter { ProviderAccountID.family(of: ProviderAccountID.providerID(ofMetric: $0)) != family }
+        priorityPinIDs = priorityPinIDs.filter {
+            ProviderAccountID.family(of: ProviderAccountID.providerID(ofMetric: $0)) != family
+        }
         persistence.savePriorityPins(priorityPinIDs)
 
-        syncPlacedOrder() // `placed` persist 포함
+        syncPlacedOrder()  // `placed` persist 포함
     }
 
     func cancelDrag() {

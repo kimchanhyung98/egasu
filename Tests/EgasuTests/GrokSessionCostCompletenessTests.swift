@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -72,11 +73,13 @@ final class GrokSessionCostCompletenessTests: XCTestCase {
     func testTokenCounterMismatchStillRejectsTheSnapshot() throws {
         for level in ["model", "turn", "session"] {
             let changed = metrics(input: 90)
-            let root = try fixture(snapshot(
-                model: level == "model" ? changed : metrics(),
-                turn: level == "turn" ? changed : metrics(),
-                session: level == "session" ? changed : metrics()
-            ))
+            let root = try fixture(
+                snapshot(
+                    model: level == "model" ? changed : metrics(),
+                    turn: level == "turn" ? changed : metrics(),
+                    session: level == "session" ? changed : metrics()
+                )
+            )
 
             let parsed = try parse(root)
 
@@ -93,18 +96,30 @@ final class GrokSessionCostCompletenessTests: XCTestCase {
         let root = try fixture(snapshot(model: row, turn: row, session: row))
         let now = instant
         let provider = GrokProvider(
-            authStore: GrokAuthStore(files: FakeFiles([
-                GrokAuthStore.authPath: #"{"https://auth.x.ai::client":{"key":"token","expires_at":"2026-12-01T00:00:00Z"}}"#
-            ]), environment: FakeEnvironment(), now: { now }),
-            usageClient: GrokUsageClient(httpClient: RoutingHTTPClient { request in
-                if request.url == GrokUsageClient.creditsConfigURL {
-                    return HTTPResponse(statusCode: 200, headers: [:], body: GrokCreditsFixtures.capturedResponseBody)
+            authStore: GrokAuthStore(
+                files: FakeFiles([
+                    GrokAuthStore.authPath:
+                        #"{"https://auth.x.ai::client":{"key":"token","expires_at":"2026-12-01T00:00:00Z"}}"#
+                ]),
+                environment: FakeEnvironment(),
+                now: { now }
+            ),
+            usageClient: GrokUsageClient(
+                httpClient: RoutingHTTPClient { request in
+                    if request.url == GrokUsageClient.creditsConfigURL {
+                        return HTTPResponse(
+                            statusCode: 200,
+                            headers: [:],
+                            body: GrokCreditsFixtures.capturedResponseBody
+                        )
+                    }
+                    return HTTPResponse(statusCode: 200, headers: [:], body: Data("{}".utf8))
                 }
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data("{}".utf8))
-            }),
+            ),
             logUsageScanner: scanner(root),
             sharedUsage: UsageCollectionCoordinator(collectors: []),
-            now: { now }, pricing: { TestPricing.bundled }
+            now: { now },
+            pricing: { TestPricing.bundled }
         )
 
         let result = await provider.refresh()
@@ -121,8 +136,10 @@ final class GrokSessionCostCompletenessTests: XCTestCase {
     }
 
     private func metrics(input: Int = 100, output: Int = 20) -> [String: Any] {
-        ["inputTokens": input, "outputTokens": output, "totalTokens": input + output,
-         "modelCalls": 1, "costUsdTicks": 2_500_000_000]
+        [
+            "inputTokens": input, "outputTokens": output, "totalTokens": input + output,
+            "modelCalls": 1, "costUsdTicks": 2_500_000_000,
+        ]
     }
 
     private func snapshot(model: [String: Any], turn: [String: Any], session: [String: Any]) -> [String: Any] {
@@ -151,7 +168,8 @@ final class GrokSessionCostCompletenessTests: XCTestCase {
 
     private func scanner(_ root: URL) -> GrokLogUsageScanner {
         GrokLogUsageScanner(
-            files: LocalTextFileAccessor(), environment: FakeEnvironment(["GROK_HOME": root.path]),
+            files: LocalTextFileAccessor(),
+            environment: FakeEnvironment(["GROK_HOME": root.path]),
             homeDirectory: { root }
         )
     }

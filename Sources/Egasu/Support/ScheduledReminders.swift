@@ -12,7 +12,9 @@ struct ScheduledReminder: Equatable {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
         let components = calendar.dateComponents(
-            [.calendar, .timeZone, .year, .month, .day, .hour, .minute, .second], from: date)
+            [.calendar, .timeZone, .year, .month, .day, .hour, .minute, .second],
+            from: date
+        )
         let content = UNMutableNotificationContent()
         content.title = title
         content.subtitle = subtitle
@@ -20,8 +22,10 @@ struct ScheduledReminder: Equatable {
         content.sound = .default
         content.threadIdentifier = "openusage"
         return UNNotificationRequest(
-            identifier: id, content: content,
-            trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false))
+            identifier: id,
+            content: content,
+            trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+        )
     }
 }
 
@@ -39,7 +43,8 @@ final class ScheduledReminders {
     private var worker: Task<Void, Never>?
 
     init(
-        prefix: String, now: @escaping () -> Date = Date.init,
+        prefix: String,
+        now: @escaping () -> Date = Date.init,
         pending: @escaping @MainActor () async -> [ScheduledReminder] = ScheduledReminders.pendingRequests,
         schedule: @escaping Schedule = ScheduledReminders.scheduleRequest,
         remove: @escaping @MainActor ([String]) -> Void = ScheduledReminders.removeRequests
@@ -55,7 +60,9 @@ final class ScheduledReminders {
     @discardableResult
     func reconcile(_ reminders: [ScheduledReminder]) -> Task<Void, Never> {
         desired = Dictionary(
-            reminders.filter { $0.id.hasPrefix(prefix) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            reminders.filter { $0.id.hasPrefix(prefix) }.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         dirty = true
         if let worker { return worker }
         let task = Task { await reconcilePending() }
@@ -87,8 +94,12 @@ final class ScheduledReminders {
                 let date = trigger.nextTriggerDate()
             else { return nil }
             return ScheduledReminder(
-                id: request.identifier, date: date, title: request.content.title,
-                subtitle: request.content.subtitle, body: request.content.body)
+                id: request.identifier,
+                date: date,
+                title: request.content.title,
+                subtitle: request.content.subtitle,
+                body: request.content.body
+            )
         }
     }
 
@@ -99,12 +110,18 @@ final class ScheduledReminders {
         let request = reminder.request
         do {
             _ = try await AppNotifications.deliver(
-                request, isCurrent: isCurrent,
+                request,
+                isCurrent: isCurrent,
                 authorize: {
                     await AppNotifications.isAuthorizedForDelivery(
-                        idPrefix: "scheduled", authorization: AppNotifications.shared.requestAuthorization(),
-                        authorizationStatus: { await center.notificationSettings().authorizationStatus })
-                }, add: { try await center.add($0) }, remove: { removeRequests([$0]) })
+                        idPrefix: "scheduled",
+                        authorization: AppNotifications.shared.requestAuthorization(),
+                        authorizationStatus: { await center.notificationSettings().authorizationStatus }
+                    )
+                },
+                add: { try await center.add($0) },
+                remove: { removeRequests([$0]) }
+            )
         } catch {
             AppDiagnostics.failure(.notificationDelivery, error: error)
         }

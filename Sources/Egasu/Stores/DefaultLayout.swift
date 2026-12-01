@@ -36,7 +36,7 @@ enum DefaultLayout {
         "openrouter.credits", "openrouter.balance",
         "openrouter.today", "openrouter.week", "openrouter.month", "openrouter.keyLimit",
 
-        "zai.session", "zai.weekly", "zai.webSearches"
+        "zai.session", "zai.weekly", "zai.webSearches",
     ]
 
     static let legacyV1ProviderIDs = Set(legacyV1DefaultMetricIDs.map(ProviderAccountID.providerID(ofMetric:)))
@@ -64,7 +64,7 @@ enum DefaultLayout {
         "grok.payAsYouGo", "grok.today", "grok.yesterday", "grok.last30",
 
         "cursor.usage", "cursor.auto", "cursor.api", "cursor.trend",
-        "cursor.onDemand", "cursor.today", "cursor.yesterday", "cursor.last30"
+        "cursor.onDemand", "cursor.today", "cursor.yesterday", "cursor.last30",
     ]
 
     /// 이전 기본 메뉴 막대 별표. 사용자 지정 별표를 Priority 고정으로 이전할 때만 비교.
@@ -77,7 +77,7 @@ enum DefaultLayout {
         "kimi.weekly",
         "kiro.credits",
         "openrouter.credits",
-        "zai.session", "zai.weekly"
+        "zai.session", "zai.weekly",
     ]
 
 }

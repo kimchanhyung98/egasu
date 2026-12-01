@@ -53,7 +53,10 @@ struct SecurityToolGenericPasswordWriter: GenericPasswordWriting {
             throw KeychainError.toolInputLimitExceeded
         }
         let written = try processRunner.run(
-            executable: "/usr/bin/security", arguments: ["-i", "-q"], environment: [:], timeout: 5,
+            executable: "/usr/bin/security",
+            arguments: ["-i", "-q"],
+            environment: [:],
+            timeout: 5,
             standardInput: Data(command.utf8)
         )
         guard written.succeeded else {

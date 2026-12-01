@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -129,7 +130,10 @@ final class WidgetDataStoreAccountCacheTests: XCTestCase {
         XCTAssertNil(store.snapshots[cardID])
         let unresolved = await store.refresh(providerID: cardID)
         XCTAssertEqual(unresolved, .skipped, "unverified cache must not bypass the runtime lookup")
-        XCTAssertNotNil(cache.snapshot(providerID: cardID), "the original persisted cache remains available for its owner")
+        XCTAssertNotNil(
+            cache.snapshot(providerID: cardID),
+            "the original persisted cache remains available for its owner"
+        )
 
         store.replaceProviderCatalog(registry: registry, providers: [], identityKeys: [cardID: "acct-a"])
         XCTAssertEqual(store.snapshots[cardID], original)
@@ -166,17 +170,26 @@ final class WidgetDataStoreAccountCacheTests: XCTestCase {
         let defaults = makeUserDefaults("known-to-unresolved")
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", ttl: 600)
         cache.store(snapshot("claude", used: 40), producedByIdentityKey: "acct-a")
-        let store = makeStore(providers: [provider("claude")], cache: cache, defaults: defaults,
-                              identityKeys: ["claude": "acct-a"])
+        let store = makeStore(
+            providers: [provider("claude")],
+            cache: cache,
+            defaults: defaults,
+            identityKeys: ["claude": "acct-a"]
+        )
         store.replaceProviderCatalog(
             registry: WidgetRegistry(providers: [provider("claude")], descriptors: []),
-            providers: [], identityKeys: [:]
+            providers: [],
+            identityKeys: [:]
         )
         XCTAssertNil(store.localSnapshots["claude"])
 
         let outcome = await store.refresh(providerID: "claude")
 
-        XCTAssertEqual(outcome, .skipped, "an unresolved identity must bypass rejected fresh cache before provider lookup")
+        XCTAssertEqual(
+            outcome,
+            .skipped,
+            "an unresolved identity must bypass rejected fresh cache before provider lookup"
+        )
         XCTAssertNil(store.snapshots["claude"])
         XCTAssertNotNil(cache.snapshot(providerID: "claude"), "the persisted last-good cache must remain intact")
     }
@@ -188,15 +201,22 @@ final class WidgetDataStoreAccountCacheTests: XCTestCase {
             "/Users/fixture/.codex/auth.json": #"{"tokens":{"access_token":"fixture","account_id":"CODEX-A"}}"#,
         ])
         let accounts = ProviderAccountsStore(defaults: defaults)
-        let observer = DefaultAccountObserver(environment: FakeEnvironment(), files: files,
-                                              keychain: FakeKeychain(nil),
-                                              homeDirectory: { URL(fileURLWithPath: "/Users/fixture") })
+        let observer = DefaultAccountObserver(
+            environment: FakeEnvironment(),
+            files: files,
+            keychain: FakeKeychain(nil),
+            homeDirectory: { URL(fileURLWithPath: "/Users/fixture") }
+        )
         let known = ProviderAccountAssembly.make(observer: observer, accountsStore: accounts)
         let registry = WidgetRegistry(providers: [provider("claude"), provider("codex")], descriptors: [])
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", ttl: 600)
         cache.store(snapshot("claude", used: 40), producedByIdentityKey: "acct-a")
-        let store = makeStore(providers: registry.providers, cache: cache, defaults: defaults,
-                              identityKeys: known.identityKeysByCard)
+        let store = makeStore(
+            providers: registry.providers,
+            cache: cache,
+            defaults: defaults,
+            identityKeys: known.identityKeysByCard
+        )
         files.files["/Users/fixture/.claude.json"] = #"{"oauthAccount":{}}"#
         let unresolved = ProviderAccountAssembly.make(observer: observer, accountsStore: accounts)
         XCTAssertNotEqual(known, unresolved)
@@ -204,7 +224,8 @@ final class WidgetDataStoreAccountCacheTests: XCTestCase {
         store.replaceProviderCatalog(registry: registry, providers: [], identityKeys: unresolved.identityKeysByCard)
         XCTAssertNil(store.localSnapshots["claude"])
 
-        files.files["/Users/fixture/.codex/auth.json"] = #"{"tokens":{"access_token":"fixture","account_id":"CODEX-B"}}"#
+        files.files["/Users/fixture/.codex/auth.json"] =
+            #"{"tokens":{"access_token":"fixture","account_id":"CODEX-B"}}"#
         let changed = ProviderAccountAssembly.make(observer: observer, accountsStore: accounts)
         XCTAssertNotEqual(unresolved, changed, "the app only replaces catalogs when the assembly changes")
         XCTAssertNil(changed.identityKeysByCard["claude"])
@@ -219,8 +240,12 @@ final class WidgetDataStoreAccountCacheTests: XCTestCase {
         let original = snapshot("claude", used: 40)
         cache.store(original, producedByIdentityKey: "acct-a")
         let registry = WidgetRegistry(providers: [provider("claude")], descriptors: [])
-        let store = makeStore(providers: registry.providers, cache: cache, defaults: defaults,
-                              identityKeys: ["claude": "acct-a"])
+        let store = makeStore(
+            providers: registry.providers,
+            cache: cache,
+            defaults: defaults,
+            identityKeys: ["claude": "acct-a"]
+        )
         store.replaceProviderCatalog(registry: registry, providers: [], identityKeys: [:])
         store.replaceProviderCatalog(registry: registry, providers: [], identityKeys: ["claude": "acct-a"])
 
@@ -237,8 +262,12 @@ final class WidgetDataStoreAccountCacheTests: XCTestCase {
         let current = snapshot("claude", used: 55)
         let runtime = CountingProviderRuntime(provider: provider("claude"), descriptors: [], snapshot: current)
         let registry = WidgetRegistry.from([runtime])
-        let store = makeStore(providers: registry.providers, cache: cache, defaults: defaults,
-                              identityKeys: ["claude": "acct-a"])
+        let store = makeStore(
+            providers: registry.providers,
+            cache: cache,
+            defaults: defaults,
+            identityKeys: ["claude": "acct-a"]
+        )
         store.replaceProviderCatalog(registry: registry, providers: [runtime], identityKeys: [:])
 
         let first = await store.refresh(providerID: "claude")
@@ -276,15 +305,22 @@ final class WidgetDataStoreAccountCacheTests: XCTestCase {
             let runtime = ClaudeProvider(
                 authStore: ClaudeAuthStore(
                     environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/tmp/claude"]),
-                    files: files, keychain: FakeKeychain(), allowsDesktopFallback: false
+                    files: files,
+                    keychain: FakeKeychain(),
+                    allowsDesktopFallback: false
                 ),
-                usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: isolatedClaudeUsageStore(),
-                logUsageScanner: ClaudeLogFixture.scanner(home: nil), includeSharedUsage: false,
+                usageClient: ClaudeUsageClient(httpClient: http),
+                usageStateStore: isolatedClaudeUsageStore(),
+                logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+                includeSharedUsage: false,
                 pricing: { TestPricing.bundled }
             )
             let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", ttl: 600)
             let store = WidgetDataStore(
-                registry: .from([runtime]), providers: [runtime], cache: cache, defaults: defaults
+                registry: .from([runtime]),
+                providers: [runtime],
+                cache: cache,
+                defaults: defaults
             )
             let first = await store.refresh(providerID: "claude")
             XCTAssertEqual(first, .refreshed)
@@ -308,19 +344,27 @@ final class WidgetDataStoreAccountCacheTests: XCTestCase {
             let defaults = makeUserDefaults("last-good-\(providerID)")
             var original = snapshot(providerID, used: 40)
             var failure = ProviderSnapshot.error(
-                provider: provider(providerID), message: "Service unavailable", category: .network)
+                provider: provider(providerID),
+                message: "Service unavailable",
+                category: .network
+            )
             if providerID == "cursor" {
                 original.producedByIdentityKey = "account-a"
                 failure.producedByIdentityKey = "account-a"
             }
             let runtime = TogglingProviderRuntime(
-                provider: provider(providerID), descriptors: [], first: original, second: failure
+                provider: provider(providerID),
+                descriptors: [],
+                first: original,
+                second: failure
             )
             let identities = ProviderAccountID.family(of: providerID) == "claude" ? [providerID: "account-a"] : [:]
             let store = WidgetDataStore(
-                registry: .from([runtime]), providers: [runtime],
+                registry: .from([runtime]),
+                providers: [runtime],
                 cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
-                defaults: defaults, providerIdentityKeys: identities
+                defaults: defaults,
+                providerIdentityKeys: identities
             )
             let first = await store.refresh(providerID: providerID)
             let failed = await store.refresh(providerID: providerID, force: true)
@@ -337,32 +381,51 @@ final class WidgetDataStoreAccountCacheTests: XCTestCase {
         let defaults = makeUserDefaults("unresolved-live-replacement")
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let files = FakeFiles([
-            "~/.claude/.credentials.json": #"{"claudeAiOauth":{"accessToken":"account-a","expiresAt":4102444800000,"scopes":["user:profile"]}}"#,
+            "~/.claude/.credentials.json":
+                #"{"claudeAiOauth":{"accessToken":"account-a","expiresAt":4102444800000,"scopes":["user:profile"]}}"#,
             home + "/.claude.json": claudeUsageTestIdentity(),
-            home + "/.claude/.claude.json": claudeUsageTestIdentity()
+            home + "/.claude/.claude.json": claudeUsageTestIdentity(),
         ])
-        let observer = DefaultAccountObserver(environment: FakeEnvironment(), files: files,
-                                              keychain: FakeKeychain(), pinsClaudeSharedHome: true)
+        let observer = DefaultAccountObserver(
+            environment: FakeEnvironment(),
+            files: files,
+            keychain: FakeKeychain(),
+            pinsClaudeSharedHome: true
+        )
         let accounts = ProviderAccountsStore(defaults: defaults)
         let initial = ProviderAccountAssembly.make(observer: observer, accountsStore: accounts, families: [])
-        let http = FakeHTTPClient(response: HTTPResponse(
-            statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":40}}"#.utf8)
-        ))
+        let http = FakeHTTPClient(
+            response: HTTPResponse(
+                statusCode: 200,
+                headers: [:],
+                body: Data(#"{"five_hour":{"utilization":40}}"#.utf8)
+            )
+        )
         let usageState = isolatedClaudeUsageStore()
         func runtime(pinned: Bool) -> ClaudeProvider {
             ClaudeProvider(
-                authStore: ClaudeAuthStore(environment: FakeEnvironment(), files: files, keychain: FakeKeychain(),
-                                           allowsDesktopFallback: false, pinsSharedHome: pinned),
-                usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: usageState,
-                logUsageScanner: ClaudeLogFixture.scanner(home: nil), includeSharedUsage: false,
+                authStore: ClaudeAuthStore(
+                    environment: FakeEnvironment(),
+                    files: files,
+                    keychain: FakeKeychain(),
+                    allowsDesktopFallback: false,
+                    pinsSharedHome: pinned
+                ),
+                usageClient: ClaudeUsageClient(httpClient: http),
+                usageStateStore: usageState,
+                logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+                includeSharedUsage: false,
                 pricing: { TestPricing.bundled }
             )
         }
         let firstRuntime = runtime(pinned: false)
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots")
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([firstRuntime]), providers: [firstRuntime], cache: cache,
-            defaults: defaults, providerIdentityKeys: initial.identityKeysByCard
+            registry: WidgetRegistry.from([firstRuntime]),
+            providers: [firstRuntime],
+            cache: cache,
+            defaults: defaults,
+            providerIdentityKeys: initial.identityKeysByCard
         )
         let first = await store.refresh(providerID: "claude")
         XCTAssertEqual(first, .refreshed)
@@ -373,13 +436,19 @@ final class WidgetDataStoreAccountCacheTests: XCTestCase {
         let profiles = AccountProfilesStore(defaults: defaults)
         _ = try profiles.add(family: "claude", label: "Personal", identityKey: "acct-1")
         let replacement = ProviderAccountAssembly.make(
-            observer: observer, accountsStore: accounts, families: ["claude"], managedProfiles: profiles.profiles
+            observer: observer,
+            accountsStore: accounts,
+            families: ["claude"],
+            managedProfiles: profiles.profiles
         )
         XCTAssertNotEqual(initial, replacement)
         XCTAssertNil(replacement.identityKeysByCard["claude"])
         let nextRuntime = runtime(pinned: true)
-        store.replaceProviderCatalog(registry: WidgetRegistry.from([nextRuntime]), providers: [nextRuntime],
-                                     identityKeys: replacement.identityKeysByCard)
+        store.replaceProviderCatalog(
+            registry: WidgetRegistry.from([nextRuntime]),
+            providers: [nextRuntime],
+            identityKeys: replacement.identityKeysByCard
+        )
         XCTAssertNil(store.localSnapshots["claude"])
         XCTAssertNil(store.snapshots["claude"])
         let failed = await store.refresh(providerID: "claude", force: true)
@@ -392,15 +461,24 @@ final class WidgetDataStoreAccountCacheTests: XCTestCase {
         let defaults = makeUserDefaults("predicate")
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", ttl: 600, now: { Date() })
 
-        XCTAssertFalse(cache.hasStaleAccountStamp(providerID: "claude", currentIdentityKey: "acct-A"), "no entry, nothing to distrust")
+        XCTAssertFalse(
+            cache.hasStaleAccountStamp(providerID: "claude", currentIdentityKey: "acct-A"),
+            "no entry, nothing to distrust"
+        )
 
         cache.store(snapshot("claude", used: 40), producedByIdentityKey: "acct-A")
         XCTAssertFalse(cache.hasStaleAccountStamp(providerID: "claude", currentIdentityKey: "acct-A"))
-        XCTAssertFalse(cache.hasStaleAccountStamp(providerID: "claude", currentIdentityKey: nil), "unresolved identity can't prove staleness")
+        XCTAssertFalse(
+            cache.hasStaleAccountStamp(providerID: "claude", currentIdentityKey: nil),
+            "unresolved identity can't prove staleness"
+        )
         XCTAssertTrue(cache.hasStaleAccountStamp(providerID: "claude", currentIdentityKey: "acct-B"))
 
         cache.store(snapshot("claude", used: 41))
-        XCTAssertTrue(cache.hasStaleAccountStamp(providerID: "claude", currentIdentityKey: "acct-A"), "an unstamped entry is unattributable")
+        XCTAssertTrue(
+            cache.hasStaleAccountStamp(providerID: "claude", currentIdentityKey: "acct-A"),
+            "an unstamped entry is unattributable"
+        )
     }
 
     func testStoreStampsAndClearsProducerIdentity() {

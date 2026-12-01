@@ -1,5 +1,6 @@
 import DesktopWidgetSupport
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -13,7 +14,7 @@ final class DesktopWidgetNavigationTests: XCTestCase {
         for raw in [
             "egasu://unknown/priority", "egasu://user@widget/priority", "egasu://widget:123/alerts",
             "egasu://widget/alerts?extra=1", "egasu://widget/priority#extra", "egasu://widget/account",
-            "egasu://widget/account?id=", "egasu://widget/account?id=a&id=b", "egasu://widget/reset"
+            "egasu://widget/account?id=", "egasu://widget/account?id=a&id=b", "egasu://widget/reset",
         ] {
             XCTAssertNil(DesktopWidgetDestination(url: try XCTUnwrap(URL(string: raw)), scheme: "egasu"), raw)
         }
@@ -41,7 +42,8 @@ final class DesktopWidgetNavigationTests: XCTestCase {
         let display = DisplaySettingsStore(defaults: defaults)
         let state = PopoverState(defaults: defaults, displaySettings: display)
         let noAccount: (String) -> String? = { _ in
-            XCTFail("unexpected account lookup"); return nil
+            XCTFail("unexpected account lookup")
+            return nil
         }
         state.openAccounts("old")
         state.openFromWidget(.priority, cardID: noAccount)

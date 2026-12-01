@@ -30,17 +30,18 @@ enum KiroUsageMapper {
             }
             guard creditLine == nil else { throw KiroUsageError.invalidResponse }
 
-            let used = ProviderParse.number(breakdown["currentUsageWithPrecision"])
+            let used =
+                ProviderParse.number(breakdown["currentUsageWithPrecision"])
                 ?? ProviderParse.number(breakdown["currentUsage"])
-            let limit = ProviderParse.number(breakdown["usageLimitWithPrecision"])
+            let limit =
+                ProviderParse.number(breakdown["usageLimitWithPrecision"])
                 ?? ProviderParse.number(breakdown["usageLimit"])
             guard let used, let limit, used >= 0, limit > 0 else {
                 throw KiroUsageError.invalidResponse
             }
-            let reset = (
-                ProviderParse.number(breakdown["nextDateReset"])
-                    ?? ProviderParse.number(root["nextDateReset"])
-            ).map(Date.init(timeIntervalSince1970:))
+            let reset =
+                (ProviderParse.number(breakdown["nextDateReset"])
+                ?? ProviderParse.number(root["nextDateReset"])).map(Date.init(timeIntervalSince1970:))
             creditLine = .progress(
                 label: "Credits",
                 used: used,
@@ -57,7 +58,8 @@ enum KiroUsageMapper {
             guard let object = subscription as? [String: Any] else {
                 throw KiroUsageError.invalidResponse
             }
-            plan = (object["subscriptionTitle"] as? String)?
+            plan =
+                (object["subscriptionTitle"] as? String)?
                 .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         } else {
             plan = nil

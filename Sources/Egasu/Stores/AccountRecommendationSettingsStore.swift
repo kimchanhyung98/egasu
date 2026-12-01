@@ -19,7 +19,7 @@ final class AccountRecommendationSettingsStore {
     var enabled: Bool {
         get { storedEnabled }
         set {
-            guard (!newValue || labsAvailable), newValue != storedEnabled else { return }
+            guard !newValue || labsAvailable, newValue != storedEnabled else { return }
             storedEnabled = newValue
             defaults.set(newValue, forKey: Self.enabledKey)
         }
@@ -49,12 +49,19 @@ final class AccountRecommendationSettingsStore {
         storedEnabled = defaults.bool(forKey: Self.enabledKey, default: false)
         storedTrigger = min(
             max(
-                defaults.object(forKey: Self.triggerKey) as? Int ?? AccountSwitchRecommendation.defaultTriggerPercent, 1
-            ), 100)
+                defaults.object(forKey: Self.triggerKey) as? Int ?? AccountSwitchRecommendation.defaultTriggerPercent,
+                1
+            ),
+            100
+        )
         storedCandidateLimit = min(
             max(
                 defaults.object(forKey: Self.candidateKey) as? Int
-                    ?? AccountSwitchRecommendation.defaultCandidateLimitPercent, 1), 100)
+                    ?? AccountSwitchRecommendation.defaultCandidateLimitPercent,
+                1
+            ),
+            100
+        )
         if let data = defaults.data(forKey: Self.dismissedKey) {
             do { dismissals = try JSONDecoder().decode([Dismissal].self, from: data) } catch {
                 dismissals = []
@@ -87,7 +94,8 @@ final class AccountRecommendationSettingsStore {
 
     @discardableResult
     func dismiss(
-        _ recommendation: AccountSwitchRecommendation, at date: Date,
+        _ recommendation: AccountSwitchRecommendation,
+        at date: Date,
         quota: (AccountProfile) -> AccountSwitchQuota?
     ) -> Bool {
         guard let departureQuota = quota(recommendation.current), let targetQuota = quota(recommendation.target),
@@ -102,8 +110,13 @@ final class AccountRecommendationSettingsStore {
             Dismissal(
                 family: family,
                 departure: Session(
-                    accountKey: departureKey, window: departureQuota.windows[.session], family: family, at: date),
-                target: Session(accountKey: targetKey, window: targetQuota.windows[.session], family: family, at: date))
+                    accountKey: departureKey,
+                    window: departureQuota.windows[.session],
+                    family: family,
+                    at: date
+                ),
+                target: Session(accountKey: targetKey, window: targetQuota.windows[.session], family: family, at: date)
+            )
         )
         saveDismissals()
         return true
@@ -135,7 +148,9 @@ final class AccountRecommendationSettingsStore {
     }
 
     func recommendation(
-        current: AccountProfile, profiles: [AccountProfile], at now: Date,
+        current: AccountProfile,
+        profiles: [AccountProfile],
+        at now: Date,
         quota: (AccountProfile) -> AccountSwitchQuota?
     ) -> AccountSwitchRecommendation? {
         guard isActive, let currentQuota = quota(current),
@@ -148,14 +163,21 @@ final class AccountRecommendationSettingsStore {
             return !records.contains { $0.target.accountKey == key }
         }
         return .choose(
-            current: current, profiles: eligible, at: now,
-            triggerPercent: triggerPercent, candidateLimitPercent: candidateLimitPercent, quota: quota)
+            current: current,
+            profiles: eligible,
+            at: now,
+            triggerPercent: triggerPercent,
+            candidateLimitPercent: candidateLimitPercent,
+            quota: quota
+        )
     }
 
     private func accountKey(for profile: AccountProfile, quota: AccountSwitchQuota) -> String? {
         if profile.family == "codex" { return quota.codexAccountKey }
         return UsageTimerObservation.accountKey(
-            family: profile.family, identity: quota.legacyClaudeIdentity?.identityKey ?? profile.identityKey)
+            family: profile.family,
+            identity: quota.legacyClaudeIdentity?.identityKey ?? profile.identityKey
+        )
     }
 
     private func saveDismissals() {

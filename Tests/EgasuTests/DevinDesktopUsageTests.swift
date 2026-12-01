@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class DevinDesktopUsageTests: XCTestCase {
@@ -7,16 +8,21 @@ final class DevinDesktopUsageTests: XCTestCase {
     func testExternalAndMissingProviderRemainUnattributed() throws {
         let providers: [String?] = [nil, "claude", "codex", "junie", "custom-agent", "devin-cloud"]
         for provider in providers {
-            var event: [String: Any] = ["notification": [
-                "sessionUpdate": "usage_update",
-                "metadata": [
-                    "request_id": "r1", "created_at": "2026-11-01T01:00:00Z",
-                    "generation_model": "claude-sonnet-4-6",
-                    "metrics": ["input_tokens": 100, "output_tokens": 10, "cache_read_tokens": 20]
+            var event: [String: Any] = [
+                "notification": [
+                    "sessionUpdate": "usage_update",
+                    "metadata": [
+                        "request_id": "r1", "created_at": "2026-11-01T01:00:00Z",
+                        "generation_model": "claude-sonnet-4-6",
+                        "metrics": ["input_tokens": 100, "output_tokens": 10, "cache_read_tokens": 20],
+                    ],
                 ]
-            ]]
+            ]
             if let provider { event["providerId"] = provider }
-            let records = try DevinDesktopParser.parse(JSONSerialization.data(withJSONObject: event), path: "/fixture/session.ndjson")
+            let records = try DevinDesktopParser.parse(
+                JSONSerialization.data(withJSONObject: event),
+                path: "/fixture/session.ndjson"
+            )
             let record = try XCTUnwrap(records.first)
             XCTAssertNil(record.providerID)
             XCTAssertEqual(record.upstreamProvider, provider)
@@ -25,7 +31,12 @@ final class DevinDesktopUsageTests: XCTestCase {
             XCTAssertEqual(record.totalTokens, 0)
             XCTAssertNil(record.responseID)
             XCTAssertTrue(record.issues.contains(.unresolvedMirror))
-            let scan = UsageRecordFixture.history(records: records, providerID: "devin", since: .distantPast, pricing: .empty)
+            let scan = UsageRecordFixture.history(
+                records: records,
+                providerID: "devin",
+                since: .distantPast,
+                pricing: .empty
+            )
             XCTAssertTrue(scan.series.daily.isEmpty)
             XCTAssertNil(scan.metadataWarning)
         }
@@ -33,10 +44,10 @@ final class DevinDesktopUsageTests: XCTestCase {
 
     func testContextAndReplayedObservationsDoNotCreateUsageTotals() throws {
         let rows = """
-        {"providerId":"devin-cli","notification":{"sessionUpdate":"usage_update","used":8000,"size":200000,"cost":{"amount":0.25,"currency":"USD"}}}
-        {"providerId":"devin-cli","notification":{"sessionUpdate":"usage_update","_meta":{"cognition.ai/timestamp":"2026-11-01T01:00:00Z","cognition.ai/inputTokens":100,"cognition.ai/cachedReadTokens":200,"cognition.ai/outputTokens":10}}}
-        {"providerId":"devin-cli","notification":{"sessionUpdate":"usage_update","_meta":{"cognition.ai/timestamp":1793494800000,"cognition.ai/inputTokens":100,"cognition.ai/cachedReadTokens":200,"cognition.ai/outputTokens":10,"cognition.ai/subagent_context":{"agentId":"child"}}}}
-        """
+            {"providerId":"devin-cli","notification":{"sessionUpdate":"usage_update","used":8000,"size":200000,"cost":{"amount":0.25,"currency":"USD"}}}
+            {"providerId":"devin-cli","notification":{"sessionUpdate":"usage_update","_meta":{"cognition.ai/timestamp":"2026-11-01T01:00:00Z","cognition.ai/inputTokens":100,"cognition.ai/cachedReadTokens":200,"cognition.ai/outputTokens":10}}}
+            {"providerId":"devin-cli","notification":{"sessionUpdate":"usage_update","_meta":{"cognition.ai/timestamp":1793494800000,"cognition.ai/inputTokens":100,"cognition.ai/cachedReadTokens":200,"cognition.ai/outputTokens":10,"cognition.ai/subagent_context":{"agentId":"child"}}}}
+            """
         let records = try DevinDesktopParser.parse(Data(rows.utf8), path: "/fixture/session.ndjson")
         XCTAssertEqual(records.count, 3)
         XCTAssertNil(records[0].tokens)
@@ -48,16 +59,21 @@ final class DevinDesktopUsageTests: XCTestCase {
         XCTAssertEqual(records[2].timestamp, records[1].timestamp)
         XCTAssertTrue(records.allSatisfy { $0.totalTokens == 0 && $0.issues == [.unresolvedMirror] })
         XCTAssertEqual(UsageRecordDeduplicator.records(records).count, 3)
-        let scan = UsageRecordFixture.history(records: records, providerID: "devin", since: .distantPast, pricing: .empty)
+        let scan = UsageRecordFixture.history(
+            records: records,
+            providerID: "devin",
+            since: .distantPast,
+            pricing: .empty
+        )
         XCTAssertTrue(scan.series.daily.isEmpty)
         XCTAssertNotNil(scan.metadataWarning)
     }
 
     func testUnverifiedRequestUpdatesKeepObservationsWithoutResponseIdentity() throws {
         let rows = """
-        {"providerId":"devin-cli","notification":{"sessionUpdate":"usage_update","metadata":{"request_id":"same","created_at":"2026-11-01T01:00:00Z","metrics":{"input_tokens":100,"output_tokens":10}}}}
-        {"providerId":"devin-cli","notification":{"sessionUpdate":"usage_update","metadata":{"request_id":"same","created_at":"2026-11-01T01:00:00Z","metrics":{"input_tokens":1000,"output_tokens":20}}}}
-        """
+            {"providerId":"devin-cli","notification":{"sessionUpdate":"usage_update","metadata":{"request_id":"same","created_at":"2026-11-01T01:00:00Z","metrics":{"input_tokens":100,"output_tokens":10}}}}
+            {"providerId":"devin-cli","notification":{"sessionUpdate":"usage_update","metadata":{"request_id":"same","created_at":"2026-11-01T01:00:00Z","metrics":{"input_tokens":1000,"output_tokens":20}}}}
+            """
         let records = try DevinDesktopParser.parse(Data(rows.utf8), path: "/fixture/session.ndjson")
         XCTAssertEqual(UsageRecordDeduplicator.records(records).count, 2)
         XCTAssertEqual(records.compactMap { $0.tokens?.input }, [100, 1000])
@@ -116,9 +132,12 @@ final class DevinDesktopUsageTests: XCTestCase {
     func testMalformedDesktopLineWithoutProviderMakesHistoryIncomplete() async throws {
         let home = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: home) }
-        try UsageRecordFixture.write("{\n", to: home.appendingPathComponent(
-            "Library/Application Support/Devin/User/acp-events/bad.ndjson"
-        ))
+        try UsageRecordFixture.write(
+            "{\n",
+            to: home.appendingPathComponent(
+                "Library/Application Support/Devin/User/acp-events/bad.ndjson"
+            )
+        )
         let scanner = DevinUsageScanner(environment: FakeEnvironment([:]), homeDirectory: home)
         let scan = try await scanner.scan(now: now, pricing: .empty)
         XCTAssertTrue(scan?.series.daily.isEmpty == true)
@@ -134,13 +153,18 @@ final class DevinDesktopUsageTests: XCTestCase {
             #"{"providerId":"devin-cli","notification":{"sessionUpdate":"usage_update","metadata":{"created_at":""#
                 + date + #""}}}"#
         }
-        try UsageRecordFixture.write(observation("2026-08-01T01:00:00Z") + "\n" + observation("2026-11-02T01:00:00Z"),
-                                     to: root.appendingPathComponent("outside.ndjson"))
+        try UsageRecordFixture.write(
+            observation("2026-08-01T01:00:00Z") + "\n" + observation("2026-11-02T01:00:00Z"),
+            to: root.appendingPathComponent("outside.ndjson")
+        )
         let scanner = DevinUsageScanner(environment: FakeEnvironment([:]), homeDirectory: home)
         let outside = try await scanner.scan(now: now, pricing: .empty)
         XCTAssertEqual(outside?.invalidRows, 0)
         XCTAssertTrue(outside?.series.daily.isEmpty == true)
-        try UsageRecordFixture.write(observation("2026-11-01T01:00:00Z"), to: root.appendingPathComponent("current.ndjson"))
+        try UsageRecordFixture.write(
+            observation("2026-11-01T01:00:00Z"),
+            to: root.appendingPathComponent("current.ndjson")
+        )
         let current = try await scanner.scan(now: now, pricing: .empty)
         XCTAssertEqual(current?.invalidRows, 1)
     }
@@ -157,7 +181,8 @@ final class DevinDesktopUsageTests: XCTestCase {
         let home = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: home) }
         try UsageRecordFixture.write(
-            Data(), to: home.appendingPathComponent("Library/Application Support/Devin/User/acp-messages/session.db")
+            Data(),
+            to: home.appendingPathComponent("Library/Application Support/Devin/User/acp-messages/session.db")
         )
         let scanner = DevinUsageScanner(environment: FakeEnvironment([:]), homeDirectory: home)
         let scan = try await scanner.scan(now: now, pricing: .empty)

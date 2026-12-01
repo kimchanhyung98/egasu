@@ -110,7 +110,11 @@ final class PricingSupplementCompatibilityTests: XCTestCase {
     func testBundledUnsupportedFastVariantsStayUnpricedAndExplicitCatalogEntriesRemainAvailable() throws {
         let pricing = TestPricing.bundled
         let rates = ModelRates(
-            inputPerMillion: 7, outputPerMillion: 21, cacheWritePerMillion: 7, cacheReadPerMillion: 1)
+            inputPerMillion: 7,
+            outputPerMillion: 21,
+            cacheWritePerMillion: 7,
+            cacheReadPerMillion: 1
+        )
         for base in ["gpt-4o-audio-preview", "gpt-4o-search-preview", "gpt-4o-realtime-preview"] {
             XCTAssertNotNil(pricing.resolve(model: base), base)
             let fast = base + "-fast"
@@ -120,14 +124,17 @@ final class PricingSupplementCompatibilityTests: XCTestCase {
                 let snapshot = ModelPricing(
                     supplement: pricing.supplement,
                     primary: secondary ? PricingCatalog() : catalog,
-                    secondary: secondary ? catalog : PricingCatalog())
+                    secondary: secondary ? catalog : PricingCatalog()
+                )
                 XCTAssertEqual(snapshot.resolve(model: fast), rates, fast)
             }
         }
         XCTAssertNotNil(pricing.resolve(model: "gpt-4o"))
         XCTAssertEqual(
             try XCTUnwrap(pricing.estimatedCostDollars(model: "gpt-4o-fast", tokens: .init(input: 1_000))),
-            0.00425, accuracy: 1e-9)
+            0.00425,
+            accuracy: 1e-9
+        )
     }
 
     func testExactMultipliersRespectRegisteredMiniAliasesAndBeatLegacyGpt5Prefix() {

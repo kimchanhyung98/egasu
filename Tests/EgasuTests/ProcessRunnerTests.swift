@@ -27,7 +27,10 @@ final class ProcessRunnerTests: XCTestCase {
     func testStandardInputPreservesBytesAndClosesAtEnd() throws {
         let input = String(repeating: "입력\0'\"\\\n", count: 250)
         let result = try SystemProcessRunner().run(
-            executable: "/bin/cat", arguments: [], environment: [:], timeout: 5,
+            executable: "/bin/cat",
+            arguments: [],
+            environment: [:],
+            timeout: 5,
             standardInput: Data(input.utf8)
         )
         XCTAssertTrue(result.succeeded)
@@ -37,7 +40,10 @@ final class ProcessRunnerTests: XCTestCase {
     func testStandardInputSupportsEmptyInputAndFullSecurityCommand() throws {
         for count in [0, 4_095, 4_096] {
             let result = try SystemProcessRunner().run(
-                executable: "/bin/cat", arguments: [], environment: [:], timeout: 5,
+                executable: "/bin/cat",
+                arguments: [],
+                environment: [:],
+                timeout: 5,
                 standardInput: Data(repeating: 65, count: count)
             )
             XCTAssertTrue(result.succeeded)
@@ -47,7 +53,10 @@ final class ProcessRunnerTests: XCTestCase {
 
     func testEarlyExitWithoutReadingInputPreservesExitCode() throws {
         let result = try SystemProcessRunner().run(
-            executable: "/bin/sh", arguments: ["-c", "exec 0<&-; exit 7"], environment: [:], timeout: 5,
+            executable: "/bin/sh",
+            arguments: ["-c", "exec 0<&-; exit 7"],
+            environment: [:],
+            timeout: 5,
             standardInput: Data(repeating: 65, count: 4_096)
         )
         XCTAssertEqual(result.exitCode, 7)
@@ -57,7 +66,10 @@ final class ProcessRunnerTests: XCTestCase {
         let started = Date()
         XCTAssertThrowsError(
             try SystemProcessRunner().run(
-                executable: "/bin/sleep", arguments: ["30"], environment: [:], timeout: 0.1,
+                executable: "/bin/sleep",
+                arguments: ["30"],
+                environment: [:],
+                timeout: 0.1,
                 standardInput: Data(repeating: 65, count: 4_096)
             )
         ) { error in
@@ -76,16 +88,22 @@ final class ProcessRunnerTests: XCTestCase {
                 fixture.stop()
             }
             let redirect = descriptor == STDOUT_FILENO ? "2>/dev/null" : ">/dev/null"
-            let script = "/bin/sh -c 'trap \"\" HUP; read unused < \"$1\"' child \"$2\" \(redirect) & echo $! > \"$1\"; exit 0"
+            let script =
+                "/bin/sh -c 'trap \"\" HUP; read unused < \"$1\"' child \"$2\" \(redirect) & echo $! > \"$1\"; exit 0"
             XCTAssertThrowsError(
                 try SystemProcessRunner().run(
-                    executable: "/bin/sh", arguments: ["-c", script, "parent", fixture.marker.path, fixture.fifo.path],
-                    environment: [:], timeout: 0.2
+                    executable: "/bin/sh",
+                    arguments: ["-c", script, "parent", fixture.marker.path, fixture.fifo.path],
+                    environment: [:],
+                    timeout: 0.2
                 )
             ) { error in
                 XCTAssertEqual(error as? ProcessRunnerError, .timedOut(executable: "/bin/sh", timeout: 0.2))
             }
-            XCTAssertFalse(fixture.wasStopped, "Returning must not depend on the watchdog terminating the independent child")
+            XCTAssertFalse(
+                fixture.wasStopped,
+                "Returning must not depend on the watchdog terminating the independent child"
+            )
             let childPID = try XCTUnwrap(fixture.childPID)
             XCTAssertEqual(kill(childPID, 0), 0, "The independent child must still be waiting for external cleanup")
         }
@@ -94,7 +112,9 @@ final class ProcessRunnerTests: XCTestCase {
     func testLegacyRunnerRejectsInputInsteadOfSilentlyDiscardingIt() {
         struct LegacyRunner: ProcessRunning {
             func run(
-                executable: String, arguments: [String], environment: [String: String],
+                executable: String,
+                arguments: [String],
+                environment: [String: String],
                 timeout: TimeInterval
             ) throws -> ProcessResult {
                 ProcessResult(exitCode: 0, stdout: "", stderr: "")
@@ -102,7 +122,11 @@ final class ProcessRunnerTests: XCTestCase {
         }
         XCTAssertThrowsError(
             try LegacyRunner().run(
-                executable: "/bin/cat", arguments: [], environment: [:], timeout: 5, standardInput: Data()
+                executable: "/bin/cat",
+                arguments: [],
+                environment: [:],
+                timeout: 5,
+                standardInput: Data()
             )
         ) { error in
             XCTAssertEqual(error as? ProcessRunnerError, .standardInputUnsupported)
@@ -117,8 +141,11 @@ final class ProcessRunnerTests: XCTestCase {
             XCTAssertThrowsError(
                 try SystemProcessRunner().run(
                     executable: "/bin/sh",
-                    arguments: ["-c", "exec 3<&0; /bin/sleep 1 <&3 >/dev/null 2>&1 & /usr/bin/touch \"$1\"", "_", marker.path],
-                    environment: [:], timeout: 0.1,
+                    arguments: [
+                        "-c", "exec 3<&0; /bin/sleep 1 <&3 >/dev/null 2>&1 & /usr/bin/touch \"$1\"", "_", marker.path,
+                    ],
+                    environment: [:],
+                    timeout: 0.1,
                     standardInput: Data(repeating: 65, count: count)
                 )
             ) { error in

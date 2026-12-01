@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -7,10 +8,13 @@ final class PeerHistoryIdentityTests: XCTestCase {
     private let maxKey = "uuid-me|org-max"
 
     func testDocumentV2AllowsAccountCardsAndV1StaysStrict() throws {
-        var v2 = makeDocument(providers: [
-            "claude": history(day: "2026-07-16", tokens: 10, cost: 1),
-            "claude@ab12cd34": history(day: "2026-07-16", tokens: 20, cost: 2),
-        ], identities: ["claude": maxKey, "claude@ab12cd34": teamKey])
+        var v2 = makeDocument(
+            providers: [
+                "claude": history(day: "2026-07-16", tokens: 10, cost: 1),
+                "claude@ab12cd34": history(day: "2026-07-16", tokens: 20, cost: 2),
+            ],
+            identities: ["claude": maxKey, "claude@ab12cd34": teamKey]
+        )
         XCTAssertNoThrow(try v2.validate())
 
         v2.schema = UsageHistoryDocument.legacySchemaV1
@@ -18,7 +22,9 @@ final class PeerHistoryIdentityTests: XCTestCase {
 
         let v1 = UsageHistoryDocument(
             schema: UsageHistoryDocument.legacySchemaV1,
-            deviceID: "d", deviceName: "n", updatedAt: Date(),
+            deviceID: "d",
+            deviceName: "n",
+            updatedAt: Date(),
             providers: ["claude": history(day: "2026-07-16", tokens: 10, cost: 1)],
             identities: nil
         )
@@ -40,8 +46,16 @@ final class PeerHistoryIdentityTests: XCTestCase {
 
         XCTAssertTrue(remapped.remoteOnly.isEmpty)
         let byCard = Dictionary(grouping: remapped.histories, by: { $0.cardID })
-        XCTAssertEqual(byCard["claude"]?.first?.history.series.daily.first?.costUSD, 494.27, "mini's Max spend belongs to this Mac's default (Max) card")
-        XCTAssertEqual(byCard["claude@f15456b0"]?.first?.history.series.daily.first?.costUSD, 502.34, "mini's Team spend belongs to this Mac's Team card")
+        XCTAssertEqual(
+            byCard["claude"]?.first?.history.series.daily.first?.costUSD,
+            494.27,
+            "mini's Max spend belongs to this Mac's default (Max) card"
+        )
+        XCTAssertEqual(
+            byCard["claude@f15456b0"]?.first?.history.series.daily.first?.costUSD,
+            502.34,
+            "mini's Team spend belongs to this Mac's Team card"
+        )
     }
 
     func testRemapCollectsRemoteOnlyAccounts() {
@@ -79,7 +93,9 @@ final class PeerHistoryIdentityTests: XCTestCase {
     func testRemapLegacyV1DocumentKeepsSameCardMerge() {
         let v1 = UsageHistoryDocument(
             schema: UsageHistoryDocument.legacySchemaV1,
-            deviceID: "d", deviceName: "old Mac", updatedAt: Date(),
+            deviceID: "d",
+            deviceName: "old Mac",
+            updatedAt: Date(),
             providers: ["claude": history(day: "2026-07-16", tokens: 10, cost: 1)],
             identities: nil
         )
@@ -141,10 +157,15 @@ final class PeerHistoryIdentityTests: XCTestCase {
 
         let document = dataStore.localHistoryDocument(deviceID: "dev", deviceName: "This Mac")
         XCTAssertNotNil(document.providers["claude"], "the family total itself still syncs")
-        XCTAssertNil(document.identities?["claude"],
-                     "the managed family total must not be attributed to the selected account")
-        XCTAssertEqual(document.identities?["claude@f15456b0"], teamKey,
-                       "an account-pinned discovery card keeps its identity mapping")
+        XCTAssertNil(
+            document.identities?["claude"],
+            "the managed family total must not be attributed to the selected account"
+        )
+        XCTAssertEqual(
+            document.identities?["claude@f15456b0"],
+            teamKey,
+            "an account-pinned discovery card keeps its identity mapping"
+        )
         XCTAssertNoThrow(try document.validate())
     }
 
@@ -162,10 +183,14 @@ final class PeerHistoryIdentityTests: XCTestCase {
             localIdentityByCardID: ["claude": maxKey]
         )
 
-        XCTAssertTrue(remapped.histories.contains { $0.cardID == "claude" },
-                      "the family total stays on the bare family card")
-        XCTAssertFalse(remapped.remoteOnly.contains { $0.family == "claude" && $0.identityKey == maxKey },
-                       "the total is never re-attributed to the locally selected account")
+        XCTAssertTrue(
+            remapped.histories.contains { $0.cardID == "claude" },
+            "the family total stays on the bare family card"
+        )
+        XCTAssertFalse(
+            remapped.remoteOnly.contains { $0.family == "claude" && $0.identityKey == maxKey },
+            "the total is never re-attributed to the locally selected account"
+        )
     }
 
     func testRemoteOnlyAccountFeedsTotalSpend() {
@@ -188,7 +213,11 @@ final class PeerHistoryIdentityTests: XCTestCase {
         XCTAssertEqual(dataStore.remoteOnlySpend.count, 1)
         let entry = dataStore.remoteOnlySpend[0]
         let expectedCardID = ProviderAccountID.make(family: "claude", identityKey: "uuid-other|org-x")
-        XCTAssertEqual(entry.provider.displayName, expectedCardID, "the slice is named by the account code alone — the source Mac is irrelevant")
+        XCTAssertEqual(
+            entry.provider.displayName,
+            expectedCardID,
+            "the slice is named by the account code alone — the source Mac is irrelevant"
+        )
 
         let total = TotalSpendAggregator.total(
             for: .today,
@@ -310,7 +339,9 @@ final class PeerHistoryIdentityTests: XCTestCase {
 
     // MARK: - Fixtures
 
-    private func makeRemoteSpendFixture(enabledIDs: Set<String>) throws -> (
+    private func makeRemoteSpendFixture(
+        enabledIDs: Set<String>
+    ) throws -> (
         store: WidgetDataStore, enablement: ProviderEnablementStore,
         layout: LayoutStore, remoteCodexID: String
     ) {
@@ -322,8 +353,10 @@ final class PeerHistoryIdentityTests: XCTestCase {
             CodexProvider.makeProvider(),
         ]
         let descriptors = providers.flatMap { provider in
-            [WidgetDescriptor.usageTrend(provider: provider)
-                .exportingHistory(scope: .machineLocal, estimatedCost: true, sourceNote: "test")]
+            [
+                WidgetDescriptor.usageTrend(provider: provider)
+                    .exportingHistory(scope: .machineLocal, estimatedCost: true, sourceNote: "test")
+            ]
                 + WidgetDescriptor.spendTiles(provider: provider)
         }
         let registry = WidgetRegistry(providers: providers, descriptors: descriptors)
@@ -331,7 +364,8 @@ final class PeerHistoryIdentityTests: XCTestCase {
         let enablement = ProviderEnablementStore(defaults: defaults)
         enablement.seedEnabledProviders(enabledIDs)
         let store = WidgetDataStore(
-            registry: registry, providers: [],
+            registry: registry,
+            providers: [],
             cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", now: { now }),
             defaults: defaults,
             isProviderEnabled: { enablement.isEnabled($0) },
@@ -340,11 +374,14 @@ final class PeerHistoryIdentityTests: XCTestCase {
         )
         enablement.onChange = { [weak store] in store?.providerEnablementDidChange() }
         let layout = LayoutStore(
-            registry: registry, defaults: defaults,
+            registry: registry,
+            defaults: defaults,
             isProviderEnabled: { enablement.isEnabled($0) }
         )
         let document = UsageHistoryDocument(
-            deviceID: "peer", deviceName: "Peer Mac", updatedAt: now,
+            deviceID: "peer",
+            deviceName: "Peer Mac",
+            updatedAt: now,
             providers: [
                 "claude": history(day: today, tokens: 1_100, cost: 11),
                 "claude@11111111": history(day: today, tokens: 4_200, cost: 42),
@@ -366,7 +403,9 @@ final class PeerHistoryIdentityTests: XCTestCase {
     }
 
     private func totalSpend(
-        _ store: WidgetDataStore, layout: LayoutStore, period: TotalSpendPeriod = .today
+        _ store: WidgetDataStore,
+        layout: LayoutStore,
+        period: TotalSpendPeriod = .today
     ) -> TotalSpend {
         var snapshots = store.snapshots
         for entry in store.remoteOnlySpend {

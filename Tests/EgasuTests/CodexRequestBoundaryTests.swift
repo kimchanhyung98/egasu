@@ -10,7 +10,7 @@ final class CodexRequestBoundaryTests: XCTestCase {
         let lines =
             context() + [
                 count(last: 100_000, total: 100_000, at: previousDay),
-                count(last: 150_000, total: 400_000)
+                count(last: 150_000, total: 400_000),
             ]
         let events = parse(lines)
         XCTAssertEqual(events.map(\.input), [100_000, 300_000])
@@ -29,8 +29,9 @@ final class CodexRequestBoundaryTests: XCTestCase {
             let events = parse(
                 context() + [
                     count(last: 100_000, total: 100_000, at: previousDay),
-                    count(last: input, total: 100_000 + input, output: 10_000)
-                ])
+                    count(last: input, total: 100_000 + input, output: 10_000),
+                ]
+            )
             XCTAssertEqual(events.map(\.granularity), [.request, .request])
             let scan = aggregate(events)
             XCTAssertEqual(scan.series.daily.first?.totalTokens, input + 10_000)
@@ -54,7 +55,7 @@ final class CodexRequestBoundaryTests: XCTestCase {
         let older = parse(baseline + [legacy])
         for lines in [
             [record(input: 272_001, output: 10_000), legacy],
-            [legacy, record(input: 272_001, output: 10_000)]
+            [legacy, record(input: 272_001, output: 10_000)],
         ] {
             let newer = parse(baseline + lines)
             XCTAssertEqual(newer.map(\.granularity), [.request, .request])
@@ -100,8 +101,9 @@ final class CodexRequestBoundaryTests: XCTestCase {
         let events = parse(
             context() + [
                 count(last: 100_000, total: 100_000, at: previousDay),
-                record(input: 300_000), count(last: 300_000, total: 700_000)
-            ])
+                record(input: 300_000), count(last: 300_000, total: 700_000),
+            ]
+        )
         XCTAssertEqual(events.map(\.input), [100_000, 300_000, 300_000])
         XCTAssertEqual(events.map(\.granularity), [.request, .request, .aggregate])
         try assertUsage(events, tokens: 700_000, cost: 20)
@@ -112,8 +114,9 @@ final class CodexRequestBoundaryTests: XCTestCase {
         let events = parse(
             context() + [
                 count(last: 300_000, total: 300_000, at: previousDay),
-                record(input: 110_000), count(last: 300_000, total: 710_000)
-            ])
+                record(input: 110_000), count(last: 300_000, total: 710_000),
+            ]
+        )
         XCTAssertEqual(events.last?.granularity, .aggregate)
         try assertUsage(events, tokens: 710_000, cost: 20.2)
         XCTAssertEqual(try XCTUnwrap(aggregate(events).series.daily.first?.costUSD), 8.2, accuracy: 1e-9)
@@ -123,8 +126,9 @@ final class CodexRequestBoundaryTests: XCTestCase {
         for (last, expected) in [(150_000, 2.4), (300_000, 4.8)] {
             let events = parse(
                 context(model: "gpt-6.2-astra") + [
-                    count(last: 100_000, total: 100_000, at: previousDay), count(last: last, total: 400_000)
-                ])
+                    count(last: 100_000, total: 100_000, at: previousDay), count(last: last, total: 400_000),
+                ]
+            )
             XCTAssertEqual(events.last?.granularity, last == 300_000 ? .request : .aggregate)
             let scan = aggregate(events)
             XCTAssertEqual(scan.series.daily.first?.totalTokens, 300_000)
@@ -155,7 +159,8 @@ final class CodexRequestBoundaryTests: XCTestCase {
         let cumulative = parse(
             context(session: "aggregate-session") + [
                 CodexLogFixture.tokenCount(timestamp: currentDay, totals: usage)
-            ])
+            ]
+        )
         for events in [request + cumulative, cumulative + request] {
             try assertUsage(events, tokens: 600_000, cost: 18)
         }
@@ -174,7 +179,7 @@ final class CodexRequestBoundaryTests: XCTestCase {
     func testVersionTwentyTwoCacheReparsesAndPersistsRequestBoundaries() async throws {
         let lines =
             context() + [
-                count(last: 100_000, total: 100_000, at: previousDay), count(last: 150_000, total: 400_000)
+                count(last: 100_000, total: 100_000, at: previousDay), count(last: 150_000, total: 400_000),
             ]
         let home = try CodexLogFixture.makeHome(files: ["sessions/requests.jsonl": lines.joined(separator: "\n")])
         defer { try? FileManager.default.removeItem(at: home) }
@@ -187,14 +192,20 @@ final class CodexRequestBoundaryTests: XCTestCase {
         }
         let old = IncrementalJSONLScanner<CodexLogUsageScanner.Event>(
             persistence: .init(
-                namespace: "codex", schemaVersion: 22, directory: directory, writeDebounce: .milliseconds(1))
+                namespace: "codex",
+                schemaVersion: 22,
+                directory: directory,
+                writeDebounce: .milliseconds(1)
+            )
         )
         _ = await old.items(from: files, since: .distantPast, cacheIdentity: "fixture") { _ in stale }
         await old.waitForPendingWritesForTesting()
 
         let persistence = JSONLScanCachePersistence(
-            namespace: "codex", schemaVersion: CodexLogUsageScanner.cacheSchemaVersion,
-            directory: directory, writeDebounce: .milliseconds(1)
+            namespace: "codex",
+            schemaVersion: CodexLogUsageScanner.cacheSchemaVersion,
+            directory: directory,
+            writeDebounce: .milliseconds(1)
         )
         let rebuilt = IncrementalJSONLScanner<CodexLogUsageScanner.Event>(persistence: persistence)
         let reparsed = await rebuilt.items(from: files, since: .distantPast, cacheIdentity: "fixture") { data in
@@ -215,14 +226,21 @@ final class CodexRequestBoundaryTests: XCTestCase {
     }
 
     private func assertUsage(
-        _ events: [CodexLogUsageScanner.Event], tokens: Int, cost: Double,
-        file: StaticString = #filePath, line: UInt = #line
+        _ events: [CodexLogUsageScanner.Event],
+        tokens: Int,
+        cost: Double,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) throws {
         let scan = aggregate(events)
         XCTAssertEqual(scan.series.daily.reduce(0) { $0 + $1.totalTokens }, tokens, file: file, line: line)
         XCTAssertFalse(scan.series.daily.contains { $0.costUSD == nil }, file: file, line: line)
         XCTAssertEqual(
-            scan.series.daily.reduce(0) { $0 + ($1.costUSD ?? 0) }, cost, accuracy: 1e-9, file: file, line: line
+            scan.series.daily.reduce(0) { $0 + ($1.costUSD ?? 0) },
+            cost,
+            accuracy: 1e-9,
+            file: file,
+            line: line
         )
         XCTAssertTrue(scan.unknownModelsByDay.isEmpty, file: file, line: line)
     }
@@ -234,13 +252,14 @@ final class CodexRequestBoundaryTests: XCTestCase {
     private func context(session: String = "session", model: String = "gpt-6-cyber") -> [String] {
         [
             line(type: "session_meta", payload: ["id": session]),
-            line(type: "turn_context", payload: ["turn_id": "turn", "model": model])
+            line(type: "turn_context", payload: ["turn_id": "turn", "model": model]),
         ]
     }
 
     private func count(last: Int, total: Int, output: Int = 0, at: String? = nil) -> String {
         CodexLogFixture.tokenCount(
-            timestamp: at ?? currentDay, last: CodexLogFixture.usage(input: last, output: output),
+            timestamp: at ?? currentDay,
+            last: CodexLogFixture.usage(input: last, output: output),
             totals: CodexLogFixture.usage(input: total, output: output)
         )
     }
@@ -250,15 +269,18 @@ final class CodexRequestBoundaryTests: XCTestCase {
             type: "token_usage_record",
             payload: [
                 "session_id": "session", "turn_id": "turn", "response_id": "response",
-                "usage": CodexLogFixture.usage(input: input, output: output)
-            ])
+                "usage": CodexLogFixture.usage(input: input, output: output),
+            ]
+        )
     }
 
     private func line(type: String, payload: [String: Any]) -> String {
         String(
             decoding: try! JSONSerialization.data(withJSONObject: [
-                "timestamp": currentDay, "type": type, "payload": payload
-            ]), as: UTF8.self)
+                "timestamp": currentDay, "type": type, "payload": payload,
+            ]),
+            as: UTF8.self
+        )
     }
 
     private func parse(_ lines: [String]) -> [CodexLogUsageScanner.Event] {

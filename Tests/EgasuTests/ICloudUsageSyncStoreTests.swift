@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -55,8 +56,12 @@ final class ICloudUsageSyncStoreTests: XCTestCase {
         let files = RecordingHistoryFileStore()
         await files.conflictOnNextWrites(2)
         let sync = ICloudUsageSyncStore(
-            dataStore: makeDataStore(defaults), defaults: defaults, fileStore: files,
-            deviceIDStore: MemoryDeviceIDStore(), observesMetadataChanges: false)
+            dataStore: makeDataStore(defaults),
+            defaults: defaults,
+            fileStore: files,
+            deviceIDStore: MemoryDeviceIDStore(),
+            observesMetadataChanges: false
+        )
         sync.enabled = true
 
         try await waitUntil { await files.writeCount >= 2 && !sync.isSyncing }
@@ -234,8 +239,12 @@ final class ICloudUsageSyncStoreTests: XCTestCase {
         let fileStore = RecordingHistoryFileStore()
         let queue = BackgroundWorkQueue()
         let sync = ICloudUsageSyncStore(
-            dataStore: makeDataStore(defaults), defaults: defaults, fileStore: fileStore,
-            deviceIDStore: MemoryDeviceIDStore(), observesMetadataChanges: false, workQueue: queue
+            dataStore: makeDataStore(defaults),
+            defaults: defaults,
+            fileStore: fileStore,
+            deviceIDStore: MemoryDeviceIDStore(),
+            observesMetadataChanges: false,
+            workQueue: queue
         )
         let acquired = await queue.acquire("test:block-before-read")
         let ticket = try XCTUnwrap(acquired)
@@ -309,20 +318,30 @@ final class ICloudUsageSyncStoreTests: XCTestCase {
                 let telemetryStore = TelemetryStore(defaults: defaults)
                 telemetryStore.enabled = enabled
                 let sink = ICloudTelemetrySink()
-                let recorder = TelemetryRecorder(sink: sink, store: telemetryStore, snapshot: {
-                    TelemetryConfigSnapshot(enabledProviders: [], enabledMetricIDs: [], pinnedMetricIDs: [])
-                })
+                let recorder = TelemetryRecorder(
+                    sink: sink,
+                    store: telemetryStore,
+                    snapshot: {
+                        TelemetryConfigSnapshot(enabledProviders: [], enabledMetricIDs: [], pinnedMetricIDs: [])
+                    }
+                )
                 recorder.startDiagnostics()
                 defer { recorder.stopDiagnostics() }
                 let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
                 let originalSink = AppLog.sink
                 let log = LogFile(directory: directory, fileName: "startup.log")
                 AppLog.sink = log
-                defer { AppLog.sink = originalSink; try? FileManager.default.removeItem(at: directory) }
+                defer {
+                    AppLog.sink = originalSink
+                    try? FileManager.default.removeItem(at: directory)
+                }
 
                 let sync = ICloudUsageSyncStore(
-                    dataStore: makeDataStore(defaults), defaults: defaults, fileStore: RecordingHistoryFileStore(),
-                    deviceIDStore: FailingDeviceIDStore(failsOnRead: failsOnRead), observesMetadataChanges: false
+                    dataStore: makeDataStore(defaults),
+                    defaults: defaults,
+                    fileStore: RecordingHistoryFileStore(),
+                    deviceIDStore: FailingDeviceIDStore(failsOnRead: failsOnRead),
+                    observesMetadataChanges: false
                 )
                 if enabled { try await waitUntil { sink.events.count == 1 } }
 
@@ -342,8 +361,13 @@ final class ICloudUsageSyncStoreTests: XCTestCase {
                     XCTAssertEqual(sink.events.first?.0, "feature_operation_result")
                     let properties = try XCTUnwrap(sink.events.first?.1)
                     XCTAssertEqual(properties["count"] as? Int, 1)
-                    XCTAssertEqual(Set(properties.keys), ["schema_version", "day", "app_version", "build_channel",
-                                                        "feature", "operation", "result", "error_category", "count"])
+                    XCTAssertEqual(
+                        Set(properties.keys),
+                        [
+                            "schema_version", "day", "app_version", "build_channel",
+                            "feature", "operation", "result", "error_category", "count",
+                        ]
+                    )
                     let payload = String(describing: properties)
                     XCTAssertFalse(payload.contains(savedID))
                     XCTAssertFalse(payload.contains("private-identity-detail"))
@@ -360,11 +384,17 @@ final class ICloudUsageSyncStoreTests: XCTestCase {
         let originalSink = AppLog.sink
         let log = LogFile(directory: directory, fileName: "deletion.log")
         AppLog.sink = log
-        defer { AppLog.sink = originalSink; try? FileManager.default.removeItem(at: directory) }
+        defer {
+            AppLog.sink = originalSink
+            try? FileManager.default.removeItem(at: directory)
+        }
         let fileStore = RecordingHistoryFileStore()
         let sync = ICloudUsageSyncStore(
-            dataStore: makeDataStore(defaults), defaults: defaults, fileStore: fileStore,
-            deviceIDStore: MemoryDeviceIDStore(), observesMetadataChanges: false
+            dataStore: makeDataStore(defaults),
+            defaults: defaults,
+            fileStore: fileStore,
+            deviceIDStore: MemoryDeviceIDStore(),
+            observesMetadataChanges: false
         )
         try await waitUntil { sync.deletionError != nil }
 
@@ -517,10 +547,16 @@ private actor RecordingHistoryFileStore: UsageHistoryFileStoring {
 private struct FailingDeviceIDStore: ICloudDeviceIDStoring {
     let failsOnRead: Bool
     private var failure: NSError {
-        NSError(domain: NSOSStatusErrorDomain, code: -25293,
-                userInfo: [NSLocalizedDescriptionKey: "private-identity-detail"])
+        NSError(
+            domain: NSOSStatusErrorDomain,
+            code: -25293,
+            userInfo: [NSLocalizedDescriptionKey: "private-identity-detail"]
+        )
     }
-    func readDeviceID() throws -> String? { if failsOnRead { throw failure }; return nil }
+    func readDeviceID() throws -> String? {
+        if failsOnRead { throw failure }
+        return nil
+    }
     func writeDeviceID(_ deviceID: String) throws { throw failure }
 }
 

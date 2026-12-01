@@ -121,7 +121,11 @@ final class StatusItemImageUpdater {
     }
 
     /// 메뉴 막대에 표시할 지표가 없거나 사용량을 가리면 앱 아이콘 표시.
-    private static func renderButtonImage(container: AppContainer, updater: UpdaterController, concealed: Bool)
+    private static func renderButtonImage(
+        container: AppContainer,
+        updater: UpdaterController,
+        concealed: Bool
+    )
         -> RenderedButtonImage
     {
         let settings = container.dataStore.displaySettings
@@ -136,22 +140,31 @@ final class StatusItemImageUpdater {
         }
         let now = Date()
         let accounts = container.dashboardAccounts()
-        let board = container.dataStore.priorityBoard(accounts: accounts, pinned: container.layout.priorityPinIDs, now: now)
+        let board = container.dataStore.priorityBoard(
+            accounts: accounts,
+            pinned: container.layout.priorityPinIDs,
+            now: now
+        )
         var content = MenuBarContentBuilder.build(
-            board: board, limit: limit, selection: settings.menuBarSelection,
-            multiAccountFamilies: MenuBarContentBuilder.multiAccountFamilies(accounts), style: settings.menuBarStyle,
-            showMetricLabels: settings.showsMenuBarMetricLabels, showAccountNames: settings.showsMenuBarAccountNames,
+            board: board,
+            limit: limit,
+            selection: settings.menuBarSelection,
+            multiAccountFamilies: MenuBarContentBuilder.multiAccountFamilies(accounts),
+            style: settings.menuBarStyle,
+            showMetricLabels: settings.showsMenuBarMetricLabels,
+            showAccountNames: settings.showsMenuBarAccountNames,
             hideAccountNames: container.privacy.hideUsageWhileScreenSharing,
-            showResetCountdown: settings.showsMenuBarResetCountdown, now: now
+            showResetCountdown: settings.showsMenuBarResetCountdown,
+            now: now
         )
         content.updateAvailable = updateAvailable
         content = content.showingExtraIndicators(showsExtras)
         return RenderedButtonImage(
-            image: MenuBarStripRenderer.image(for: content, style: settings.menuBarStyle) ?? MenuBarStripRenderer.appIcon,
+            image: MenuBarStripRenderer.image(for: content, style: settings.menuBarStyle)
+                ?? MenuBarStripRenderer.appIcon,
             nextInvalidation: content.nextInvalidation
         )
     }
-
 
     /// 렌더 결과 + 현재 strip 값이 시간만으로 무효화되는 가장 이른 시각.
     struct RenderedButtonImage {

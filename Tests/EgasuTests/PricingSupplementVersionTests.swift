@@ -45,14 +45,16 @@ final class PricingSupplementVersionTests: XCTestCase {
 
     func testMalformedVersionTwoContainersAreRejected() throws {
         for section in ["pricing_v2", "alias_rules_v2"] {
-            let invalidContainers: [Any] = section == "pricing_v2"
+            let invalidContainers: [Any] =
+                section == "pricing_v2"
                 ? [NSNull(), [], true, "invalid"] : [NSNull(), [:], true, "invalid"]
             for invalid in invalidContainers {
                 var object = try XCTUnwrap(JSONSerialization.jsonObject(with: fixture) as? [String: Any])
                 object[section] = invalid
                 XCTAssertThrowsError(
                     try PricingSupplement.decode(from: JSONSerialization.data(withJSONObject: object)),
-                    "\(section): \(invalid)")
+                    "\(section): \(invalid)"
+                )
             }
         }
     }
@@ -65,9 +67,11 @@ final class PricingSupplementVersionTests: XCTestCase {
         XCTAssertEqual(legacy.pricing["gpt-5.6-sol"]?.inputPerMillion, 5)
         XCTAssertNil(legacy.pricing["claude-haiku-5-5"])
 
-        let geminiRule = try XCTUnwrap(legacy.aliasRules.first { rule in
-            "gemini-3.5-flash".range(of: rule.pattern, options: .regularExpression) != nil
-        })
+        let geminiRule = try XCTUnwrap(
+            legacy.aliasRules.first { rule in
+                "gemini-3.5-flash".range(of: rule.pattern, options: .regularExpression) != nil
+            }
+        )
         XCTAssertEqual(geminiRule.canonical, "gemini-3.5-flash")
 
         let modern = try PricingSupplement.decode(from: data)
@@ -83,32 +87,45 @@ final class PricingSupplementVersionTests: XCTestCase {
         let legacy = try JSONDecoder().decode(LegacySupplement.self, from: data)
         let modern = try PricingSupplement.decode(from: data)
         for model in ["grok-code-fast", "xai/grok-code-fast"] {
-            let rule = try XCTUnwrap(legacy.aliasRules.first {
-                model.range(of: $0.pattern, options: .regularExpression) != nil
-            }, model)
+            let rule = try XCTUnwrap(
+                legacy.aliasRules.first {
+                    model.range(of: $0.pattern, options: .regularExpression) != nil
+                },
+                model
+            )
             XCTAssertEqual(rule.canonical, "grok-build-0.1", model)
             XCTAssertEqual(modern.canonicalName(for: model), rule.canonical, model)
         }
         for model in ["reseller/grok-code-fast", "grok-code-fast-fast", "xai/grok-code-fast-unknown"] {
-            XCTAssertFalse(legacy.aliasRules.contains {
-                model.range(of: $0.pattern, options: .regularExpression) != nil
-            }, model)
+            XCTAssertFalse(
+                legacy.aliasRules.contains {
+                    model.range(of: $0.pattern, options: .regularExpression) != nil
+                },
+                model
+            )
             XCTAssertNil(modern.canonicalName(for: model), model)
         }
     }
 
     func testGrokCodeAliasOverridesStaleQualifiedCatalogRate() throws {
-        let staleRates = ModelRates(inputPerMillion: 0.2, outputPerMillion: 1.5,
-                                   cacheWritePerMillion: 0.2, cacheReadPerMillion: 0.02)
+        let staleRates = ModelRates(
+            inputPerMillion: 0.2,
+            outputPerMillion: 1.5,
+            cacheWritePerMillion: 0.2,
+            cacheReadPerMillion: 0.02
+        )
         let pricing = ModelPricing(
             supplement: TestPricing.bundled.supplement,
             primary: PricingCatalog(entries: ["xai/grok-code-fast": staleRates]),
             secondary: PricingCatalog()
         )
 
-        let cost = try XCTUnwrap(pricing.estimatedCostDollars(
-            model: "xai/grok-code-fast", tokens: .init(input: 1_000, output: 100)
-        ))
+        let cost = try XCTUnwrap(
+            pricing.estimatedCostDollars(
+                model: "xai/grok-code-fast",
+                tokens: .init(input: 1_000, output: 100)
+            )
+        )
         XCTAssertEqual(cost, 0.0012, accuracy: 1e-9)
     }
 
@@ -140,7 +157,8 @@ final class PricingSupplementVersionTests: XCTestCase {
                 {"pattern": "^log-new$", "canonical": "new-model"}
               ]
             }
-            """#.utf8)
+            """#.utf8
+        )
     }
 }
 

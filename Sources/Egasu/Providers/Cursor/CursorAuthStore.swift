@@ -83,9 +83,13 @@ struct CursorAuthStore: Sendable {
 
             let keychain = CursorAuthState(
                 accessToken: try readKeychainValue(
-                    Self.keychainAccessTokenService, allowInteraction: allowKeychainInteraction),
+                    Self.keychainAccessTokenService,
+                    allowInteraction: allowKeychainInteraction
+                ),
                 refreshToken: try readKeychainValue(
-                    Self.keychainRefreshTokenService, allowInteraction: allowKeychainInteraction),
+                    Self.keychainRefreshTokenService,
+                    allowInteraction: allowKeychainInteraction
+                ),
                 source: .keychain
             )
             guard sqlite.hasCredentials else { return keychain.hasCredentials ? keychain : nil }
@@ -105,7 +109,7 @@ struct CursorAuthStore: Sendable {
 
     func needsRefresh(_ accessToken: String?) -> Bool {
         guard let accessToken,
-              let expiresAt = Self.tokenExpiration(accessToken)
+            let expiresAt = Self.tokenExpiration(accessToken)
         else {
             return true
         }
@@ -116,7 +120,8 @@ struct CursorAuthStore: Sendable {
     @discardableResult
     func saveAccessToken(_ accessToken: String, replacing original: CursorAuthState) throws -> Bool {
         guard original.refreshToken?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty != nil,
-              loadAuthState() == original else {
+            loadAuthState() == original
+        else {
             throw CursorAuthError.credentialsChanged
         }
         switch original.source {
@@ -126,15 +131,17 @@ struct CursorAuthStore: Sendable {
                 changed = try sqlite.executeChanges(
                     path: Self.stateDBPath,
                     sql: """
-                    INSERT INTO ItemTable (key, value)
-                    SELECT ?, ?
-                    WHERE NULLIF(TRIM((SELECT value FROM ItemTable WHERE key = ? LIMIT 1), ?), '') IS ?
-                      AND NULLIF(TRIM((SELECT value FROM ItemTable WHERE key = ? LIMIT 1), ?), '') IS ?
-                    ON CONFLICT(key) DO UPDATE SET value = excluded.value;
-                    """,
-                    bindings: [Self.accessTokenKey, accessToken,
-                               Self.accessTokenKey, Self.sqliteTrimCharacters, original.accessToken,
-                               Self.refreshTokenKey, Self.sqliteTrimCharacters, original.refreshToken]
+                        INSERT INTO ItemTable (key, value)
+                        SELECT ?, ?
+                        WHERE NULLIF(TRIM((SELECT value FROM ItemTable WHERE key = ? LIMIT 1), ?), '') IS ?
+                          AND NULLIF(TRIM((SELECT value FROM ItemTable WHERE key = ? LIMIT 1), ?), '') IS ?
+                        ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                        """,
+                    bindings: [
+                        Self.accessTokenKey, accessToken,
+                        Self.accessTokenKey, Self.sqliteTrimCharacters, original.accessToken,
+                        Self.refreshTokenKey, Self.sqliteTrimCharacters, original.refreshToken,
+                    ]
                 )
             } catch {
                 guard loadAuthState() == original else { throw CursorAuthError.credentialsChanged }
@@ -177,7 +184,7 @@ struct CursorAuthStore: Sendable {
 
     static func tokenSubject(_ token: String?) -> String? {
         guard let token,
-              let subject = ProviderParse.jwtPayload(token)?["sub"] as? String
+            let subject = ProviderParse.jwtPayload(token)?["sub"] as? String
         else {
             return nil
         }

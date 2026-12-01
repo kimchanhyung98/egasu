@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import EgasuCLI
 
 final class AccountCommandTests: XCTestCase {

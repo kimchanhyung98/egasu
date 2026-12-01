@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class CodexLogUsageScannerTests: XCTestCase {
@@ -7,10 +8,14 @@ final class CodexLogUsageScannerTests: XCTestCase {
     private func fixedRates(_ input: Double = 1000, _ output: Double = 3000) -> ModelPricing {
         ModelPricing(
             supplement: PricingSupplement(),
-            primary: PricingCatalog(entries: ["gpt-5.2": ModelRates(
-                inputPerMillion: input, outputPerMillion: output,
-                cacheWritePerMillion: input, cacheReadPerMillion: 100
-            )]),
+            primary: PricingCatalog(entries: [
+                "gpt-5.2": ModelRates(
+                    inputPerMillion: input,
+                    outputPerMillion: output,
+                    cacheWritePerMillion: input,
+                    cacheReadPerMillion: 100
+                )
+            ]),
             secondary: PricingCatalog(entries: [:])
         )
     }
@@ -41,7 +46,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
                 timestamp: "2026-05-12T08:02:00.000Z",
                 last: CodexLogFixture.usage(input: 500, cached: 50, output: 100),
                 totals: CodexLogFixture.usage(input: 1500, cached: 150, output: 300)
-            )
+            ),
         ].joined(separator: "\n")
 
         let events = CodexLogUsageScanner.parseFile(Data(lines.utf8))
@@ -65,7 +70,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-05-12T08:02:00.000Z",
                 totals: CodexLogFixture.usage(input: 1500, cached: 150, output: 300)
-            )
+            ),
         ].joined(separator: "\n")
 
         let events = CodexLogUsageScanner.parseFile(Data(lines.utf8))
@@ -92,7 +97,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-05-12T08:03:00.000Z",
                 totals: CodexLogFixture.usage(input: 100, output: 50)
-            )
+            ),
         ].joined(separator: "\n")
 
         let events = CodexLogUsageScanner.parseFile(Data(lines.utf8))
@@ -110,7 +115,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
 
         let withContext = [
             CodexLogFixture.turnContext(timestamp: "2026-05-12T08:00:00.000Z", model: "gpt-5.3-codex"),
-            noContext
+            noContext,
         ].joined(separator: "\n")
         XCTAssertEqual(CodexLogUsageScanner.parseFile(Data(withContext.utf8)).first?.model, "gpt-5.3-codex")
     }
@@ -127,7 +132,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-05-12T08:02:00.000Z",
                 last: CodexLogFixture.usage(input: 20, output: 10)
-            )
+            ),
         ].joined(separator: "\n")
 
         let events = CodexLogUsageScanner.parseFile(Data(lines.utf8))
@@ -152,7 +157,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-07-12T08:05:00.000Z",
                 last: CodexLogFixture.usage(input: 30, output: 15)
-            )
+            ),
         ].joined(separator: "\n")
 
         let events = CodexLogUsageScanner.parseFile(Data(lines.utf8))
@@ -167,7 +172,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-05-12T08:01:00.000Z",
                 last: CodexLogFixture.usage(input: 10, output: 5)
-            )
+            ),
         ].joined(separator: "\n")
 
         XCTAssertEqual(CodexLogUsageScanner.parseFile(Data(lines.utf8)).map(\.isFast), [false])
@@ -180,7 +185,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
                 timestamp: "2026-07-12T08:01:00.000Z",
                 last: CodexLogFixture.usage(input: 10, output: 5),
                 model: "gpt-5.2"
-            )
+            ),
         ].joined(separator: "\n")
 
         XCTAssertEqual(CodexLogUsageScanner.parseFile(Data(lines.utf8)).map(\.isFast), [true])
@@ -210,7 +215,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-03-10T08:01:00.000Z",
                 last: CodexLogFixture.usage(input: 10, output: 5)
-            )
+            ),
         ].joined(separator: "\n")
 
         let event = CodexLogUsageScanner.parseFile(Data(lines.utf8)).first
@@ -248,7 +253,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-05-12T08:05:00.000Z",
                 last: CodexLogFixture.usage(input: 50, cached: 5, output: 10)
-            )
+            ),
         ].joined(separator: "\n")
 
         let events = CodexLogUsageScanner.parseFile(Data(lines.utf8))
@@ -284,7 +289,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-05-12T08:03:30.000Z",
                 last: CodexLogFixture.usage(input: 100, output: 20)
-            )
+            ),
         ].joined(separator: "\n")
 
         let events = CodexLogUsageScanner.parseFile(Data(lines.utf8))
@@ -306,7 +311,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-05-12T08:03:30.000Z",
                 last: CodexLogFixture.usage(input: 50, output: 10)
-            )
+            ),
         ].joined(separator: "\n")
 
         let events = CodexLogUsageScanner.parseFile(Data(lines.utf8))
@@ -322,7 +327,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-05-12T08:03:00.100Z",
                 last: CodexLogFixture.usage(input: 1000, output: 200)
-            )
+            ),
         ].joined(separator: "\n")
 
         XCTAssertTrue(CodexLogUsageScanner.parseFile(Data(lines.utf8)).isEmpty)
@@ -345,7 +350,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-05-12T08:04:00.000Z",
                 totals: CodexLogFixture.usage(input: 1600, cached: 160, output: 320)
-            )
+            ),
         ].joined(separator: "\n")
 
         let events = CodexLogUsageScanner.parseFile(Data(lines.utf8))
@@ -368,7 +373,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-05-12T08:03:00.500Z",
                 last: CodexLogFixture.usage(input: 50, output: 10)
-            )
+            ),
         ].joined(separator: "\n")
 
         XCTAssertEqual(CodexLogUsageScanner.parseFile(Data(lines.utf8)).count, 2)
@@ -376,7 +381,8 @@ final class CodexLogUsageScannerTests: XCTestCase {
 
     func testRootSessionMetaWithNullParentFieldsIsNotTreatedAsChild() {
         // JSONSerialization의 JSON null은 NSNull — parent 필드가 null인 root 세션은 모든 라인 유지
-        let sessionMeta = #"{"timestamp":"2026-05-12T08:03:00.000Z","type":"session_meta","payload":{"id":"root-abc","forked_from_id":null,"parent_thread_id":null,"source":{"subagent":null}}}"#
+        let sessionMeta =
+            #"{"timestamp":"2026-05-12T08:03:00.000Z","type":"session_meta","payload":{"id":"root-abc","forked_from_id":null,"parent_thread_id":null,"source":{"subagent":null}}}"#
         let lines = [
             sessionMeta,
             CodexLogFixture.tokenCount(
@@ -386,16 +392,18 @@ final class CodexLogUsageScannerTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-05-12T08:03:00.500Z",
                 last: CodexLogFixture.usage(input: 50, output: 10)
-            )
+            ),
         ].joined(separator: "\n")
 
         XCTAssertEqual(CodexLogUsageScanner.parseFile(Data(lines.utf8)).map(\.input), [100, 50])
-        XCTAssertFalse(CodexLogUsageScanner.isChildSessionMeta([
-            "id": "root-abc",
-            "forked_from_id": NSNull(),
-            "parent_thread_id": NSNull(),
-            "source": ["subagent": NSNull()]
-        ]))
+        XCTAssertFalse(
+            CodexLogUsageScanner.isChildSessionMeta([
+                "id": "root-abc",
+                "forked_from_id": NSNull(),
+                "parent_thread_id": NSNull(),
+                "source": ["subagent": NSNull()],
+            ])
+        )
     }
 
     func testChildSessionMetaWithoutTimestampStillSkipsReplay() {
@@ -412,7 +420,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-05-12T08:03:30.000Z",
                 last: CodexLogFixture.usage(input: 50, output: 10)
-            )
+            ),
         ].joined(separator: "\n")
 
         XCTAssertEqual(CodexLogUsageScanner.parseFile(Data(lines.utf8)).map(\.input), [50])
@@ -428,7 +436,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-05-12T08:03:00.500Z",
                 last: CodexLogFixture.usage(input: 50, output: 10)
-            )
+            ),
         ].joined(separator: "\n")
 
         XCTAssertEqual(CodexLogUsageScanner.parseFile(Data(lines.utf8)).count, 2)
@@ -451,7 +459,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
                 timestamp: "2026-05-12T08:03:00.000Z",
                 last: CodexLogFixture.usage(input: 500, cached: 50, output: 100),
                 totals: CodexLogFixture.usage(input: 1500, cached: 150, output: 300)
-            )
+            ),
         ].joined(separator: "\n")
 
         let events = CodexLogUsageScanner.parseFile(Data(lines.utf8))
@@ -464,13 +472,23 @@ final class CodexLogUsageScannerTests: XCTestCase {
     // MARK: - Aggregation
 
     private func makeEvent(
-        _ timestamp: String, model: String = "gpt-5.2", input: Int = 100, cached: Int = 0,
-        output: Int = 50, reasoning: Int = 0, isFast: Bool = false
+        _ timestamp: String,
+        model: String = "gpt-5.2",
+        input: Int = 100,
+        cached: Int = 0,
+        output: Int = 50,
+        reasoning: Int = 0,
+        isFast: Bool = false
     ) -> CodexLogUsageScanner.Event {
         CodexLogUsageScanner.Event(
             timestamp: EgasuISO8601.date(from: timestamp)!,
-            model: model, input: input, cached: cached, output: output, reasoning: reasoning,
-            total: input + output, isFast: isFast
+            model: model,
+            input: input,
+            cached: cached,
+            output: output,
+            reasoning: reasoning,
+            total: input + output,
+            isFast: isFast
         )
     }
 
@@ -479,9 +497,10 @@ final class CodexLogUsageScannerTests: XCTestCase {
             events: [
                 makeEvent("2026-05-12T08:00:00.000Z"),
                 makeEvent("2026-05-12T09:00:00.000Z"),
-                makeEvent("2026-05-13T08:00:00.000Z")
+                makeEvent("2026-05-13T08:00:00.000Z"),
             ],
-            since: .distantPast, pricing: fixedRates()
+            since: .distantPast,
+            pricing: fixedRates()
         )
 
         XCTAssertEqual(scan.series.daily.count, 2)
@@ -506,7 +525,9 @@ final class CodexLogUsageScannerTests: XCTestCase {
             total: 150
         )
         let scan = CodexLogUsageScanner.aggregate(
-            events: [event], since: .distantPast, pricing: fixedRates()
+            events: [event],
+            since: .distantPast,
+            pricing: fixedRates()
         )
 
         var lines: [MetricLine] = []
@@ -530,7 +551,9 @@ final class CodexLogUsageScannerTests: XCTestCase {
         // 복사된 세션 파일에서 파싱된 동일 event는 1회만 집계
         let event = makeEvent("2026-05-12T08:00:00.000Z")
         let scan = CodexLogUsageScanner.aggregate(
-            events: [event, event], since: .distantPast, pricing: fixedRates()
+            events: [event, event],
+            since: .distantPast,
+            pricing: fixedRates()
         )
 
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 150)
@@ -539,7 +562,8 @@ final class CodexLogUsageScannerTests: XCTestCase {
     func testAggregateCachedTokensPriceAtCacheReadRate() {
         let scan = CodexLogUsageScanner.aggregate(
             events: [makeEvent("2026-05-12T08:00:00.000Z", input: 1000, cached: 400, output: 0)],
-            since: .distantPast, pricing: fixedRates()
+            since: .distantPast,
+            pricing: fixedRates()
         )
 
         // 캐시 미적용 600 x $1000/M + 캐시 적용 400 x $100/M = 0.6 + 0.04
@@ -555,10 +579,15 @@ final class CodexLogUsageScannerTests: XCTestCase {
             cacheReadIsExplicit: false
         )
         let scan = CodexLogUsageScanner.aggregate(
-            events: [makeEvent(
-                "2026-05-12T08:00:00.000Z", model: "gpt-test",
-                input: 1000, cached: 400, output: 0
-            )],
+            events: [
+                makeEvent(
+                    "2026-05-12T08:00:00.000Z",
+                    model: "gpt-test",
+                    input: 1000,
+                    cached: 400,
+                    output: 0
+                )
+            ],
             since: .distantPast,
             pricing: modelPricing(model: "gpt-test", rates: rates)
         )
@@ -575,14 +604,20 @@ final class CodexLogUsageScannerTests: XCTestCase {
             cacheReadIsExplicit: true
         )
         let event = makeEvent(
-            "2026-05-12T08:00:00.000Z", model: "gpt-5.5-pro",
-            input: 1000, cached: 400, output: 0
+            "2026-05-12T08:00:00.000Z",
+            model: "gpt-5.5-pro",
+            input: 1000,
+            cached: 400,
+            output: 0
         )
 
         XCTAssertEqual(
             CodexLogUsageScanner.cost(
-                rates: legacyRates, event: event, model: event.model,
-                fastTier: false, fastMultiplier: 1
+                rates: legacyRates,
+                event: event,
+                model: event.model,
+                fastTier: false,
+                fastMultiplier: 1
             ),
             0.03,
             accuracy: 0.000_001
@@ -591,7 +626,10 @@ final class CodexLogUsageScannerTests: XCTestCase {
 
     func testCodexLongContextRatesCoverSupportedModels() {
         let event = makeEvent(
-            "2026-05-12T08:00:00.000Z", input: 300_000, cached: 100_000, output: 10_000
+            "2026-05-12T08:00:00.000Z",
+            input: 300_000,
+            cached: 100_000,
+            output: 10_000
         )
         let cases: [(model: String, input: Double, output: Double, cacheRead: Double, expected: Double)] = [
             ("gpt-5.4", 2.5, 15, 0.25, 1.275),
@@ -601,18 +639,23 @@ final class CodexLogUsageScannerTests: XCTestCase {
             ("gpt-5.6-sol", 4, 20, 0.4, 1.98),
             ("gpt-5.6-terra", 2, 12, 0.2, 1.02),
             ("gpt-5.6-luna", 0.2, 1.2, 0.02, 0.102),
-            ("gpt-6-astra", 10, 50, 1, 4.95)
+            ("gpt-6-astra", 10, 50, 1, 4.95),
         ]
 
         for entry in cases {
             let rates = ModelRates(
-                inputPerMillion: entry.input, outputPerMillion: entry.output,
-                cacheWritePerMillion: entry.input, cacheReadPerMillion: entry.cacheRead
+                inputPerMillion: entry.input,
+                outputPerMillion: entry.output,
+                cacheWritePerMillion: entry.input,
+                cacheReadPerMillion: entry.cacheRead
             )
             XCTAssertEqual(
                 CodexLogUsageScanner.cost(
-                    rates: rates, event: event, model: entry.model,
-                    fastTier: false, fastMultiplier: 1
+                    rates: rates,
+                    event: event,
+                    model: entry.model,
+                    fastTier: false,
+                    fastMultiplier: 1
                 ),
                 entry.expected,
                 accuracy: 0.000_001,
@@ -629,14 +672,20 @@ final class CodexLogUsageScannerTests: XCTestCase {
             cacheReadPerMillion: 0.5
         )
         let event = makeEvent(
-            "2026-05-12T08:00:00.000Z", model: "gpt-5.5",
-            input: 272_000, cached: 72_000, output: 1000
+            "2026-05-12T08:00:00.000Z",
+            model: "gpt-5.5",
+            input: 272_000,
+            cached: 72_000,
+            output: 1000
         )
 
         XCTAssertEqual(
             CodexLogUsageScanner.cost(
-                rates: rates, event: event, model: "gpt-5.5",
-                fastTier: false, fastMultiplier: 1
+                rates: rates,
+                event: event,
+                model: "gpt-5.5",
+                fastTier: false,
+                fastMultiplier: 1
             ),
             1.066,
             accuracy: 0.000_001
@@ -646,11 +695,13 @@ final class CodexLogUsageScannerTests: XCTestCase {
     func testAggregateFastEventsDoubleWhenNoExplicitMultiplier() {
         let base = CodexLogUsageScanner.aggregate(
             events: [makeEvent("2026-05-12T08:00:00.000Z")],
-            since: .distantPast, pricing: fixedRates()
+            since: .distantPast,
+            pricing: fixedRates()
         )
         let fast = CodexLogUsageScanner.aggregate(
             events: [makeEvent("2026-05-12T08:00:00.000Z", isFast: true)],
-            since: .distantPast, pricing: fixedRates()
+            since: .distantPast,
+            pricing: fixedRates()
         )
 
         XCTAssertEqual(
@@ -675,7 +726,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
         let cases: [(model: String, supplementMultiplier: Double, expected: Double)] = [
             ("gpt-5.5", 2.5, 2.5),
             // supplement와 구분되는 가상 배율 — Codex provider 규칙 2x 우선 계약 검증
-            ("gpt-5.6-sol", 3, 2)
+            ("gpt-5.6-sol", 3, 2),
         ]
 
         for entry in cases {
@@ -686,13 +737,21 @@ final class CodexLogUsageScannerTests: XCTestCase {
             )
             let standard = CodexLogUsageScanner.aggregate(
                 events: [makeEvent("2026-05-12T08:00:00.000Z", model: entry.model, input: 100, output: 50)],
-                since: .distantPast, pricing: pricing
+                since: .distantPast,
+                pricing: pricing
             )
             let priority = CodexLogUsageScanner.aggregate(
-                events: [makeEvent(
-                    "2026-05-12T08:00:00.000Z", model: entry.model, input: 100, output: 50, isFast: true
-                )],
-                since: .distantPast, pricing: pricing
+                events: [
+                    makeEvent(
+                        "2026-05-12T08:00:00.000Z",
+                        model: entry.model,
+                        input: 100,
+                        output: 50,
+                        isFast: true
+                    )
+                ],
+                since: .distantPast,
+                pricing: pricing
             )
 
             XCTAssertEqual(
@@ -726,18 +785,27 @@ final class CodexLogUsageScannerTests: XCTestCase {
         )
 
         let short = CodexLogUsageScanner.aggregate(
-            events: [makeEvent(
-                "2026-05-12T08:00:00.000Z", model: "gpt-5.6-sol-ultra-fast",
-                input: 100_000, output: 10_000
-            )],
+            events: [
+                makeEvent(
+                    "2026-05-12T08:00:00.000Z",
+                    model: "gpt-5.6-sol-ultra-fast",
+                    input: 100_000,
+                    output: 10_000
+                )
+            ],
             since: .distantPast,
             pricing: pricing
         )
         let long = CodexLogUsageScanner.aggregate(
-            events: [makeEvent(
-                "2026-05-12T09:00:00.000Z", model: "gpt-5.6-sol-ultra-fast",
-                input: 300_000, cached: 100_000, output: 10_000
-            )],
+            events: [
+                makeEvent(
+                    "2026-05-12T09:00:00.000Z",
+                    model: "gpt-5.6-sol-ultra-fast",
+                    input: 300_000,
+                    cached: 100_000,
+                    output: 10_000
+                )
+            ],
             since: .distantPast,
             pricing: pricing
         )
@@ -751,9 +819,10 @@ final class CodexLogUsageScannerTests: XCTestCase {
         let scan = CodexLogUsageScanner.aggregate(
             events: [
                 makeEvent("2026-05-12T08:00:00.000Z", model: "mystery-model-9"),
-                makeEvent("2026-05-12T09:00:00.000Z")
+                makeEvent("2026-05-12T09:00:00.000Z"),
             ],
-            since: .distantPast, pricing: fixedRates()
+            since: .distantPast,
+            pricing: fixedRates()
         )
 
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 300)
@@ -767,15 +836,19 @@ final class CodexLogUsageScannerTests: XCTestCase {
     func testAggregateUnknownModelOnlyKeepsTokenHistory() {
         let scan = CodexLogUsageScanner.aggregate(
             events: [makeEvent("2026-05-12T08:00:00.000Z", model: "mystery-model-9")],
-            since: .distantPast, pricing: fixedRates()
+            since: .distantPast,
+            pricing: fixedRates()
         )
 
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 150)
         XCTAssertNil(scan.series.daily.first?.costUSD)
         XCTAssertEqual(scan.unknownModelsByDay["2026-05-12"], ["mystery-model-9"])
-        XCTAssertEqual(scan.modelUsage?.daily.first?.models, [
-            ModelUsageEntry(model: "mystery-model-9", totalTokens: 150, costUSD: nil)
-        ])
+        XCTAssertEqual(
+            scan.modelUsage?.daily.first?.models,
+            [
+                ModelUsageEntry(model: "mystery-model-9", totalTokens: 150, costUSD: nil)
+            ]
+        )
     }
 
     func testAggregateFiltersEventsBeforeSince() {
@@ -795,11 +868,13 @@ final class CodexLogUsageScannerTests: XCTestCase {
         let home = try CodexLogFixture.makeHome(files: [
             "sessions/2026/05/rollout-a.jsonl": [
                 CodexLogFixture.turnContext(timestamp: day, model: "gpt-5.2"),
-                CodexLogFixture.tokenCount(timestamp: day, last: CodexLogFixture.usage(input: 100, output: 50))
+                CodexLogFixture.tokenCount(timestamp: day, last: CodexLogFixture.usage(input: 100, output: 50)),
             ].joined(separator: "\n"),
             "archived_sessions/rollout-b.jsonl": CodexLogFixture.tokenCount(
-                timestamp: day, last: CodexLogFixture.usage(input: 30, output: 20), model: "gpt-5.2"
-            )
+                timestamp: day,
+                last: CodexLogFixture.usage(input: 30, output: 20),
+                model: "gpt-5.2"
+            ),
         ])
         let scanner = CodexLogFixture.scanner(home: home)
 
@@ -811,11 +886,13 @@ final class CodexLogUsageScannerTests: XCTestCase {
     func testScanPrefersActiveSessionsCopyOverArchivedDuplicate() async throws {
         let day = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3600))
         let content = CodexLogFixture.tokenCount(
-            timestamp: day, last: CodexLogFixture.usage(input: 100, output: 50), model: "gpt-5.2"
+            timestamp: day,
+            last: CodexLogFixture.usage(input: 100, output: 50),
+            model: "gpt-5.2"
         )
         let home = try CodexLogFixture.makeHome(files: [
             "sessions/rollout-a.jsonl": content,
-            "archived_sessions/rollout-a.jsonl": content
+            "archived_sessions/rollout-a.jsonl": content,
         ])
         let scanner = CodexLogFixture.scanner(home: home)
 
@@ -834,14 +911,21 @@ final class CodexLogUsageScannerTests: XCTestCase {
         let real = base.appendingPathComponent("r", isDirectory: true)
         for (relativePath, content) in [
             "sessions/a.jsonl": CodexLogFixture.tokenCount(
-                timestamp: day, last: CodexLogFixture.usage(input: 100, output: 50), model: "gpt-5.2"
+                timestamp: day,
+                last: CodexLogFixture.usage(input: 100, output: 50),
+                model: "gpt-5.2"
             ),
             "archived_sessions/b.jsonl": CodexLogFixture.tokenCount(
-                timestamp: day, last: CodexLogFixture.usage(input: 30, output: 20), model: "gpt-5.2"
-            )
+                timestamp: day,
+                last: CodexLogFixture.usage(input: 30, output: 20),
+                model: "gpt-5.2"
+            ),
         ] {
             let url = real.appendingPathComponent(relativePath)
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
             try content.write(to: url, atomically: true, encoding: .utf8)
         }
         let link = base.appendingPathComponent("a-codex-home-link-much-longer-than-its-resolved-target-path")
@@ -858,11 +942,15 @@ final class CodexLogUsageScannerTests: XCTestCase {
         let day = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3600))
         let home = try CodexLogFixture.makeHome(files: [
             "sessions/rollout-a.jsonl": CodexLogFixture.tokenCount(
-                timestamp: day, last: CodexLogFixture.usage(input: 100, output: 50), model: "gpt-5.2"
+                timestamp: day,
+                last: CodexLogFixture.usage(input: 100, output: 50),
+                model: "gpt-5.2"
             )
         ])
         try #"service_tier = "priority""#.write(
-            to: home.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8
+            to: home.appendingPathComponent("config.toml"),
+            atomically: true,
+            encoding: .utf8
         )
         let scanner = CodexLogFixture.scanner(home: home)
 
@@ -882,7 +970,9 @@ final class CodexLogUsageScannerTests: XCTestCase {
         let day = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3600))
         let home = try CodexLogFixture.makeHome(files: [
             "sessions/rollout-a.jsonl": CodexLogFixture.tokenCount(
-                timestamp: day, last: CodexLogFixture.usage(input: 100, output: 50), model: "gpt-5.2"
+                timestamp: day,
+                last: CodexLogFixture.usage(input: 100, output: 50),
+                model: "gpt-5.2"
             )
         ])
         let scanner = CodexLogFixture.scanner(home: home)
@@ -891,7 +981,9 @@ final class CodexLogUsageScannerTests: XCTestCase {
         XCTAssertEqual(first?.series.daily.reduce(0) { $0 + $1.totalTokens }, 150)
 
         try CodexLogFixture.tokenCount(
-            timestamp: day, last: CodexLogFixture.usage(input: 30, output: 20), model: "gpt-5.2"
+            timestamp: day,
+            last: CodexLogFixture.usage(input: 30, output: 20),
+            model: "gpt-5.2"
         ).write(to: home.appendingPathComponent("sessions/rollout-b.jsonl"), atomically: true, encoding: .utf8)
 
         let second = await scanner.scan(pricing: fixedRates())
@@ -904,7 +996,9 @@ final class CodexLogUsageScannerTests: XCTestCase {
         let result = await scanner.scan(pricing: TestPricing.bundled)
         let scan = try XCTUnwrap(result)
         for day in scan.series.daily.sorted(by: { $0.date < $1.date }) {
-            print("PARITY \(day.date) tokens=\(day.totalTokens) cost=\(day.costUSD.map { String(format: "%.4f", $0) } ?? "nil")")
+            print(
+                "PARITY \(day.date) tokens=\(day.totalTokens) cost=\(day.costUSD.map { String(format: "%.4f", $0) } ?? "nil")"
+            )
         }
         if !scan.unknownModelsByDay.isEmpty {
             print("PARITY unknown models: \(scan.unknownModelsByDay)")
@@ -919,7 +1013,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
                 CodexLogFixture.tokenCount(
                     timestamp: day,
                     last: CodexLogFixture.usage(input: 1_000_000, output: 0)
-                )
+                ),
             ].joined(separator: "\n")
         ])
         let scanner = CodexLogFixture.scanner(home: home)
@@ -940,7 +1034,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
                 CodexLogFixture.tokenCount(
                     timestamp: day,
                     last: CodexLogFixture.usage(input: 100_000, output: 10_000)
-                )
+                ),
             ].joined(separator: "\n")
         ])
         let scanner = CodexLogFixture.scanner(home: home)
@@ -959,7 +1053,7 @@ final class CodexLogUsageScannerTests: XCTestCase {
                 CodexLogFixture.tokenCount(
                     timestamp: day,
                     last: CodexLogFixture.usage(input: 100_000, output: 10_000)
-                )
+                ),
             ].joined(separator: "\n")
         ])
         let scanner = CodexLogFixture.scanner(home: home)
@@ -976,13 +1070,17 @@ final class CodexLogUsageScannerTests: XCTestCase {
         let day = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3600))
         let envHome = try CodexLogFixture.makeHome(files: [
             "sessions/rollout-env.jsonl": CodexLogFixture.tokenCount(
-                timestamp: day, last: CodexLogFixture.usage(input: 999, output: 999), model: "gpt-5.2"
-            ),
+                timestamp: day,
+                last: CodexLogFixture.usage(input: 999, output: 999),
+                model: "gpt-5.2"
+            )
         ])
         let cardHome = try CodexLogFixture.makeHome(files: [
             "sessions/rollout-card.jsonl": CodexLogFixture.tokenCount(
-                timestamp: day, last: CodexLogFixture.usage(input: 100, output: 50), model: "gpt-5.2"
-            ),
+                timestamp: day,
+                last: CodexLogFixture.usage(input: 100, output: 50),
+                model: "gpt-5.2"
+            )
         ])
         let scanner = CodexLogUsageScanner(
             environment: FakeEnvironment(["CODEX_HOME": envHome.path]),
@@ -1001,8 +1099,10 @@ final class CodexLogUsageScannerTests: XCTestCase {
         let day = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3600))
         let envHome = try CodexLogFixture.makeHome(files: [
             "sessions/rollout-env.jsonl": CodexLogFixture.tokenCount(
-                timestamp: day, last: CodexLogFixture.usage(input: 100, output: 50), model: "gpt-5.2"
-            ),
+                timestamp: day,
+                last: CodexLogFixture.usage(input: 100, output: 50),
+                model: "gpt-5.2"
+            )
         ])
         let emptyHome = try CodexLogFixture.makeHome()
         let scanner = CodexLogUsageScanner(
@@ -1022,13 +1122,17 @@ final class CodexLogUsageScannerTests: XCTestCase {
         let day = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3600))
         let defaultHome = try CodexLogFixture.makeHome(files: [
             "sessions/rollout-default.jsonl": CodexLogFixture.tokenCount(
-                timestamp: day, last: CodexLogFixture.usage(input: 100, output: 50), model: "gpt-5.2"
-            ),
+                timestamp: day,
+                last: CodexLogFixture.usage(input: 100, output: 50),
+                model: "gpt-5.2"
+            )
         ])
         let managedHome = try CodexLogFixture.makeHome(files: [
             "sessions/rollout-managed.jsonl": CodexLogFixture.tokenCount(
-                timestamp: day, last: CodexLogFixture.usage(input: 40, output: 10), model: "gpt-5.2"
-            ),
+                timestamp: day,
+                last: CodexLogFixture.usage(input: 40, output: 10),
+                model: "gpt-5.2"
+            )
         ])
         let scanner = CodexLogUsageScanner(
             environment: FakeEnvironment(["CODEX_HOME": defaultHome.path]),
@@ -1046,13 +1150,17 @@ final class CodexLogUsageScannerTests: XCTestCase {
         let day = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3600))
         let homeA = try CodexLogFixture.makeHome(files: [
             "sessions/rollout-a.jsonl": CodexLogFixture.tokenCount(
-                timestamp: day, last: CodexLogFixture.usage(input: 100, output: 50), model: "gpt-5.2"
-            ),
+                timestamp: day,
+                last: CodexLogFixture.usage(input: 100, output: 50),
+                model: "gpt-5.2"
+            )
         ])
         let homeB = try CodexLogFixture.makeHome(files: [
             "sessions/rollout-b.jsonl": CodexLogFixture.tokenCount(
-                timestamp: day, last: CodexLogFixture.usage(input: 999, output: 999), model: "gpt-5.2"
-            ),
+                timestamp: day,
+                last: CodexLogFixture.usage(input: 999, output: 999),
+                model: "gpt-5.2"
+            )
         ])
         let shared = IncrementalJSONLScanner<CodexLogUsageScanner.Event>()
         let cardA = CodexLogUsageScanner(

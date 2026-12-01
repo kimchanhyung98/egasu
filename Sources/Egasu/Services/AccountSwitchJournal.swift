@@ -32,8 +32,11 @@ struct AccountSwitchJournal: Sendable {
         /// 공유 계정 정보가 먼저 쓰이는 두 중단 지점의 지문.
         func retryStateFingerprints(staging account: String, identity: String) throws -> [String] {
             let staged = Self(
-                credentials: credentials, accounts: [try Self.canonicalAccount(account)],
-                identities: [credentials[0] == nil ? nil : identity], sourceID: sourceID)
+                credentials: credentials,
+                accounts: [try Self.canonicalAccount(account)],
+                identities: [credentials[0] == nil ? nil : identity],
+                sourceID: sourceID
+            )
             return try [fingerprint(), staged.fingerprint()]
         }
 
@@ -56,13 +59,18 @@ struct AccountSwitchJournal: Sendable {
 
         func matchesStagedAccount(of record: Record, with previousCredential: String) throws -> Bool {
             let staged = Self(
-                credentials: [previousCredential], accounts: accounts, identities: identities, sourceID: sourceID)
+                credentials: [previousCredential],
+                accounts: accounts,
+                identities: identities,
+                sourceID: sourceID
+            )
             return try staged.fingerprint() == record.retryStateFingerprints?.last
         }
 
         func matches(credentialFingerprint: String, identity: String, requiresAllSources: Bool) -> Bool {
             if requiresAllSources,
-               (credentials.contains(where: { $0 == nil }) || identities.contains(where: { $0 == nil })) {
+                credentials.contains(where: { $0 == nil }) || identities.contains(where: { $0 == nil })
+            {
                 return false
             }
             let presentCredentials = credentials.compactMap { $0 }
@@ -121,6 +129,7 @@ struct AccountSwitchJournal: Sendable {
         return record
     }
 
+    /// 기대하던 기록과 일치할 때만 교체. 저장 후 다시 읽어 복구 기록의 보존 여부 확인.
     func save(_ record: Record, replacing previous: Record?) throws {
         guard try load() == previous else { throw AccountIdentityReplacementError.pendingTransaction }
         let data = try JSONEncoder().encode(record)

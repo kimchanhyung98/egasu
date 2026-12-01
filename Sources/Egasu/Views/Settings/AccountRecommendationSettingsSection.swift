@@ -10,18 +10,24 @@ struct AccountRecommendationSettingsSection: View {
                 SettingsTitle(
                     title: L10n.settings("Enabled"),
                     info: L10n.settings(
-                        "Suggest another Claude or Codex account. Switching always requires confirmation."))
+                        "Suggest another Claude or Codex account. Switching always requires confirmation."
+                    )
+                )
             }
             .accessibilityLabel(L10n.settings("Enable Account Recommendations"))
             if settings.enabled {
                 RecommendationPercentField(
                     title: L10n.settings("Recommend At"),
                     info: L10n.settings("Suggest switching when any current base quota reaches this usage."),
-                    value: settings.triggerPercent, save: settings.setTrigger)
+                    value: settings.triggerPercent,
+                    save: settings.setTrigger
+                )
                 RecommendationPercentField(
                     title: L10n.settings("Candidate Usage Below"),
                     info: L10n.settings("Every applicable base quota on a candidate must be below this usage."),
-                    value: settings.candidateLimitPercent, save: settings.setCandidateLimit)
+                    value: settings.candidateLimitPercent,
+                    save: settings.setCandidateLimit
+                )
 
             }
         } header: {

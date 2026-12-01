@@ -1,5 +1,6 @@
 import Observation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -16,37 +17,52 @@ final class AccountStatusTests: XCTestCase {
 
     func testExpiredCodexRefreshOverridesLocallyReadySnapshot() async throws {
         let profile = AccountProfile(
-            id: "expired", family: "codex", label: "Account 1", identityKey: "account-1", createdAt: .distantPast
+            id: "expired",
+            family: "codex",
+            label: "Account 1",
+            identityKey: "account-1",
+            createdAt: .distantPast
         )
         let keychain = ServiceKeychain()
         try AccountCredentialVault(keychain: keychain).save(
             .init(
-                credential: #"{"tokens":{"access_token":"old-access","refresh_token":"old-refresh","account_id":"account-1"},"last_refresh":"2000-01-01T00:00:00Z"}"#,
+                credential:
+                    #"{"tokens":{"access_token":"old-access","refresh_token":"old-refresh","account_id":"account-1"},"last_refresh":"2000-01-01T00:00:00Z"}"#,
                 claudeOAuthAccount: nil
             ),
             profile: profile
         )
         let localState = AccountSignInProbe(
-            environment: FakeEnvironment([:]), keychain: keychain,
+            environment: FakeEnvironment([:]),
+            keychain: keychain,
             homeDirectory: { URL(fileURLWithPath: "/unused-account-status-test") }
         ).state(for: profile)
         XCTAssertTrue(localState.isReady)
-        let http = FakeHTTPClient(response: HTTPResponse(
-            statusCode: 401, headers: [:],
-            body: Data(#"{"error":{"code":"refresh_token_expired"}}"#.utf8)
-        ))
+        let http = FakeHTTPClient(
+            response: HTTPResponse(
+                statusCode: 401,
+                headers: [:],
+                body: Data(#"{"error":{"code":"refresh_token_expired"}}"#.utf8)
+            )
+        )
         let runtime = CodexProvider(
-            provider: CodexProvider.makeProvider(id: AccountUsageCardPlanner.cardID(family: "codex", profileID: profile.id)),
+            provider: CodexProvider.makeProvider(
+                id: AccountUsageCardPlanner.cardID(family: "codex", profileID: profile.id)
+            ),
             authStore: CodexAuthStore(
-                environment: FakeEnvironment([:]), keychain: keychain,
+                environment: FakeEnvironment([:]),
+                keychain: keychain,
                 scope: .accountSnapshot(profileID: profile.id)
             ),
-            usageClient: CodexUsageClient(http: http), includeSharedUsage: false
+            usageClient: CodexUsageClient(http: http),
+            includeSharedUsage: false
         )
         let defaults = makeDefaults()
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([runtime]), providers: [runtime],
-            cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults
+            registry: WidgetRegistry.from([runtime]),
+            providers: [runtime],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults
         )
 
         await store.refresh(providerID: runtime.provider.id, force: true)
@@ -57,7 +73,10 @@ final class AccountStatusTests: XCTestCase {
         XCTAssertEqual(status.title, "Session Expired")
         XCTAssertFalse(status.canSwitch)
         XCTAssertEqual(store.accountStatus(for: runtime.provider.id, localState: nil), status)
-        XCTAssertEqual(store.accountStatus(for: runtime.provider.id, localState: .readFailed("Keychain is locked.")), status)
+        XCTAssertEqual(
+            store.accountStatus(for: runtime.provider.id, localState: .readFailed("Keychain is locked.")),
+            status
+        )
     }
 
     func testTokenConflictsAndRevocationsRequireSignInWithoutCallingThemExpired() async {
@@ -152,9 +171,11 @@ final class AccountStatusTests: XCTestCase {
         let runtime = AccountStatusRuntime(id: "claude")
         runtime.snapshot.plan = "Pro"
         runtime.snapshot.refreshedAt = Date(timeIntervalSince1970: 1_800_000_000)
-        runtime.snapshot.usageHistory = ProviderUsageHistory(series: .init(daily: [
-            .init(date: "2026-09-11", totalTokens: 1200, costUSD: 0.25)
-        ]))
+        runtime.snapshot.usageHistory = ProviderUsageHistory(
+            series: .init(daily: [
+                .init(date: "2026-09-11", totalTokens: 1200, costUSD: 0.25)
+            ])
+        )
         var expected = runtime.snapshot
         runtime.snapshot.warning = ClaudeUsageMapper.missingProfileScopeWarning
         runtime.snapshot.authenticationIssue = .signInNeeded
@@ -229,35 +250,49 @@ final class AccountStatusTests: XCTestCase {
         await store.refresh(providerID: runtime.provider.id, force: true)
 
         XCTAssertEqual(store.accountStatus(for: "codex", localState: .needsSignIn), .signInNeeded())
-        XCTAssertEqual(store.accountStatus(for: nil, localState: .ready(identityKey: "account", label: nil)), .notChecked)
+        XCTAssertEqual(
+            store.accountStatus(for: nil, localState: .ready(identityKey: "account", label: nil)),
+            .notChecked
+        )
     }
 
     func testUsageSuccessRequiresRecheckingAccountAfterKeychainApproval() async throws {
         let profile = AccountProfile(
-            id: "approval-recovery", family: "codex", label: "Saved", identityKey: "saved", createdAt: .distantPast
+            id: "approval-recovery",
+            family: "codex",
+            label: "Saved",
+            identityKey: "saved",
+            createdAt: .distantPast
         )
         let blocked = AccountSignInProbe(
-            environment: FakeEnvironment(), keychain: ApprovalRequiredStatusKeychain()
+            environment: FakeEnvironment(),
+            keychain: ApprovalRequiredStatusKeychain()
         ).state(for: profile)
         let runtime = AccountStatusRuntime()
         let store = makeStore(runtime)
         await store.refresh(providerID: runtime.provider.id, force: true)
-        XCTAssertEqual(store.accountStatus(for: "codex", localState: blocked),
-                       .refreshFailed(ApprovalRequiredStatusKeychain.error.localizedDescription))
+        XCTAssertEqual(
+            store.accountStatus(for: "codex", localState: blocked),
+            .refreshFailed(ApprovalRequiredStatusKeychain.error.localizedDescription)
+        )
 
         let keychain = ServiceKeychain()
         let vault = AccountCredentialVault(keychain: keychain)
         let probe = AccountSignInProbe(environment: FakeEnvironment(), keychain: keychain)
-        try vault.save(.init(
-            credential: #"{"tokens":{"access_token":"token","account_id":"saved"}}"#,
-            claudeOAuthAccount: nil
-        ), profile: profile)
+        try vault.save(
+            .init(
+                credential: #"{"tokens":{"access_token":"token","account_id":"saved"}}"#,
+                claudeOAuthAccount: nil
+            ),
+            profile: profile
+        )
         let approved = await loadOffMainActor { probe.state(for: profile) }
         XCTAssertEqual(store.accountStatus(for: "codex", localState: approved), .ready)
 
         try vault.replaceCredential(
             #"{"tokens":{"access_token":"token","account_id":"different"}}"#,
-            family: profile.family, profileID: profile.id
+            family: profile.family,
+            profileID: profile.id
         )
         let mismatched = await loadOffMainActor { probe.state(for: profile) }
         XCTAssertEqual(store.accountStatus(for: "codex", localState: mismatched), .signInNeeded())
@@ -265,10 +300,15 @@ final class AccountStatusTests: XCTestCase {
 
     func testKeychainApprovalFailureKeepsAccountSwitchAvailable() {
         let profile = AccountProfile(
-            id: "approval", family: "codex", label: "Saved", identityKey: "saved", createdAt: .distantPast
+            id: "approval",
+            family: "codex",
+            label: "Saved",
+            identityKey: "saved",
+            createdAt: .distantPast
         )
         let local = AccountSignInProbe(
-            environment: FakeEnvironment(), keychain: ApprovalRequiredStatusKeychain()
+            environment: FakeEnvironment(),
+            keychain: ApprovalRequiredStatusKeychain()
         ).state(for: profile)
         let store = makeStore(AccountStatusRuntime())
 
@@ -293,23 +333,38 @@ final class AccountStatusTests: XCTestCase {
         inactiveRuntime.snapshot = .error(provider: inactiveRuntime.provider, error: CodexAuthError.sessionExpired)
         let defaults = makeDefaults()
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([selectedRuntime, inactiveRuntime]), providers: [selectedRuntime, inactiveRuntime],
-            cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults
+            registry: WidgetRegistry.from([selectedRuntime, inactiveRuntime]),
+            providers: [selectedRuntime, inactiveRuntime],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults
         )
         await store.refreshAll(force: true)
         let local = AccountSignInProbe.State.ready(identityKey: "same-account", label: nil)
 
-        XCTAssertEqual(store.accountStatus(
-            for: AccountUsageCardPlanner.statusCardID(for: selected, profileIDsByCard: mapping), localState: local
-        ), .ready)
-        XCTAssertEqual(store.accountStatus(
-            for: AccountUsageCardPlanner.statusCardID(for: inactive, profileIDsByCard: mapping), localState: local
-        ), .sessionExpired(CodexAuthError.sessionExpired.localizedDescription))
+        XCTAssertEqual(
+            store.accountStatus(
+                for: AccountUsageCardPlanner.statusCardID(for: selected, profileIDsByCard: mapping),
+                localState: local
+            ),
+            .ready
+        )
+        XCTAssertEqual(
+            store.accountStatus(
+                for: AccountUsageCardPlanner.statusCardID(for: inactive, profileIDsByCard: mapping),
+                localState: local
+            ),
+            .sessionExpired(CodexAuthError.sessionExpired.localizedDescription)
+        )
     }
 
     func testDashboardActionUsesTheSavedLoginWhenTheSharedHomeShowsTheSameProfile() async throws {
         let profile = AccountProfile(
-            id: "c", family: "codex", label: "c", identityKey: "identity", createdAt: .distantPast)
+            id: "c",
+            family: "codex",
+            label: "c",
+            identityKey: "identity",
+            createdAt: .distantPast
+        )
         let shared = AccountStatusRuntime()
         let saved = AccountStatusRuntime(id: AccountUsageCardPlanner.cardID(family: "codex", profileID: profile.id))
         let mapping = [shared.provider.id: profile.id, saved.provider.id: profile.id]
@@ -318,8 +373,11 @@ final class AccountStatusTests: XCTestCase {
         let expired = ProviderSnapshot.error(provider: saved.provider, error: CodexAuthError.sessionExpired)
         let defaults = makeDefaults()
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([shared, saved]), providers: [shared, saved],
-            cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults)
+            registry: WidgetRegistry.from([shared, saved]),
+            providers: [shared, saved],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults
+        )
         for savedIsExpired in [true, false] {
             shared.snapshot =
                 savedIsExpired ? sharedReady : .error(provider: shared.provider, error: CodexAuthError.sessionExpired)
@@ -328,7 +386,12 @@ final class AccountStatusTests: XCTestCase {
             let savedCardID = AccountUsageCardPlanner.statusCardID(for: profile, profileIDsByCard: mapping)
             let status = store.accountStatus(for: savedCardID, localState: nil)
             let action = DashboardMenus.profileAction(
-                for: profile, status: status, isSelected: false, displayName: profile.label, isBusy: false)
+                for: profile,
+                status: status,
+                isSelected: false,
+                displayName: profile.label,
+                isBusy: false
+            )
             XCTAssertEqual(action?.command, savedIsExpired ? .signInAgain(profile.id) : .switchAccount(profile.id))
             XCTAssertNotEqual(status.canSwitch, store.accountStatus(for: shared.provider.id, localState: nil).canSwitch)
         }
@@ -339,14 +402,18 @@ final class AccountStatusTests: XCTestCase {
         runtime.snapshot = .error(provider: runtime.provider, error: CodexAuthError.sessionExpired)
         let defaults = makeDefaults()
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([runtime]), providers: [runtime],
-            cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults,
+            registry: WidgetRegistry.from([runtime]),
+            providers: [runtime],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
             providerIdentityKeys: ["codex": "previous"]
         )
         await store.refresh(providerID: "codex", force: true)
 
         store.replaceProviderCatalog(
-            registry: WidgetRegistry.from([runtime]), providers: [runtime], identityKeys: ["codex": "replacement"]
+            registry: WidgetRegistry.from([runtime]),
+            providers: [runtime],
+            identityKeys: ["codex": "replacement"]
         )
 
         XCTAssertEqual(status(in: store), .notChecked)
@@ -359,7 +426,10 @@ final class AccountStatusTests: XCTestCase {
         runtime.snapshot.authenticationIssue = .signInNeeded
         let store = makeStore(runtime)
         await store.refresh(providerID: "claude", force: true)
-        XCTAssertEqual(status(in: store, providerID: "claude"), .signInNeeded(ClaudeUsageMapper.missingProfileScopeWarning))
+        XCTAssertEqual(
+            status(in: store, providerID: "claude"),
+            .signInNeeded(ClaudeUsageMapper.missingProfileScopeWarning)
+        )
 
         runtime.snapshot.warning = "Updates temporarily rate limited."
         runtime.snapshot.authenticationIssue = nil
@@ -373,7 +443,9 @@ final class AccountStatusTests: XCTestCase {
         let selected = try profiles.add(family: "codex", label: "selected", identityKey: "same-account")
         let other = try profiles.add(family: "codex", label: "other", identityKey: "same-account")
         let transaction = try profiles.beginIdentityReplacement(
-            profileID: selected.id, with: selected.identityKey, replacesSharedAuthentication: true
+            profileID: selected.id,
+            with: selected.identityKey,
+            replacesSharedAuthentication: true
         )
 
         try profiles.commitIdentityReplacement(transaction)
@@ -389,8 +461,10 @@ final class AccountStatusTests: XCTestCase {
     private func makeStore(_ runtime: AccountStatusRuntime, defaults: UserDefaults? = nil) -> WidgetDataStore {
         let defaults = defaults ?? makeDefaults()
         return WidgetDataStore(
-            registry: WidgetRegistry.from([runtime]), providers: [runtime],
-            cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults
+            registry: WidgetRegistry.from([runtime]),
+            providers: [runtime],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults
         )
     }
 
@@ -414,7 +488,8 @@ private final class AccountStatusRuntime: ProviderRuntime {
     init(id: String = "codex") {
         provider = CodexProvider.makeProvider(id: id)
         snapshot = ProviderSnapshot(
-            providerID: id, displayName: "Codex",
+            providerID: id,
+            displayName: "Codex",
             lines: [.progress(label: "Weekly", used: 42, limit: 100, format: .percent)]
         )
     }

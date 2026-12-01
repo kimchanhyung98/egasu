@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -11,7 +12,8 @@ final class ResetWatchPresentationTests: XCTestCase {
             var data = forecast(chance: scheduled ? 99 : 75, deadline: deadline)
             data.forecast?.isScheduled = scheduled
             data.resetDisplayMode = .absolute
-            let absolute = scheduled
+            let absolute =
+                scheduled
                 ? "Scheduled \(Formatters.monthDayTimeLabel(deadline))"
                 : Formatters.resetWatchDeadlineLabel(at: deadline)
             XCTAssertTrue(data.hasResetLabel(now: now))
@@ -19,8 +21,10 @@ final class ResetWatchPresentationTests: XCTestCase {
 
             data.resetDisplayMode.toggle()
             XCTAssertEqual(data.boundedTrailingText(now: now), scheduled ? "Scheduled in 5d" : "Within 5d")
-            XCTAssertEqual(data.boundedTrailingText(now: now.addingTimeInterval(3_600)),
-                           scheduled ? "Scheduled in 4d 23h" : "Within 4d 23h")
+            XCTAssertEqual(
+                data.boundedTrailingText(now: now.addingTimeInterval(3_600)),
+                scheduled ? "Scheduled in 4d 23h" : "Within 4d 23h"
+            )
             XCTAssertEqual(data.resetTooltip(now: now), absolute)
             XCTAssertEqual(data.boundedHeadline, scheduled ? "99% chance" : "75% chance")
         }
@@ -301,19 +305,23 @@ final class ResetWatchPresentationTests: XCTestCase {
         let deadline = localDate(year: 2026, month: 8, day: 31, hour: 16)
 
         XCTAssertEqual(
-            normalizedSpaces(Formatters.resetWatchDeadlineLabel(
-                at: deadline,
-                locale: Locale(identifier: "en_US"),
-                timeFormat: .twelveHour
-            )),
+            normalizedSpaces(
+                Formatters.resetWatchDeadlineLabel(
+                    at: deadline,
+                    locale: Locale(identifier: "en_US"),
+                    timeFormat: .twelveHour
+                )
+            ),
             "By Aug 31 at 4:00 PM"
         )
         XCTAssertEqual(
-            normalizedSpaces(Formatters.resetWatchDeadlineLabel(
-                at: deadline,
-                locale: Locale(identifier: "en_GB"),
-                timeFormat: .twelveHour
-            )),
+            normalizedSpaces(
+                Formatters.resetWatchDeadlineLabel(
+                    at: deadline,
+                    locale: Locale(identifier: "en_GB"),
+                    timeFormat: .twelveHour
+                )
+            ),
             "By 31 Aug at 4:00 pm"
         )
         XCTAssertEqual(
@@ -404,22 +412,34 @@ final class ResetWatchPresentationTests: XCTestCase {
         let entries = Array(schedule.entries(from: start, mode: .normal).prefix(4))
 
         XCTAssertEqual(entries, [start, deadline])
-        XCTAssertEqual(Array(schedule.entries(from: deadline.addingTimeInterval(1), mode: .normal)),
-                       [deadline.addingTimeInterval(1)])
+        XCTAssertEqual(
+            Array(schedule.entries(from: deadline.addingTimeInterval(1), mode: .normal)),
+            [deadline.addingTimeInterval(1)]
+        )
         let periodic = WidgetRowTimelineSchedule(deadline: nil, interval: 30)
-        XCTAssertEqual(Array(periodic.entries(from: start, mode: .normal).prefix(3)),
-                       [start, start.addingTimeInterval(30), start.addingTimeInterval(60)])
+        XCTAssertEqual(
+            Array(periodic.entries(from: start, mode: .normal).prefix(3)),
+            [start, start.addingTimeInterval(30), start.addingTimeInterval(60)]
+        )
     }
 
     private func pinnedResetWatchMenuBar(_ data: WidgetData, now: Date, style: MenuBarStyle = .text) -> MenuBarContent {
         let provider = Provider(id: "codex", displayName: "Codex", icon: .providerMark("codex"))
         let descriptor = WidgetDescriptor.forecast(id: "codex.resetWatch", provider: provider, title: "Reset Watch")
         let account = DashboardAccount(
-            provider: provider, providerName: "Codex", name: nil,
+            provider: provider,
+            providerName: "Codex",
+            name: nil,
             lines: [DashboardLine(descriptor: descriptor, data: data)]
         )
         let board = PriorityBoard.make(accounts: [account], pinned: [descriptor.id], now: now)
-        return MenuBarContentBuilder.build(board: board, limit: .upToOne, selection: .pinnedOnly, style: style, now: now)
+        return MenuBarContentBuilder.build(
+            board: board,
+            limit: .upToOne,
+            selection: .pinnedOnly,
+            style: style,
+            now: now
+        )
     }
 
     private func forecast(chance: Double, deadline: Date = .distantFuture) -> WidgetData {

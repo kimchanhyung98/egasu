@@ -25,11 +25,13 @@ enum UsageRecordDeduplicator {
         var parents: [Session: Session] = [:]
         for record in records {
             guard let id = record.sessionID, let parent = record.parentSession else { continue }
-            let normalized = parent.hasPrefix("/")
+            let normalized =
+                parent.hasPrefix("/")
                 ? URL(fileURLWithPath: parent).resolvingSymlinksInPath().path : parent
             let namespace = qwenNamespace(record)
             let reference = Session(format: record.formatID, id: normalized, namespace: namespace)
-            parents[Session(format: record.formatID, id: id, namespace: namespace)] = fileSessions[reference] ?? reference
+            parents[Session(format: record.formatID, id: id, namespace: namespace)] =
+                fileSessions[reference] ?? reference
         }
 
         var roots: [Session: Session] = [:]
@@ -63,8 +65,11 @@ enum UsageRecordDeduplicator {
                     namespace: qwenNamespace(record)
                 )
                 identity = .entry(
-                    session: root(of: session), kind: record.kind, id: id,
-                    timestamp: record.timestamp, provider: record.providerID
+                    session: root(of: session),
+                    kind: record.kind,
+                    id: id,
+                    timestamp: record.timestamp,
+                    provider: record.providerID
                 )
             } else {
                 identity = nil
@@ -89,16 +94,21 @@ enum UsageRecordDeduplicator {
         return file.deletingLastPathComponent().path
     }
 
+    /// 같은 호출의 사본은 유효성·문제 수·보고 비용·양수 비용·토큰 수 순으로 우선순위 판단.
     private static func prefers(_ candidate: UsageRecord, over existing: UsageRecord) -> Bool {
-        let candidateUsable = candidate.timestamp != nil
+        let candidateUsable =
+            candidate.timestamp != nil
             && candidate.issues.isDisjoint(with: [.invalidMetadata, .unresolvedMirror, .invalidNumbers])
-        let existingUsable = existing.timestamp != nil
+        let existingUsable =
+            existing.timestamp != nil
             && existing.issues.isDisjoint(with: [.invalidMetadata, .unresolvedMirror, .invalidNumbers])
         if candidateUsable != existingUsable { return candidateUsable }
         if candidate.issues.count != existing.issues.count { return candidate.issues.count < existing.issues.count }
-        let candidateReported = candidate.costOrigin == .reported && candidate.recordedCostUSD != nil
+        let candidateReported =
+            candidate.costOrigin == .reported && candidate.recordedCostUSD != nil
             && (candidate.recordedCostUSD != 0 || !candidate.zeroCostIsUnknown)
-        let existingReported = existing.costOrigin == .reported && existing.recordedCostUSD != nil
+        let existingReported =
+            existing.costOrigin == .reported && existing.recordedCostUSD != nil
             && (existing.recordedCostUSD != 0 || !existing.zeroCostIsUnknown)
         if candidateReported != existingReported { return candidateReported }
         // OMP fork가 과거 비용만 0으로 바꾼 사본보다 원본의 기록된 비용 우선.

@@ -1,12 +1,15 @@
 import XCTest
+
 @testable import Egasu
 
 final class ZAIQuotaValidationMapperTests: XCTestCase {
     func testFailedBusinessEnvelopeNeverBecomesNormalQuota() {
         for fields in [#""success":false"#, #""code":401"#, #""code":500,"success":true"#] {
-            let body = Data("""
-            {\(fields),"data":{"limits":[{"type":"CREDIT_LIMIT","unit":3,"number":5,"percentage":10}]}}
-            """.utf8)
+            let body = Data(
+                """
+                {\(fields),"data":{"limits":[{"type":"CREDIT_LIMIT","unit":3,"number":5,"percentage":10}]}}
+                """.utf8
+            )
             XCTAssertThrowsError(try ZAIUsageMapper.mapQuota(body), fields) { error in
                 XCTAssertEqual(error as? ZAIUsageError, .invalidResponse)
             }
@@ -34,7 +37,7 @@ final class ZAIQuotaValidationMapperTests: XCTestCase {
                 ["type": kind], ["name": kind],
                 ["type": "FUTURE_LIMIT", "name": kind],
                 ["type": kind, "name": "FUTURE_LIMIT"],
-                ["type": kind, "name": kind]
+                ["type": kind, "name": kind],
             ] {
                 var entry: [String: Any] = fields
                 entry.merge(["unit": 3, "number": 5, "percentage": "25"]) { _, value in value }
@@ -42,22 +45,41 @@ final class ZAIQuotaValidationMapperTests: XCTestCase {
 
                 let lines = try ZAIUsageMapper.mapQuota(body)
 
-                XCTAssertEqual(lines, [.progress(label: "Session", used: 25, limit: 100, format: .percent,
-                                                periodDurationMs: 18_000_000)], "\(fields)")
+                XCTAssertEqual(
+                    lines,
+                    [
+                        .progress(
+                            label: "Session",
+                            used: 25,
+                            limit: 100,
+                            format: .percent,
+                            periodDurationMs: 18_000_000
+                        )
+                    ],
+                    "\(fields)"
+                )
             }
         }
     }
 
     func testEquivalentCreditAndTokenWindowsProduceOneMeter() throws {
-        let body = Data(#"{"data":{"limits":[{"type":"CREDIT_LIMIT","unit":3,"number":5,"percentage":25},{"type":"TOKENS_LIMIT","unit":3,"number":5,"percentage":25}]}}"#.utf8)
-        XCTAssertEqual(try ZAIUsageMapper.mapQuota(body), [.progress(label: "Session", used: 25, limit: 100, format: .percent, periodDurationMs: 18_000_000)])
+        let body = Data(
+            #"{"data":{"limits":[{"type":"CREDIT_LIMIT","unit":3,"number":5,"percentage":25},{"type":"TOKENS_LIMIT","unit":3,"number":5,"percentage":25}]}}"#
+                .utf8
+        )
+        XCTAssertEqual(
+            try ZAIUsageMapper.mapQuota(body),
+            [.progress(label: "Session", used: 25, limit: 100, format: .percent, periodDurationMs: 18_000_000)]
+        )
     }
 
     func testConflictingWindowsFailInsteadOfSelectingAnArbitraryQuota() {
         for values in [("25", "30", "5"), ("25", "25", "3")] {
-            let body = Data("""
-            {"data":{"limits":[{"type":"CREDIT_LIMIT","unit":3,"number":5,"percentage":\(values.0)},{"type":"TOKENS_LIMIT","unit":3,"number":\(values.2),"percentage":\(values.1)}]}}
-            """.utf8)
+            let body = Data(
+                """
+                {"data":{"limits":[{"type":"CREDIT_LIMIT","unit":3,"number":5,"percentage":\(values.0)},{"type":"TOKENS_LIMIT","unit":3,"number":\(values.2),"percentage":\(values.1)}]}}
+                """.utf8
+            )
             XCTAssertThrowsError(try ZAIUsageMapper.mapQuota(body)) { error in
                 XCTAssertTrue(error is ZAIUsageError)
             }
@@ -73,17 +95,25 @@ final class ZAIQuotaValidationMapperTests: XCTestCase {
               {"type":"CREDIT_LIMIT","unit":5,"number":1,"percentage":80},
               {"type":"TIME_LIMIT","usage":1000,"currentValue":7}
             ]}}
-            """#.utf8)
+            """#.utf8
+        )
 
         let lines = try ZAIUsageMapper.mapQuota(body)
         XCTAssertEqual(lines.map(\.label), ["Session", "Weekly", "Monthly", "Web Searches"])
         XCTAssertEqual(
             lines[2],
             .progress(
-                label: "Monthly", used: 80, limit: 100, format: .percent,
-                periodDurationMs: ZAIUsageMapper.monthlyPeriodMs))
+                label: "Monthly",
+                used: 80,
+                limit: 100,
+                format: .percent,
+                periodDurationMs: ZAIUsageMapper.monthlyPeriodMs
+            )
+        )
         XCTAssertEqual(
-            lines[3], .progress(label: "Web Searches", used: 7, limit: 1000, format: .count(suffix: "searches")))
+            lines[3],
+            .progress(label: "Web Searches", used: 7, limit: 1000, format: .count(suffix: "searches"))
+        )
     }
 
     func testExplicitMonthInDaysAndWeeklySearchQuotaKeepTheirOwnDurations() throws {
@@ -94,28 +124,40 @@ final class ZAIQuotaValidationMapperTests: XCTestCase {
               {"type":"TOKENS_LIMIT","unit":4,"number":31,"percentage":23},
               {"type":"TIME_LIMIT","unit":6,"number":1,"usage":300,"currentValue":44}
             ]}}
-            """#.utf8)
+            """#.utf8
+        )
         XCTAssertEqual(
             try ZAIUsageMapper.mapQuota(body),
             [
                 .progress(
-                    label: "Monthly", used: 23, limit: 100, format: .percent, periodDurationMs: 31 * MetricPeriod.dayMs),
+                    label: "Monthly",
+                    used: 23,
+                    limit: 100,
+                    format: .percent,
+                    periodDurationMs: 31 * MetricPeriod.dayMs
+                ),
                 .progress(
-                    label: "Web Searches", used: 44, limit: 300, format: .count(suffix: "searches"),
-                    periodDurationMs: MetricPeriod.weekMs)
-            ])
+                    label: "Web Searches",
+                    used: 44,
+                    limit: 300,
+                    format: .count(suffix: "searches"),
+                    periodDurationMs: MetricPeriod.weekMs
+                ),
+            ]
+        )
     }
 
     func testMalformedResetIsRejectedForMonthlyCreditAndSearchQuotas() throws {
         for fields in [
             #""type":"TOKENS_LIMIT","percentage":95"#,
-            #""type":"TIME_LIMIT","usage":100,"currentValue":95"#
+            #""type":"TIME_LIMIT","usage":100,"currentValue":95"#,
         ] {
             for reset in [#""invalid""#, "false", "-1"] {
                 let body = Data(
                     """
                     {"limits":[{\(fields),"unit":5,"number":1,"nextResetTime":\(reset)}]}
-                    """.utf8)
+                    """.utf8
+                )
                 XCTAssertThrowsError(try ZAIUsageMapper.mapQuota(body)) {
                     XCTAssertEqual($0 as? ZAIUsageError, .invalidResponse)
                 }
@@ -137,7 +179,7 @@ final class ZAIQuotaValidationMapperTests: XCTestCase {
             #""unit":true,"number":5,"percentage":1"#,
             #""unit":3,"number":0,"percentage":1"#,
             #""unit":3,"number":-1,"percentage":1"#,
-            #""unit":3,"number":1e300,"percentage":1"#
+            #""unit":3,"number":1e300,"percentage":1"#,
         ] {
             let body = Data("{\"data\":{\"limits\":[{\"type\":\"CREDIT_LIMIT\",\(fields)}]}}".utf8)
             XCTAssertThrowsError(try ZAIUsageMapper.mapQuota(body), fields) { error in
@@ -152,7 +194,7 @@ final class ZAIQuotaValidationMapperTests: XCTestCase {
             #"{"data":{"limits":[{"type":"TOKENS_LIMIT","unit":3,"number":5,"percentage":true}]}}"#,
             #"{"data":{"limits":[{"type":"TIME_LIMIT","usage":1000}]}}"#,
             #"{"data":{"limits":[{"type":"TIME_LIMIT","currentValue":10}]}}"#,
-            #"{"data":{"limits":[{"type":"TIME_LIMIT","currentValue":-1,"usage":1000}]}}"#
+            #"{"data":{"limits":[{"type":"TIME_LIMIT","currentValue":-1,"usage":1000}]}}"#,
         ]
 
         for body in malformedLimits {
@@ -175,7 +217,8 @@ final class ZAIQuotaValidationMapperTests: XCTestCase {
 
     func testUnknownEntriesDoNotHideKnownMeters() throws {
         let body = Data(
-            #"{"data":{"limits":[{"type":"FUTURE_LIMIT"},{"type":"TOKENS_LIMIT","unit":99,"number":1,"percentage":70},{"type":"TOKENS_LIMIT","unit":3,"number":5,"percentage":25}]}}"#.utf8
+            #"{"data":{"limits":[{"type":"FUTURE_LIMIT"},{"type":"TOKENS_LIMIT","unit":99,"number":1,"percentage":70},{"type":"TOKENS_LIMIT","unit":3,"number":5,"percentage":25}]}}"#
+                .utf8
         )
 
         let lines = try ZAIUsageMapper.mapQuota(body)
@@ -186,7 +229,8 @@ final class ZAIQuotaValidationMapperTests: XCTestCase {
 
     func testOnlyUnknownLimitsRemainForwardCompatibleNoData() throws {
         let body = Data(
-            #"{"data":{"limits":[{"type":"FUTURE_LIMIT"},{"type":"TOKENS_LIMIT","unit":99,"number":1,"percentage":70}]}}"#.utf8
+            #"{"data":{"limits":[{"type":"FUTURE_LIMIT"},{"type":"TOKENS_LIMIT","unit":99,"number":1,"percentage":70}]}}"#
+                .utf8
         )
 
         let lines = try ZAIUsageMapper.mapQuota(body)
@@ -200,11 +244,14 @@ final class ZAIQuotaValidationProviderTests: XCTestCase {
     func testHTTP200FailedQuotaEnvelopeReturnsErrorWithoutUsage() async {
         let provider = ZAIProvider(
             authStore: ZAIAuthStore(files: FakeFiles(), environment: FakeEnvironment(["ZAI_API_KEY": "test-key"])),
-            usageClient: ZAIUsageClient(http: RoutingHTTPClient { request in
-                let body = request.url == ZAIUsageClient.quotaURL
-                    ? #"{"success":false,"code":500,"data":{"limits":[]}}"# : #"{"data":[]}"#
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
-            }),
+            usageClient: ZAIUsageClient(
+                http: RoutingHTTPClient { request in
+                    let body =
+                        request.url == ZAIUsageClient.quotaURL
+                        ? #"{"success":false,"code":500,"data":{"limits":[]}}"# : #"{"data":[]}"#
+                    return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+                }
+            ),
             pricing: { .empty }
         )
 
@@ -218,12 +265,14 @@ final class ZAIQuotaValidationProviderTests: XCTestCase {
     func testCreditRefreshSurvivesSubscriptionFailureAndExportsExistingResources() async throws {
         let provider = ZAIProvider(
             authStore: ZAIAuthStore(files: FakeFiles(), environment: FakeEnvironment(["ZAI_API_KEY": "zai-test"])),
-            usageClient: ZAIUsageClient(http: RoutingHTTPClient { request in
-                guard request.url == ZAIUsageClient.quotaURL else {
-                    return HTTPResponse(statusCode: 503, headers: [:], body: Data())
-                }
+            usageClient: ZAIUsageClient(
+                http: RoutingHTTPClient { request in
+                    guard request.url == ZAIUsageClient.quotaURL else {
+                        return HTTPResponse(statusCode: 503, headers: [:], body: Data())
+                    }
                     return HTTPResponse(
-                        statusCode: 200, headers: [:],
+                        statusCode: 200,
+                        headers: [:],
                         body: Data(
                             #"""
                             {"data":{"limits":[
@@ -231,22 +280,29 @@ final class ZAIQuotaValidationProviderTests: XCTestCase {
                               {"type":"CREDIT_LIMIT","unit":6,"number":1,"percentage":98},
                               {"type":"CREDIT_LIMIT","unit":5,"number":1,"percentage":7}
                             ]}}
-                            """#.utf8))
-            }),
+                            """#.utf8
+                        )
+                    )
+                }
+            ),
             pricing: { .empty }
         )
 
         let snapshot = await provider.refresh()
         let descriptors = provider.widgetDescriptors
-        let state = LocalUsageAPI.State(enabledOrderedIDs: ["zai"], knownIDs: ["zai"],
-                                        snapshots: ["zai": snapshot], limitDescriptors: ["zai": descriptors])
+        let state = LocalUsageAPI.State(
+            enabledOrderedIDs: ["zai"],
+            knownIDs: ["zai"],
+            snapshots: ["zai": snapshot],
+            limitDescriptors: ["zai": descriptors]
+        )
         let body = try XCTUnwrap(LocalUsageAPI.respond(method: "GET", path: "/v1/limits", state: state).body)
         let root = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         let providers = try XCTUnwrap(root["providers"] as? [String: Any])
         let zai = try XCTUnwrap(providers["zai"] as? [String: Any])
         let resources = try XCTUnwrap(zai["resources"] as? [String: Any])
         for (key, used, duration) in [
-            ("session", 0.0, 18_000.0), ("weekly", 98.0, 604_800.0), ("monthly", 7.0, 2_592_000.0)
+            ("session", 0.0, 18_000.0), ("weekly", 98.0, 604_800.0), ("monthly", 7.0, 2_592_000.0),
         ] {
             let resource = try XCTUnwrap(resources[key] as? [String: Any])
             XCTAssertEqual(resource["unit"] as? String, "percent")
@@ -271,16 +327,18 @@ final class ZAIQuotaValidationProviderTests: XCTestCase {
                 files: FakeFiles(),
                 environment: FakeEnvironment(["ZAI_API_KEY": "zai-test"])
             ),
-            usageClient: ZAIUsageClient(http: RoutingHTTPClient { request in
-                if request.url == ZAIUsageClient.quotaURL {
-                    return HTTPResponse(
-                        statusCode: 200,
-                        headers: [:],
-                        body: Data(#"{"data":{"limits":[{"type":"CREDIT_LIMIT","unit":3,"number":5}]}}"#.utf8)
-                    )
+            usageClient: ZAIUsageClient(
+                http: RoutingHTTPClient { request in
+                    if request.url == ZAIUsageClient.quotaURL {
+                        return HTTPResponse(
+                            statusCode: 200,
+                            headers: [:],
+                            body: Data(#"{"data":{"limits":[{"type":"CREDIT_LIMIT","unit":3,"number":5}]}}"#.utf8)
+                        )
+                    }
+                    return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"data":[]}"#.utf8))
                 }
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"data":[]}"#.utf8))
-            }),
+            ),
             pricing: { .empty }
         )
 

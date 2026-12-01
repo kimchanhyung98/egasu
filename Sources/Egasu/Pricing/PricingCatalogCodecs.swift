@@ -27,13 +27,21 @@ enum PricingCatalogCodecs {
                 cacheWritePerMillion: cacheWrite ?? input,
                 cacheReadPerMillion: cacheRead ?? input * 0.1,
                 inputAbove200kPerMillion: catalogRate(
-                    entry["input_cost_per_token_above_200k_tokens"], scale: tokensPerMillion),
+                    entry["input_cost_per_token_above_200k_tokens"],
+                    scale: tokensPerMillion
+                ),
                 outputAbove200kPerMillion: catalogRate(
-                    entry["output_cost_per_token_above_200k_tokens"], scale: tokensPerMillion),
+                    entry["output_cost_per_token_above_200k_tokens"],
+                    scale: tokensPerMillion
+                ),
                 cacheWriteAbove200kPerMillion: catalogRate(
-                    entry["cache_creation_input_token_cost_above_200k_tokens"], scale: tokensPerMillion),
+                    entry["cache_creation_input_token_cost_above_200k_tokens"],
+                    scale: tokensPerMillion
+                ),
                 cacheReadAbove200kPerMillion: catalogRate(
-                    entry["cache_read_input_token_cost_above_200k_tokens"], scale: tokensPerMillion),
+                    entry["cache_read_input_token_cost_above_200k_tokens"],
+                    scale: tokensPerMillion
+                ),
                 cacheReadIsExplicit: cacheRead != nil,
                 fastMultiplier: catalogRate(providerSpecific?["fast"]) ?? 1
             )
@@ -53,11 +61,12 @@ enum PricingCatalogCodecs {
         var entries: [String: ModelRates] = [:]
         for providerName in root.keys.sorted() {
             guard let provider = root[providerName] as? [String: Any],
-                  let models = provider["models"] as? [String: Any] else { continue }
+                let models = provider["models"] as? [String: Any]
+            else { continue }
             for (modelID, value) in models {
                 guard entries[modelID] == nil,
-                      let model = value as? [String: Any],
-                      let cost = model["cost"] as? [String: Any],
+                    let model = value as? [String: Any],
+                    let cost = model["cost"] as? [String: Any],
                     let input = catalogRate(cost["input"]),
                     let output = catalogRate(cost["output"])
                 else { continue }

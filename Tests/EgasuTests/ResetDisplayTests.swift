@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -11,14 +12,24 @@ final class ResetDisplayTests: XCTestCase {
 
     func testAbsoluteLabelDayBuckets() {
         let calendar = utcCalendar()
-        let now = calendar.date(from: DateComponents(year: 2024, month: 6, day: 1, hour: 12))! // 정오 고정, 날짜 경계 회피
+        let now = calendar.date(from: DateComponents(year: 2024, month: 6, day: 1, hour: 12))!  // 정오 고정, 날짜 경계 회피
 
-        XCTAssertTrue(Formatters.resetAbsoluteLabel(at: now.addingTimeInterval(2 * 3600),
-                                                    now: now, calendar: calendar)!.hasPrefix("Resets today at "))
+        XCTAssertTrue(
+            Formatters.resetAbsoluteLabel(
+                at: now.addingTimeInterval(2 * 3600),
+                now: now,
+                calendar: calendar
+            )!.hasPrefix("Resets today at ")
+        )
 
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: now)!.addingTimeInterval(3600)
-        XCTAssertTrue(Formatters.resetAbsoluteLabel(at: tomorrow,
-                                                    now: now, calendar: calendar)!.hasPrefix("Resets tomorrow at "))
+        XCTAssertTrue(
+            Formatters.resetAbsoluteLabel(
+                at: tomorrow,
+                now: now,
+                calendar: calendar
+            )!.hasPrefix("Resets tomorrow at ")
+        )
 
         let later = calendar.date(byAdding: .day, value: 5, to: now)!
         let label = Formatters.resetAbsoluteLabel(at: later, now: now, calendar: calendar)!
@@ -26,13 +37,24 @@ final class ResetDisplayTests: XCTestCase {
         XCTAssertFalse(label.hasPrefix("Resets today"))
         XCTAssertFalse(label.hasPrefix("Resets tomorrow"))
 
-        XCTAssertEqual(Formatters.resetAbsoluteLabel(at: now.addingTimeInterval(-1),
-                                                     now: now, calendar: calendar), "Resets soon")
+        XCTAssertEqual(
+            Formatters.resetAbsoluteLabel(
+                at: now.addingTimeInterval(-1),
+                now: now,
+                calendar: calendar
+            ),
+            "Resets soon"
+        )
     }
 
     func testWidgetDataTrailingAndTooltipHonorMode() {
-        var data = WidgetData(title: "Weekly", icon: .providerMark("codex"),
-                              kind: .percent, used: 50, limit: 100)
+        var data = WidgetData(
+            title: "Weekly",
+            icon: .providerMark("codex"),
+            kind: .percent,
+            used: 50,
+            limit: 100
+        )
         data.resetsAt = Date().addingTimeInterval(4 * 24 * 3600 + 17 * 3600)
         data.periodDurationMs = 7 * 24 * 60 * 60 * 1000
         XCTAssertTrue(data.hasResetLabel())
@@ -53,7 +75,11 @@ final class ResetDisplayTests: XCTestCase {
         let provider = KimiProvider()
         let descriptor = try XCTUnwrap(provider.widgetDescriptors.first { $0.id == "kimi.session" })
         let snapshot = ProviderSnapshot.make(
-            provider: provider.provider, plan: nil, lines: mapped.lines, refreshedAt: Date())
+            provider: provider.provider,
+            plan: nil,
+            lines: mapped.lines,
+            refreshedAt: Date()
+        )
         return WidgetDataResolver.resolve(descriptor, snapshot: snapshot, codexResetWatch: .init())
     }
 
@@ -128,9 +154,16 @@ final class ResetDisplayTests: XCTestCase {
         let future = now.addingTimeInterval(9_000)
         for mode in [WidgetDisplayMode.used, .remaining] {
             for resetMode in [ResetDisplayMode.relative, .absolute] {
-                var data = WidgetData(title: "Session", icon: .providerMark("claude"),
-                                      kind: .percent, used: 0, limit: 100, displayMode: mode,
-                                      resetDisplayMode: resetMode, periodDurationMs: MetricPeriod.sessionMs)
+                var data = WidgetData(
+                    title: "Session",
+                    icon: .providerMark("claude"),
+                    kind: .percent,
+                    used: 0,
+                    limit: 100,
+                    displayMode: mode,
+                    resetDisplayMode: resetMode,
+                    periodDurationMs: MetricPeriod.sessionMs
+                )
                 data.sessionStartSignal = .missingResetDate
                 XCTAssertEqual(data.boundedTrailingText(now: now), "Not started")
                 XCTAssertEqual(data.resetTooltip(now: now), WidgetData.freshSessionTooltip)
@@ -139,9 +172,12 @@ final class ResetDisplayTests: XCTestCase {
                 data.resetsAt = future
                 XCTAssertFalse(data.isFreshSessionWindow(now: now))
                 XCTAssertTrue(data.hasResetLabel(now: now))
-                XCTAssertEqual(data.boundedTrailingText(now: now), resetMode == .relative
-                    ? Formatters.resetRelativeLabel(until: future, now: now)
-                    : Formatters.resetAbsoluteLabel(at: future, now: now))
+                XCTAssertEqual(
+                    data.boundedTrailingText(now: now),
+                    resetMode == .relative
+                        ? Formatters.resetRelativeLabel(until: future, now: now)
+                        : Formatters.resetAbsoluteLabel(at: future, now: now)
+                )
                 XCTAssertEqual(data.meterState(now: now), .level(.normal))
                 XCTAssertNil(data.paceTick(for: data.meterState(now: now), now: now))
 
@@ -153,8 +189,14 @@ final class ResetDisplayTests: XCTestCase {
     }
 
     func testMissingResetSignalRequiresZeroUsageAndRealBoundedData() {
-        var data = WidgetData(title: "Session", icon: .providerMark("claude"), kind: .percent,
-                              used: 1, limit: 100, sessionStartSignal: .missingResetDate)
+        var data = WidgetData(
+            title: "Session",
+            icon: .providerMark("claude"),
+            kind: .percent,
+            used: 1,
+            limit: 100,
+            sessionStartSignal: .missingResetDate
+        )
         XCTAssertFalse(data.isFreshSessionWindow())
         data.used = 0
         data.hasData = false
@@ -170,19 +212,22 @@ final class ResetDisplayTests: XCTestCase {
         let providers: [ProviderRuntime] = [
             ClaudeProvider(), CodexProvider(), CursorProvider(),
             AntigravityProvider(), CopilotProvider(), DevinProvider(),
-            GrokProvider(), KimiProvider(), KiroProvider(), OpenCodeProvider(), OpenRouterProvider(), ZAIProvider()
+            GrokProvider(), KimiProvider(), KiroProvider(), OpenCodeProvider(), OpenRouterProvider(), ZAIProvider(),
         ]
         let descriptors = providers.flatMap(\.widgetDescriptors)
-        let signals = Dictionary(uniqueKeysWithValues: descriptors.compactMap { descriptor in
-            descriptor.sample.sessionStartSignal.map { (descriptor.id, $0) }
-        })
+        let signals = Dictionary(
+            uniqueKeysWithValues: descriptors.compactMap { descriptor in
+                descriptor.sample.sessionStartSignal.map { (descriptor.id, $0) }
+            }
+        )
         XCTAssertEqual(
             signals,
             [
                 "claude.session": .missingResetDate,
                 "antigravity.geminiPro": .zeroUsage,
-                "antigravity.claude": .zeroUsage
-            ])
+                "antigravity.claude": .zeroUsage,
+            ]
+        )
 
         let suffixed = descriptors.filter { $0.sample.traySuffix != nil }
         XCTAssertEqual(suffixed.map(\.id), ["codex.rateLimitResets"])
@@ -200,8 +245,10 @@ final class ResetDisplayTests: XCTestCase {
         }
         let payload = try JSONSerialization.data(withJSONObject: ["groups": [["buckets": buckets]]])
         let snapshot = ProviderSnapshot(
-            providerID: provider.provider.id, displayName: provider.provider.displayName,
-            lines: try XCTUnwrap(AntigravityUsageMapper.parseQuotaSummary(payload)?.lines), refreshedAt: now
+            providerID: provider.provider.id,
+            displayName: provider.provider.displayName,
+            lines: try XCTUnwrap(AntigravityUsageMapper.parseQuotaSummary(payload)?.lines),
+            refreshedAt: now
         )
         try L10n.withLanguage(.english) {
             for id in ["antigravity.geminiWeekly", "antigravity.claudeWeekly", "antigravity.argonWeekly"] {
@@ -219,8 +266,13 @@ final class ResetDisplayTests: XCTestCase {
     }
 
     func testExpiryTooltipSingleCreditFollowsTimeSetting() {
-        var data = WidgetData(title: "Rate Limit Resets", icon: .providerMark("codex"),
-                              kind: .count, used: 0, limit: nil)
+        var data = WidgetData(
+            title: "Rate Limit Resets",
+            icon: .providerMark("codex"),
+            kind: .count,
+            used: 0,
+            limit: nil
+        )
         data.values = [MetricValue(number: 1, kind: .count, label: "available")]
         data.expiriesAt = [Date().addingTimeInterval(12 * 24 * 3600 + 18 * 3600)]
 
@@ -235,12 +287,17 @@ final class ResetDisplayTests: XCTestCase {
     }
 
     func testExpiryTooltipMultipleCreditsIsNumberedList() {
-        var data = WidgetData(title: "Rate Limit Resets", icon: .providerMark("codex"),
-                              kind: .count, used: 0, limit: nil)
+        var data = WidgetData(
+            title: "Rate Limit Resets",
+            icon: .providerMark("codex"),
+            kind: .count,
+            used: 0,
+            limit: nil
+        )
         data.values = [MetricValue(number: 2, kind: .count, label: "available")]
         data.expiriesAt = [
             Date().addingTimeInterval(12 * 24 * 3600 + 18 * 3600),
-            Date().addingTimeInterval(22 * 24 * 3600 + 12 * 3600)
+            Date().addingTimeInterval(22 * 24 * 3600 + 12 * 3600),
         ]
         data.resetDisplayMode = .relative
 
@@ -250,13 +307,18 @@ final class ResetDisplayTests: XCTestCase {
 
     func testExpirySeverityTracksSoonestExpiry() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        var data = WidgetData(title: "Rate Limit Resets", icon: .providerMark("codex"),
-                              kind: .count, used: 0, limit: nil)
+        var data = WidgetData(
+            title: "Rate Limit Resets",
+            icon: .providerMark("codex"),
+            kind: .count,
+            used: 0,
+            limit: nil
+        )
         data.values = [MetricValue(number: 2, kind: .count, label: "available")]
 
         data.expiriesAt = [
             now.addingTimeInterval(WidgetData.expiryCriticalWindow - 3600),
-            now.addingTimeInterval(WidgetData.expiryWarningWindow + 10 * 24 * 3600)
+            now.addingTimeInterval(WidgetData.expiryWarningWindow + 10 * 24 * 3600),
         ]
         XCTAssertEqual(data.expirySeverity(now: now), .critical)
 
@@ -271,8 +333,13 @@ final class ResetDisplayTests: XCTestCase {
     }
 
     func testNoExpiryTooltipWhenNoExpiries() {
-        var data = WidgetData(title: "Rate Limit Resets", icon: .providerMark("codex"),
-                              kind: .count, used: 0, limit: nil)
+        var data = WidgetData(
+            title: "Rate Limit Resets",
+            icon: .providerMark("codex"),
+            kind: .count,
+            used: 0,
+            limit: nil
+        )
         data.values = [MetricValue(number: 0, kind: .count, label: "available")]
         XCTAssertEqual(data.unboundedDetail, "0 available")
         XCTAssertNil(data.expiryTooltip)
@@ -284,7 +351,7 @@ final class ResetDisplayTests: XCTestCase {
             from: [
                 // 정렬 검증용 역순 입력
                 now.addingTimeInterval(12 * 24 * 3600 + 18 * 3600),
-                now.addingTimeInterval(WidgetData.expiryCriticalWindow - 3600)
+                now.addingTimeInterval(WidgetData.expiryCriticalWindow - 3600),
             ],
             now: now
         )
@@ -351,15 +418,44 @@ final class ResetDisplayTests: XCTestCase {
         let calendar = utcCalendar()
         let now = calendar.date(from: DateComponents(year: 2024, month: 6, day: 1, hour: 12))!
 
-        XCTAssertEqual(Formatters.deadlineLabel("Runs out", at: now.addingTimeInterval(2 * 3600 + 360),
-                                                mode: .relative, now: now), "Runs out in 2h 6m")
-        XCTAssertTrue(Formatters.deadlineLabel("Runs out", at: now.addingTimeInterval(2 * 3600),
-                                               mode: .absolute, now: now, calendar: calendar)!
-            .hasPrefix("Runs out today at "))
-        XCTAssertEqual(Formatters.deadlineLabel("Runs out", at: now.addingTimeInterval(60),
-                                                mode: .relative, now: now), "Runs out soon")
-        XCTAssertEqual(Formatters.deadlineLabel("Runs out", at: now.addingTimeInterval(-1),
-                                                mode: .absolute, now: now, calendar: calendar), "Runs out soon")
+        XCTAssertEqual(
+            Formatters.deadlineLabel(
+                "Runs out",
+                at: now.addingTimeInterval(2 * 3600 + 360),
+                mode: .relative,
+                now: now
+            ),
+            "Runs out in 2h 6m"
+        )
+        XCTAssertTrue(
+            Formatters.deadlineLabel(
+                "Runs out",
+                at: now.addingTimeInterval(2 * 3600),
+                mode: .absolute,
+                now: now,
+                calendar: calendar
+            )!
+            .hasPrefix("Runs out today at ")
+        )
+        XCTAssertEqual(
+            Formatters.deadlineLabel(
+                "Runs out",
+                at: now.addingTimeInterval(60),
+                mode: .relative,
+                now: now
+            ),
+            "Runs out soon"
+        )
+        XCTAssertEqual(
+            Formatters.deadlineLabel(
+                "Runs out",
+                at: now.addingTimeInterval(-1),
+                mode: .absolute,
+                now: now,
+                calendar: calendar
+            ),
+            "Runs out soon"
+        )
     }
 
     /// .runningOut일 때의 run-out ETA — 실제 clock 기준 평가 (아래 Date() 기반 resetsAt과 일치)
@@ -370,8 +466,13 @@ final class ResetDisplayTests: XCTestCase {
 
     func testRunningOutEtaHonorsResetDisplayMode() {
         // 10h window 절반에 90/100 사용 → run-out 약 34m 후, reset(5h)보다 이른 시점
-        var data = WidgetData(title: "Session", icon: .providerMark("codex"),
-                              kind: .percent, used: 90, limit: 100)
+        var data = WidgetData(
+            title: "Session",
+            icon: .providerMark("codex"),
+            kind: .percent,
+            used: 90,
+            limit: 100
+        )
         data.resetsAt = Date().addingTimeInterval(5 * 3600)
         data.periodDurationMs = 10 * 3600 * 1000
 
@@ -382,13 +483,21 @@ final class ResetDisplayTests: XCTestCase {
         data.resetDisplayMode = .absolute
         // 실제 clock 기준 평가 → 자정 부근 실행 시 "tomorrow" bucket 가능
         let absolute = runningOutEta(data)
-        XCTAssertEqual(absolute?.hasPrefix("Limit today at ") == true
-                        || absolute?.hasPrefix("Limit tomorrow at ") == true, true)
+        XCTAssertEqual(
+            absolute?.hasPrefix("Limit today at ") == true
+                || absolute?.hasPrefix("Limit tomorrow at ") == true,
+            true
+        )
     }
 
     func testNoResetLabelWithoutResetDate() {
-        var data = WidgetData(title: "Credits", icon: .providerMark("codex"),
-                              kind: .dollars, used: 12, limit: 20)
+        var data = WidgetData(
+            title: "Credits",
+            icon: .providerMark("codex"),
+            kind: .dollars,
+            used: 12,
+            limit: 20
+        )
         data.resetDisplayMode = .absolute
         XCTAssertFalse(data.hasResetLabel())
         XCTAssertNil(data.resetTooltip())
@@ -400,12 +509,19 @@ final class ResetDisplayTests: XCTestCase {
     private func antigravitySession(fraction: Double, now: Date) -> WidgetData {
         guard
             case .progress(_, let used, let limit, _, let resetsAt, let periodMs, _) = AntigravityUsageMapper.line(
-                pool: AntigravityMetric.sessionLabel, fraction: fraction,
-                resetTime: now.addingTimeInterval(2 * 3600), periodMs: MetricPeriod.sessionMs
+                pool: AntigravityMetric.sessionLabel,
+                fraction: fraction,
+                resetTime: now.addingTimeInterval(2 * 3600),
+                periodMs: MetricPeriod.sessionMs
             )
         else { preconditionFailure("expected a progress line") }
         var data = WidgetData(
-            title: "Session", icon: .providerMark("antigravity"), kind: .percent, used: used, limit: limit)
+            title: "Session",
+            icon: .providerMark("antigravity"),
+            kind: .percent,
+            used: used,
+            limit: limit
+        )
         data.resetsAt = resetsAt
         data.periodDurationMs = periodMs
         data.sessionStartSignal = .zeroUsage
@@ -443,7 +559,10 @@ final class ResetDisplayTests: XCTestCase {
         for (fraction, expected) in [(1.5, 0.0), (-0.5, 100.0)] {
             guard
                 case .progress(_, let used, _, _, _, _, _) = AntigravityUsageMapper.line(
-                    pool: "x", fraction: fraction, resetTime: nil, periodMs: MetricPeriod.sessionMs
+                    pool: "x",
+                    fraction: fraction,
+                    resetTime: nil,
+                    periodMs: MetricPeriod.sessionMs
                 )
             else { return XCTFail("expected a progress line") }
             XCTAssertEqual(used, expected, "fraction \(fraction)는 0...1로 고정")
@@ -453,12 +572,20 @@ final class ResetDisplayTests: XCTestCase {
     func testAntigravityWeeklyKeepsTheRawPercentForTheCardToRound() {
         guard
             case .progress(_, let used, let limit, _, _, _, _) = AntigravityUsageMapper.line(
-                pool: AntigravityMetric.weeklyLabel, fraction: 0.9742, resetTime: nil, periodMs: MetricPeriod.weekMs
+                pool: AntigravityMetric.weeklyLabel,
+                fraction: 0.9742,
+                resetTime: nil,
+                periodMs: MetricPeriod.weekMs
             )
         else { return XCTFail("expected a progress line") }
         XCTAssertEqual(used, 2.58, accuracy: 0.0001)
         var data = WidgetData(
-            title: "Weekly", icon: .providerMark("antigravity"), kind: .percent, used: used, limit: limit)
+            title: "Weekly",
+            icon: .providerMark("antigravity"),
+            kind: .percent,
+            used: used,
+            limit: limit
+        )
         data.displayMode = .remaining
         XCTAssertEqual(data.valueText, "97%")
     }
@@ -478,9 +605,14 @@ final class ResetDisplayTests: XCTestCase {
             XCTAssertEqual(countdown(DateComponents(hour: 2, minute: 6)), "2h 6m")
             XCTAssertNil(Formatters.countdown(to: start.addingTimeInterval(-60), now: start, calendar: calendar))
             XCTAssertEqual(
-                Formatters.whenLabel(at: calendar.date(byAdding: .month, value: 4, to: start)!, mode: .relative,
-                                     now: start, calendar: calendar),
-                "4mo", "초기화권 팝오버·툴팁의 카운트다운"
+                Formatters.whenLabel(
+                    at: calendar.date(byAdding: .month, value: 4, to: start)!,
+                    mode: .relative,
+                    now: start,
+                    calendar: calendar
+                ),
+                "4mo",
+                "초기화권 팝오버·툴팁의 카운트다운"
             )
         }
         L10n.withLanguage(.korean) { XCTAssertEqual(countdown(DateComponents(month: 3, day: 27)), "3개월 27일") }
@@ -501,15 +633,18 @@ final class ResetDisplayTests: XCTestCase {
         let examples: [(LanguageSetting, [String])] = [
             (.english, ["1mo", "11mo 30d", "1y", "1y 2mo", "4d", "1m"]),
             (.korean, ["1개월", "11개월 30일", "1년", "1년 2개월", "4일", "1분"]),
-            (.japanese, ["1か月", "11か月 30日", "1年", "1年 2か月", "4日", "1分"])
+            (.japanese, ["1か月", "11か月 30日", "1年", "1年 2か月", "4日", "1分"]),
         ]
         for (language, expected) in examples {
             L10n.withLanguage(language) {
-                let components = [DateComponents(month: 1), DateComponents(month: 11, day: 30),
-                                  DateComponents(year: 1, day: 5), DateComponents(year: 1, month: 2, day: 5)]
-                let actual = components.map {
-                    Formatters.countdown(to: calendar.date(byAdding: $0, to: now)!, now: now, calendar: calendar)!
-                } + [Formatters.compactDuration(4 * 86_400)!, Formatters.compactDuration(60)!]
+                let components = [
+                    DateComponents(month: 1), DateComponents(month: 11, day: 30),
+                    DateComponents(year: 1, day: 5), DateComponents(year: 1, month: 2, day: 5),
+                ]
+                let actual =
+                    components.map {
+                        Formatters.countdown(to: calendar.date(byAdding: $0, to: now)!, now: now, calendar: calendar)!
+                    } + [Formatters.compactDuration(4 * 86_400)!, Formatters.compactDuration(60)!]
                 XCTAssertEqual(actual, expected)
             }
         }
@@ -540,17 +675,22 @@ final class ResetDisplayTests: XCTestCase {
             var calendar = utcCalendar()
             calendar.timeZone = TimeZone(identifier: zone)!
             L10n.withLanguage(.english) {
-                for start in [DateComponents(year: 2026, month: 1, day: 31, hour: 12),
-                              DateComponents(year: 2024, month: 2, day: 29, hour: 12),
-                              DateComponents(year: 2026, month: 2, day: 8, hour: 12)] {
+                for start in [
+                    DateComponents(year: 2026, month: 1, day: 31, hour: 12),
+                    DateComponents(year: 2024, month: 2, day: 29, hour: 12),
+                    DateComponents(year: 2026, month: 2, day: 8, hour: 12),
+                ] {
                     let now = calendar.date(from: start)!
                     let end = calendar.date(byAdding: .month, value: 1, to: now)!
                     XCTAssertEqual(Formatters.countdown(to: end, now: now, calendar: calendar), "1mo", zone)
                 }
                 let now = calendar.date(from: DateComponents(year: 2026, month: 3, day: 7, hour: 12))!
                 let end = calendar.date(byAdding: .day, value: 1, to: now)!
-                XCTAssertEqual(Formatters.countdown(to: end, now: now, calendar: calendar),
-                               zone == "America/Los_Angeles" ? "23h" : "1d", "짧은 기간은 실제 남은 시간")
+                XCTAssertEqual(
+                    Formatters.countdown(to: end, now: now, calendar: calendar),
+                    zone == "America/Los_Angeles" ? "23h" : "1d",
+                    "짧은 기간은 실제 남은 시간"
+                )
             }
         }
     }

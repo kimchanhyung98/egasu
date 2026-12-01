@@ -9,14 +9,17 @@ enum L10n {
 
     private static let bundles: [LanguageSetting: Bundle] = {
         let resources = Bundle.egasuResources
-        return Dictionary(uniqueKeysWithValues: LanguageSetting.allCases.compactMap { language in
-            guard let url = resources.url(forResource: language.rawValue, withExtension: "lproj"),
-                  let bundle = Bundle(url: url) else {
-                AppLog.error(.config, "Missing localization resources for \(language.rawValue)")
-                return nil
+        return Dictionary(
+            uniqueKeysWithValues: LanguageSetting.allCases.compactMap { language in
+                guard let url = resources.url(forResource: language.rawValue, withExtension: "lproj"),
+                    let bundle = Bundle(url: url)
+                else {
+                    AppLog.error(.config, "Missing localization resources for \(language.rawValue)")
+                    return nil
+                }
+                return (language, bundle)
             }
-            return (language, bundle)
-        })
+        )
     }()
 
     static func common(_ key: String, _ arguments: CVarArg...) -> String {
@@ -47,6 +50,7 @@ enum L10n {
         string(key, table: "Errors", arguments: arguments)
     }
 
+    /// 영어 리소스에 등록된 키만 번역 — 외부 출력이나 알 수 없는 키는 `nil`로 구분.
     static func registeredText(_ key: String, table: String) -> String? {
         let missing = "<missing egasu translation>"
         guard let english = bundles[.english]?.localizedString(forKey: key, value: missing, table: table),
@@ -68,7 +72,8 @@ enum L10n {
     }
 
     nonisolated(nonsending) static func withLanguage<Result>(
-        _ language: LanguageSetting, operation: nonisolated(nonsending) () async throws -> Result
+        _ language: LanguageSetting,
+        operation: nonisolated(nonsending) () async throws -> Result
     ) async rethrows -> Result {
         try await $languageOverride.withValue(language, operation: operation)
     }

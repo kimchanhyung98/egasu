@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -27,8 +28,11 @@ final class CodexAccountIsolationTests: XCTestCase {
         XCTAssertEqual(storeA.authPaths(), ["/tmp/codex-a/auth.json"])
         XCTAssertEqual(storeB.authPaths(), ["/tmp/codex-b/auth.json"])
         XCTAssertEqual(storeA.loadAuthCandidates().first?.auth.tokens?.accessToken, "token-a")
-        XCTAssertEqual(storeB.loadAuthCandidates().first?.auth.tokens?.accessToken, "token-b",
-                       "two scoped stores can never see each other's credentials")
+        XCTAssertEqual(
+            storeB.loadAuthCandidates().first?.auth.tokens?.accessToken,
+            "token-b",
+            "two scoped stores can never see each other's credentials"
+        )
     }
 
     func testScopedStoreIgnoresCodexHomeEnvAndDefaultHomes() {
@@ -55,18 +59,20 @@ final class CodexAccountIsolationTests: XCTestCase {
 
     func testScopedStoreNeverReadsTheSharedKeychainItem() {
         let keychain = ServiceKeychain(values: [
-            CodexAuthStore.keychainService: auth(token: "keychain-token"),
+            CodexAuthStore.keychainService: auth(token: "keychain-token")
         ])
         let store = scopedStore(home: "/tmp/codex-a", files: FakeFiles([:]), keychain: keychain)
 
-        XCTAssertNil(store.loadKeychainAuth(),
-                     "a scoped card must not even probe the shared item — the read alone can prompt")
+        XCTAssertNil(
+            store.loadKeychainAuth(),
+            "a scoped card must not even probe the shared item — the read alone can prompt"
+        )
         XCTAssertTrue(store.loadAuthCandidates().isEmpty)
     }
 
     func testStandardStoreKeepsTheKeychainFallback() {
         let keychain = ServiceKeychain(values: [
-            CodexAuthStore.keychainService: auth(token: "keychain-token"),
+            CodexAuthStore.keychainService: auth(token: "keychain-token")
         ])
         let store = CodexAuthStore(environment: FakeEnvironment([:]), files: FakeFiles([:]), keychain: keychain)
 
@@ -75,7 +81,7 @@ final class CodexAccountIsolationTests: XCTestCase {
 
     func testScopedProviderCredentialFootprintIsLimitedToItsHome() async {
         let keychain = ServiceKeychain(values: [
-            CodexAuthStore.keychainService: auth(token: "keychain-token"),
+            CodexAuthStore.keychainService: auth(token: "keychain-token")
         ])
         let files = FakeFiles(["/tmp/codex-b/auth.json": auth(token: "token-b")])
         let provider = CodexProvider(
@@ -92,7 +98,7 @@ final class CodexAccountIsolationTests: XCTestCase {
 
     func testScopedProviderRefreshAuthenticatesWithItsOwnCredential() async {
         let keychain = ServiceKeychain(values: [
-            CodexAuthStore.keychainService: auth(token: "keychain-token"),
+            CodexAuthStore.keychainService: auth(token: "keychain-token")
         ])
         let files = FakeFiles(["/tmp/codex-a/auth.json": auth(token: "token-a")])
         let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -102,12 +108,14 @@ final class CodexAccountIsolationTests: XCTestCase {
                 return HTTPResponse(
                     statusCode: 200,
                     headers: [:],
-                    body: Data("""
-                    {"rate_limit": {"primary_window": {
-                        "used_percent": 25, "limit_window_seconds": 18000,
-                        "reset_after_seconds": 18000, "reset_at": \(Int(now.timeIntervalSince1970) + 18000)
-                    }}}
-                    """.utf8)
+                    body: Data(
+                        """
+                        {"rate_limit": {"primary_window": {
+                            "used_percent": 25, "limit_window_seconds": 18000,
+                            "reset_after_seconds": 18000, "reset_at": \(Int(now.timeIntervalSince1970) + 18000)
+                        }}}
+                        """.utf8
+                    )
                 )
             }
             // best-effort reset-credit fetch 실패는 refresh에 영향 없음
@@ -133,7 +141,7 @@ final class CodexAccountIsolationTests: XCTestCase {
 
     func testScopedSaveWritesBackToTheSameFile() throws {
         let keychain = ServiceKeychain(values: [
-            CodexAuthStore.keychainService: auth(token: "keychain-token"),
+            CodexAuthStore.keychainService: auth(token: "keychain-token")
         ])
         let files = FakeFiles(["/tmp/codex-a/auth.json": auth(token: "token-a")])
         let store = scopedStore(home: "/tmp/codex-a", files: files, keychain: keychain)

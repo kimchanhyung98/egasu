@@ -124,7 +124,10 @@ extension PricingSupplement {
                 let pattern = try NSRegularExpression(pattern: rule.pattern)
                 rules.append(AliasRule(pattern: pattern, canonical: rule.canonical))
             } catch {
-                AppLog.warn(.cache, "pricing supplement: invalid alias pattern '\(rule.pattern)' skipped: \(error.localizedDescription)")
+                AppLog.warn(
+                    .cache,
+                    "pricing supplement: invalid alias pattern '\(rule.pattern)' skipped: \(error.localizedDescription)"
+                )
             }
         }
         return PricingSupplement(
@@ -149,12 +152,14 @@ extension PricingSupplement {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             updatedAt = try container.decodeIfPresent(String.self, forKey: .updatedAt)
             pricing = try container.decode([String: Entry].self, forKey: .pricing)
-            pricingV2 = container.contains(.pricingV2)
+            pricingV2 =
+                container.contains(.pricingV2)
                 ? try container.decode([String: Entry].self, forKey: .pricingV2) : [:]
             fastMultipliers = try container.decodeIfPresent([String: Double].self, forKey: .fastMultipliers)
             exactFastMultipliers = try container.decodeIfPresent([String: Double].self, forKey: .exactFastMultipliers)
             aliasRules = try container.decode([Rule].self, forKey: .aliasRules)
-            aliasRulesV2 = container.contains(.aliasRulesV2)
+            aliasRulesV2 =
+                container.contains(.aliasRulesV2)
                 ? try container.decode([Rule].self, forKey: .aliasRulesV2) : []
         }
 
@@ -171,7 +176,8 @@ extension PricingSupplement {
                 outputPerMillion = try container.decode(Double.self, forKey: .outputPerMillion)
                 cacheWritePerMillion = try container.decodeIfPresent(Double.self, forKey: .cacheWritePerMillion)
                 cacheReadPerMillion = try container.decodeIfPresent(Double.self, forKey: .cacheReadPerMillion)
-                longContext = container.contains(.longContext)
+                longContext =
+                    container.contains(.longContext)
                     ? try container.decode(LongContext.self, forKey: .longContext) : nil
             }
 
@@ -196,7 +202,10 @@ extension PricingSupplement {
                 thresholdTokens = try container.decode(Int.self, forKey: .thresholdTokens)
                 guard thresholdTokens > 0 else {
                     throw DecodingError.dataCorruptedError(
-                        forKey: .thresholdTokens, in: container, debugDescription: "Expected a positive token threshold")
+                        forKey: .thresholdTokens,
+                        in: container,
+                        debugDescription: "Expected a positive token threshold"
+                    )
                 }
                 inputPerMillion = try container.decode(Double.self, forKey: .inputPerMillion)
                 outputPerMillion = try container.decode(Double.self, forKey: .outputPerMillion)
@@ -208,7 +217,10 @@ extension PricingSupplement {
                 ]
                 for (key, value) in rates where !value.isFinite || value < 0 {
                     throw DecodingError.dataCorruptedError(
-                        forKey: key, in: container, debugDescription: "Expected a finite nonnegative rate")
+                        forKey: key,
+                        in: container,
+                        debugDescription: "Expected a finite nonnegative rate"
+                    )
                 }
             }
 

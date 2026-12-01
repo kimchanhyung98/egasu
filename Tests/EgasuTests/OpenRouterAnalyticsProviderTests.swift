@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -12,7 +13,7 @@ final class OpenRouterAnalyticsProviderTests: XCTestCase {
             fixtureDate("2026-10-19T15:00:00Z"): ("Yesterday", 2, 200),
             fixtureDate("2026-09-20T15:00:00Z"): ("Last 30 Days", 3, 300),
             fixtureDate("2026-10-18T15:00:00Z"): ("This Week", 4, 400),
-            fixtureDate("2026-09-30T15:00:00Z"): ("This Month", 5, 500)
+            fixtureDate("2026-09-30T15:00:00Z"): ("This Month", 5, 500),
         ]
         for flag in ["is_management_key", "is_provisioning_key"] {
             let http = AnalyticsProviderHTTP(key: keyResponse(flag: flag)) { request in
@@ -30,9 +31,13 @@ final class OpenRouterAnalyticsProviderTests: XCTestCase {
             XCTAssertNil(snapshot.isDegraded)
             XCTAssertNil(snapshot.usageHistory)
             XCTAssertNotNil(snapshot.line(label: "Credits"))
-            XCTAssertEqual(snapshot.line(label: "Key Limit"), .progress(label: "Key Limit", used: 2, limit: 5, format: .dollars))
+            XCTAssertEqual(
+                snapshot.line(label: "Key Limit"),
+                .progress(label: "Key Limit", used: 2, limit: 5, format: .dollars)
+            )
             for value in expected.values {
-                let lines = ["Today", "Yesterday", "Last 30 Days"].contains(value.label)
+                let lines =
+                    ["Today", "Yesterday", "Last 30 Days"].contains(value.label)
                     ? snapshot.totalSpendLines ?? [] : snapshot.lines
                 XCTAssertEqual(metric(lines, label: value.label, kind: .dollars), value.cost)
                 XCTAssertEqual(metric(lines, label: value.label, kind: .count), Double(value.tokens))
@@ -47,7 +52,8 @@ final class OpenRouterAnalyticsProviderTests: XCTestCase {
             XCTAssertEqual(Set(try analytics.map { try requestedRange($0).start }), Set(expected.keys))
             for request in analytics {
                 let range = try requestedRange(request)
-                let expectedEnd = range.start == fixtureDate("2026-10-19T15:00:00Z")
+                let expectedEnd =
+                    range.start == fixtureDate("2026-10-19T15:00:00Z")
                     ? fixtureDate("2026-10-20T15:00:00Z") : now
                 XCTAssertEqual(range.end, expectedEnd)
                 XCTAssertEqual(request.headers["Authorization"], "Bearer fixture")
@@ -56,10 +62,14 @@ final class OpenRouterAnalyticsProviderTests: XCTestCase {
     }
 
     func testNormalKeyKeepsKeySpendWithoutRequestingAccountAnalytics() async {
-        let http = AnalyticsProviderHTTP(key: jsonResponse(["data": [
-            "is_management_key": false, "is_provisioning_key": false,
-            "usage_daily": 1, "usage_weekly": 2, "usage_monthly": 3
-        ]])) { _ in
+        let http = AnalyticsProviderHTTP(
+            key: jsonResponse([
+                "data": [
+                    "is_management_key": false, "is_provisioning_key": false,
+                    "usage_daily": 1, "usage_weekly": 2, "usage_monthly": 3,
+                ]
+            ])
+        ) { _ in
             XCTFail("ordinary keys must not request account analytics")
             return analyticsResponse(cost: 99, tokens: "999")
         }
@@ -72,7 +82,10 @@ final class OpenRouterAnalyticsProviderTests: XCTestCase {
         XCTAssertEqual(snapshot.totalSpendLines, [])
         XCTAssertNil(snapshot.warning)
         let requests = await http.requests
-        XCTAssertEqual(Set(requests.map { $0.url.absoluteString }), [OpenRouterUsageClient.creditsURL, OpenRouterUsageClient.keyURL])
+        XCTAssertEqual(
+            Set(requests.map { $0.url.absoluteString }),
+            [OpenRouterUsageClient.creditsURL, OpenRouterUsageClient.keyURL]
+        )
         XCTAssertEqual(requests.count, 2)
     }
 
@@ -95,7 +108,8 @@ final class OpenRouterAnalyticsProviderTests: XCTestCase {
 
     func testUnavailableKeyMetadataPreservesCreditsAndWarnsAboutUnavailableStatistics() async {
         for status in [403, 503, 200] {
-            let http = AnalyticsProviderHTTP(key: HTTPResponse(statusCode: status, headers: [:], body: Data("{}".utf8))) { _ in
+            let http = AnalyticsProviderHTTP(key: HTTPResponse(statusCode: status, headers: [:], body: Data("{}".utf8)))
+            { _ in
                 XCTFail("unknown key type must not request account analytics")
                 return analyticsResponse(cost: 99, tokens: "999")
             }
@@ -222,7 +236,12 @@ final class OpenRouterAnalyticsProviderTests: XCTestCase {
         }
         let provider = makeProvider(http: http, files: files)
         let cache = ProviderSnapshotCache(userDefaults: defaults)
-        let store = WidgetDataStore(registry: .from([provider]), providers: [provider], cache: cache, defaults: defaults)
+        let store = WidgetDataStore(
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults
+        )
         _ = await store.refresh(providerID: "openrouter", force: true)
         let initial = try XCTUnwrap(store.localSnapshots["openrouter"])
         XCTAssertEqual(metric(initial.totalSpendLines ?? [], label: "Today", kind: .dollars), 9)
@@ -263,11 +282,18 @@ final class OpenRouterAnalyticsProviderTests: XCTestCase {
         let http = AnalyticsProviderHTTP { _ in analyticsResponse(cost: 7, tokens: "700") }
         let provider = makeProvider(http: http)
         let cache = ProviderSnapshotCache(userDefaults: defaults)
-        let store = WidgetDataStore(registry: .from([provider]), providers: [provider], cache: cache, defaults: defaults)
+        let store = WidgetDataStore(
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults
+        )
         _ = await store.refresh(providerID: "openrouter", force: true)
         let initial = try XCTUnwrap(store.localSnapshots["openrouter"])
         let initialRequests = await http.requests
-        let initialAnalyticsCount = initialRequests.filter { $0.url.absoluteString == OpenRouterUsageClient.analyticsURL }.count
+        let initialAnalyticsCount = initialRequests.filter {
+            $0.url.absoluteString == OpenRouterUsageClient.analyticsURL
+        }.count
         let started = expectation(description: "First analytics query started")
         let cancelled = expectation(description: "Only active analytics query cancelled")
         await http.setAnalytics { _ in
@@ -289,7 +315,10 @@ final class OpenRouterAnalyticsProviderTests: XCTestCase {
         await fulfillment(of: [cancelled], timeout: 2)
 
         let requests = await http.requests
-        XCTAssertEqual(requests.filter { $0.url.absoluteString == OpenRouterUsageClient.analyticsURL }.count, initialAnalyticsCount + 1)
+        XCTAssertEqual(
+            requests.filter { $0.url.absoluteString == OpenRouterUsageClient.analyticsURL }.count,
+            initialAnalyticsCount + 1
+        )
         XCTAssertEqual(outcome, .skipped)
         XCTAssertEqual(store.localSnapshots["openrouter"], initial)
         XCTAssertEqual(cache.loadSnapshots(providerIDs: ["openrouter"])["openrouter"], initial)
@@ -307,7 +336,10 @@ final class OpenRouterAnalyticsProviderTests: XCTestCase {
         calendar.firstWeekday = 2
         let instant = instant ?? now
         return OpenRouterProvider(
-            authStore: OpenRouterAuthStore(files: files, environment: FakeEnvironment(["OPENROUTER_API_KEY": "fixture"])),
+            authStore: OpenRouterAuthStore(
+                files: files,
+                environment: FakeEnvironment(["OPENROUTER_API_KEY": "fixture"])
+            ),
             usageClient: OpenRouterUsageClient(http: http),
             now: { instant },
             calendar: calendar
@@ -349,18 +381,22 @@ private actor AnalyticsProviderHTTP: HTTPClient {
 }
 
 private func keyResponse(flag: String = "is_management_key") -> HTTPResponse {
-    jsonResponse(["data": [
-        flag: true, "is_free_tier": false,
-        "usage_daily": 0, "usage_weekly": 0, "usage_monthly": 0,
-        "limit": 5, "limit_remaining": 3
-    ]])
+    jsonResponse([
+        "data": [
+            flag: true, "is_free_tier": false,
+            "usage_daily": 0, "usage_weekly": 0, "usage_monthly": 0,
+            "limit": 5, "limit_remaining": 3,
+        ]
+    ])
 }
 
 private func analyticsResponse(cost: Any, tokens: Any, truncated: Bool = false) -> HTTPResponse {
-    jsonResponse(["data": [
-        "data": [["total_usage": cost, "tokens_total": tokens]],
-        "metadata": ["row_count": 1, "truncated": truncated]
-    ]])
+    jsonResponse([
+        "data": [
+            "data": [["total_usage": cost, "tokens_total": tokens]],
+            "metadata": ["row_count": 1, "truncated": truncated],
+        ]
+    ])
 }
 
 private func jsonResponse(_ object: [String: Any]) -> HTTPResponse {

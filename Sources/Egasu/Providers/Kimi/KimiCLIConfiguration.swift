@@ -64,7 +64,9 @@ struct KimiCLIConfiguration {
         }
         guard
             let selected = try selectProvider(
-                document, providers: providers, requiresDefaultModel: requiresDefaultModel
+                document,
+                providers: providers,
+                requiresDefaultModel: requiresDefaultModel
             )
         else { return nil }
         let configuration = try resolveCredential(selected, environment: environment)
@@ -78,7 +80,8 @@ struct KimiCLIConfiguration {
     }
 
     private static func resolveCredential(
-        _ selected: SelectedProvider, environment: any EnvironmentReading
+        _ selected: SelectedProvider,
+        environment: any EnvironmentReading
     ) throws -> KimiCLIConfiguration {
         let provider = selected.provider
         let inlineKey = nonempty(provider.apiKey)
@@ -96,7 +99,9 @@ struct KimiCLIConfiguration {
                 throw KimiAuthError.configurationInvalid
             }
             let service = try oauthService(
-                baseURL: selected.baseURL, oauth: oauth, environment: environment
+                baseURL: selected.baseURL,
+                oauth: oauth,
+                environment: environment
             )
             let hasOverride = environmentBaseURL(environment) != nil || environmentOAuthHost(environment) != nil
             if !hasOverride, oauth.key == service.credentialKey, oauth.storage == "keyring" {
@@ -134,7 +139,9 @@ struct KimiCLIConfiguration {
     }
 
     private static func selectProvider(
-        _ document: Document, providers: [String: CLIProvider], requiresDefaultModel: Bool
+        _ document: Document,
+        providers: [String: CLIProvider],
+        requiresDefaultModel: Bool
     ) throws -> SelectedProvider? {
         func selection(_ name: String) -> SelectedProvider? {
             guard let provider = providers[name] else { return nil }
@@ -183,7 +190,9 @@ struct KimiCLIConfiguration {
     }
 
     private static func oauthService(
-        baseURL: String?, oauth: OAuthReference?, environment: any EnvironmentReading
+        baseURL: String?,
+        oauth: OAuthReference?,
+        environment: any EnvironmentReading
     ) throws -> KimiService {
         let overrideBase = environmentBaseURL(environment)
         let overrideHost = environmentOAuthHost(environment)
@@ -197,7 +206,8 @@ struct KimiCLIConfiguration {
             throw KimiAuthError.unsupportedConfiguration
         }
         return KimiService(
-            baseURL: normalizedEndpoint(selectedBase), oauthHost: normalizedEndpoint(selectedHost)
+            baseURL: normalizedEndpoint(selectedBase),
+            oauthHost: normalizedEndpoint(selectedHost)
         )
     }
 

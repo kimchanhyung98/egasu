@@ -23,23 +23,28 @@ enum GrokUsageMapper {
             default: nil
             }
         if let label {
-            lines.append(.progress(
+            lines.append(
+                .progress(
                     label: label,
-                used: ProviderParse.clampPercent(config.usedPercent),
-                limit: 100,
-                format: .percent,
-                resetsAt: config.periodEnd,
-                periodDurationMs: config.periodDurationMs
-            ))
+                    used: ProviderParse.clampPercent(config.usedPercent),
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: config.periodEnd,
+                    periodDurationMs: config.periodDurationMs
+                )
+            )
         }
         // `onDemandCap` 부재는 proto-JSON의 0 생략으로 처리하여 추가 지출 비활성 표시.
         let cap = Formatters.currency(ProviderParse.centsToDollars(config.onDemandCap))
-        lines.append(.badge(
-            label: "Pay as you go",
-            text: config.onDemandCap > 0 ? "\(cap) cap" : "Disabled",
-            colorHex: config.onDemandCap > 0 ? "#22c55e" : "#a3a3a3"
-        ))
-        let presentations: [String: LocalizedMessage] = config.onDemandCap > 0
+        lines.append(
+            .badge(
+                label: "Pay as you go",
+                text: config.onDemandCap > 0 ? "\(cap) cap" : "Disabled",
+                colorHex: config.onDemandCap > 0 ? "#22c55e" : "#a3a3a3"
+            )
+        )
+        let presentations: [String: LocalizedMessage] =
+            config.onDemandCap > 0
             ? ["Pay as you go": LocalizedMessage("%@ cap", [cap], table: "Metrics")]
             : [:]
         return GrokMappedUsage(lines: lines, metricPresentations: presentations)

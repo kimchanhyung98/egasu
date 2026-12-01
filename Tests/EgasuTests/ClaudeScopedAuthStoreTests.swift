@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class ClaudeScopedAuthStoreTests: XCTestCase {
@@ -9,7 +10,8 @@ final class ClaudeScopedAuthStoreTests: XCTestCase {
 
     func testScopedStoreReadsOnlyItsOwnCredentialSources() throws {
         let scopedService = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: "~/.claude-work", environment: FakeEnvironment([:])
+            forConfigDirLiteral: "~/.claude-work",
+            environment: FakeEnvironment([:])
         )
         let store = ClaudeAuthStore(
             environment: FakeEnvironment([:]),
@@ -45,8 +47,10 @@ final class ClaudeScopedAuthStoreTests: XCTestCase {
         XCTAssertNil(pinned.claudeHomeOverride())
         XCTAssertEqual(pinned.keychainServiceCandidates(), [baseService])
         XCTAssertEqual(
-            pinned.loadCredentialSet().candidates.map(\.oauth.accessToken), ["shared-at"],
-            "the managed card uses the active Keychain item even if a credential file remains")
+            pinned.loadCredentialSet().candidates.map(\.oauth.accessToken),
+            ["shared-at"],
+            "the managed card uses the active Keychain item even if a credential file remains"
+        )
     }
 
     @MainActor
@@ -55,7 +59,8 @@ final class ClaudeScopedAuthStoreTests: XCTestCase {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let sharedHome = home.appendingPathComponent(".claude").path
         let sharedService = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: sharedHome, environment: environment
+            forConfigDirLiteral: sharedHome,
+            environment: environment
         )
         let baseService = ClaudeAuthStore.baseKeychainServiceName(environment: environment)
         let current =
@@ -66,32 +71,40 @@ final class ClaudeScopedAuthStoreTests: XCTestCase {
             home.appendingPathComponent(".claude.json").path: claudeUsageTestIdentity(),
             sharedHome + "/.claude.json":
                 #"{"oauthAccount":{"accountUuid":"old-account","organizationUuid":"old-org"}}"#,
-            "~/.claude/.credentials.json": expired
+            "~/.claude/.credentials.json": expired,
         ])
         let keychain = ServiceKeychain(
-            values: [sharedService: expired], currentUserValues: [sharedService: expired, baseService: current])
+            values: [sharedService: expired],
+            currentUserValues: [sharedService: expired, baseService: current]
+        )
         let http = RoutingHTTPClient { request in
             guard request.headers["Authorization"] == "Bearer current-login" else {
                 return HTTPResponse(statusCode: 401, headers: [:], body: Data())
             }
             if request.url.path == "/api/oauth/profile" {
                 return HTTPResponse(
-                    statusCode: 200, headers: [:],
+                    statusCode: 200,
+                    headers: [:],
                     body: Data(
                         #"{"account":{"uuid":"account-a"},"organization":{"uuid":"test-org"}}"#.utf8
-                    ))
+                    )
+                )
             }
             guard request.url.path == "/api/oauth/usage" else {
                 return HTTPResponse(statusCode: 404, headers: [:], body: Data())
             }
             return HTTPResponse(
-                statusCode: 200, headers: [:],
+                statusCode: 200,
+                headers: [:],
                 body: Data(#"{"five_hour":{"utilization":25,"resets_at":"2099-01-01T00:00:00.000Z"}}"#.utf8)
             )
         }
         let provider = ClaudeProvider(
             authStore: ClaudeAuthStore(
-                environment: environment, files: files, keychain: keychain, pinsSharedHome: true
+                environment: environment,
+                files: files,
+                keychain: keychain,
+                pinsSharedHome: true
             ),
             usageClient: ClaudeUsageClient(httpClient: http),
             usageStateStore: isolatedClaudeUsageStore(),
@@ -117,14 +130,18 @@ final class ClaudeScopedAuthStoreTests: XCTestCase {
         let environment = FakeEnvironment([:])
         let sharedHome = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude").path
         let sharedService = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: sharedHome, environment: environment
+            forConfigDirLiteral: sharedHome,
+            environment: environment
         )
         let baseService = ClaudeAuthStore.baseKeychainServiceName(environment: environment)
         let current = #"{"claudeAiOauth":{"accessToken":"current-login","refreshToken":"current-refresh"}}"#
         let expired = #"{"claudeAiOauth":{"accessToken":"expired-login"}}"#
         let keychain = ServiceKeychain(currentUserValues: [sharedService: expired, baseService: current])
         let store = ClaudeAuthStore(
-            environment: environment, files: FakeFiles([:]), keychain: keychain, pinsSharedHome: true
+            environment: environment,
+            files: FakeFiles([:]),
+            keychain: keychain,
+            pinsSharedHome: true
         )
         let candidates = store.loadCredentialSet().candidates
         var rotated = try XCTUnwrap(candidates.first)
@@ -141,14 +158,16 @@ final class ClaudeScopedAuthStoreTests: XCTestCase {
         let environment = FakeEnvironment([:])
         let sharedHome = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude").path
         let sharedService = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: sharedHome, environment: environment
+            forConfigDirLiteral: sharedHome,
+            environment: environment
         )
         let credential = #"{"claudeAiOauth":{"accessToken":"stale-login","scopes":["user:profile"]}}"#
         let store = ClaudeAuthStore(
             environment: environment,
             files: FakeFiles([:]),
             keychain: ServiceKeychain(currentUserValues: [sharedService: credential]),
-            allowsDesktopFallback: false, pinsSharedHome: true
+            allowsDesktopFallback: false,
+            pinsSharedHome: true
         )
 
         XCTAssertTrue(store.loadCredentialSet().candidates.isEmpty)
@@ -159,19 +178,23 @@ final class ClaudeScopedAuthStoreTests: XCTestCase {
         let environment = FakeEnvironment(["CLAUDE_CONFIG_DIR": "/tmp/unrelated-claude"])
         let home = FileManager.default.homeDirectoryForCurrentUser
         let sharedService = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: home.appendingPathComponent(".claude").path, environment: environment
+            forConfigDirLiteral: home.appendingPathComponent(".claude").path,
+            environment: environment
         )
         let files = FakeFiles([
             "~/.claude/.credentials.json":
                 #"{"claudeAiOauth":{"accessToken":"default-file-login","expiresAt":4102444800000,"scopes":["user:profile"]}}"#,
-            home.appendingPathComponent(".claude.json").path: claudeUsageTestIdentity()
+            home.appendingPathComponent(".claude.json").path: claudeUsageTestIdentity(),
         ])
         let keychain = ServiceKeychain(currentUserValues: [
             sharedService: #"{"claudeAiOauth":{"accessToken":"old-scoped-login"}}"#
         ])
         let auth = ClaudeAuthStore(
-            environment: environment, files: files, keychain: keychain,
-            allowsDesktopFallback: false, pinsSharedHome: true
+            environment: environment,
+            files: files,
+            keychain: keychain,
+            allowsDesktopFallback: false,
+            pinsSharedHome: true
         )
         let http = RoutingHTTPClient { request in
             guard request.headers["Authorization"] == "Bearer default-file-login"
@@ -180,23 +203,29 @@ final class ClaudeScopedAuthStoreTests: XCTestCase {
             }
             if request.url.path == "/api/oauth/profile" {
                 return HTTPResponse(
-                    statusCode: 200, headers: [:],
+                    statusCode: 200,
+                    headers: [:],
                     body: Data(
                         #"{"account":{"uuid":"account-a"},"organization":{"uuid":"test-org"}}"#.utf8
-                    ))
+                    )
+                )
             }
             guard request.url.path == "/api/oauth/usage" else {
                 return HTTPResponse(statusCode: 404, headers: [:], body: Data())
             }
             return HTTPResponse(
-                statusCode: 200, headers: [:],
+                statusCode: 200,
+                headers: [:],
                 body: Data(#"{"five_hour":{"utilization":25,"resets_at":"2099-01-01T00:00:00.000Z"}}"#.utf8)
             )
         }
         let provider = ClaudeProvider(
-            authStore: auth, usageClient: ClaudeUsageClient(httpClient: http),
-            usageStateStore: isolatedClaudeUsageStore(), logUsageScanner: ClaudeLogFixture.scanner(home: nil),
-            includeSharedUsage: false, pricing: { TestPricing.bundled }
+            authStore: auth,
+            usageClient: ClaudeUsageClient(httpClient: http),
+            usageStateStore: isolatedClaudeUsageStore(),
+            logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+            includeSharedUsage: false,
+            pricing: { TestPricing.bundled }
         )
 
         let candidates = auth.loadCredentialSet().candidates
@@ -215,7 +244,7 @@ final class ClaudeScopedAuthStoreTests: XCTestCase {
         let store = ClaudeAuthStore(
             environment: FakeEnvironment(["CLAUDE_CODE_OAUTH_TOKEN": "ambient-token"]),
             files: FakeFiles([
-                "/Users/dev/.claude-work/.credentials.json": #"{"claudeAiOauth": {"accessToken": "work-at"}}"#,
+                "/Users/dev/.claude-work/.credentials.json": #"{"claudeAiOauth": {"accessToken": "work-at"}}"#
             ]),
             keychain: ServiceKeychain(),
             scope: scope
@@ -228,7 +257,8 @@ final class ClaudeScopedAuthStoreTests: XCTestCase {
 
     func testFootprintProbeSeesFileAndKeychainShapesWithoutReadingSecrets() {
         let scopedService = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: "~/.claude-work", environment: FakeEnvironment([:])
+            forConfigDirLiteral: "~/.claude-work",
+            environment: FakeEnvironment([:])
         )
         let fileBacked = ClaudeAuthStore(
             environment: FakeEnvironment([:]),
@@ -275,7 +305,9 @@ final class ClaudeScopedAuthStoreTests: XCTestCase {
         let files = FakeFiles([
             "/tmp/claude-work/.claude.json": claudeUsageTestIdentity("work-account"),
             "/tmp/claude-work/.credentials.json": #"{"claudeAiOauth":{"accessToken":"work-token"}}"#,
-            FileManager.default.homeDirectoryForCurrentUser.path + "/.claude.json": claudeUsageTestIdentity("personal-account")
+            FileManager.default.homeDirectoryForCurrentUser.path + "/.claude.json": claudeUsageTestIdentity(
+                "personal-account"
+            ),
         ])
         let keychain = ServiceKeychain(values: [baseService: #"{"claudeAiOauth":{"accessToken":"personal-token"}}"#])
         let store = ClaudeAuthStore(environment: environment, files: files, keychain: keychain)
@@ -289,11 +321,12 @@ final class ClaudeScopedAuthStoreTests: XCTestCase {
     func testHomeIdentityIsNotCopiedToAnUnverifiedFallbackCredential() {
         let environment = FakeEnvironment(["CLAUDE_CONFIG_DIR": "/tmp/claude-work"])
         let service = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: "/tmp/claude-work", environment: environment
+            forConfigDirLiteral: "/tmp/claude-work",
+            environment: environment
         )
         let files = FakeFiles([
             "/tmp/claude-work/.claude.json": claudeUsageTestIdentity("primary-account"),
-            "/tmp/claude-work/.credentials.json": #"{"claudeAiOauth":{"accessToken":"other-token"}}"#
+            "/tmp/claude-work/.credentials.json": #"{"claudeAiOauth":{"accessToken":"other-token"}}"#,
         ])
         let keychain = ServiceKeychain(values: [service: #"{"claudeAiOauth":{"accessToken":"primary-token"}}"#])
         let candidates = ClaudeAuthStore(environment: environment, files: files, keychain: keychain)

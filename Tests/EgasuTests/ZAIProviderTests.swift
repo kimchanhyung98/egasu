@@ -1,77 +1,78 @@
 import XCTest
+
 @testable import Egasu
 
 // MARK: - Sample payloads
 // Z.ai 자체 구독 UI에서 쓰는 비공개 API 응답 형태 고정.
 
 private let quotaBothLimitsJSON = #"""
-{
-  "code": 200,
-  "data": {
-    "limits": [
-      {
-        "type": "TOKENS_LIMIT",
-        "unit": 3,
-        "number": 5,
-        "usage": 800000000,
-        "currentValue": 127694464,
-        "remaining": 672305536,
-        "percentage": 15,
-        "nextResetTime": 1770648402389
-      },
-      {
-        "type": "TOKENS_LIMIT",
-        "unit": 6,
-        "number": 1,
-        "percentage": 40,
-        "nextResetTime": 1771300000000
-      },
-      {
-        "type": "TIME_LIMIT",
-        "unit": 5,
-        "number": 1,
-        "usage": 4000,
-        "currentValue": 1828,
-        "remaining": 2172,
-        "percentage": 45,
-        "usageDetails": [
-          { "modelCode": "search-prime", "usage": 1433 },
-          { "modelCode": "web-reader", "usage": 462 },
-          { "modelCode": "zread", "usage": 0 }
+    {
+      "code": 200,
+      "data": {
+        "limits": [
+          {
+            "type": "TOKENS_LIMIT",
+            "unit": 3,
+            "number": 5,
+            "usage": 800000000,
+            "currentValue": 127694464,
+            "remaining": 672305536,
+            "percentage": 15,
+            "nextResetTime": 1770648402389
+          },
+          {
+            "type": "TOKENS_LIMIT",
+            "unit": 6,
+            "number": 1,
+            "percentage": 40,
+            "nextResetTime": 1771300000000
+          },
+          {
+            "type": "TIME_LIMIT",
+            "unit": 5,
+            "number": 1,
+            "usage": 4000,
+            "currentValue": 1828,
+            "remaining": 2172,
+            "percentage": 45,
+            "usageDetails": [
+              { "modelCode": "search-prime", "usage": 1433 },
+              { "modelCode": "web-reader", "usage": 462 },
+              { "modelCode": "zread", "usage": 0 }
+            ]
+          }
         ]
-      }
-    ]
-  },
-  "success": true
-}
-"""#
+      },
+      "success": true
+    }
+    """#
 
 private let quotaSessionOnlyJSON = #"""
-{
-  "code": 200,
-  "data": {
-    "limits": [
-      { "type": "TOKENS_LIMIT", "unit": 3, "number": 5, "usage": 800000000, "currentValue": 0, "percentage": 0 }
-    ]
-  },
-  "success": true
-}
-"""#
+    {
+      "code": 200,
+      "data": {
+        "limits": [
+          { "type": "TOKENS_LIMIT", "unit": 3, "number": 5, "usage": 800000000, "currentValue": 0, "percentage": 0 }
+        ]
+      },
+      "success": true
+    }
+    """#
 
 private let subscriptionJSON = #"""
-{
-  "code": 200,
-  "data": [
     {
-      "id": "169359",
-      "productName": "GLM Coding Max",
-      "status": "VALID",
-      "nextRenewTime": "2026-03-12"
+      "code": 200,
+      "data": [
+        {
+          "id": "169359",
+          "productName": "GLM Coding Max",
+          "status": "VALID",
+          "nextRenewTime": "2026-03-12"
+        }
+      ],
+      "success": true
     }
-  ],
-  "success": true
-}
-"""#
+    """#
 
 private func data(_ json: String) -> Data {
     Data(json.utf8)
@@ -198,9 +199,15 @@ final class ZAIAuthStoreTests: XCTestCase {
         let file = [ZAIAuthStore.configPaths[0]: #"{"apiKey":"zai-file"}"#]
 
         XCTAssertEqual(ZAIAuthStore(files: FakeFiles(), environment: FakeEnvironment()).keyStatus(), .notSet)
-        XCTAssertEqual(ZAIAuthStore(files: FakeFiles(), environment: FakeEnvironment(envKey)).keyStatus(), .fromEnvironment)
+        XCTAssertEqual(
+            ZAIAuthStore(files: FakeFiles(), environment: FakeEnvironment(envKey)).keyStatus(),
+            .fromEnvironment
+        )
         XCTAssertEqual(ZAIAuthStore(files: FakeFiles(file), environment: FakeEnvironment()).keyStatus(), .saved)
-        XCTAssertEqual(ZAIAuthStore(files: FakeFiles(file), environment: FakeEnvironment(envKey)).keyStatus(), .overrideActive)
+        XCTAssertEqual(
+            ZAIAuthStore(files: FakeFiles(file), environment: FakeEnvironment(envKey)).keyStatus(),
+            .overrideActive
+        )
     }
 
     func testCurrentAPIKeyReturnsEffectiveKey() {
@@ -243,7 +250,7 @@ final class ZAIAuthStoreTests: XCTestCase {
     func testDeleteAPIKeyClearsAllConfigPaths() throws {
         let files = FakeFiles([
             ZAIAuthStore.configPaths[0]: #"{"apiKey":"zai-primary"}"#,
-            ZAIAuthStore.configPaths[1]: "zai-alt"
+            ZAIAuthStore.configPaths[1]: "zai-alt",
         ])
         let store = ZAIAuthStore(files: files, environment: FakeEnvironment())
 
@@ -259,7 +266,10 @@ final class ZAIAuthStoreTests: XCTestCase {
 
 final class ZAIUsageMapperTests: XCTestCase {
     func testMapsBothLimitsToSessionAndWebSearches() throws {
-        let mapped = try ZAIUsageMapper.map(quotaBody: data(quotaBothLimitsJSON), subscriptionBody: data(subscriptionJSON))
+        let mapped = try ZAIUsageMapper.map(
+            quotaBody: data(quotaBothLimitsJSON),
+            subscriptionBody: data(subscriptionJSON)
+        )
 
         XCTAssertEqual(mapped.plan, "GLM Coding Max")
 
@@ -288,22 +298,26 @@ final class ZAIUsageMapperTests: XCTestCase {
     func testMeterWindowsFollowThePayloadNotTheHistoricConstants() throws {
         // unit 4·number 3은 3일 window를 나타내는 fixture
         let divergentJSON = #"""
-        {
-          "code": 200,
-          "data": {
-            "limits": [
-              { "type": "TOKENS_LIMIT", "unit": 3, "number": 3, "percentage": 10 },
-              { "type": "TOKENS_LIMIT", "unit": 4, "number": 3, "percentage": 20 }
-            ]
-          },
-          "success": true
-        }
-        """#
+            {
+              "code": 200,
+              "data": {
+                "limits": [
+                  { "type": "TOKENS_LIMIT", "unit": 3, "number": 3, "percentage": 10 },
+                  { "type": "TOKENS_LIMIT", "unit": 4, "number": 3, "percentage": 20 }
+                ]
+              },
+              "success": true
+            }
+            """#
         let mapped = try ZAIUsageMapper.map(quotaBody: data(divergentJSON), subscriptionBody: nil)
-        XCTAssertEqual(try XCTUnwrap(progress(mapped.lines, "Session")).periodDurationMs,
-                       3 * 60 * 60 * 1000)
-        XCTAssertEqual(try XCTUnwrap(progress(mapped.lines, "Weekly")).periodDurationMs,
-                       3 * 24 * 60 * 60 * 1000)
+        XCTAssertEqual(
+            try XCTUnwrap(progress(mapped.lines, "Session")).periodDurationMs,
+            3 * 60 * 60 * 1000
+        )
+        XCTAssertEqual(
+            try XCTUnwrap(progress(mapped.lines, "Weekly")).periodDurationMs,
+            3 * 24 * 60 * 60 * 1000
+        )
     }
 
     func testMapsSessionOnlyWhenNoTimeLimit() throws {
@@ -338,26 +352,36 @@ final class ZAIUsageMapperTests: XCTestCase {
     }
 
     func testClampsAboveRangePercentage() throws {
-        let body = data(#"""
-        {"data":{"limits":[{"type":"TOKENS_LIMIT","unit":3,"number":5,"percentage":150,"currentValue":10,"usage":10}]}}
-        """#)
+        let body = data(
+            #"""
+            {"data":{"limits":[{"type":"TOKENS_LIMIT","unit":3,"number":5,"percentage":150,"currentValue":10,"usage":10}]}}
+            """#
+        )
         let lines = try ZAIUsageMapper.mapQuota(body)
         let sessionUsed = try XCTUnwrap(progress(lines, "Session")?.used)
         XCTAssertEqual(sessionUsed, 100, accuracy: 0.001)
     }
 
     func testWeeklyOnlyWhenSessionAbsent() throws {
-        let body = data(#"""
-        {"data":{"limits":[{"type":"TOKENS_LIMIT","unit":6,"number":1,"percentage":25}]}}
-        """#)
+        let body = data(
+            #"""
+            {"data":{"limits":[{"type":"TOKENS_LIMIT","unit":6,"number":1,"percentage":25}]}}
+            """#
+        )
         let lines = try ZAIUsageMapper.mapQuota(body)
         XCTAssertNil(progress(lines, "Session"))
         let weekly = try XCTUnwrap(progress(lines, "Weekly"))
         XCTAssertEqual(weekly.used, 25, accuracy: 0.001)
     }
 
-    private func progress(_ lines: [MetricLine], _ label: String) -> (used: Double, limit: Double, format: ProgressFormat, resetsAt: Date?, periodDurationMs: Int?)? {
-        guard case .progress(_, let used, let limit, let format, let resetsAt, let periodDurationMs, _) = lines.first(where: { $0.label == label }) else {
+    private func progress(
+        _ lines: [MetricLine],
+        _ label: String
+    ) -> (used: Double, limit: Double, format: ProgressFormat, resetsAt: Date?, periodDurationMs: Int?)? {
+        guard
+            case .progress(_, let used, let limit, let format, let resetsAt, let periodDurationMs, _) = lines.first(
+                where: { $0.label == label })
+        else {
             return nil
         }
         return (used, limit, format, resetsAt, periodDurationMs)
@@ -371,21 +395,24 @@ final class ZAIProviderTests: XCTestCase {
     func testRefreshMapsBothEndpoints() async throws {
         let provider = ZAIProvider(
             authStore: makeAuthStore(key: "zai-test"),
-            usageClient: ZAIUsageClient(http: RoutingHTTPClient { request in
-                if request.url.path == ZAIUsageClient.activityURL.path {
+            usageClient: ZAIUsageClient(
+                http: RoutingHTTPClient { request in
+                    if request.url.path == ZAIUsageClient.activityURL.path {
+                        XCTAssertEqual(request.headers["Authorization"], "zai-test")
+                        return jsonResponse(#"{"code":200,"success":true,"data":{"series":[]}}"#)
+                    }
                     XCTAssertEqual(request.headers["Authorization"], "zai-test")
-                    return jsonResponse(#"{"code":200,"success":true,"data":{"series":[]}}"#)
+                    if request.url.path == ZAIUsageClient.detailURL.path {
+                        return jsonResponse(#"{"data":{"modelUsage":{"xTime":[],"modelDataList":[]}}}"#)
+                    }
+                    if request.url == ZAIUsageClient.quotaURL {
+                        return jsonResponse(quotaBothLimitsJSON)
+                    }
+                    return jsonResponse(subscriptionJSON)
                 }
-                XCTAssertEqual(request.headers["Authorization"], "zai-test")
-                if request.url.path == ZAIUsageClient.detailURL.path {
-                    return jsonResponse(#"{"data":{"modelUsage":{"xTime":[],"modelDataList":[]}}}"#)
-                }
-                if request.url == ZAIUsageClient.quotaURL {
-                    return jsonResponse(quotaBothLimitsJSON)
-                }
-                return jsonResponse(subscriptionJSON)
-            }),
-            now: { Date(timeIntervalSince1970: 1_800_000_000) }, pricing: { .empty }
+            ),
+            now: { Date(timeIntervalSince1970: 1_800_000_000) },
+            pricing: { .empty }
         )
 
         let snapshot = await provider.refresh()
@@ -399,12 +426,14 @@ final class ZAIProviderTests: XCTestCase {
     func testRefreshSurvivesSubscriptionFailure() async {
         let provider = ZAIProvider(
             authStore: makeAuthStore(key: "zai-test"),
-            usageClient: ZAIUsageClient(http: RoutingHTTPClient { request in
-                if request.url == ZAIUsageClient.quotaURL {
-                    return jsonResponse(quotaBothLimitsJSON)
+            usageClient: ZAIUsageClient(
+                http: RoutingHTTPClient { request in
+                    if request.url == ZAIUsageClient.quotaURL {
+                        return jsonResponse(quotaBothLimitsJSON)
+                    }
+                    return HTTPResponse(statusCode: 500, headers: [:], body: Data("{}".utf8))
                 }
-                return HTTPResponse(statusCode: 500, headers: [:], body: Data("{}".utf8))
-            }),
+            ),
             pricing: { .empty }
         )
 
@@ -426,7 +455,8 @@ final class ZAIProviderTests: XCTestCase {
                     if request.url == ZAIUsageClient.quotaURL { return jsonResponse(quotaBothLimitsJSON) }
                     files.files[path] = "zai-replaced"
                     return HTTPResponse(statusCode: 500, headers: [:], body: Data("{}".utf8))
-                }),
+                }
+            ),
             pricing: { .empty }
         )
 
@@ -440,10 +470,12 @@ final class ZAIProviderTests: XCTestCase {
     func testRefreshWithoutKeyReportsNotLoggedIn() async {
         let provider = ZAIProvider(
             authStore: ZAIAuthStore(files: FakeFiles(), environment: FakeEnvironment()),
-            usageClient: ZAIUsageClient(http: RoutingHTTPClient { _ in
-                XCTFail("should not hit the network without a key")
-                return jsonResponse("{}")
-            }),
+            usageClient: ZAIUsageClient(
+                http: RoutingHTTPClient { _ in
+                    XCTFail("should not hit the network without a key")
+                    return jsonResponse("{}")
+                }
+            ),
             pricing: { .empty }
         )
 
@@ -456,9 +488,11 @@ final class ZAIProviderTests: XCTestCase {
     func testRefreshOnAuthFailureReportsInvalidKey() async {
         let provider = ZAIProvider(
             authStore: makeAuthStore(key: "zai-bad"),
-            usageClient: ZAIUsageClient(http: RoutingHTTPClient { _ in
-                HTTPResponse(statusCode: 401, headers: [:], body: Data("{}".utf8))
-            }),
+            usageClient: ZAIUsageClient(
+                http: RoutingHTTPClient { _ in
+                    HTTPResponse(statusCode: 401, headers: [:], body: Data("{}".utf8))
+                }
+            ),
             pricing: { .empty }
         )
 
@@ -470,12 +504,14 @@ final class ZAIProviderTests: XCTestCase {
     func testRefreshOnNon2xxReportsRequestFailed() async {
         let provider = ZAIProvider(
             authStore: makeAuthStore(key: "zai-test"),
-            usageClient: ZAIUsageClient(http: RoutingHTTPClient { request in
-                if request.url == ZAIUsageClient.quotaURL {
-                    return HTTPResponse(statusCode: 500, headers: [:], body: Data("{}".utf8))
+            usageClient: ZAIUsageClient(
+                http: RoutingHTTPClient { request in
+                    if request.url == ZAIUsageClient.quotaURL {
+                        return HTTPResponse(statusCode: 500, headers: [:], body: Data("{}".utf8))
+                    }
+                    return jsonResponse(subscriptionJSON)
                 }
-                return jsonResponse(subscriptionJSON)
-            }),
+            ),
             pricing: { .empty }
         )
 
@@ -487,9 +523,11 @@ final class ZAIProviderTests: XCTestCase {
     func testRefreshOnTransportErrorReportsNetwork() async {
         let provider = ZAIProvider(
             authStore: makeAuthStore(key: "zai-test"),
-            usageClient: ZAIUsageClient(http: RoutingHTTPClient { _ in
-                throw ZAIUsageError.connectionFailed
-            }),
+            usageClient: ZAIUsageClient(
+                http: RoutingHTTPClient { _ in
+                    throw ZAIUsageError.connectionFailed
+                }
+            ),
             pricing: { .empty }
         )
 
@@ -501,12 +539,14 @@ final class ZAIProviderTests: XCTestCase {
     func testRefreshWithoutCodingPlanReportsNotAvailable() async {
         let provider = ZAIProvider(
             authStore: makeAuthStore(key: "zai-test"),
-            usageClient: ZAIUsageClient(http: RoutingHTTPClient { request in
-                if request.url == ZAIUsageClient.quotaURL {
-                    return jsonResponse(#"{"code":500,"msg":"当前用户不存在coding plan","success":false}"#)
+            usageClient: ZAIUsageClient(
+                http: RoutingHTTPClient { request in
+                    if request.url == ZAIUsageClient.quotaURL {
+                        return jsonResponse(#"{"code":500,"msg":"当前用户不存在coding plan","success":false}"#)
+                    }
+                    return jsonResponse(subscriptionJSON)
                 }
-                return jsonResponse(subscriptionJSON)
-            }),
+            ),
             pricing: { .empty }
         )
 
@@ -524,7 +564,8 @@ final class ZAIProviderTests: XCTestCase {
         let files = FakeFiles()
         let provider = ZAIProvider(
             authStore: ZAIAuthStore(files: files, environment: FakeEnvironment(["ZAI_API_KEY": "zai-env"])),
-            usageClient: ZAIUsageClient(http: RoutingHTTPClient { _ in jsonResponse("{}") }), pricing: { .empty }
+            usageClient: ZAIUsageClient(http: RoutingHTTPClient { _ in jsonResponse("{}") }),
+            pricing: { .empty }
         )
 
         XCTAssertEqual(provider.apiKeyStatus, .fromEnvironment)

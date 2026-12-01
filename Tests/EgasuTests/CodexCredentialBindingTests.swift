@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -96,7 +97,9 @@ final class CodexCredentialBindingTests: XCTestCase {
     }
 
     private func makeFixture(
-        files: FakeFiles, http: any HTTPClient, previousIdentity: String? = nil
+        files: FakeFiles,
+        http: any HTTPClient,
+        previousIdentity: String? = nil
     ) throws -> (runtime: CodexProvider, store: WidgetDataStore, defaults: UserDefaults) {
         let suite = "CodexCredentialBindingTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -104,24 +107,33 @@ final class CodexCredentialBindingTests: XCTestCase {
         let keychain = FakeKeychain()
         let assembly = ProviderAccountAssembly.make(
             observer: DefaultAccountObserver(
-                environment: FakeEnvironment(), files: files, keychain: keychain,
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: keychain,
                 homeDirectory: { URL(fileURLWithPath: Self.home) }
             ),
-            accountsStore: ProviderAccountsStore(defaults: defaults), families: ["codex"]
+            accountsStore: ProviderAccountsStore(defaults: defaults),
+            families: ["codex"]
         )
         let catalog = ProviderCatalog.make(
-            defaults: defaults, codexAccountBinding: assembly.codexDefaultAccountBinding
+            defaults: defaults,
+            codexAccountBinding: assembly.codexDefaultAccountBinding
         )
         let catalogCodex = try XCTUnwrap(catalog.compactMap { $0 as? CodexProvider }.first)
         let runtime = CodexProvider(
             authStore: CodexAuthStore(
-                environment: FakeEnvironment(), files: files, keychain: keychain,
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: keychain,
                 scope: catalogCodex.authStore.scope,
-                expectedIdentityKey: catalogCodex.authStore.expectedIdentityKey, now: { Self.instant }
+                expectedIdentityKey: catalogCodex.authStore.expectedIdentityKey,
+                now: { Self.instant }
             ),
             usageClient: CodexUsageClient(http: http),
             logUsageScanner: CodexLogUsageScanner(cacheIdentityOverride: suite, rootsOverride: []),
-            includeSharedUsage: false, now: { Self.instant }, pricing: { .empty }
+            includeSharedUsage: false,
+            now: { Self.instant },
+            pricing: { .empty }
         )
         if let previousIdentity {
             let lines = try CodexUsageMapper.mapUsageResponse(Self.quota(used: 20), now: Self.instant).lines
@@ -131,8 +143,11 @@ final class CodexCredentialBindingTests: XCTestCase {
             )
         }
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from([runtime]), providers: [runtime],
-            cache: makeCache(defaults: defaults), defaults: defaults, now: { Self.instant },
+            registry: WidgetRegistry.from([runtime]),
+            providers: [runtime],
+            cache: makeCache(defaults: defaults),
+            defaults: defaults,
+            now: { Self.instant },
             providerIdentityKeys: assembly.identityKeysByCard
         )
         return (runtime, store, defaults)
@@ -149,8 +164,11 @@ final class CodexCredentialBindingTests: XCTestCase {
 
     private func makeCache(defaults: UserDefaults, allowsPersistedFreshness: Bool = false) -> ProviderSnapshotCache {
         ProviderSnapshotCache(
-            userDefaults: defaults, storageKey: "binding-cache", ttl: 600,
-            allowsPersistedFreshness: allowsPersistedFreshness, now: { Self.instant }
+            userDefaults: defaults,
+            storageKey: "binding-cache",
+            ttl: 600,
+            allowsPersistedFreshness: allowsPersistedFreshness,
+            now: { Self.instant }
         )
     }
 
@@ -164,19 +182,29 @@ final class CodexCredentialBindingTests: XCTestCase {
     }
 
     private nonisolated static func auth(token: String, accountID: String?) -> String {
-        let auth = CodexAuth(tokens: CodexTokens(
-            accessToken: token, idToken: "e30.eyJzdWIiOiJ1c2VyLWEifQ.sig", accountID: accountID
-        ))
+        let auth = CodexAuth(
+            tokens: CodexTokens(
+                accessToken: token,
+                idToken: "e30.eyJzdWIiOiJ1c2VyLWEifQ.sig",
+                accountID: accountID
+            )
+        )
         return String(decoding: try! JSONEncoder().encode(auth), as: UTF8.self)
     }
 
     private nonisolated static func quota(used: Double) -> HTTPResponse {
-        HTTPResponse(statusCode: 200, headers: [:], body: Data("""
-        {"rate_limit":{
-          "primary_window":{"used_percent":\(used),"limit_window_seconds":18000},
-          "secondary_window":{"used_percent":0,"limit_window_seconds":604800}
-        }}
-        """.utf8))
+        HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                """
+                {"rate_limit":{
+                  "primary_window":{"used_percent":\(used),"limit_window_seconds":18000},
+                  "secondary_window":{"used_percent":0,"limit_window_seconds":604800}
+                }}
+                """.utf8
+            )
+        )
     }
 
     private nonisolated static var resetCredits: HTTPResponse {

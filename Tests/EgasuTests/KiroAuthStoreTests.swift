@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class KiroAuthStoreTests: XCTestCase {
@@ -12,13 +13,15 @@ final class KiroAuthStoreTests: XCTestCase {
     }
 
     func testReadsSnakeCaseAccessTokenAndISO8601Expiry() throws {
-        let sqlite = KiroAuthSQLiteFake(tokenJSON: #"""
-        {
-            "access_token":"  access-token  ",
-            "expires_at":"2099-01-02T03:04:05.000Z",
-            "profile_arn":"  arn:aws:codewhisperer:us-east-1:123456789012:profile/ABC  "
-        }
-        """#)
+        let sqlite = KiroAuthSQLiteFake(
+            tokenJSON: #"""
+                {
+                    "access_token":"  access-token  ",
+                    "expires_at":"2099-01-02T03:04:05.000Z",
+                    "profile_arn":"  arn:aws:codewhisperer:us-east-1:123456789012:profile/ABC  "
+                }
+                """#
+        )
 
         let auth = try XCTUnwrap(KiroAuthStore(sqlite: sqlite).loadAuth())
 
@@ -78,18 +81,24 @@ final class KiroAuthStoreTests: XCTestCase {
         let store = KiroAuthStore(sqlite: KiroAuthSQLiteFake())
         let now = Date(timeIntervalSince1970: 2_000)
 
-        XCTAssertFalse(store.isUsable(
-            KiroAuth(accessToken: "token", expiresAt: Date(timeIntervalSince1970: 1_999), profileArn: "arn"),
-            now: now
-        ))
-        XCTAssertFalse(store.isUsable(
-            KiroAuth(accessToken: "token", expiresAt: now, profileArn: "arn"),
-            now: now
-        ))
-        XCTAssertTrue(store.isUsable(
-            KiroAuth(accessToken: "token", expiresAt: Date(timeIntervalSince1970: 2_001), profileArn: "arn"),
-            now: now
-        ))
+        XCTAssertFalse(
+            store.isUsable(
+                KiroAuth(accessToken: "token", expiresAt: Date(timeIntervalSince1970: 1_999), profileArn: "arn"),
+                now: now
+            )
+        )
+        XCTAssertFalse(
+            store.isUsable(
+                KiroAuth(accessToken: "token", expiresAt: now, profileArn: "arn"),
+                now: now
+            )
+        )
+        XCTAssertTrue(
+            store.isUsable(
+                KiroAuth(accessToken: "token", expiresAt: Date(timeIntervalSince1970: 2_001), profileArn: "arn"),
+                now: now
+            )
+        )
     }
 
     func testMalformedTokenJSONThrowsCredentialsInvalid() {

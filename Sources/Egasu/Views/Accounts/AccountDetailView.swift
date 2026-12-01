@@ -121,7 +121,9 @@ struct AccountMetricSettingsCard: View {
     private func move(_ metric: WidgetDescriptor, onto target: String) {
         guard
             layout.reorderMetric(
-                dragged: metric.id, target: target, in: metric.providerID
+                dragged: metric.id,
+                target: target,
+                in: metric.providerID
             )
         else { return }
         let reordered =
@@ -131,7 +133,11 @@ struct AccountMetricSettingsCard: View {
         guard let position = reordered.firstIndex(where: { $0.id == metric.id }) else { return }
         AccessibilityNotification.Announcement(
             L10n.accounts(
-                "Moved metric %@ to position %lld of %lld.", L10n.metrics(metric.title), position + 1, reordered.count)
+                "Moved metric %@ to position %lld of %lld.",
+                L10n.metrics(metric.title),
+                position + 1,
+                reordered.count
+            )
         ).post()
     }
 
@@ -151,12 +157,19 @@ struct AccountMetricSettingsCard: View {
                 ) { ReorderGrip() }
                 .liftedRowSurface()
                 return ReorderLift.make(
-                    id: metric.id, payload: .view(AnyView(preview)), value: value, frames: rowFrames)
+                    id: metric.id,
+                    payload: .view(AnyView(preview)),
+                    value: value,
+                    frames: rowFrames
+                )
             },
             orderedIDs: { metrics.map(\.id) },
             reorder: {
                 layout.reorderMetric(
-                    dragged: metric.id, target: $0, in: metric.providerID)
+                    dragged: metric.id,
+                    target: $0,
+                    in: metric.providerID
+                )
             }
         )
     }
@@ -266,12 +279,15 @@ struct ProviderAccountRows: View {
                         Text(
                             L10n.accounts(
                                 "egasu stops tracking this account. Your %@ sign-in stays as it is.",
-                                provider.displayName))
+                                provider.displayName
+                            )
+                        )
                     } else {
                         Text(
                             L10n.accounts(
                                 "egasu removes API keys from local configuration files and stops tracking this account. Environment keys remain available when you add the account again."
-                            ))
+                            )
+                        )
                     }
                 }
             }

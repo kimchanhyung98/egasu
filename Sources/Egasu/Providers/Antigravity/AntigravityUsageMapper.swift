@@ -18,7 +18,7 @@ enum AntigravityUsageMapper {
         "MODEL_CHAT_20706", "MODEL_CHAT_23310",
         "MODEL_GOOGLE_GEMINI_2_5_FLASH", "MODEL_GOOGLE_GEMINI_2_5_FLASH_THINKING",
         "MODEL_GOOGLE_GEMINI_2_5_FLASH_LITE", "MODEL_GOOGLE_GEMINI_2_5_PRO",
-        "MODEL_PLACEHOLDER_M19", "MODEL_PLACEHOLDER_M9", "MODEL_PLACEHOLDER_M12"
+        "MODEL_PLACEHOLDER_M19", "MODEL_PLACEHOLDER_M9", "MODEL_PLACEHOLDER_M12",
     ]
 
     // MARK: - Quota summary (the authoritative source)
@@ -29,7 +29,7 @@ enum AntigravityUsageMapper {
         ("gemini-5h", AntigravityMetric.sessionLabel, MetricPeriod.sessionMs),
         ("gemini-weekly", AntigravityMetric.weeklyLabel, MetricPeriod.weekMs),
         ("3p-5h", AntigravityMetric.claudeLabel, MetricPeriod.sessionMs),
-        ("3p-weekly", AntigravityMetric.claudeWeeklyLabel, MetricPeriod.weekMs)
+        ("3p-weekly", AntigravityMetric.claudeWeeklyLabel, MetricPeriod.weekMs),
     ]
     static let summaryBuckets =
         sharedSummaryBuckets + [
@@ -64,7 +64,8 @@ enum AntigravityUsageMapper {
                 if logWarnings {
                     AppLog.warn(
                         LogTag.plugin("antigravity"),
-                        "quota summary response has no decodable groups; treating as not-a-summary")
+                        "quota summary response has no decodable groups; treating as not-a-summary"
+                    )
                 }
                 return nil
             }
@@ -80,7 +81,8 @@ enum AntigravityUsageMapper {
                 if logWarnings {
                     AppLog.warn(
                         LogTag.plugin("antigravity"),
-                        "quota summary: skipping unrecognized bucket id '\(bucket.bucketId ?? "<absent>")'")
+                        "quota summary: skipping unrecognized bucket id '\(bucket.bucketId ?? "<absent>")'"
+                    )
                 }
                 continue
             }
@@ -89,20 +91,24 @@ enum AntigravityUsageMapper {
             guard !bucket.hasInvalidDisabledFlag else {
                 if logWarnings {
                     AppLog.warn(
-                        LogTag.plugin("antigravity"), "quota summary: bucket '\(id)' has an unusable disabled flag")
+                        LogTag.plugin("antigravity"),
+                        "quota summary: bucket '\(id)' has an unusable disabled flag"
+                    )
                 }
                 continue
             }
             if resetTimes[id] == nil {
                 resetTimes[id] = bucket.resetTime.flatMap { EgasuISO8601.date(from: $0) }
             }
-            guard pooled[id] == nil else { continue } // 중복 한도 ID는 첫 유효 비율 유지.
+            guard pooled[id] == nil else { continue }  // 중복 한도 ID는 첫 유효 비율 유지.
             guard let fraction = bucket.remainingFraction, fraction.isFinite,
                 spec.periodMs != MetricPeriod.weekMs || (0...1).contains(fraction)
             else {
                 if logWarnings {
                     AppLog.warn(
-                        LogTag.plugin("antigravity"), "quota summary: bucket '\(id)' has no usable remainingFraction")
+                        LogTag.plugin("antigravity"),
+                        "quota summary: bucket '\(id)' has no usable remainingFraction"
+                    )
                 }
                 continue
             }
@@ -111,7 +117,12 @@ enum AntigravityUsageMapper {
 
         let lines = summaryBuckets.compactMap { spec -> MetricLine? in
             guard let fraction = pooled[spec.bucketID] else { return nil }
-            return line(pool: spec.label, fraction: fraction, resetTime: resetTimes[spec.bucketID], periodMs: spec.periodMs)
+            return line(
+                pool: spec.label,
+                fraction: fraction,
+                resetTime: resetTimes[spec.bucketID],
+                periodMs: spec.periodMs
+            )
         }
         return QuotaSummary(lines: lines, hasIncompleteWeeklyQuota: !reportedWeeklyIDs.isSubset(of: pooled.keys))
     }
@@ -126,7 +137,7 @@ enum AntigravityUsageMapper {
     /// LS `GetUserStatus` → plan 이름 + model config. body에 `userStatus` 없으면 nil.
     static func parseUserStatus(_ data: Data) -> (plan: String?, configs: [AntigravityModelConfig])? {
         guard let envelope = try? JSONDecoder().decode(LSUserStatusEnvelope.self, from: data),
-              let status = envelope.userStatus
+            let status = envelope.userStatus
         else {
             return nil
         }
@@ -139,7 +150,7 @@ enum AntigravityUsageMapper {
     /// LS `GetCommandModelConfigs` fallback → model config만 (plan 없음). 부재 시 nil.
     static func parseCommandModelConfigs(_ data: Data) -> [AntigravityModelConfig]? {
         guard let envelope = try? JSONDecoder().decode(LSCommandConfigsEnvelope.self, from: data),
-              let configs = envelope.clientModelConfigs
+            let configs = envelope.clientModelConfigs
         else {
             return nil
         }
@@ -149,7 +160,7 @@ enum AntigravityUsageMapper {
     /// Cloud Code `fetchAvailableModels` → model config (`isInternal`·빈 라벨 모델 제외).
     static func parseCloudCodeModels(_ data: Data) -> [AntigravityModelConfig] {
         guard let envelope = try? JSONDecoder().decode(CCModelsEnvelope.self, from: data),
-              let models = envelope.models
+            let models = envelope.models
         else {
             return []
         }
@@ -163,7 +174,7 @@ enum AntigravityUsageMapper {
     /// Cloud Code `retrieveUserQuota` → raw model id(예: `gemini-3-pro-preview`)로 key된 bucket.
     static func parseQuotaBuckets(_ data: Data) -> [AntigravityModelConfig] {
         guard let envelope = try? JSONDecoder().decode(CCQuotaEnvelope.self, from: data),
-              let buckets = envelope.buckets
+            let buckets = envelope.buckets
         else {
             return []
         }
@@ -191,7 +202,10 @@ enum AntigravityUsageMapper {
         }
         let plan = formatPlan(envelope.paidTier?.name) ?? formatPlan(envelope.currentTier?.name)
         if plan == nil {
-            AppLog.warn(LogTag.plugin("antigravity"), "loadCodeAssist response has no recognized paid tier or usable tier name")
+            AppLog.warn(
+                LogTag.plugin("antigravity"),
+                "loadCodeAssist response has no recognized paid tier or usable tier name"
+            )
         }
         return plan
     }
@@ -221,9 +235,17 @@ enum AntigravityUsageMapper {
             }
         }
 
-        return pooled
+        return
+            pooled
             .sorted { sortKey($0.key) < sortKey($1.key) }
-            .map { line(pool: $0.key, fraction: $0.value.fraction, resetTime: $0.value.resetTime, periodMs: MetricPeriod.sessionMs) }
+            .map {
+                line(
+                    pool: $0.key,
+                    fraction: $0.value.fraction,
+                    resetTime: $0.value.resetTime,
+                    periodMs: MetricPeriod.sessionMs
+                )
+            }
     }
 
     static func line(pool: String, fraction: Double, resetTime: Date?, periodMs: Int) -> MetricLine {
@@ -231,7 +253,7 @@ enum AntigravityUsageMapper {
         let used = (1 - clamped) * 100
         return .progress(
             label: pool,
-            used: used, // 원값 유지. 반올림으로 소량 사용을 미시작으로 오인하지 않도록 처리.
+            used: used,  // 원값 유지. 반올림으로 소량 사용을 미시작으로 오인하지 않도록 처리.
             limit: 100,
             format: .percent,
             resetsAt: resetTime,
@@ -275,7 +297,11 @@ enum AntigravityUsageMapper {
         config(label: model.label, modelID: model.modelOrAlias?.model, quota: model.quotaInfo)
     }
 
-    private static func config(label: String?, modelID: String?, quota: AntigravityQuotaInfo?) -> AntigravityModelConfig? {
+    private static func config(
+        label: String?,
+        modelID: String?,
+        quota: AntigravityQuotaInfo?
+    ) -> AntigravityModelConfig? {
         guard let label = label?.trimmingCharacters(in: .whitespaces).nilIfEmpty else { return nil }
         return AntigravityModelConfig(
             label: label,
@@ -316,7 +342,9 @@ private struct QuotaSummaryBucket: Decodable {
     init(from decoder: Decoder) {
         let container = try? decoder.container(keyedBy: CodingKeys.self)
         bucketId = container.flatMap { (try? $0.decodeIfPresent(String.self, forKey: .bucketId)) ?? nil }
-        remainingFraction = container.flatMap { (try? $0.decodeIfPresent(Double.self, forKey: .remainingFraction)) ?? nil }
+        remainingFraction = container.flatMap {
+            (try? $0.decodeIfPresent(Double.self, forKey: .remainingFraction)) ?? nil
+        }
         resetTime = container.flatMap { (try? $0.decodeIfPresent(String.self, forKey: .resetTime)) ?? nil }
         do {
             disabled = try container?.decodeIfPresent(Bool.self, forKey: .disabled)

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class UsageHistoryTokenBoundsTests: XCTestCase {
@@ -13,18 +14,29 @@ final class UsageHistoryTokenBoundsTests: XCTestCase {
         try second.validate()
         let normalPeer = document("normal", tokens: 7)
         let local = ProviderSnapshot(
-            providerID: "codex", displayName: "Codex", lines: [], usageHistory: first.providers["codex"])
+            providerID: "codex",
+            displayName: "Codex",
+            lines: [],
+            usageHistory: first.providers["codex"]
+        )
 
         let result = UsageHistoryAggregator.merged(
-            localSnapshots: ["codex": local], peerDocuments: [second, normalPeer], descriptors: ["codex": descriptor],
-            now: now)
+            localSnapshots: ["codex": local],
+            peerDocuments: [second, normalPeer],
+            descriptors: ["codex": descriptor],
+            now: now
+        )
 
         let history = try XCTUnwrap(result["codex"])
         XCTAssertEqual(history.series.daily.first?.totalTokens, 17)
         XCTAssertEqual(history.series.daily.first?.costUSD, 2)
         XCTAssertTrue(history.hasRejectedNumericContributions)
         let rendered = UsageHistorySnapshotRenderer.render(
-            local: local, history: history, descriptor: descriptor, now: now)
+            local: local,
+            history: history,
+            descriptor: descriptor,
+            now: now
+        )
         XCTAssertNotNil(rendered.warning)
         XCTAssertTrue(rendered.isDegraded == true)
     }
@@ -34,8 +46,10 @@ final class UsageHistoryTokenBoundsTests: XCTestCase {
         let oversized = ProviderUsageHistory(
             series: DailyUsageSeries(daily: [
                 .init(date: day, totalTokens: Int.max, costUSD: 5),
-                .init(date: "2026-11-22", totalTokens: 1, costUSD: 7)
-            ]), unknownModelsByDay: [day: ["rejected-model"]])
+                .init(date: "2026-11-22", totalTokens: 1, costUSD: 7),
+            ]),
+            unknownModelsByDay: [day: ["rejected-model"]]
+        )
         try document("oversized", history: oversized).validate()
 
         let merged = UsageHistoryAggregator.mergeHistories([normal, oversized], now: now)
@@ -58,7 +72,11 @@ final class UsageHistoryTokenBoundsTests: XCTestCase {
             XCTAssertEqual(merged.series.daily, normal.series.daily)
             XCTAssertTrue(merged.hasRejectedNumericContributions)
             _ = UsageHistorySnapshotRenderer.render(
-                local: snapshot(), history: merged, descriptor: descriptor, now: now)
+                local: snapshot(),
+                history: merged,
+                descriptor: descriptor,
+                now: now
+            )
         }
     }
 
@@ -114,8 +132,10 @@ final class UsageHistoryTokenBoundsTests: XCTestCase {
     func testPeriodBudgetsUseNormalizedModelAndRawVariantKeys() throws {
         for variants in [false, true] {
             let first = modelHistory(
-                tokens: variants ? 1 : Int.max, variantTokens: variants ? Int.max : nil,
-                name: " Model ")
+                tokens: variants ? 1 : Int.max,
+                variantTokens: variants ? Int.max : nil,
+                name: " Model "
+            )
             var second = modelHistory(tokens: 1, variantTokens: variants ? 1 : nil, name: "model")
             second.modelUsage?.daily[0].date = "2026-11-22"
             second.series.daily[0].date = "2026-11-22"
@@ -127,7 +147,11 @@ final class UsageHistoryTokenBoundsTests: XCTestCase {
             XCTAssertTrue(merged.hasRejectedNumericContributions)
             XCTAssertEqual(merged.series.daily.first?.totalTokens, 1)
             _ = UsageHistorySnapshotRenderer.render(
-                local: snapshot(), history: merged, descriptor: descriptor, now: now)
+                local: snapshot(),
+                history: merged,
+                descriptor: descriptor,
+                now: now
+            )
         }
     }
 
@@ -143,7 +167,11 @@ final class UsageHistoryTokenBoundsTests: XCTestCase {
             XCTAssertEqual(merged.series.daily.first?.totalTokens, 2)
             XCTAssertEqual(merged.modelUsage?.daily.count, 2)
             _ = UsageHistorySnapshotRenderer.render(
-                local: snapshot(), history: merged, descriptor: descriptor, now: now)
+                local: snapshot(),
+                history: merged,
+                descriptor: descriptor,
+                now: now
+            )
 
             var activation = history(tokens: 1)
             activation.series.daily[0].date = "2026-11-22"
@@ -166,7 +194,11 @@ final class UsageHistoryTokenBoundsTests: XCTestCase {
         XCTAssertFalse(merged.hasRejectedNumericContributions)
         XCTAssertEqual(merged.modelUsage?.daily.count, 2)
         let rendered = UsageHistorySnapshotRenderer.render(
-            local: snapshot(), history: merged, descriptor: descriptor, now: now)
+            local: snapshot(),
+            history: merged,
+            descriptor: descriptor,
+            now: now
+        )
         XCTAssertTrue(rendered.lines.isEmpty)
         for tokens in [0, 1] {
             let activation = history(tokens: tokens)
@@ -196,7 +228,11 @@ final class UsageHistoryTokenBoundsTests: XCTestCase {
         let last = document("c", tokens: 7)
         for documents in [[first, oversized, last], [last, oversized, first], [oversized, first, last]] {
             let merged = UsageHistoryAggregator.merged(
-                localSnapshots: [:], peerDocuments: documents, descriptors: ["codex": descriptor], now: now)
+                localSnapshots: [:],
+                peerDocuments: documents,
+                descriptors: ["codex": descriptor],
+                now: now
+            )
             XCTAssertEqual(merged["codex"]?.series.daily.first?.totalTokens, 17)
             XCTAssertTrue(merged["codex"]?.hasRejectedNumericContributions == true)
         }
@@ -206,11 +242,11 @@ final class UsageHistoryTokenBoundsTests: XCTestCase {
         var mixed = history(tokens: 10)
         mixed.series.daily += [
             .init(date: "2026-10-01", totalTokens: Int.max, costUSD: 9),
-            .init(date: "2026-11-24", totalTokens: Int.max, costUSD: 9)
+            .init(date: "2026-11-24", totalTokens: Int.max, costUSD: 9),
         ]
         mixed.modelUsage = ModelUsageSeries(daily: [
             .init(date: "2026-10-01", models: [.init(model: "old", totalTokens: Int.max, costUSD: 9)]),
-            .init(date: "2026-11-24", models: [.init(model: "future", totalTokens: Int.max, costUSD: 9)])
+            .init(date: "2026-11-24", models: [.init(model: "future", totalTokens: Int.max, costUSD: 9)]),
         ])
         mixed.unknownModelsByDay = ["2026-10-01": ["old"], "2026-11-24": ["future"]]
         try document("mixed", history: mixed).validate()
@@ -234,7 +270,11 @@ final class UsageHistoryTokenBoundsTests: XCTestCase {
         XCTAssertEqual(merged.series.daily.first?.costUSD, 2)
         XCTAssertFalse(merged.hasRejectedNumericContributions)
         let rendered = UsageHistorySnapshotRenderer.render(
-            local: snapshot(), history: merged, descriptor: descriptor, now: now)
+            local: snapshot(),
+            history: merged,
+            descriptor: descriptor,
+            now: now
+        )
         XCTAssertNotNil(rendered.line(label: "Last 30 Days"))
         XCTAssertNil(rendered.warning)
     }
@@ -244,15 +284,21 @@ final class UsageHistoryTokenBoundsTests: XCTestCase {
         let bad = history(tokens: Int.max)
         let local = ProviderSnapshot(providerID: "codex", displayName: "Codex", lines: [], usageHistory: good)
         let peer = UsageHistoryDocument(
-            deviceID: "peer", deviceName: "Peer", updatedAt: now, providers: ["codex": bad, "grok": good, "cursor": bad]
+            deviceID: "peer",
+            deviceName: "Peer",
+            updatedAt: now,
+            providers: ["codex": bad, "grok": good, "cursor": bad]
         )
         try peer.validate()
         let merged = UsageHistoryAggregator.merged(
-            localSnapshots: ["codex": local], peerDocuments: [peer],
+            localSnapshots: ["codex": local],
+            peerDocuments: [peer],
             descriptors: [
                 "codex": descriptor, "grok": descriptor,
-                "cursor": .init(scope: .accountWide, estimatedCost: false, sourceNote: "server")
-            ], now: now)
+                "cursor": .init(scope: .accountWide, estimatedCost: false, sourceNote: "server"),
+            ],
+            now: now
+        )
         let rejected = try XCTUnwrap(merged["codex"])
         XCTAssertTrue(rejected.hasRejectedNumericContributions)
         XCTAssertEqual(merged["grok"]?.series.daily, good.series.daily)
@@ -279,7 +325,11 @@ final class UsageHistoryTokenBoundsTests: XCTestCase {
         rejected.hasRejectedNumericContributions = true
 
         var rendered = UsageHistorySnapshotRenderer.render(
-            local: local, history: rejected, descriptor: descriptor, now: now)
+            local: local,
+            history: rejected,
+            descriptor: descriptor,
+            now: now
+        )
         UsageHistorySnapshotRenderer.addInvalidHistoryWarning(to: &rendered)
 
         XCTAssertEqual(rendered.plan, local.plan)
@@ -334,18 +384,29 @@ final class UsageHistoryTokenBoundsTests: XCTestCase {
             descriptors: [
                 WidgetDescriptor.usageTrend(provider: provider)
                     .exportingHistory(scope: .machineLocal, estimatedCost: true, sourceNote: "test")
-            ])
+            ]
+        )
         let store = WidgetDataStore(
-            registry: registry, providers: [], cache: ProviderSnapshotCache(userDefaults: defaults),
-            defaults: defaults, now: { self.now }, providerIdentityKeys: ["codex": "local-account"])
+            registry: registry,
+            providers: [],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
+            now: { self.now },
+            providerIdentityKeys: ["codex": "local-account"]
+        )
         let oversized = ProviderUsageHistory(
             series: DailyUsageSeries(daily: [
                 .init(date: day, totalTokens: Int.max, costUSD: 5),
-                .init(date: "2026-11-22", totalTokens: 1, costUSD: 7)
-            ]))
+                .init(date: "2026-11-22", totalTokens: 1, costUSD: 7),
+            ])
+        )
         let peer = UsageHistoryDocument(
-            deviceID: "peer", deviceName: "Peer", updatedAt: now,
-            providers: ["codex@deadbeef": oversized], identities: ["codex@deadbeef": "other-account"])
+            deviceID: "peer",
+            deviceName: "Peer",
+            updatedAt: now,
+            providers: ["codex@deadbeef": oversized],
+            identities: ["codex@deadbeef": "other-account"]
+        )
         try peer.validate()
 
         store.setPeerHistoryDocuments([peer], ownDeviceID: "local")
@@ -368,10 +429,15 @@ final class UsageHistoryTokenBoundsTests: XCTestCase {
                     date: day,
                     models: [
                         .init(
-                            model: name, totalTokens: tokens, costUSD: 1,
-                            variants: variantTokens.map { [.init(model: "Model", totalTokens: $0, costUSD: 1)] })
-                    ])
-            ]))
+                            model: name,
+                            totalTokens: tokens,
+                            costUSD: 1,
+                            variants: variantTokens.map { [.init(model: "Model", totalTokens: $0, costUSD: 1)] }
+                        )
+                    ]
+                )
+            ])
+        )
     }
 
     private func snapshot() -> ProviderSnapshot {

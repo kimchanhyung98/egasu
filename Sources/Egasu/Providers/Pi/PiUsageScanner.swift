@@ -17,14 +17,18 @@ actor PiUsageScanner: UsageCollecting {
         self.environment = environment
         let home = homeDirectory()
         self.home = home
-        piScanner = incrementalScanner ?? IncrementalJSONLScanner(
-            logTag: LogTag.plugin("pi"),
-            persistence: JSONLScanCachePersistence(namespace: "pi", schemaVersion: Self.cacheSchemaVersion)
-        )
-        ompScanner = incrementalScanner ?? IncrementalJSONLScanner(
-            logTag: LogTag.plugin("omp"),
-            persistence: JSONLScanCachePersistence(namespace: "omp", schemaVersion: Self.cacheSchemaVersion)
-        )
+        piScanner =
+            incrementalScanner
+            ?? IncrementalJSONLScanner(
+                logTag: LogTag.plugin("pi"),
+                persistence: JSONLScanCachePersistence(namespace: "pi", schemaVersion: Self.cacheSchemaVersion)
+            )
+        ompScanner =
+            incrementalScanner
+            ?? IncrementalJSONLScanner(
+                logTag: LogTag.plugin("omp"),
+                persistence: JSONLScanCachePersistence(namespace: "omp", schemaVersion: Self.cacheSchemaVersion)
+            )
     }
 
     func collect(since: Date) async -> UsageCollection? {
@@ -35,23 +39,32 @@ actor PiUsageScanner: UsageCollecting {
         let omp = PiPaths.ompSessionsDirectory(environment: environment, homeDirectory: home)
         let ompCollector = omp.map { root in
             UsageFileCollector(
-                sourceID: "omp", roots: [root], version: Self.cacheSchemaVersion, scanner: ompScanner,
+                sourceID: "omp",
+                roots: [root],
+                version: Self.cacheSchemaVersion,
+                scanner: ompScanner,
                 includeFile: { $0.pathExtension == "jsonl" },
                 parse: { data, path in try PiSessionParser.parse(data, path: path, sourceID: "omp") }
             )
         }
         do {
             let pi = try PiPaths.sessionsDirectory(environment: environment, homeDirectory: home)
-            let commonRoot = ompCollector?.roots.first.map {
-                $0.resolvingSymlinksInPath().path == pi.resolvingSymlinksInPath().path
-            } ?? false
-            let explicitSession = environment.value(for: "PI_CODING_AGENT_SESSION_DIR")?
+            let commonRoot =
+                ompCollector?.roots.first.map {
+                    $0.resolvingSymlinksInPath().path == pi.resolvingSymlinksInPath().path
+                } ?? false
+            let explicitSession =
+                environment.value(for: "PI_CODING_AGENT_SESSION_DIR")?
                 .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty != nil
-            let explicitAgent = environment.value(for: "PI_CODING_AGENT_DIR")?
+            let explicitAgent =
+                environment.value(for: "PI_CODING_AGENT_DIR")?
                 .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty != nil
             let mixed = commonRoot || explicitSession || explicitAgent
             var collector = UsageFileCollector(
-                sourceID: "pi", roots: [pi], version: Self.cacheSchemaVersion, scanner: piScanner,
+                sourceID: "pi",
+                roots: [pi],
+                version: Self.cacheSchemaVersion,
+                scanner: piScanner,
                 includeFile: { $0.pathExtension == "jsonl" },
                 parse: { data, path in try PiSessionParser.parse(data, path: path, sourceID: mixed ? "pi-omp" : "pi") }
             )
@@ -70,13 +83,23 @@ actor PiUsageScanner: UsageCollecting {
         guard !Task.isCancelled else { return nil }
         if let settingsFailure {
             result.sources.append(.init(sourceID: "pi", failedStores: 1))
-            AppDiagnostics.record(.historyScan, result: .degraded, category: settingsFailure,
-                                  providerID: "pi", localContext: "session_settings_unavailable")
+            AppDiagnostics.record(
+                .historyScan,
+                result: .degraded,
+                category: settingsFailure,
+                providerID: "pi",
+                localContext: "session_settings_unavailable"
+            )
         }
         if omp == nil {
             result.sources.append(.init(sourceID: "omp", failedStores: 1))
-            AppDiagnostics.record(.historyScan, result: .degraded, category: .decoding,
-                                  providerID: "omp", localContext: "invalid_profile_or_path")
+            AppDiagnostics.record(
+                .historyScan,
+                result: .degraded,
+                category: .decoding,
+                providerID: "omp",
+                localContext: "invalid_profile_or_path"
+            )
         }
         result.records = UsageRecordDeduplicator.records(result.records)
         return result

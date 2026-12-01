@@ -48,7 +48,7 @@ final class GrokProvider: ProviderRuntime {
                     scope: .machineLocal,
                     estimatedCost: true,
                     sourceNote: "From your Grok usage files, logs, and local tools (estimated)"
-                )
+                ),
             // Grok CLI 원장·로그 기반 local spend tile (GrokLogUsageScanner 참고)
         ] + WidgetDescriptor.spendTiles(provider: provider)
     }
@@ -111,8 +111,10 @@ final class GrokProvider: ProviderRuntime {
         let nativeScan = await logUsageScanner.scan(daysBack: 30, now: now(), pricing: currentPricing)
         let sharedScan = await sharedUsage.scan(providerID: provider.id, now: now(), pricing: currentPricing)
         if !Task.isCancelled, let scan = DailyUsageAccumulator.merged([nativeScan, sharedScan]) {
-            let sourceNote = sharedScan == nil
-                ? "From your Grok usage files and logs (estimated)" : "From your Grok usage files, logs, and local tools (estimated)"
+            let sourceNote =
+                sharedScan == nil
+                ? "From your Grok usage files and logs (estimated)"
+                : "From your Grok usage files, logs, and local tools (estimated)"
             warning = scan.readWarning
             warningPresentation = scan.readWarning.map { [.init($0)] } ?? []
             usageHistory = scan.usageHistory
@@ -125,8 +127,12 @@ final class GrokProvider: ProviderRuntime {
                     modelUsage: scan.modelUsage,
                     modelSourceNote: sourceNote
                 )
-                SpendTileMapper.appendUsageTrend(scan.series, to: &mapped.lines, now: now(),
-                                                 note: sourceNote)
+                SpendTileMapper.appendUsageTrend(
+                    scan.series,
+                    to: &mapped.lines,
+                    now: now(),
+                    note: sourceNote
+                )
             }
         }
 
@@ -159,7 +165,10 @@ final class GrokProvider: ProviderRuntime {
         )
     }
 
-    private func fetchCreditsConfigWithRetry(accessToken: String, state: inout GrokAuthState) async throws
+    private func fetchCreditsConfigWithRetry(
+        accessToken: String,
+        state: inout GrokAuthState
+    ) async throws
         -> HTTPResponse
     {
         var working = state
@@ -192,7 +201,11 @@ final class GrokProvider: ProviderRuntime {
         } catch {
             try ProviderAuthRetry.rethrowCancellation(error)
             AppDiagnostics.record(
-                .credentialRefresh, result: .failure, category: .network, providerID: provider.id, error: error,
+                .credentialRefresh,
+                result: .failure,
+                category: .network,
+                providerID: provider.id,
+                error: error,
                 localContext: "token refresh request failed"
             )
             return .failure(.refreshConnectionFailed)
@@ -206,7 +219,9 @@ final class GrokProvider: ProviderRuntime {
                 ProviderAuthRetry.isAuthFailure(response) || invalidGrant
                 ? .expired : .refreshRequestFailed(response.statusCode)
             AppDiagnostics.failure(
-                .credentialRefresh, error: error, providerID: provider.id,
+                .credentialRefresh,
+                error: error,
+                providerID: provider.id,
                 localContext: "token refresh returned HTTP \(response.statusCode)"
             )
             return .failure(error)
@@ -215,7 +230,9 @@ final class GrokProvider: ProviderRuntime {
             !decoded.accessToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else {
             AppDiagnostics.failure(
-                .credentialRefresh, error: GrokAuthError.refreshResponseInvalid, providerID: provider.id,
+                .credentialRefresh,
+                error: GrokAuthError.refreshResponseInvalid,
+                providerID: provider.id,
                 localContext: "token refresh response contained no usable access token"
             )
             return .failure(.refreshResponseInvalid)
@@ -225,7 +242,9 @@ final class GrokProvider: ProviderRuntime {
         let accessToken = decoded.accessToken.trimmingCharacters(in: .whitespacesAndNewlines)
         state.token = accessToken
         state.entry.key = accessToken
-        if let refreshToken = decoded.refreshToken?.trimmingCharacters(in: .whitespacesAndNewlines), !refreshToken.isEmpty {
+        if let refreshToken = decoded.refreshToken?.trimmingCharacters(in: .whitespacesAndNewlines),
+            !refreshToken.isEmpty
+        {
             state.entry.refreshToken = refreshToken
         }
         if let idToken = decoded.idToken?.trimmingCharacters(in: .whitespacesAndNewlines), !idToken.isEmpty {
@@ -247,7 +266,10 @@ final class GrokProvider: ProviderRuntime {
         } catch {
             try ProviderAuthRetry.rethrowCancellation(error)
             AppDiagnostics.record(
-                .credentialSave, result: .degraded, providerID: provider.id, error: error,
+                .credentialSave,
+                result: .degraded,
+                providerID: provider.id,
+                error: error,
                 localContext: "could not persist rotated credentials; using the token for this session"
             )
         }

@@ -57,7 +57,14 @@ struct RingSectorShape: Shape {
     }
 
     /// 바깥·안쪽 호, 접선 모서리 호 4개와 방사형 변 2개로 구성한 둥근 조각.
-    private func roundedWedge(center: CGPoint, inner: Double, outer: Double, a0: Double, a1: Double, corner: Double) -> Path {
+    private func roundedWedge(
+        center: CGPoint,
+        inner: Double,
+        outer: Double,
+        a0: Double,
+        a1: Double,
+        corner: Double
+    ) -> Path {
         // 모서리 원이 둘레와 변에 동시에 접하도록 중심 각도 조정.
         let betaOuter = asin(min(1, corner / (outer - corner)))
         let betaInner = asin(min(1, corner / (inner + corner)))
@@ -72,41 +79,59 @@ struct RingSectorShape: Shape {
         var path = Path()
         // 외곽 림, 시계방향
         path.addArc(
-            center: center, radius: outer,
-            startAngle: .radians(a0 + betaOuter), endAngle: .radians(a1 - betaOuter), clockwise: false
+            center: center,
+            radius: outer,
+            startAngle: .radians(a0 + betaOuter),
+            endAngle: .radians(a1 - betaOuter),
+            clockwise: false
         )
         // 바깥 모서리에서 끝쪽 변으로 진입.
         let trailingOuter = polar(outer - corner, a1 - betaOuter)
         path.addArc(
-            center: trailingOuter, radius: corner,
-            startAngle: .radians(a1 - betaOuter), endAngle: .radians(a1 + .pi / 2), clockwise: false
+            center: trailingOuter,
+            radius: corner,
+            startAngle: .radians(a1 - betaOuter),
+            endAngle: .radians(a1 + .pi / 2),
+            clockwise: false
         )
         // 끝쪽 방사형 변을 따라 안쪽으로 이동.
         let trailingInner = polar(inner + corner, a1 - betaInner)
         path.addLine(to: around(trailingInner, corner, a1 + .pi / 2))
         // 끝쪽 변의 안쪽 모서리.
         path.addArc(
-            center: trailingInner, radius: corner,
-            startAngle: .radians(a1 + .pi / 2), endAngle: .radians(a1 - betaInner + .pi), clockwise: false
+            center: trailingInner,
+            radius: corner,
+            startAngle: .radians(a1 + .pi / 2),
+            endAngle: .radians(a1 - betaInner + .pi),
+            clockwise: false
         )
         // 안쪽 둘레를 따라 시작쪽 변까지 반시계 방향으로 이동.
         path.addArc(
-            center: center, radius: inner,
-            startAngle: .radians(a1 - betaInner), endAngle: .radians(a0 + betaInner), clockwise: true
+            center: center,
+            radius: inner,
+            startAngle: .radians(a1 - betaInner),
+            endAngle: .radians(a0 + betaInner),
+            clockwise: true
         )
         // 시작쪽 변의 안쪽 모서리.
         let leadingInner = polar(inner + corner, a0 + betaInner)
         path.addArc(
-            center: leadingInner, radius: corner,
-            startAngle: .radians(a0 + betaInner + .pi), endAngle: .radians(a0 + 3 * .pi / 2), clockwise: false
+            center: leadingInner,
+            radius: corner,
+            startAngle: .radians(a0 + betaInner + .pi),
+            endAngle: .radians(a0 + 3 * .pi / 2),
+            clockwise: false
         )
         // 시작쪽 방사형 변을 따라 바깥으로 이동.
         let leadingOuter = polar(outer - corner, a0 + betaOuter)
         path.addLine(to: around(leadingOuter, corner, a0 - .pi / 2))
         // 바깥 모서리에서 둘레로 복귀.
         path.addArc(
-            center: leadingOuter, radius: corner,
-            startAngle: .radians(a0 + 3 * .pi / 2), endAngle: .radians(a0 + betaOuter), clockwise: false
+            center: leadingOuter,
+            radius: corner,
+            startAngle: .radians(a0 + 3 * .pi / 2),
+            endAngle: .radians(a0 + betaOuter),
+            clockwise: false
         )
         path.closeSubpath()
         return path

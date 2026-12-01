@@ -18,7 +18,8 @@ enum AntigravityError: Error, LocalizedError, Equatable {
         case .notSignedIn:
             return "Start Antigravity or run `agy` and try again."
         case .credentialStoreUnreadable:
-            return "Couldn't read Antigravity credentials from Keychain. Unlock Keychain or sign in to Antigravity again."
+            return
+                "Couldn't read Antigravity credentials from Keychain. Unlock Keychain or sign in to Antigravity again."
         case .invalidCredentialData:
             return "Antigravity credentials are invalid. Open Antigravity or run `agy` to sign in again."
         case .authExpired:

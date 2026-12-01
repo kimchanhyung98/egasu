@@ -1,15 +1,19 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
 final class ZAICostTests: XCTestCase {
     func testBundledGLM45CachePricesReachDashboardTotals() async {
         for (model, cost): (String, Double) in [
-            ("glm-4.5-air", 0.03), ("glm-4.5-airx", 0.22), ("glm-4.5-x", 0.45), ("glm-4.5v", 0.11)
+            ("glm-4.5-air", 0.03), ("glm-4.5-airx", 0.22), ("glm-4.5-x", 0.45), ("glm-4.5v", 0.11),
         ] {
-            let detail = detailResponse(axis: ["00:00:00"], rows: [
-                modelRow(model, cached: [1_000_000], input: [0], output: [0])
-            ])
+            let detail = detailResponse(
+                axis: ["00:00:00"],
+                rows: [
+                    modelRow(model, cached: [1_000_000], input: [0], output: [0])
+                ]
+            )
             let runtime = makeProvider(http: ZAICostHTTP(today: detail), pricing: TestPricing.bundled)
             let snapshot = await runtime.refresh()
             let result = total(snapshot, runtime: runtime, period: .today)
@@ -30,7 +34,7 @@ final class ZAICostTests: XCTestCase {
         XCTAssertNil(snapshot.errorCategory)
         XCTAssertNotNil(snapshot.line(label: "Session"))
         for (period, tokens, cost): (TotalSpendPeriod, Double, Double) in [
-            (.today, 350_000, 0.5), (.yesterday, 150_000, 0.36), (.last30, 560_000, 1.025)
+            (.today, 350_000, 0.5), (.yesterday, 150_000, 0.36), (.last30, 560_000, 1.025),
         ] {
             let total = total(snapshot, runtime: runtime, period: period)
             XCTAssertEqual(total.projection(for: .tokens).centerValue, tokens)
@@ -61,10 +65,13 @@ final class ZAICostTests: XCTestCase {
             XCTAssertEqual(query["usageType"], "MODEL")
             periods.insert((query["startTime"] ?? "") + " / " + (query["endTime"] ?? ""))
         }
-        XCTAssertEqual(periods, [
-            "2026-10-03 00:00:00 / 2026-11-01 23:59:59",
-            "2026-11-02 00:00:00 / 2026-11-02 23:59:59"
-        ])
+        XCTAssertEqual(
+            periods,
+            [
+                "2026-10-03 00:00:00 / 2026-11-01 23:59:59",
+                "2026-11-02 00:00:00 / 2026-11-02 23:59:59",
+            ]
+        )
     }
 
     func testFailedTodayKeepsYesterdayCostButUsesActivityForTodayAndCombinedWindow() async {
@@ -94,7 +101,11 @@ final class ZAICostTests: XCTestCase {
         for fields: [String: Any] in [["code": 500], ["code": 200, "success": false]] {
             var body = try! JSONSerialization.jsonObject(with: todayDetail.body) as! [String: Any]
             body.merge(fields) { _, replacement in replacement }
-            let detail = HTTPResponse(statusCode: 200, headers: [:], body: try! JSONSerialization.data(withJSONObject: body))
+            let detail = HTTPResponse(
+                statusCode: 200,
+                headers: [:],
+                body: try! JSONSerialization.data(withJSONObject: body)
+            )
             let runtime = makeProvider(http: ZAICostHTTP(today: detail))
             let snapshot = await runtime.refresh()
             assertTokenOnly(snapshot, runtime: runtime, period: .today, expected: 3_000_000)
@@ -105,7 +116,11 @@ final class ZAICostTests: XCTestCase {
     func testCodeZeroDetailUsesTheSameSuccessfulContract() async {
         var body = try! JSONSerialization.jsonObject(with: todayDetail.body) as! [String: Any]
         body["code"] = 0
-        let detail = HTTPResponse(statusCode: 200, headers: [:], body: try! JSONSerialization.data(withJSONObject: body))
+        let detail = HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: try! JSONSerialization.data(withJSONObject: body)
+        )
         let runtime = makeProvider(http: ZAICostHTTP(today: detail))
         let snapshot = await runtime.refresh()
 
@@ -114,7 +129,12 @@ final class ZAICostTests: XCTestCase {
 
     func testUnknownModelOnlyRemovesCostFromPeriodsContainingItsUsage() async {
         let trailingZeros = Array(repeating: 0, count: 29)
-        let unknown = modelRow("glm-unknown", cached: [1] + trailingZeros, input: [2] + trailingZeros, output: [3] + trailingZeros)
+        let unknown = modelRow(
+            "glm-unknown",
+            cached: [1] + trailingZeros,
+            input: [2] + trailingZeros,
+            output: [3] + trailingZeros
+        )
         let previous = detailResponse(axis: previousAxis, rows: [previousModel, unknown])
         let runtime = makeProvider(http: ZAICostHTTP(previous: previous))
         let snapshot = await runtime.refresh()
@@ -128,11 +148,17 @@ final class ZAICostTests: XCTestCase {
     }
 
     func testFailedActivityKeepsCompleteDetailTokensWhenExactPricesAreUnavailable() async {
-        let pricing = ModelPricing(supplement: PricingSupplement(), primary: PricingCatalog(), secondary: PricingCatalog())
+        let pricing = ModelPricing(
+            supplement: PricingSupplement(),
+            primary: PricingCatalog(),
+            secondary: PricingCatalog()
+        )
         let runtime = makeProvider(http: ZAICostHTTP(activity: failedResponse), pricing: pricing)
         let snapshot = await runtime.refresh()
 
-        for (period, tokens): (TotalSpendPeriod, Double) in [(.today, 350_000), (.yesterday, 150_000), (.last30, 560_000)] {
+        for (period, tokens): (TotalSpendPeriod, Double) in [
+            (.today, 350_000), (.yesterday, 150_000), (.last30, 560_000),
+        ] {
             assertTokenOnly(snapshot, runtime: runtime, period: period, expected: tokens)
         }
         XCTAssertNotNil(snapshot.line(label: "Session"))
@@ -142,10 +168,16 @@ final class ZAICostTests: XCTestCase {
     }
 
     func testFailedActivityCannotExposeMissingAxesOrAggregateOnlyDetailAsCompleteTokens() async {
-        let previous = detailResponse(axis: ["2026-10-03"], rows: [
-            modelRow("glm-5.3", cached: [10_000], input: [20_000], output: [30_000])
-        ])
-        let today = detailResponse(axis: ["00:00:00"], rows: [["modelCode": "cached_input", "totalTokensUsage": [350_000]]])
+        let previous = detailResponse(
+            axis: ["2026-10-03"],
+            rows: [
+                modelRow("glm-5.3", cached: [10_000], input: [20_000], output: [30_000])
+            ]
+        )
+        let today = detailResponse(
+            axis: ["00:00:00"],
+            rows: [["modelCode": "cached_input", "totalTokensUsage": [350_000]]]
+        )
         let runtime = makeProvider(http: ZAICostHTTP(today: today, previous: previous, activity: failedResponse))
         let snapshot = await runtime.refresh()
 
@@ -172,7 +204,8 @@ final class ZAICostTests: XCTestCase {
 
     func testUppercaseModelNameAndRegisteredAliasUseExactPublishedModelPrice() async throws {
         let alias = PricingSupplement.AliasRule(
-            pattern: try NSRegularExpression(pattern: "^glm-exact-alias$"), canonical: "glm-5.3"
+            pattern: try NSRegularExpression(pattern: "^glm-exact-alias$"),
+            canonical: "glm-5.3"
         )
         let pricing = fixturePricing(aliases: [alias])
         for identifier in ["GLM-5.3", "glm-exact-alias"] {
@@ -180,7 +213,8 @@ final class ZAICostTests: XCTestCase {
             row.removeValue(forKey: "modelCode")
             row["modelName"] = identifier
             let runtime = makeProvider(
-                http: ZAICostHTTP(today: detailResponse(axis: ["00:00:00"], rows: [row])), pricing: pricing
+                http: ZAICostHTTP(today: detailResponse(axis: ["00:00:00"], rows: [row])),
+                pricing: pricing
             )
             let snapshot = await runtime.refresh()
             XCTAssertEqual(total(snapshot, runtime: runtime, period: .today).totalUSD, 0.5, accuracy: 1e-9)
@@ -188,14 +222,22 @@ final class ZAICostTests: XCTestCase {
     }
 
     func testExactTurboCatalogPriceWinsWithoutFuzzyBaseFallback() async {
-        let turboRates = ModelRates(inputPerMillion: 8, outputPerMillion: 12, cacheWritePerMillion: 8, cacheReadPerMillion: 3)
+        let turboRates = ModelRates(
+            inputPerMillion: 8,
+            outputPerMillion: 12,
+            cacheWritePerMillion: 8,
+            cacheReadPerMillion: 3
+        )
         let pricing = ModelPricing(
             supplement: PricingSupplement(),
             primary: PricingCatalog(entries: ["zai/glm-5": standardRates]),
             secondary: PricingCatalog(entries: ["zai/glm-5-turbo": turboRates])
         )
         let row = modelRow("glm-5-turbo", cached: [200_000], input: [100_000], output: [50_000])
-        let runtime = makeProvider(http: ZAICostHTTP(today: detailResponse(axis: ["00:00:00"], rows: [row])), pricing: pricing)
+        let runtime = makeProvider(
+            http: ZAICostHTTP(today: detailResponse(axis: ["00:00:00"], rows: [row])),
+            pricing: pricing
+        )
         let snapshot = await runtime.refresh()
 
         XCTAssertEqual(total(snapshot, runtime: runtime, period: .today).totalUSD, 2, accuracy: 1e-9)
@@ -231,9 +273,11 @@ final class ZAICostTests: XCTestCase {
         let aggregates: [[String: Any]] = [
             ["modelCode": "cached_input", "totalTokensUsage": [200_000]],
             ["modelCode": "uncached_input", "totalTokensUsage": [100_000]],
-            ["modelCode": "output", "totalTokensUsage": [50_000]]
+            ["modelCode": "output", "totalTokensUsage": [50_000]],
         ]
-        let runtime = makeProvider(http: ZAICostHTTP(today: detailResponse(axis: ["00:00:00"], rows: [todayModel] + aggregates)))
+        let runtime = makeProvider(
+            http: ZAICostHTTP(today: detailResponse(axis: ["00:00:00"], rows: [todayModel] + aggregates))
+        )
         let snapshot = await runtime.refresh()
 
         XCTAssertEqual(total(snapshot, runtime: runtime, period: .today).totalTokens, 350_000)
@@ -241,11 +285,14 @@ final class ZAICostTests: XCTestCase {
     }
 
     func testAggregateOnlyDetailKeepsActivityTokensWithoutInventingAModel() async {
-        let today = detailResponse(axis: ["00:00:00"], rows: [
-            ["modelCode": "cached_input", "totalTokensUsage": [200_000]],
-            ["modelCode": "uncached_input", "totalTokensUsage": [100_000]],
-            ["modelCode": "output", "totalTokensUsage": [50_000]]
-        ])
+        let today = detailResponse(
+            axis: ["00:00:00"],
+            rows: [
+                ["modelCode": "cached_input", "totalTokensUsage": [200_000]],
+                ["modelCode": "uncached_input", "totalTokensUsage": [100_000]],
+                ["modelCode": "output", "totalTokensUsage": [50_000]],
+            ]
+        )
         let runtime = makeProvider(http: ZAICostHTTP(today: today))
         let snapshot = await runtime.refresh()
 
@@ -270,8 +317,10 @@ final class ZAICostTests: XCTestCase {
         fractional["outputTokensUsage"] = [1.5]
         var mismatched = todayModel
         mismatched["totalTokensUsage"] = [1]
-        let overflow: [String: Any] = ["modelCode": "glm-5.3", "cachedInputTokensUsage": [Int.max],
-                                       "uncachedInputTokensUsage": [1], "outputTokensUsage": [0]]
+        let overflow: [String: Any] = [
+            "modelCode": "glm-5.3", "cachedInputTokensUsage": [Int.max],
+            "uncachedInputTokensUsage": [1], "outputTokensUsage": [0],
+        ]
         let variants = [missing, null, short, negative, boolean, fractional, mismatched, overflow]
         for row in variants {
             let runtime = makeProvider(http: ZAICostHTTP(today: detailResponse(axis: ["00:00:00"], rows: [row])))
@@ -284,17 +333,28 @@ final class ZAICostTests: XCTestCase {
     }
 
     func testDuplicateAxesModelsAndAggregateAliasesCannotDoubleCount() async {
-        let duplicateAxis = detailResponse(axis: ["00:00:00", "00:00:00"], rows: [
-            modelRow("glm-5.3", cached: [1, 1], input: [1, 1], output: [1, 1])
-        ])
+        let duplicateAxis = detailResponse(
+            axis: ["00:00:00", "00:00:00"],
+            rows: [
+                modelRow("glm-5.3", cached: [1, 1], input: [1, 1], output: [1, 1])
+            ]
+        )
         let duplicateModels = detailResponse(axis: ["00:00:00"], rows: [todayModel, todayModel])
-        let duplicateBuckets = detailResponse(axis: ["00:00:00"], rows: [todayModel,
-            ["modelCode": "cached_input", "totalTokensUsage": [200_000]],
-            ["modelCode": "cachedInput", "totalTokensUsage": [200_000]]
-        ])
-        let mismatchedBuckets = detailResponse(axis: ["00:00:00"], rows: [todayModel,
-            ["modelCode": "cached_input", "totalTokensUsage": [400_000]]
-        ])
+        let duplicateBuckets = detailResponse(
+            axis: ["00:00:00"],
+            rows: [
+                todayModel,
+                ["modelCode": "cached_input", "totalTokensUsage": [200_000]],
+                ["modelCode": "cachedInput", "totalTokensUsage": [200_000]],
+            ]
+        )
+        let mismatchedBuckets = detailResponse(
+            axis: ["00:00:00"],
+            rows: [
+                todayModel,
+                ["modelCode": "cached_input", "totalTokensUsage": [400_000]],
+            ]
+        )
         for detail in [duplicateAxis, duplicateModels, duplicateBuckets, mismatchedBuckets] {
             let runtime = makeProvider(http: ZAICostHTTP(today: detail))
             let snapshot = await runtime.refresh()
@@ -327,7 +387,9 @@ final class ZAICostTests: XCTestCase {
         let runtime = makeProvider(http: ZAICostHTTP(today: empty, previous: empty))
         let snapshot = await runtime.refresh()
 
-        for (period, tokens): (TotalSpendPeriod, Double) in [(.today, 3_000_000), (.yesterday, 2_000_000), (.last30, 6_000_000)] {
+        for (period, tokens): (TotalSpendPeriod, Double) in [
+            (.today, 3_000_000), (.yesterday, 2_000_000), (.last30, 6_000_000),
+        ] {
             assertTokenOnly(snapshot, runtime: runtime, period: period, expected: tokens)
         }
         XCTAssertNil(snapshot.warning)
@@ -336,9 +398,12 @@ final class ZAICostTests: XCTestCase {
     }
 
     func testSparsePreviousDailyAxisKeepsYesterdayCostButPreservesCombinedActivity() async {
-        let previous = detailResponse(axis: ["2026-11-01"], rows: [
-            modelRow("glm-5.3", cached: [40_000], input: [50_000], output: [60_000])
-        ])
+        let previous = detailResponse(
+            axis: ["2026-11-01"],
+            rows: [
+                modelRow("glm-5.3", cached: [40_000], input: [50_000], output: [60_000])
+            ]
+        )
         let runtime = makeProvider(http: ZAICostHTTP(previous: previous))
         let snapshot = await runtime.refresh()
 
@@ -351,9 +416,12 @@ final class ZAICostTests: XCTestCase {
     }
 
     func testMissingYesterdayAxisPreservesPositiveActivityInsteadOfClaimingZero() async {
-        let previous = detailResponse(axis: ["2026-10-03"], rows: [
-            modelRow("glm-5.3", cached: [10_000], input: [20_000], output: [30_000])
-        ])
+        let previous = detailResponse(
+            axis: ["2026-10-03"],
+            rows: [
+                modelRow("glm-5.3", cached: [10_000], input: [20_000], output: [30_000])
+            ]
+        )
         let runtime = makeProvider(http: ZAICostHTTP(previous: previous))
         let snapshot = await runtime.refresh()
 
@@ -366,9 +434,12 @@ final class ZAICostTests: XCTestCase {
 
     func testMissingElapsedOrCurrentHourlyAxisPreservesPositiveActivity() async {
         for axis in [["00:00:00", "02:00:00"], ["00:00:00", "01:00:00"]] {
-            let today = detailResponse(axis: axis, rows: [
-                modelRow("glm-5.3", cached: [200_000, 0], input: [100_000, 0], output: [50_000, 0])
-            ])
+            let today = detailResponse(
+                axis: axis,
+                rows: [
+                    modelRow("glm-5.3", cached: [200_000, 0], input: [100_000, 0], output: [50_000, 0])
+                ]
+            )
             let runtime = makeProvider(http: ZAICostHTTP(today: today), now: costNow.addingTimeInterval(2 * 3600))
             let snapshot = await runtime.refresh()
 
@@ -382,9 +453,12 @@ final class ZAICostTests: XCTestCase {
     }
 
     func testCompleteElapsedHourlyAxisDoesNotRequireFutureHours() async {
-        let today = detailResponse(axis: ["00:00:00", "01:00:00", "02:00:00"], rows: [
-            modelRow("glm-5.3", cached: [200_000, 0, 0], input: [100_000, 0, 0], output: [50_000, 0, 0])
-        ])
+        let today = detailResponse(
+            axis: ["00:00:00", "01:00:00", "02:00:00"],
+            rows: [
+                modelRow("glm-5.3", cached: [200_000, 0, 0], input: [100_000, 0, 0], output: [50_000, 0, 0])
+            ]
+        )
         let runtime = makeProvider(http: ZAICostHTTP(today: today), now: costNow.addingTimeInterval(2 * 3600))
         let snapshot = await runtime.refresh()
 
@@ -394,11 +468,15 @@ final class ZAICostTests: XCTestCase {
     }
 
     private func makeProvider(
-        http: ZAICostHTTP = ZAICostHTTP(), pricing: ModelPricing = fixturePricing(), now: Date = costNow
+        http: ZAICostHTTP = ZAICostHTTP(),
+        pricing: ModelPricing = fixturePricing(),
+        now: Date = costNow
     ) -> ZAIProvider {
         ZAIProvider(
             authStore: ZAIAuthStore(files: FakeFiles(), environment: FakeEnvironment(["ZAI_API_KEY": "test-key"])),
-            usageClient: ZAIUsageClient(http: http), now: { now }, calendar: costCalendar,
+            usageClient: ZAIUsageClient(http: http),
+            now: { now },
+            calendar: costCalendar,
             pricing: { pricing }
         )
     }
@@ -408,8 +486,12 @@ final class ZAICostTests: XCTestCase {
     }
 
     private func assertTokenOnly(
-        _ snapshot: ProviderSnapshot, runtime: ZAIProvider, period: TotalSpendPeriod, expected: Double,
-        file: StaticString = #filePath, line: UInt = #line
+        _ snapshot: ProviderSnapshot,
+        runtime: ZAIProvider,
+        period: TotalSpendPeriod,
+        expected: Double,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) {
         let total = total(snapshot, runtime: runtime, period: period)
         XCTAssertEqual(total.projection(for: .tokens).centerValue, expected, file: file, line: line)
@@ -427,7 +509,7 @@ final class ZAIPricingResourceTests: XCTestCase {
         let pricing = TestPricing.bundled
         for (model, input, cached, output): (String, Double, Double, Double) in [
             ("glm-4.5", 0.6, 0.11, 2.2), ("glm-4.5-air", 0.2, 0.03, 1.1),
-            ("glm-4.5-airx", 1.1, 0.22, 4.5), ("glm-4.5-x", 2.2, 0.45, 8.9), ("glm-4.5v", 0.6, 0.11, 1.8)
+            ("glm-4.5-airx", 1.1, 0.22, 4.5), ("glm-4.5-x", 2.2, 0.45, 8.9), ("glm-4.5v", 0.6, 0.11, 1.8),
         ] {
             let rates = try XCTUnwrap(pricing.resolve(model: "zai/" + model), model)
             XCTAssertEqual(rates.inputPerMillion, input, accuracy: 1e-9, model)
@@ -447,7 +529,11 @@ private actor ZAICostHTTP: HTTPClient {
     private let activity: HTTPResponse
     private(set) var requests: [HTTPRequest] = []
 
-    init(today: HTTPResponse = todayDetail, previous: HTTPResponse = previousDetail, activity: HTTPResponse = activityResponse) {
+    init(
+        today: HTTPResponse = todayDetail,
+        previous: HTTPResponse = previousDetail,
+        activity: HTTPResponse = activityResponse
+    ) {
         self.today = today
         self.previous = previous
         self.activity = activity
@@ -463,7 +549,9 @@ private actor ZAICostHTTP: HTTPClient {
         case ZAIUsageClient.activityURL.path:
             return activity
         case ZAIUsageClient.detailURL.path:
-            let start = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "startTime" }?.value
+            let start = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems?.first {
+                $0.name == "startTime"
+            }?.value
             return start == "2026-11-02 00:00:00" ? today : previous
         default:
             XCTFail("unexpected request path: \(request.url.path)")
@@ -481,8 +569,15 @@ private var costCalendar: Calendar {
 private var standardRates: ModelRates {
     ModelRates(inputPerMillion: 2, outputPerMillion: 4, cacheWritePerMillion: 2, cacheReadPerMillion: 0.5)
 }
-private func fixturePricing(rates: ModelRates = standardRates, aliases: [PricingSupplement.AliasRule] = []) -> ModelPricing {
-    ModelPricing(supplement: PricingSupplement(pricing: ["glm-5.3": rates], aliasRules: aliases), primary: PricingCatalog(), secondary: PricingCatalog())
+private func fixturePricing(
+    rates: ModelRates = standardRates,
+    aliases: [PricingSupplement.AliasRule] = []
+) -> ModelPricing {
+    ModelPricing(
+        supplement: PricingSupplement(pricing: ["glm-5.3": rates], aliasRules: aliases),
+        primary: PricingCatalog(),
+        secondary: PricingCatalog()
+    )
 }
 private var todayModel: [String: Any] {
     modelRow("glm-5.3", cached: [200_000], input: [100_000], output: [50_000])
@@ -490,23 +585,32 @@ private var todayModel: [String: Any] {
 private var previousModel: [String: Any] {
     let middleZeros = Array(repeating: 0, count: 28)
     return modelRow(
-        "glm-5.3", cached: [10_000] + middleZeros + [40_000],
-        input: [20_000] + middleZeros + [50_000], output: [30_000] + middleZeros + [60_000]
+        "glm-5.3",
+        cached: [10_000] + middleZeros + [40_000],
+        input: [20_000] + middleZeros + [50_000],
+        output: [30_000] + middleZeros + [60_000]
     )
 }
 private func modelRow(_ model: String, cached: [Int], input: [Int], output: [Int]) -> [String: Any] {
-    ["modelCode": model, "cachedInputTokensUsage": cached, "uncachedInputTokensUsage": input, "outputTokensUsage": output,
-     "totalTokensUsage": cached.indices.map { cached[$0] + input[$0] + output[$0] }]
+    [
+        "modelCode": model, "cachedInputTokensUsage": cached, "uncachedInputTokensUsage": input,
+        "outputTokensUsage": output,
+        "totalTokensUsage": cached.indices.map { cached[$0] + input[$0] + output[$0] },
+    ]
 }
 private var todayDetail: HTTPResponse { detailResponse(axis: ["00:00:00"], rows: [todayModel]) }
 private var previousAxis: [String] { (3...31).map { String(format: "2026-10-%02d", $0) } + ["2026-11-01"] }
 private var previousDetail: HTTPResponse { detailResponse(axis: previousAxis, rows: [previousModel]) }
 private var activityResponse: HTTPResponse {
-    jsonResponse(#"{"data":{"series":[{"date":"2026-11-02","totalTokens":3000000},{"date":"2026-11-01","totalTokens":2000000},{"date":"2026-10-03","totalTokens":1000000}]}}"#)
+    jsonResponse(
+        #"{"data":{"series":[{"date":"2026-11-02","totalTokens":3000000},{"date":"2026-11-01","totalTokens":2000000},{"date":"2026-10-03","totalTokens":1000000}]}}"#
+    )
 }
 private var failedResponse: HTTPResponse { HTTPResponse(statusCode: 503, headers: [:], body: Data()) }
 private func detailResponse(axis: [String], rows: [[String: Any]]) -> HTTPResponse {
-    let object: [String: Any] = ["code": 200, "success": true, "data": ["modelUsage": ["xTime": axis, "modelDataList": rows]]]
+    let object: [String: Any] = [
+        "code": 200, "success": true, "data": ["modelUsage": ["xTime": axis, "modelDataList": rows]],
+    ]
     return HTTPResponse(statusCode: 200, headers: [:], body: try! JSONSerialization.data(withJSONObject: object))
 }
 private func jsonResponse(_ body: String) -> HTTPResponse {

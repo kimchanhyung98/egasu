@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -40,7 +41,9 @@ final class MenuBarStripMemoTests: XCTestCase {
         XCTAssertEqual(image.accessibilityDescription, decorated.accessibilityText)
         XCTAssertNil(MenuBarStripRenderer.image(for: MenuBarContent(items: []), style: .bars))
         XCTAssertIdentical(
-            try XCTUnwrap(MenuBarStripRenderer.image(for: MenuBarContent(items: [], updateAvailable: true), style: .bars)),
+            try XCTUnwrap(
+                MenuBarStripRenderer.image(for: MenuBarContent(items: [], updateAvailable: true), style: .bars)
+            ),
             MenuBarStripRenderer.appIconWithUpdateDot
         )
     }
@@ -73,13 +76,24 @@ final class MenuBarStripMemoTests: XCTestCase {
         var content = MenuBarContent(items: [])
         XCTAssertNil(MenuBarStripRenderer.image(for: content), "그릴 것이 없으면 호출자가 앱 아이콘 사용")
         content.updateAvailable = true
-        XCTAssertIdentical(try XCTUnwrap(MenuBarStripRenderer.image(for: content)), MenuBarStripRenderer.appIconWithUpdateDot)
+        XCTAssertIdentical(
+            try XCTUnwrap(MenuBarStripRenderer.image(for: content)),
+            MenuBarStripRenderer.appIconWithUpdateDot
+        )
     }
 
     private func makeContent(value: String) -> MenuBarContent {
-        MenuBarContent(items: [MenuBarContent.Item(
-            id: "claude.session", icon: .providerMark("claude"), providerName: "Claude", badge: nil,
-            label: "Session", shortLabel: "Session", value: value, fraction: 0.42
-        )])
+        MenuBarContent(items: [
+            MenuBarContent.Item(
+                id: "claude.session",
+                icon: .providerMark("claude"),
+                providerName: "Claude",
+                badge: nil,
+                label: "Session",
+                shortLabel: "Session",
+                value: value,
+                fraction: 0.42
+            )
+        ])
     }
 }

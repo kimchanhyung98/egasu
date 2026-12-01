@@ -44,11 +44,12 @@ struct UsageHistoryDocument: Hashable, Sendable, Codable, Identifiable {
             throw UsageHistoryDocumentError.unsupportedSchema
         }
         // v1은 프로바이더 ID만 허용, v2는 claude@ab12cd34 형태의 계정 카드 ID도 허용.
-        let idPattern = schema == Self.legacySchemaV1
+        let idPattern =
+            schema == Self.legacySchemaV1
             ? #"^[a-z0-9][a-z0-9-]*$"#
             : #"^[a-z0-9][a-z0-9@-]*$"#
         guard !deviceID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              !deviceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            !deviceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { throw UsageHistoryDocumentError.invalidDevice }
 
         for (providerID, history) in providers {
@@ -57,13 +58,17 @@ struct UsageHistoryDocument: Hashable, Sendable, Codable, Identifiable {
             }
             var seriesDays: Set<String> = []
             for day in history.series.daily {
-                guard seriesDays.insert(day.date).inserted else { throw UsageHistoryDocumentError.duplicateDay(day.date) }
+                guard seriesDays.insert(day.date).inserted else {
+                    throw UsageHistoryDocumentError.duplicateDay(day.date)
+                }
                 try Self.validate(date: day.date, tokens: day.totalTokens, cost: day.costUSD)
             }
             var modelDays: Set<String> = []
             for day in history.modelUsage?.daily ?? [] {
                 guard Self.isDayKey(day.date) else { throw UsageHistoryDocumentError.invalidDay(day.date) }
-                guard modelDays.insert(day.date).inserted else { throw UsageHistoryDocumentError.duplicateDay(day.date) }
+                guard modelDays.insert(day.date).inserted else {
+                    throw UsageHistoryDocumentError.duplicateDay(day.date)
+                }
                 var modelNames: Set<String> = []
                 for model in day.models {
                     guard modelNames.insert(model.model.lowercased()).inserted else {
@@ -87,13 +92,13 @@ struct UsageHistoryDocument: Hashable, Sendable, Codable, Identifiable {
 
     private static func validate(model: ModelUsageEntry) throws {
         guard !model.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              model.totalTokens >= 0,
-              model.costUSD.map({ $0.isFinite && $0 >= 0 }) ?? true
+            model.totalTokens >= 0,
+            model.costUSD.map({ $0.isFinite && $0 >= 0 }) ?? true
         else { throw UsageHistoryDocumentError.invalidValue }
         for variant in model.variants ?? [] {
             guard !variant.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  variant.totalTokens >= 0,
-                  variant.costUSD.map({ $0.isFinite && $0 >= 0 }) ?? true
+                variant.totalTokens >= 0,
+                variant.costUSD.map({ $0.isFinite && $0 >= 0 }) ?? true
             else { throw UsageHistoryDocumentError.invalidValue }
         }
     }
@@ -101,18 +106,18 @@ struct UsageHistoryDocument: Hashable, Sendable, Codable, Identifiable {
     private static func isDayKey(_ value: String) -> Bool {
         let parts = value.split(separator: "-", omittingEmptySubsequences: false)
         guard parts.count == 3,
-              parts[0].count == 4,
-              parts[1].count == 2,
-              parts[2].count == 2,
-              let year = Int(parts[0]),
-              let month = Int(parts[1]),
-              let day = Int(parts[2]),
-              (1...12).contains(month)
+            parts[0].count == 4,
+            parts[1].count == 2,
+            parts[2].count == 2,
+            let year = Int(parts[0]),
+            let month = Int(parts[1]),
+            let day = Int(parts[2]),
+            (1...12).contains(month)
         else { return false }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         guard let monthDate = calendar.date(from: DateComponents(year: year, month: month, day: 1)),
-              let dayRange = calendar.range(of: .day, in: .month, for: monthDate)
+            let dayRange = calendar.range(of: .day, in: .month, for: monthDate)
         else { return false }
         return dayRange.contains(day)
     }

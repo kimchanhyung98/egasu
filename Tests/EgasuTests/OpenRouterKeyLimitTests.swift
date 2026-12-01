@@ -1,11 +1,12 @@
 import XCTest
+
 @testable import Egasu
 
 final class OpenRouterKeyLimitMapperTests: XCTestCase {
     func testKeyLimitUsesCurrentWindowRemainingInsteadOfLifetimeSpend() throws {
         for lifetimeUsage in [12.0, 4.0] {
             let mapped = OpenRouterUsageMapper.keyMetrics(from: [
-                "usage": lifetimeUsage, "limit": 5, "limit_remaining": 3
+                "usage": lifetimeUsage, "limit": 5, "limit_remaining": 3,
             ])
             guard case .progress(_, let used, let limit, let format, _, _, _) = mapped.lines.first else {
                 return XCTFail("expected current key limit")
@@ -22,7 +23,7 @@ final class OpenRouterKeyLimitMapperTests: XCTestCase {
                 let mapped = OpenRouterUsageMapper.keyMetrics(from: [
                     "limit": "5", "limit_remaining": "3", "limit_reset": reset,
                     "include_byok_in_limit": includesBYOK, "usage": 99,
-                    "usage_daily": 0.5, "usage_weekly": 2, "usage_monthly": 8, "byok_usage": 50
+                    "usage_daily": 0.5, "usage_weekly": 2, "usage_monthly": 8, "byok_usage": 50,
                 ])
                 XCTAssertEqual(mapped.lines.last, .progress(label: "Key Limit", used: 2, limit: 5, format: .dollars))
                 XCTAssertEqual(mapped.lines.map(\.label), ["Today", "This Week", "This Month", "Key Limit"])
@@ -68,10 +69,17 @@ final class OpenRouterKeyLimitProviderTests: XCTestCase {
         let suite = "OpenRouterKeyLimitTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let http = FakeHTTPClient(response: response(#"{"total_credits":100,"total_usage":40,"limit":5,"limit_remaining":3,"usage":12}"#))
+        let http = FakeHTTPClient(
+            response: response(#"{"total_credits":100,"total_usage":40,"limit":5,"limit_remaining":3,"usage":12}"#)
+        )
         let provider = makeProvider(http: http)
         let cache = ProviderSnapshotCache(userDefaults: defaults)
-        let store = WidgetDataStore(registry: .from([provider]), providers: [provider], cache: cache, defaults: defaults)
+        let store = WidgetDataStore(
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults
+        )
         var outcomes: [WidgetDataStore.RefreshOutcome] = []
         var degraded: [Bool] = []
         store.onRefreshOutcome = { _, outcome, _, _, partial in
@@ -111,19 +119,24 @@ final class OpenRouterKeyLimitProviderTests: XCTestCase {
         XCTAssertNil(recovered.isDegraded)
         XCTAssertNil(store.providerErrors["openrouter"])
         XCTAssertEqual(recovered.lines.map(\.label), ["Credits", "Balance", "Key Limit"])
-        XCTAssertEqual(recovered.line(label: "Key Limit"), .progress(label: "Key Limit", used: 0, limit: 5, format: .dollars))
+        XCTAssertEqual(
+            recovered.line(label: "Key Limit"),
+            .progress(label: "Key Limit", used: 0, limit: 5, format: .dollars)
+        )
         XCTAssertEqual(outcomes, [.refreshed, .refreshed, .failed, .refreshed])
         XCTAssertEqual(degraded, [false, true, false, false])
     }
 
     func testInvalidKeyLimitWithoutOtherRowsIsDecodingFailureDespiteOptionalCreditsFailure() async {
         for status in [403, 503] {
-            let provider = makeProvider(http: RoutingHTTPClient { request in
-                if request.url.absoluteString == OpenRouterUsageClient.creditsURL {
-                    return HTTPResponse(statusCode: status, headers: [:], body: Data())
+            let provider = makeProvider(
+                http: RoutingHTTPClient { request in
+                    if request.url.absoluteString == OpenRouterUsageClient.creditsURL {
+                        return HTTPResponse(statusCode: status, headers: [:], body: Data())
+                    }
+                    return response(#"{"limit":5,"limit_remaining":null}"#)
                 }
-                return response(#"{"limit":5,"limit_remaining":null}"#)
-            })
+            )
             let snapshot = await provider.refresh()
             XCTAssertEqual(snapshot.errorCategory, .decoding)
             XCTAssertNil(snapshot.authenticationIssue)
@@ -131,12 +144,14 @@ final class OpenRouterKeyLimitProviderTests: XCTestCase {
     }
 
     func testInvalidKeyLimitKeepsKeySpendWhenCreditsAreForbidden() async {
-        let provider = makeProvider(http: RoutingHTTPClient { request in
-            if request.url.absoluteString == OpenRouterUsageClient.creditsURL {
-                return HTTPResponse(statusCode: 403, headers: [:], body: Data())
+        let provider = makeProvider(
+            http: RoutingHTTPClient { request in
+                if request.url.absoluteString == OpenRouterUsageClient.creditsURL {
+                    return HTTPResponse(statusCode: 403, headers: [:], body: Data())
+                }
+                return response(#"{"limit":5,"usage_daily":0}"#)
             }
-            return response(#"{"limit":5,"usage_daily":0}"#)
-        })
+        )
         let snapshot = await provider.refresh()
         XCTAssertEqual(snapshot.lines.map(\.label), ["Today"])
         XCTAssertEqual(snapshot.isDegraded, true)
@@ -146,14 +161,21 @@ final class OpenRouterKeyLimitProviderTests: XCTestCase {
 
     private func makeProvider(http: any HTTPClient) -> OpenRouterProvider {
         OpenRouterProvider(
-            authStore: OpenRouterAuthStore(files: FakeFiles(), environment: FakeEnvironment(["OPENROUTER_API_KEY": "fixture"])),
+            authStore: OpenRouterAuthStore(
+                files: FakeFiles(),
+                environment: FakeEnvironment(["OPENROUTER_API_KEY": "fixture"])
+            ),
             usageClient: OpenRouterUsageClient(http: http)
         )
     }
 
     private func resources(_ snapshot: ProviderSnapshot, provider: OpenRouterProvider) throws -> [String: Any] {
-        let state = LocalUsageAPI.State(enabledOrderedIDs: ["openrouter"], knownIDs: ["openrouter"],
-                                        snapshots: ["openrouter": snapshot], limitDescriptors: ["openrouter": provider.widgetDescriptors])
+        let state = LocalUsageAPI.State(
+            enabledOrderedIDs: ["openrouter"],
+            knownIDs: ["openrouter"],
+            snapshots: ["openrouter": snapshot],
+            limitDescriptors: ["openrouter": provider.widgetDescriptors]
+        )
         let body = try XCTUnwrap(LocalUsageAPI.respond(method: "GET", path: "/v1/limits", state: state).body)
         let root = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         let providers = try XCTUnwrap(root["providers"] as? [String: Any])

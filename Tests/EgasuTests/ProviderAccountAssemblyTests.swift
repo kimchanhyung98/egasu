@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -18,7 +19,8 @@ final class ProviderAccountAssemblyTests: XCTestCase {
             environment: FakeEnvironment([:]),
             files: FakeFiles([
                 // Claude는 default home에서 resolve, Codex는 계정 미표기 credential
-                "/Users/dev/.claude.json": #"{"oauthAccount": {"accountUuid": "ACCT-1", "emailAddress": "dev@example.com"}}"#,
+                "/Users/dev/.claude.json":
+                    #"{"oauthAccount": {"accountUuid": "ACCT-1", "emailAddress": "dev@example.com"}}"#,
                 "/Users/dev/.codex/auth.json": #"{"tokens": {"access_token": "at-1"}}"#,
             ]),
             keychain: FakeKeychain(nil),
@@ -42,7 +44,8 @@ final class ProviderAccountAssemblyTests: XCTestCase {
         let observer = DefaultAccountObserver(
             environment: FakeEnvironment([:]),
             files: FakeFiles([
-                "/Users/dev/.config/codex/auth.json": #"{"tokens": {"access_token": "at-1", "account_id": "CONFIG-CODEX"}}"#,
+                "/Users/dev/.config/codex/auth.json":
+                    #"{"tokens": {"access_token": "at-1", "account_id": "CONFIG-CODEX"}}"#,
                 "/Users/dev/.codex/auth.json": #"{"tokens": {"access_token": "at-1", "account_id": "LEGACY-CODEX"}}"#,
             ]),
             keychain: FakeKeychain(nil),
@@ -97,21 +100,25 @@ final class ProviderAccountAssemblyTests: XCTestCase {
         let observer = DefaultAccountObserver(
             environment: FakeEnvironment([:]),
             files: FakeFiles([
-                "/Users/dev/.claude.json": #"{"oauthAccount": {"accountUuid": "ACCT-1", "emailAddress": "dev@example.com"}}"#,
+                "/Users/dev/.claude.json":
+                    #"{"oauthAccount": {"accountUuid": "ACCT-1", "emailAddress": "dev@example.com"}}"#
             ]),
             keychain: FakeKeychain(nil),
             homeDirectory: { URL(fileURLWithPath: "/Users/dev") }
         )
         let discovery = makeDiscovery(
             files: [
-                "/Users/dev/.claude-work/.claude.json": #"{"oauthAccount": {"accountUuid": "ACCT-2", "emailAddress": "work@example.com", "organizationName": "Company"}}"#,
+                "/Users/dev/.claude-work/.claude.json":
+                    #"{"oauthAccount": {"accountUuid": "ACCT-2", "emailAddress": "work@example.com", "organizationName": "Company"}}"#,
                 "/Users/dev/.claude-work/.credentials.json": #"{"claudeAiOauth": {"accessToken": "at-2"}}"#,
             ],
             subdirectories: ["/Users/dev/.claude-work"]
         )
 
         let assembly = ProviderAccountAssembly.make(
-            observer: observer, accountsStore: store, claudeDiscovery: discovery
+            observer: observer,
+            accountsStore: store,
+            claudeDiscovery: discovery
         )
 
         XCTAssertEqual(assembly.identityKeysByCard["claude"], "acct-1")
@@ -135,15 +142,22 @@ final class ProviderAccountAssemblyTests: XCTestCase {
             "/Users/dev/.zshrc": legacyClaudeZshBlock(home: home),
             "/Users/dev/.claude/.claude.json": claudeUsageTestIdentity("active"),
             other + "/.claude.json": claudeUsageTestIdentity("other"),
-            other + "/.credentials.json": #"{"claudeAiOauth":{"accessToken":"other"}}"#
+            other + "/.credentials.json": #"{"claudeAiOauth":{"accessToken":"other"}}"#,
         ]
         let observer = DefaultAccountObserver(
-            environment: environment, files: FakeFiles(files), keychain: FakeKeychain(), homeDirectory: { home })
+            environment: environment,
+            files: FakeFiles(files),
+            keychain: FakeKeychain(),
+            homeDirectory: { home }
+        )
         var discovery = makeDiscovery(files: files, subdirectories: [other])
         discovery.environment = environment
         let assembly = ProviderAccountAssembly.make(
-            observer: observer, accountsStore: ProviderAccountsStore(defaults: makeScratchDefaults()),
-            families: ["claude"], claudeDiscovery: discovery)
+            observer: observer,
+            accountsStore: ProviderAccountsStore(defaults: makeScratchDefaults()),
+            families: ["claude"],
+            claudeDiscovery: discovery
+        )
         XCTAssertEqual(assembly.identityKeysByCard["claude"], "active|test-org")
         XCTAssertTrue(assembly.hasUnregisteredClaudeLogins)
         XCTAssertTrue(assembly.defaultClaudeExtraLogRoots.isEmpty)
@@ -155,7 +169,7 @@ final class ProviderAccountAssemblyTests: XCTestCase {
         let observer = DefaultAccountObserver(
             environment: FakeEnvironment([:]),
             files: FakeFiles([
-                "/Users/dev/.claude.json": #"{"oauthAccount": {"accountUuid": "ACCT-1"}}"#,
+                "/Users/dev/.claude.json": #"{"oauthAccount": {"accountUuid": "ACCT-1"}}"#
             ]),
             keychain: FakeKeychain(nil),
             homeDirectory: { URL(fileURLWithPath: "/Users/dev") }
@@ -169,7 +183,9 @@ final class ProviderAccountAssemblyTests: XCTestCase {
         )
 
         let assembly = ProviderAccountAssembly.make(
-            observer: observer, accountsStore: store, claudeDiscovery: discovery
+            observer: observer,
+            accountsStore: store,
+            claudeDiscovery: discovery
         )
 
         XCTAssertFalse(assembly.hasUnregisteredClaudeLogins, "the same account is not another login")
@@ -186,7 +202,7 @@ final class ProviderAccountAssemblyTests: XCTestCase {
             environment: FakeEnvironment([:]),
             files: FakeFiles([
                 // credential은 있으나 state file에 계정 미표기 → unresolved, footprint 존재
-                "/Users/dev/.claude/.credentials.json": #"{"claudeAiOauth": {"accessToken": "at-1"}}"#,
+                "/Users/dev/.claude/.credentials.json": #"{"claudeAiOauth": {"accessToken": "at-1"}}"#
             ]),
             keychain: FakeKeychain(nil),
             homeDirectory: { URL(fileURLWithPath: "/Users/dev") }
@@ -200,7 +216,9 @@ final class ProviderAccountAssemblyTests: XCTestCase {
         )
 
         let assembly = ProviderAccountAssembly.make(
-            observer: observer, accountsStore: store, claudeDiscovery: discovery
+            observer: observer,
+            accountsStore: store,
+            claudeDiscovery: discovery
         )
 
         XCTAssertFalse(
@@ -228,7 +246,9 @@ final class ProviderAccountAssemblyTests: XCTestCase {
         )
 
         let assembly = ProviderAccountAssembly.make(
-            observer: observer, accountsStore: store, claudeDiscovery: discovery
+            observer: observer,
+            accountsStore: store,
+            claudeDiscovery: discovery
         )
 
         XCTAssertTrue(store.records.isEmpty, "an unregistered login stays hidden even with no default login")
@@ -253,7 +273,9 @@ final class ProviderAccountAssemblyTests: XCTestCase {
         )
 
         let first = ProviderAccountAssembly.make(
-            observer: observer, accountsStore: store, claudeDiscovery: discovery
+            observer: observer,
+            accountsStore: store,
+            claudeDiscovery: discovery
         )
         XCTAssertTrue(first.hasUnregisteredClaudeLogins)
 
@@ -416,7 +438,7 @@ final class ProviderAccountAssemblyTests: XCTestCase {
         let observer = DefaultAccountObserver(
             environment: FakeEnvironment([:]),
             files: FakeFiles([
-                "/Users/dev/.claude.json": #"{"oauthAccount":{"accountUuid":"acct-1"}}"#,
+                "/Users/dev/.claude.json": #"{"oauthAccount":{"accountUuid":"acct-1"}}"#
             ]),
             keychain: FakeKeychain(nil),
             homeDirectory: { URL(fileURLWithPath: "/Users/dev") }

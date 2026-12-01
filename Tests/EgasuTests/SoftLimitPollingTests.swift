@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -259,7 +260,8 @@ final class SoftLimitPollingTests: XCTestCase {
         var now = Date(timeIntervalSince1970: 1_800_000_000)
         lazy var coordinator: SoftLimitCoordinator = {
             let coordinator = SoftLimitCoordinator(
-                settings: settings, adapters: [adapter],
+                settings: settings,
+                adapters: [adapter],
                 isProviderEnabled: { [unowned self] _ in providerEnabled },
                 isCancellationScopeVerified: { [unowned self] _ in scopeVerified },
                 now: { [unowned self] in now },
@@ -280,9 +282,19 @@ final class SoftLimitPollingTests: XCTestCase {
             let descriptor = WidgetDescriptor.percent(id: "codex.weekly", provider: provider, title: "Weekly")
                 .supportingSoftLimit(.weekly).exportingLimit("weekly", unit: "percent")
             let snapshot = ProviderSnapshot(
-                providerID: "codex", displayName: "Codex",
-                lines: [.progress(label: "Weekly", used: used, limit: 100, format: .percent, periodDurationMs: MetricPeriod.weekMs)],
-                refreshedAt: now, liveQuotaObservedAt: now
+                providerID: "codex",
+                displayName: "Codex",
+                lines: [
+                    .progress(
+                        label: "Weekly",
+                        used: used,
+                        limit: 100,
+                        format: .percent,
+                        periodDurationMs: MetricPeriod.weekMs
+                    )
+                ],
+                refreshedAt: now,
+                liveQuotaObservedAt: now
             )
             coordinator.receive(snapshot, descriptors: [descriptor])
         }
@@ -343,7 +355,10 @@ final class SoftLimitPollingTests: XCTestCase {
             await onList?()
             return tasks
         }
-        func cancel(_ task: SoftLimitTask, isAuthorized: @escaping @MainActor () -> Bool) async throws -> SoftLimitCancellationOutcome {
+        func cancel(
+            _ task: SoftLimitTask,
+            isAuthorized: @escaping @MainActor () -> Bool
+        ) async throws -> SoftLimitCancellationOutcome {
             guard isAuthorized() else { throw CancellationError() }
             cancelledOperationIDs.append(task.operationID)
             return .cancelled

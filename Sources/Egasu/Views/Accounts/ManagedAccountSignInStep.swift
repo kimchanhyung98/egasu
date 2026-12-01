@@ -32,10 +32,12 @@ struct ManagedAccountSignInStep: View {
                 message: isFirstAccount
                     ? L10n.accounts(
                         "If you're already signed in, egasu imports that account without another login. Otherwise the official %@ sign-in opens in your browser.",
-                        familyTitle)
+                        familyTitle
+                    )
                     : L10n.accounts(
                         "The official %@ sign-in opens in your browser. Your current account and terminal sessions stay unchanged.",
-                        familyTitle)
+                        familyTitle
+                    )
             )
             SheetButtons(
                 secondary: SheetAction(title: L10n.accounts("Cancel"), shortcut: .cancelAction) {
@@ -64,14 +66,18 @@ struct ManagedAccountSignInStep: View {
 
     private var isBlocked: Bool {
         Self.blocksAdding(
-            isSwitching: container.accountSwitch.isSwitching, hasUnreadableRegistry: store.hasUnreadableRegistry,
+            isSwitching: container.accountSwitch.isSwitching,
+            hasUnreadableRegistry: store.hasUnreadableRegistry,
             activeProfileCount: store.profiles(family: family).count,
-            isSigningInForNewAccount: container.popover.isSigningInForNewAccount)
+            isSigningInForNewAccount: container.popover.isSigningInForNewAccount
+        )
     }
 
     /// 이전 추가 로그인 정리·계정 전환 중이거나 목록을 읽지 못하면 추가 차단.
     static func blocksAdding(
-        isSwitching: Bool, hasUnreadableRegistry: Bool, activeProfileCount: Int,
+        isSwitching: Bool,
+        hasUnreadableRegistry: Bool,
+        activeProfileCount: Int,
         isSigningInForNewAccount: Bool = false
     ) -> Bool {
         isSigningInForNewAccount || isSwitching || hasUnreadableRegistry
@@ -95,8 +101,10 @@ struct ManagedAccountSignInStep: View {
             } else if store.profiles(family: family).count >= AccountProfilesStore.maxProfilesPerFamily {
                 SheetStatus(
                     text: UserFacingErrors.message(
-                        AccountProfileError.accountLimitReached(AccountProfilesStore.maxProfilesPerFamily)),
-                    isError: true)
+                        AccountProfileError.accountLimitReached(AccountProfilesStore.maxProfilesPerFamily)
+                    ),
+                    isError: true
+                )
             } else {
                 SheetStatus(text: nil)
             }
@@ -117,11 +125,15 @@ struct ManagedAccountSignInStep: View {
         let task = container.popover.startAddingAccount {
             var importingDefault = false
             var pendingWorkspace: String?
+            // 등록 전 취소·실패한 작업 공간만 정리 — 등록에 성공하면 계정이 소유하므로 정리 대상에서 제외.
             defer {
                 if let pendingWorkspace {
                     importer.cleanup(family: family, context: "remove unregistered sign-in workspace") {
                         try importer.discardUnregisteredSignInWorkspace(
-                            family: family, profileID: pendingWorkspace, in: store)
+                            family: family,
+                            profileID: pendingWorkspace,
+                            in: store
+                        )
                     }
                 }
             }
@@ -145,7 +157,8 @@ struct ManagedAccountSignInStep: View {
                     try await importer.importDefaultAccount(family: family, into: store) != nil
                 {
                     AppLog.info(
-                        .config, "accounts: imported the signed-in default \(family) account"
+                        .config,
+                        "accounts: imported the signed-in default \(family) account"
                     )
                     finish()
                     return
@@ -163,10 +176,15 @@ struct ManagedAccountSignInStep: View {
                 try Task.checkCancellation()
                 guard code == 0 else {
                     AppDiagnostics.record(
-                        .accountAdd, result: .failure, category: .subprocess, providerID: family,
-                        localContext: "Sign-in process exited with status \(code); no account added")
+                        .accountAdd,
+                        result: .failure,
+                        category: .subprocess,
+                        providerID: family,
+                        localContext: "Sign-in process exited with status \(code); no account added"
+                    )
                     phase = .failed(
-                        L10n.accounts("The %@ sign-in did not complete. Nothing was added — try again.", familyTitle))
+                        L10n.accounts("The %@ sign-in did not complete. Nothing was added — try again.", familyTitle)
+                    )
                     return
                 }
                 if let profileID {
@@ -175,7 +193,10 @@ struct ManagedAccountSignInStep: View {
                         AppDiagnostics.record(.accountAdd, result: .failure, category: .authInvalid, providerID: family)
                         phase = .failed(
                             L10n.accounts(
-                                "The %@ sign-in finished without a usable credential. Nothing was added.", familyTitle))
+                                "The %@ sign-in finished without a usable credential. Nothing was added.",
+                                familyTitle
+                            )
+                        )
                         return
                     }
                     _ = try importer.register(
@@ -191,7 +212,10 @@ struct ManagedAccountSignInStep: View {
                         AppDiagnostics.record(.accountAdd, result: .failure, category: .authInvalid, providerID: family)
                         phase = .failed(
                             L10n.accounts(
-                                "The %@ sign-in finished without a usable credential. Nothing was added.", familyTitle))
+                                "The %@ sign-in finished without a usable credential. Nothing was added.",
+                                familyTitle
+                            )
+                        )
                         return
                     }
                 }

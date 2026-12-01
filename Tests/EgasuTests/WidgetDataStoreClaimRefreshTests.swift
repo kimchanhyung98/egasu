@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -13,7 +14,8 @@ final class WidgetDataStoreClaimRefreshTests: XCTestCase {
         init(id: String = "codex", used: Double) {
             provider = Provider(id: id, displayName: id.capitalized, icon: .providerMark(id))
             snapshot = ProviderSnapshot(
-                providerID: id, displayName: id.capitalized,
+                providerID: id,
+                displayName: id.capitalized,
                 lines: [.progress(label: "Session", used: used, limit: 100, format: .percent)]
             )
         }
@@ -44,9 +46,11 @@ final class WidgetDataStoreClaimRefreshTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suite)!
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         return WidgetDataStore(
-            registry: WidgetRegistry.from(providers), providers: providers,
+            registry: WidgetRegistry.from(providers),
+            providers: providers,
             cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
-            defaults: defaults, providerIdentityKeys: identityKeys
+            defaults: defaults,
+            providerIdentityKeys: identityKeys
         )
     }
 
@@ -71,14 +75,18 @@ final class WidgetDataStoreClaimRefreshTests: XCTestCase {
         let started = expectation(description: "post-claim refresh started")
         let gate = Gate()
         let old = Runtime(used: 90)
-        old.beforeRefresh = { started.fulfill(); await gate.wait() }
+        old.beforeRefresh = {
+            started.fulfill()
+            await gate.wait()
+        }
         let other = Runtime(id: "claude", used: 80)
         let store = makeStore(providers: [old, other], identityKeys: ["codex": "account-A", "claude": "account-C"])
         let refresh = Task { await store.refreshAfterClaim(providerID: "codex", maxAttempts: 2, retryDelay: .zero) }
         await fulfillment(of: [started], timeout: 2)
         let current = Runtime(used: 0)
         store.replaceProviderCatalog(
-            registry: WidgetRegistry.from([current, other]), providers: [current, other],
+            registry: WidgetRegistry.from([current, other]),
+            providers: [current, other],
             identityKeys: ["codex": "account-A", "claude": "account-D"]
         )
         await gate.open()
@@ -100,13 +108,17 @@ final class WidgetDataStoreClaimRefreshTests: XCTestCase {
         let started = expectation(description: "post-claim refresh started")
         let gate = Gate()
         let old = Runtime(used: 90)
-        old.beforeRefresh = { started.fulfill(); await gate.wait() }
+        old.beforeRefresh = {
+            started.fulfill()
+            await gate.wait()
+        }
         let store = makeStore(providers: [old], identityKeys: initialIdentity.map { ["codex": $0] } ?? [:])
         let refresh = Task { await store.refreshAfterClaim(providerID: "codex", maxAttempts: 2, retryDelay: .zero) }
         await fulfillment(of: [started], timeout: 2)
         let current = Runtime(used: 0)
         store.replaceProviderCatalog(
-            registry: WidgetRegistry.from([current]), providers: [current],
+            registry: WidgetRegistry.from([current]),
+            providers: [current],
             identityKeys: replacementIdentity.map { ["codex": $0] } ?? [:]
         )
         await gate.open()

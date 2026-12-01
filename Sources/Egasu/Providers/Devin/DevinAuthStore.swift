@@ -37,10 +37,11 @@ struct DevinAuthStore: Sendable {
 
     func loadCredentialsFile() -> DevinAuth? {
         let xdg = environment.value(for: "XDG_DATA_HOME")?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-        let path = xdg.map { expandHome($0).trimmingTrailingSlashes + "/devin/credentials.toml" } ?? Self.credentialsPath
+        let path =
+            xdg.map { expandHome($0).trimmingTrailingSlashes + "/devin/credentials.toml" } ?? Self.credentialsPath
         guard files.exists(path),
-              let text = try? files.readText(path),
-              let apiKey = Self.readTomlString(text, key: "windsurf_api_key")
+            let text = try? files.readText(path),
+            let apiKey = Self.readTomlString(text, key: "windsurf_api_key")
         else {
             return nil
         }
@@ -54,10 +55,10 @@ struct DevinAuthStore: Sendable {
     func loadAppAuth() -> DevinAuth? {
         let sql = "SELECT value FROM ItemTable WHERE key = 'windsurfAuthStatus' LIMIT 1"
         guard let value = try? sqlite.queryValue(path: Self.stateDBPath, sql: sql),
-              let valueData = value.data(using: .utf8),
-              let auth = (try? JSONSerialization.jsonObject(with: valueData)) as? [String: Any],
-              let apiKey = (auth["apiKey"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !apiKey.isEmpty
+            let valueData = value.data(using: .utf8),
+            let auth = (try? JSONSerialization.jsonObject(with: valueData)) as? [String: Any],
+            let apiKey = (auth["apiKey"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+            !apiKey.isEmpty
         else {
             return nil
         }
@@ -71,7 +72,7 @@ struct DevinAuthStore: Sendable {
 
     static func cleanAPIServerURL(_ value: String?) -> String? {
         guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
-              trimmed.hasPrefix("https://")
+            trimmed.hasPrefix("https://")
         else {
             return nil
         }
@@ -83,7 +84,7 @@ struct DevinAuthStore: Sendable {
         for line in text.split(whereSeparator: \.isNewline) {
             let parts = line.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
             guard parts.count == 2,
-                  parts[0].trimmingCharacters(in: .whitespacesAndNewlines) == key
+                parts[0].trimmingCharacters(in: .whitespacesAndNewlines) == key
             else {
                 continue
             }

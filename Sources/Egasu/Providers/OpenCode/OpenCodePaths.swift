@@ -5,11 +5,13 @@ import Foundation
 enum OpenCodePaths {
     static func dataDirectory(environment: EnvironmentReading, homeDirectory: URL) -> String {
         if let override = environment.value(for: "OPENCODE_DATA_DIR")?
-            .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty {
+            .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        {
             return expandedHome(override, homeDirectory: homeDirectory).trimmingTrailingSlashes
         }
         if let xdg = environment.value(for: "XDG_DATA_HOME")?
-            .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty {
+            .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        {
             return expandedHome(xdg, homeDirectory: homeDirectory).trimmingTrailingSlashes + "/opencode"
         }
         return homeDirectory.appendingPathComponent(".local/share/opencode").path
@@ -25,7 +27,9 @@ enum OpenCodePaths {
             return try databaseFiles(in: directory)
         }
         guard override != ":memory:" else { return [] }
-        let path = override.hasPrefix("/") ? override
+        let path =
+            override.hasPrefix("/")
+            ? override
             : URL(fileURLWithPath: directory).appendingPathComponent(override).path
         do {
             _ = try FileManager.default.attributesOfItem(atPath: path)
@@ -47,7 +51,8 @@ enum OpenCodePaths {
             guard FileManager.default.fileExists(atPath: dir) else { return [] }
             throw error
         }
-        return names
+        return
+            names
             .filter { $0.hasPrefix("opencode") && $0.hasSuffix(".db") }
             .sorted()
             .map { dir.trimmingTrailingSlashes + "/" + $0 }

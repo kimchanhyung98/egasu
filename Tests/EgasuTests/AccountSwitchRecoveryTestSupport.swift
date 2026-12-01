@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -28,10 +29,13 @@ struct AccountSwitchRecoveryFixture {
         let http = ClaudeReconciliationHTTPClient()
         http.identities = [
             "token-a": "acct-a|org-a", "token-b": "acct-b|org-b",
-            "rotated-a": "acct-a|org-a", "rotated-access-a": "acct-a|org-a"
+            "rotated-a": "acct-a|org-a", "rotated-access-a": "acct-a|org-a",
         ]
         let switcher = AccountCredentialSwitcher(
-            keychain: keychain, environment: FakeEnvironment([:]), homeDirectory: root, workspace: workspace,
+            keychain: keychain,
+            environment: FakeEnvironment([:]),
+            homeDirectory: root,
+            workspace: workspace,
             httpClient: http
         )
         let a = try store.add(family: "claude", label: "A", identityKey: "acct-a|org-a", id: "profile-a")
@@ -65,7 +69,10 @@ struct AccountSwitchRecoveryFixture {
         let http = ClaudeReconciliationHTTPClient()
         http.identities = ["token-a": "acct-a|org-a", "token-b": "acct-b|org-b", "rotated-access-a": "acct-a|org-a"]
         return AccountCredentialImporter(
-            keychain: keychain, environment: FakeEnvironment([:]), homeDirectory: root, workspace: workspace,
+            keychain: keychain,
+            environment: FakeEnvironment([:]),
+            homeDirectory: root,
+            workspace: workspace,
             httpClient: http
         )
     }
@@ -86,8 +93,12 @@ struct AccountSwitchRecoveryFixture {
 
     func rotateDefaultCredentials(replacingRefreshToken: Bool = false) throws -> AccountCredentialVault.Entry {
         let auth = ClaudeAuthStore(
-            environment: FakeEnvironment([:]), files: FakeFiles([:]), keychain: keychain,
-            scope: .standard, allowsDesktopFallback: false, pinsSharedHome: true
+            environment: FakeEnvironment([:]),
+            files: FakeFiles([:]),
+            keychain: keychain,
+            scope: .standard,
+            allowsDesktopFallback: false,
+            pinsSharedHome: true
         )
         let generation = try auth.credentialGeneration()
         var credential = try XCTUnwrap(auth.loadCredentialCandidates().first)
@@ -129,7 +140,12 @@ struct AccountSwitchRecoveryFixture {
             XCTAssertEqual(try switcher.loadSnapshot(for: profile), entry, file: file, line: line)
             let home = try workspace.directory(family: "claude", profileID: profile.id).path
             XCTAssertEqual(try switcher.readAuthentication(family: "claude", home: home), entry, file: file, line: line)
-            XCTAssertEqual(try freshStore().profile(id: profile.id)?.identityKey, profile.identityKey, file: file, line: line)
+            XCTAssertEqual(
+                try freshStore().profile(id: profile.id)?.identityKey,
+                profile.identityKey,
+                file: file,
+                line: line
+            )
         }
     }
 

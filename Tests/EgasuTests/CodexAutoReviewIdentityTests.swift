@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class CodexAutoReviewIdentityTests: XCTestCase {
@@ -24,7 +25,9 @@ final class CodexAutoReviewIdentityTests: XCTestCase {
         let data = Data([line(model: "codex-auto-review"), line(model: "gpt-5.5")].joined(separator: "\n").utf8)
         let events = CodexLogUsageScanner.parseFile(data)
         let scan = CodexLogUsageScanner.aggregate(
-            events: events + events, since: .distantPast, pricing: pricing()
+            events: events + events,
+            since: .distantPast,
+            pricing: pricing()
         )
 
         let daily = try XCTUnwrap(scan.series.daily.first)
@@ -45,12 +48,16 @@ final class CodexAutoReviewIdentityTests: XCTestCase {
         previouslyRewritten.pricingModel = nil
         let current = CodexLogUsageScanner.aggregate(events: events, since: .distantPast, pricing: pricing())
         let previous = CodexLogUsageScanner.aggregate(
-            events: [previouslyRewritten], since: .distantPast, pricing: pricing()
+            events: [previouslyRewritten],
+            since: .distantPast,
+            pricing: pricing()
         )
         XCTAssertEqual(current.series.daily, previous.series.daily)
 
         let unknown = CodexLogUsageScanner.aggregate(
-            events: events, since: .distantPast, pricing: pricing(entries: [:])
+            events: events,
+            since: .distantPast,
+            pricing: pricing(entries: [:])
         )
         XCTAssertEqual(unknown.series.daily.first?.totalTokens, 150)
         XCTAssertNil(unknown.series.daily.first?.costUSD)
@@ -65,10 +72,13 @@ final class CodexAutoReviewIdentityTests: XCTestCase {
             ("2025-08-06T23:59:59Z", "gpt-5"),
         ]
         for (date, expected) in cases {
-            let data = Data(CodexLogFixture.tokenCount(
-                timestamp: date, last: CodexLogFixture.usage(input: 10, output: 5),
-                model: "codex-auto-review"
-            ).utf8)
+            let data = Data(
+                CodexLogFixture.tokenCount(
+                    timestamp: date,
+                    last: CodexLogFixture.usage(input: 10, output: 5),
+                    model: "codex-auto-review"
+                ).utf8
+            )
             let event = CodexLogUsageScanner.parseFile(data).first
             XCTAssertEqual(event?.model, "codex-auto-review")
             XCTAssertEqual(event?.pricingModel, expected)
@@ -77,17 +87,20 @@ final class CodexAutoReviewIdentityTests: XCTestCase {
         XCTAssertEqual(legacy?.model, "gpt-5")
         XCTAssertNil(legacy?.pricingModel)
         let invalid = CodexLogFixture.tokenCount(
-            timestamp: "invalid", last: CodexLogFixture.usage(input: 10, output: 5),
+            timestamp: "invalid",
+            last: CodexLogFixture.usage(input: 10, output: 5),
             model: "codex-auto-review"
         )
         XCTAssertTrue(CodexLogUsageScanner.parseFile(Data(invalid.utf8)).isEmpty)
     }
 
     func testReferenceModelStillUsesFastTierForPricing() throws {
-        let data = Data([
-            CodexLogFixture.threadSettingsApplied(timestamp: timestamp, serviceTier: "fast"),
-            line(model: "codex-auto-review"),
-        ].joined(separator: "\n").utf8)
+        let data = Data(
+            [
+                CodexLogFixture.threadSettingsApplied(timestamp: timestamp, serviceTier: "fast"),
+                line(model: "codex-auto-review"),
+            ].joined(separator: "\n").utf8
+        )
         let events = CodexLogUsageScanner.parseFile(data)
         let scan = CodexLogUsageScanner.aggregate(events: events, since: .distantPast, pricing: pricing())
         XCTAssertEqual(try XCTUnwrap(scan.series.daily.first?.costUSD), 0.625, accuracy: 0.000001)
@@ -109,7 +122,10 @@ final class CodexAutoReviewIdentityTests: XCTestCase {
         let cache = home.appendingPathComponent("cache")
         let old = IncrementalJSONLScanner<CodexLogUsageScanner.Event>(
             persistence: JSONLScanCachePersistence(
-                namespace: "codex", schemaVersion: version, directory: cache, writeDebounce: .milliseconds(1)
+                namespace: "codex",
+                schemaVersion: version,
+                directory: cache,
+                writeDebounce: .milliseconds(1)
             )
         )
         let seeded = await old.items(from: files, since: .distantPast, cacheIdentity: "account-a") { data in
@@ -125,23 +141,30 @@ final class CodexAutoReviewIdentityTests: XCTestCase {
 
         let rebuilt = IncrementalJSONLScanner<CodexLogUsageScanner.Event>(
             persistence: JSONLScanCachePersistence(
-                namespace: "codex", schemaVersion: CodexLogUsageScanner.cacheSchemaVersion,
-                directory: cache, writeDebounce: .milliseconds(1)
+                namespace: "codex",
+                schemaVersion: CodexLogUsageScanner.cacheSchemaVersion,
+                directory: cache,
+                writeDebounce: .milliseconds(1)
             )
         )
         let scanner = CodexLogUsageScanner(
-            incrementalScanner: rebuilt, cacheIdentityOverride: "account-a", rootsOverride: [home]
+            incrementalScanner: rebuilt,
+            cacheIdentityOverride: "account-a",
+            rootsOverride: [home]
         )
         let scan = await scanner.scan(
-            now: EgasuISO8601.date(from: "2026-05-13T08:00:00Z")!, pricing: pricing()
+            now: EgasuISO8601.date(from: "2026-05-13T08:00:00Z")!,
+            pricing: pricing()
         )
         XCTAssertEqual(scan?.modelUsage?.daily.first?.models.first?.model, "codex-auto-review")
         await rebuilt.waitForPendingWritesForTesting()
 
         let relaunched = IncrementalJSONLScanner<CodexLogUsageScanner.Event>(
             persistence: JSONLScanCachePersistence(
-                namespace: "codex", schemaVersion: CodexLogUsageScanner.cacheSchemaVersion,
-                directory: cache, writeDebounce: .milliseconds(1)
+                namespace: "codex",
+                schemaVersion: CodexLogUsageScanner.cacheSchemaVersion,
+                directory: cache,
+                writeDebounce: .milliseconds(1)
             )
         )
         let cached = await relaunched.items(from: files, since: .distantPast, cacheIdentity: "account-a") { _ in [] }
@@ -152,19 +175,25 @@ final class CodexAutoReviewIdentityTests: XCTestCase {
 
     private func line(model: String?) -> String {
         CodexLogFixture.tokenCount(
-            timestamp: timestamp, last: CodexLogFixture.usage(input: 100, output: 50), model: model
+            timestamp: timestamp,
+            last: CodexLogFixture.usage(input: 100, output: 50),
+            model: model
         )
     }
 
     private func pricing(entries: [String: ModelRates]? = nil) -> ModelPricing {
         ModelPricing(
             supplement: PricingSupplement(),
-            primary: PricingCatalog(entries: entries ?? [
-                "gpt-5.5": ModelRates(
-                    inputPerMillion: 1_000, outputPerMillion: 3_000,
-                    cacheWritePerMillion: 1_000, cacheReadPerMillion: 100
-                ),
-            ]),
+            primary: PricingCatalog(
+                entries: entries ?? [
+                    "gpt-5.5": ModelRates(
+                        inputPerMillion: 1_000,
+                        outputPerMillion: 3_000,
+                        cacheWritePerMillion: 1_000,
+                        cacheReadPerMillion: 100
+                    )
+                ]
+            ),
             secondary: PricingCatalog(entries: [:])
         )
     }

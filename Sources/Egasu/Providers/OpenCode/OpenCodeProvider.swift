@@ -22,7 +22,8 @@ enum OpenCodeUsageError: Error, LocalizedError, Equatable {
         case .credentialsUnreadable:
             return "Couldn't read OpenCode's auth.json. Check its file permissions or log into OpenCode Go again."
         case .databaseUnreadable:
-            return "Couldn't read OpenCode's local database. Quit OpenCode and refresh, or check the data directory's permissions."
+            return
+                "Couldn't read OpenCode's local database. Quit OpenCode and refresh, or check the data directory's permissions."
         }
     }
 }
@@ -69,23 +70,38 @@ final class OpenCodeProvider: ProviderRuntime {
         // 같은 기간은 고정·숨김 설정을 공유하고, 실측(%)과 로컬 추정(USD)은 API 키로 구분.
         // 지출·사용 추이는 OpenCode 로컬 DB와 공유 도구의 기록을 합산.
         [
-            .boundedDollars(id: "opencode.session", provider: provider, title: "Session", limit: OpenCodeUsageMapper.sessionCap)
-                .exportingLimit("session", unit: "usd", estimated: true, progressFormat: .dollars)
-                .exportingLimit("goSession", unit: "percent", progressFormat: .percent),
-            .boundedDollars(id: "opencode.weekly", provider: provider, title: "Weekly", limit: OpenCodeUsageMapper.weeklyCap)
-                .supportingSoftLimit(.weekly)
-                .exportingLimit("weekly", unit: "usd", estimated: true, progressFormat: .dollars)
-                .exportingLimit("goWeekly", unit: "percent", progressFormat: .percent),
-            .boundedDollars(id: "opencode.monthly", provider: provider, title: "Monthly", limit: OpenCodeUsageMapper.monthlyCap)
-                .supportingSoftLimit(.monthly)
-                .exportingLimit("monthly", unit: "usd", estimated: true, progressFormat: .dollars)
-                .exportingLimit("goMonthly", unit: "percent", progressFormat: .percent),
+            .boundedDollars(
+                id: "opencode.session",
+                provider: provider,
+                title: "Session",
+                limit: OpenCodeUsageMapper.sessionCap
+            )
+            .exportingLimit("session", unit: "usd", estimated: true, progressFormat: .dollars)
+            .exportingLimit("goSession", unit: "percent", progressFormat: .percent),
+            .boundedDollars(
+                id: "opencode.weekly",
+                provider: provider,
+                title: "Weekly",
+                limit: OpenCodeUsageMapper.weeklyCap
+            )
+            .supportingSoftLimit(.weekly)
+            .exportingLimit("weekly", unit: "usd", estimated: true, progressFormat: .dollars)
+            .exportingLimit("goWeekly", unit: "percent", progressFormat: .percent),
+            .boundedDollars(
+                id: "opencode.monthly",
+                provider: provider,
+                title: "Monthly",
+                limit: OpenCodeUsageMapper.monthlyCap
+            )
+            .supportingSoftLimit(.monthly)
+            .exportingLimit("monthly", unit: "usd", estimated: true, progressFormat: .dollars)
+            .exportingLimit("goMonthly", unit: "percent", progressFormat: .percent),
             .usageTrend(provider: provider)
                 .exportingHistory(
                     scope: .machineLocal,
                     estimatedCost: true,
                     sourceNote: sourceNote
-                )
+                ),
         ] + WidgetDescriptor.spendTiles(provider: provider)
     }
 
@@ -98,7 +114,9 @@ final class OpenCodeProvider: ProviderRuntime {
                 return true
             }
             return usageScanner.hasHostedUsage()
-        }) { return true }
+        }) {
+            return true
+        }
         let shared = await sharedUsage.scan(providerID: provider.id, now: now(), pricing: .empty, allowEstimates: false)
         return !Task.isCancelled && shared?.usageHistory?.series.daily.isEmpty == false
     }
@@ -135,8 +153,13 @@ final class OpenCodeProvider: ProviderRuntime {
                 quotaError = error
             }
             if let quotaError {
-                AppDiagnostics.record(.providerRefresh, result: .degraded, providerID: provider.id,
-                                      error: quotaError, localContext: "Go subscription usage unavailable or incomplete")
+                AppDiagnostics.record(
+                    .providerRefresh,
+                    result: .degraded,
+                    providerID: provider.id,
+                    error: quotaError,
+                    localContext: "Go subscription usage unavailable or incomplete"
+                )
             }
         }
 
@@ -152,7 +175,12 @@ final class OpenCodeProvider: ProviderRuntime {
             nativeScanError = error
         }
 
-        let sharedScan = await sharedUsage.scan(providerID: provider.id, now: refreshedAt, pricing: .empty, allowEstimates: false)
+        let sharedScan = await sharedUsage.scan(
+            providerID: provider.id,
+            now: refreshedAt,
+            pricing: .empty,
+            allowEstimates: false
+        )
         guard !Task.isCancelled else { return ProviderSnapshot.error(provider: provider, error: CancellationError()) }
         if let goKey {
             do {
@@ -175,7 +203,9 @@ final class OpenCodeProvider: ProviderRuntime {
         }
         if let logScan {
             SpendTileMapper.appendTokenUsage(
-                logScan.series, to: &lines, now: refreshedAt,
+                logScan.series,
+                to: &lines,
+                now: refreshedAt,
                 estimated: false,
                 estimatedDays: Set(scan?.logScan.series.daily.filter { $0.costUSD != nil }.map(\.date) ?? []),
                 unknownModelsByDay: logScan.unknownModelsByDay,
@@ -188,8 +218,11 @@ final class OpenCodeProvider: ProviderRuntime {
 
         let plan: String? = live != nil || scan?.goWindows != nil ? "Go" : nil
         let errors: [Error] = [quotaError, nativeScanError, authReadError].compactMap { $0 }
-        let warningPresentations = errors.map(UserFacingErrors.presentation) + (logScan?.readWarning.map { [.init($0)] } ?? [])
-        let warning = (errors.map(\.localizedDescription) + [logScan?.readWarning].compactMap { $0 }).joined(separator: " ")
+        let warningPresentations =
+            errors.map(UserFacingErrors.presentation) + (logScan?.readWarning.map { [.init($0)] } ?? [])
+        let warning = (errors.map(\.localizedDescription) + [logScan?.readWarning].compactMap { $0 }).joined(
+            separator: " "
+        )
         return ProviderSnapshot.make(
             provider: provider,
             plan: plan,
@@ -199,7 +232,9 @@ final class OpenCodeProvider: ProviderRuntime {
             warning: warning.nilIfEmpty,
             warningPresentation: warningPresentations.isEmpty ? nil : warningPresentations,
             isDegraded: errors.isEmpty ? nil : true,
-            incompleteQuotaWindows: live?.missingWindows, liveQuotaObservedAt: observedAt, quotaObservedAt: observedAt
+            incompleteQuotaWindows: live?.missingWindows,
+            liveQuotaObservedAt: observedAt,
+            quotaObservedAt: observedAt
         )
     }
 }

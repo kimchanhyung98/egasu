@@ -42,8 +42,8 @@ actor KimiCredentialLock {
                 }
                 let descriptor = Self.openDirectory(lockURL)
                 guard descriptor >= 0,
-                      Self.identity(of: descriptor) == identity,
-                      Self.identity(of: lockURL) == identity
+                    Self.identity(of: descriptor) == identity,
+                    Self.identity(of: lockURL) == identity
                 else {
                     if descriptor >= 0 { _ = Darwin.close(descriptor) }
                     _ = Self.removeDirectory(lockURL, matching: identity)
@@ -76,9 +76,10 @@ actor KimiCredentialLock {
             }
             if now().timeIntervalSince(existing.modifiedAt) >= configuration.staleInterval {
                 if let candidate = staleCandidate, candidate.identity == existing,
-                   candidate.observedAt.duration(to: clock.now)
-                       >= Self.duration(configuration.heartbeatInterval),
-                   Self.removeDirectory(lockURL, matching: existing) {
+                    candidate.observedAt.duration(to: clock.now)
+                        >= Self.duration(configuration.heartbeatInterval),
+                    Self.removeDirectory(lockURL, matching: existing)
+                {
                     staleCandidate = nil
                     continue
                 }
@@ -121,8 +122,8 @@ actor KimiCredentialLock {
             return
         }
         guard errno == EEXIST,
-              let raced = identity(of: target),
-              raced.isRegularFile
+            let raced = identity(of: target),
+            raced.isRegularFile
         else {
             throw KimiAuthError.credentialLockUnavailable
         }
@@ -250,9 +251,9 @@ actor KimiCredentialLockHandle {
         heartbeatTask = nil
 
         guard valid,
-              let descriptor,
-              KimiCredentialLock.identity(of: descriptor) == expectedIdentity,
-              KimiCredentialLock.identity(of: lockURL) == expectedIdentity
+            let descriptor,
+            KimiCredentialLock.identity(of: descriptor) == expectedIdentity,
+            KimiCredentialLock.identity(of: lockURL) == expectedIdentity
         else {
             valid = false
             released = true
@@ -272,15 +273,15 @@ actor KimiCredentialLockHandle {
 
     private func refreshHeartbeat() {
         guard valid, !released,
-              let descriptor,
-              KimiCredentialLock.identity(of: descriptor) == expectedIdentity,
-              KimiCredentialLock.identity(of: lockURL) == expectedIdentity,
-              KimiCredentialLock.touch(descriptor),
-              let refreshed = KimiCredentialLock.identity(of: descriptor),
-              KimiCredentialLock.identity(of: lockURL) == refreshed,
-              refreshed.device == expectedIdentity.device,
-              refreshed.inode == expectedIdentity.inode,
-              refreshed.isDirectory
+            let descriptor,
+            KimiCredentialLock.identity(of: descriptor) == expectedIdentity,
+            KimiCredentialLock.identity(of: lockURL) == expectedIdentity,
+            KimiCredentialLock.touch(descriptor),
+            let refreshed = KimiCredentialLock.identity(of: descriptor),
+            KimiCredentialLock.identity(of: lockURL) == refreshed,
+            refreshed.device == expectedIdentity.device,
+            refreshed.inode == expectedIdentity.inode,
+            refreshed.isDirectory
         else {
             valid = false
             return
@@ -290,9 +291,9 @@ actor KimiCredentialLockHandle {
 
     private func validateOwnership() -> Bool {
         guard valid, !released,
-              let descriptor,
-              KimiCredentialLock.identity(of: descriptor) == expectedIdentity,
-              KimiCredentialLock.identity(of: lockURL) == expectedIdentity
+            let descriptor,
+            KimiCredentialLock.identity(of: descriptor) == expectedIdentity,
+            KimiCredentialLock.identity(of: lockURL) == expectedIdentity
         else {
             valid = false
             return false
@@ -307,7 +308,7 @@ actor KimiCredentialLockHandle {
     }
 }
 
-fileprivate struct KimiLockIdentity: Sendable, Equatable {
+private struct KimiLockIdentity: Sendable, Equatable {
     var device: UInt64
     var inode: UInt64
     var mode: mode_t

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -33,8 +34,10 @@ final class StalenessLabelTests: XCTestCase {
     func testStaleSnapshotSurfacesOutdatedHint() {
         let store = makeStore()
         store.snapshots["devin"] = snapshot(refreshedAt: now.addingTimeInterval(-3 * 60 * 60))
-        XCTAssertEqual(store.stalenessHint(for: "devin"),
-                       StalenessHint(label: "Outdated", tooltip: "Last updated 3h ago"))
+        XCTAssertEqual(
+            store.stalenessHint(for: "devin"),
+            StalenessHint(label: "Outdated", tooltip: "Last updated 3h ago")
+        )
     }
 
     func testSnapshotExactlyAtThresholdIsStale() {
@@ -45,7 +48,9 @@ final class StalenessLabelTests: XCTestCase {
 
     func testSnapshotJustBelowThresholdIsNotStale() {
         let store = makeStore()
-        store.snapshots["devin"] = snapshot(refreshedAt: now.addingTimeInterval(-(WidgetDataStore.stalenessThreshold - 1)))
+        store.snapshots["devin"] = snapshot(
+            refreshedAt: now.addingTimeInterval(-(WidgetDataStore.stalenessThreshold - 1))
+        )
         XCTAssertNil(store.stalenessHint(for: "devin"))
     }
 
@@ -70,7 +75,9 @@ final class StalenessLabelTests: XCTestCase {
     func testFailingRefreshKeepsFossilButLabelsItStale() async {
         let provider = Provider(id: "devin", displayName: "Devin", icon: .providerMark("devin"))
         let descriptor = WidgetDescriptor(
-            id: "devin.weekly", providerID: provider.id, metricLabel: "Weekly quota",
+            id: "devin.weekly",
+            providerID: provider.id,
+            metricLabel: "Weekly quota",
             sample: WidgetData(title: "Weekly", icon: provider.icon, kind: .percent, used: 0, limit: 100)
         )
         let runtime = CountingProviderRuntime(
@@ -80,7 +87,9 @@ final class StalenessLabelTests: XCTestCase {
         )
         let store = makeStore(provider: provider, descriptor: descriptor, runtime: runtime)
         store.snapshots["devin"] = ProviderSnapshot(
-            providerID: "devin", displayName: "Devin", plan: "Team 5x",
+            providerID: "devin",
+            displayName: "Devin",
+            plan: "Team 5x",
             lines: [.progress(label: "Weekly quota", used: 40, limit: 100, format: .percent)],
             refreshedAt: now.addingTimeInterval(-3 * 60 * 60)
         )
@@ -90,16 +99,20 @@ final class StalenessLabelTests: XCTestCase {
         XCTAssertEqual(runtime.refreshCount, 1)
         XCTAssertEqual(store.plan(for: "devin"), "Team 5x", "stale-while-revalidate keeps the last good snapshot")
         XCTAssertNotNil(store.errorMessage(for: "devin"), "the failed refresh still raises the warning")
-        XCTAssertEqual(store.stalenessHint(for: "devin"),
-                       StalenessHint(label: "Outdated", tooltip: "Last updated 3h ago"),
-                       "the fossil is now visibly labelled as old")
+        XCTAssertEqual(
+            store.stalenessHint(for: "devin"),
+            StalenessHint(label: "Outdated", tooltip: "Last updated 3h ago"),
+            "the fossil is now visibly labelled as old"
+        )
     }
 
     // MARK: - Helpers
 
     private func snapshot(refreshedAt: Date) -> ProviderSnapshot {
         ProviderSnapshot(
-            providerID: "devin", displayName: "Devin", plan: "Team 5x",
+            providerID: "devin",
+            displayName: "Devin",
+            plan: "Team 5x",
             lines: [.progress(label: "Weekly quota", used: 40, limit: 100, format: .percent)],
             refreshedAt: refreshedAt
         )
@@ -108,11 +121,16 @@ final class StalenessLabelTests: XCTestCase {
     private func makeStore() -> WidgetDataStore {
         let provider = Provider(id: "devin", displayName: "Devin", icon: .providerMark("devin"))
         let descriptor = WidgetDescriptor(
-            id: "devin.weekly", providerID: provider.id, metricLabel: "Weekly quota",
+            id: "devin.weekly",
+            providerID: provider.id,
+            metricLabel: "Weekly quota",
             sample: WidgetData(title: "Weekly", icon: provider.icon, kind: .percent, used: 0, limit: 100)
         )
-        let runtime = TestProviderRuntime(provider: provider, descriptors: [descriptor],
-                                          snapshot: snapshot(refreshedAt: now))
+        let runtime = TestProviderRuntime(
+            provider: provider,
+            descriptors: [descriptor],
+            snapshot: snapshot(refreshedAt: now)
+        )
         return makeStore(provider: provider, descriptor: descriptor, runtime: runtime)
     }
 

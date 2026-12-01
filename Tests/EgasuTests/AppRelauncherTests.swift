@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -45,7 +46,9 @@ final class AppRelauncherTests: XCTestCase {
     }
 
     func testHelperWaitsForOldProcessAndPreservesExactBundlePath() async throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("AppRelauncherTests.\(UUID().uuidString)")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "AppRelauncherTests.\(UUID().uuidString)"
+        )
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let opener = directory.appendingPathComponent("fake open")
@@ -59,8 +62,10 @@ final class AppRelauncherTests: XCTestCase {
 
         let bundleURL = directory.appendingPathComponent("한글 App ' $(touch injected) `echo value`.app")
         let helper = AppRelauncher.makeRelaunchProcess(
-            bundleURL: bundleURL, processIdentifier: oldApp.processIdentifier,
-            openExecutable: opener, alertExecutable: opener
+            bundleURL: bundleURL,
+            processIdentifier: oldApp.processIdentifier,
+            openExecutable: opener,
+            alertExecutable: opener
         )
         helper.currentDirectoryURL = directory
         let output = Pipe()
@@ -78,12 +83,17 @@ final class AppRelauncherTests: XCTestCase {
         XCTAssertFalse(helper.isRunning)
         guard !helper.isRunning else { return }
         XCTAssertEqual(helper.terminationStatus, 0)
-        XCTAssertEqual(String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self), "-n\n\(bundleURL.path)\n")
+        XCTAssertEqual(
+            String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self),
+            "-n\n\(bundleURL.path)\n"
+        )
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent("injected").path))
     }
 
     func testHelperReportsOpenFailureAndPreservesStatusWhenAlertFails() async throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("AppRelauncherTests.\(UUID().uuidString)")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "AppRelauncherTests.\(UUID().uuidString)"
+        )
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let opener = directory.appendingPathComponent("failing open")
@@ -96,12 +106,18 @@ final class AppRelauncherTests: XCTestCase {
 
         for alertStatus in [0, 9] {
             let alert = directory.appendingPathComponent("fake alert ' $(touch injected) `echo value`")
-            try "#!/bin/sh\nprintf '%s\\n' \"$@\"\nexit \(alertStatus)\n".write(to: alert, atomically: true, encoding: .utf8)
+            try "#!/bin/sh\nprintf '%s\\n' \"$@\"\nexit \(alertStatus)\n".write(
+                to: alert,
+                atomically: true,
+                encoding: .utf8
+            )
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: alert.path)
             let helper = L10n.withLanguage(.korean) {
                 AppRelauncher.makeRelaunchProcess(
                     bundleURL: directory.appendingPathComponent("egasu.app"),
-                    processIdentifier: oldApp.processIdentifier, openExecutable: opener, alertExecutable: alert
+                    processIdentifier: oldApp.processIdentifier,
+                    openExecutable: opener,
+                    alertExecutable: alert
                 )
             }
             helper.currentDirectoryURL = directory

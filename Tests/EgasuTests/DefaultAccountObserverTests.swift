@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class DefaultAccountObserverTests: XCTestCase {
@@ -36,7 +37,7 @@ final class DefaultAccountObserverTests: XCTestCase {
 
     func testClaudeDefaultHomeResolvesFromUserLevelStateFile() {
         let observer = makeObserver(files: [
-            "/Users/dev/.claude.json": claudeStateJSON(),
+            "/Users/dev/.claude.json": claudeStateJSON()
         ])
 
         // 기본 `~/.claude`의 state는 dir 안이 아니라 옆의 `~/.claude.json`
@@ -63,13 +64,17 @@ final class DefaultAccountObserverTests: XCTestCase {
 
     func testClaudeIdentityIsOrgScoped() {
         let observer = makeObserver(files: [
-            "/Users/dev/.claude.json": claudeStateJSON(orgUuid: "ORG-9", orgName: "Company"),
+            "/Users/dev/.claude.json": claudeStateJSON(orgUuid: "ORG-9", orgName: "Company")
         ])
 
         // 같은 계정 아래 personal Max org와 company Team org 공존 가능 — usage pool이 달라 org id도 identity key에 포함
         XCTAssertEqual(
             observer.observeClaude(),
-            .resolved(identityKey: "acct-uuid-1|org-9", label: "dev@example.com (Company)", anchor: "/Users/dev/.claude")
+            .resolved(
+                identityKey: "acct-uuid-1|org-9",
+                label: "dev@example.com (Company)",
+                anchor: "/Users/dev/.claude"
+            )
         )
     }
 
@@ -106,7 +111,8 @@ final class DefaultAccountObserverTests: XCTestCase {
 
     func testManagedClaudePinUsesTheBaseStateWhenScopedAuthenticationNamesAnotherAccount() {
         let service = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: "/Users/dev/.claude", environment: FakeEnvironment()
+            forConfigDirLiteral: "/Users/dev/.claude",
+            environment: FakeEnvironment()
         )
         let observer = DefaultAccountObserver(
             environment: FakeEnvironment([:]),
@@ -140,19 +146,29 @@ final class DefaultAccountObserverTests: XCTestCase {
     func testClaudeCommaConfigDirIsOneLiteralPath() {
         let observer = makeObserver(
             environment: ["CLAUDE_CONFIG_DIR": "~/team,work"],
-            files: ["/Users/dev/team,work/.claude.json": claudeStateJSON(),
-                    "/Users/dev/team/.claude.json": claudeStateJSON(uuid: "OTHER")]
+            files: [
+                "/Users/dev/team,work/.claude.json": claudeStateJSON(),
+                "/Users/dev/team/.claude.json": claudeStateJSON(uuid: "OTHER"),
+            ]
         )
-        XCTAssertEqual(observer.observeClaude(), .resolved(identityKey: "acct-uuid-1", label: "dev@example.com",
-                                                           anchor: "/Users/dev/team,work"))
-        let missing = makeObserver(environment: ["CLAUDE_CONFIG_DIR": "~/team,work"],
-                                   files: ["/Users/dev/team/.claude.json": claudeStateJSON()])
+        XCTAssertEqual(
+            observer.observeClaude(),
+            .resolved(
+                identityKey: "acct-uuid-1",
+                label: "dev@example.com",
+                anchor: "/Users/dev/team,work"
+            )
+        )
+        let missing = makeObserver(
+            environment: ["CLAUDE_CONFIG_DIR": "~/team,work"],
+            files: ["/Users/dev/team/.claude.json": claudeStateJSON()]
+        )
         XCTAssertEqual(missing.observeClaude(), .absent)
     }
 
     func testClaudeCredentialsWithoutStateFileAreUnresolvedNotAbsent() {
         let observer = makeObserver(files: [
-            "/Users/dev/.claude/.credentials.json": "{}",
+            "/Users/dev/.claude/.credentials.json": "{}"
         ])
 
         XCTAssertEqual(observer.observeClaude(), .unresolved(reason: "credentials present but no identity file"))
@@ -164,7 +180,7 @@ final class DefaultAccountObserverTests: XCTestCase {
 
     func testClaudeStateFileNamingNoAccountIsUnresolved() {
         let observer = makeObserver(files: [
-            "/Users/dev/.claude.json": #"{"someOtherKey": true}"#,
+            "/Users/dev/.claude.json": #"{"someOtherKey": true}"#
         ])
 
         XCTAssertEqual(observer.observeClaude(), .unresolved(reason: "identity file present but names no account"))
@@ -193,7 +209,7 @@ final class DefaultAccountObserverTests: XCTestCase {
 
     func testCodexResolvesFromAccountIDInFirstDefaultHome() {
         let observer = makeObserver(files: [
-            "/Users/dev/.codex/auth.json": codexAuthJSON(),
+            "/Users/dev/.codex/auth.json": codexAuthJSON()
         ])
 
         XCTAssertEqual(
@@ -218,10 +234,10 @@ final class DefaultAccountObserverTests: XCTestCase {
     func testCodexFallsBackToChatGPTAccountClaim() {
         // id_token의 ChatGPT account claim은 CLI가 `account_id`로 복사하는 값
         let idToken = fakeJWT(payload: [
-            "https://api.openai.com/auth": ["chatgpt_account_id": "CLAIM-ACCT-2"],
+            "https://api.openai.com/auth": ["chatgpt_account_id": "CLAIM-ACCT-2"]
         ])
         let observer = makeObserver(files: [
-            "/Users/dev/.codex/auth.json": codexAuthJSON(accountID: nil, idToken: idToken),
+            "/Users/dev/.codex/auth.json": codexAuthJSON(accountID: nil, idToken: idToken)
         ])
 
         XCTAssertEqual(
@@ -233,7 +249,7 @@ final class DefaultAccountObserverTests: XCTestCase {
     func testCodexNamelessAuthFileIsUnresolvedNeverPathKeyed() {
         // strict identity 규칙 — 계정을 특정 못 하는 auth file은 identity화 금지 (path 유래 fallback 없음)
         let observer = makeObserver(files: [
-            "/Users/dev/.codex/auth.json": codexAuthJSON(accountID: nil),
+            "/Users/dev/.codex/auth.json": codexAuthJSON(accountID: nil)
         ])
 
         XCTAssertEqual(observer.observeCodex(), .unresolved(reason: "credentials present but no account identity"))

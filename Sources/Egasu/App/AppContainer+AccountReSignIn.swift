@@ -32,7 +32,8 @@ enum AccountReSignInIssue {
 extension AppContainer {
     /// 브라우저에서 돌아올 때까지 대상 프로필을 유지하고, 현재 선택에 따라 공유 인증 갱신 여부를 결정.
     func startReSignIn(
-        for profile: AccountProfile, expectedIdentityKey: String? = nil,
+        for profile: AccountProfile,
+        expectedIdentityKey: String? = nil,
         completion: @escaping ([AccountReSignInIssue]) -> Void
     ) -> Task<Void, Never>? {
         guard !accountSwitch.isSwitching, !accountProfiles.hasUnreadableRegistry else { return nil }
@@ -61,20 +62,27 @@ extension AppContainer {
                 }
                 AppLog.info(.auth, "account re-sign-in started \(profile.family)")
                 let code = try await AccountSignInLauncher().runLogin(
-                    family: profile.family, home: signIn.directory.path)
+                    family: profile.family,
+                    home: signIn.directory.path
+                )
                 guard !Task.isCancelled, popover.popoverShown else { throw CancellationError() }
                 guard code == 0 else {
                     issues.append(.processExited(family: profile.family))
                     AppDiagnostics.record(
-                        .accountSignIn, result: .failure, category: .subprocess, providerID: profile.family,
-                        localContext: "Sign-in process exited with status \(code); saved account unchanged")
+                        .accountSignIn,
+                        result: .failure,
+                        category: .subprocess,
+                        providerID: profile.family,
+                        localContext: "Sign-in process exited with status \(code); saved account unchanged"
+                    )
                     return
                 }
                 try AccountCredentialImporter().completeReSignIn(
                     profileID: profile.id,
                     in: accountProfiles,
                     isActive: accountProfiles.preferredProfileID(family: profile.family) == profile.id,
-                    signInAttemptID: signIn.attemptID, expectedIdentityKey: expectedIdentityKey
+                    signInAttemptID: signIn.attemptID,
+                    expectedIdentityKey: expectedIdentityKey
                 )
                 saved = true
                 refreshAccountCatalog()
@@ -96,12 +104,20 @@ extension AppContainer {
         } catch {
             if saved {
                 AppDiagnostics.record(
-                    .accountSignIn, result: .degraded, providerID: family, error: error,
-                    localContext: "remove saved sign-in attempt workspace")
+                    .accountSignIn,
+                    result: .degraded,
+                    providerID: family,
+                    error: error,
+                    localContext: "remove saved sign-in attempt workspace"
+                )
                 return .savedWithCleanupFailure
             }
             AppDiagnostics.failure(
-                .accountRollback, error: error, providerID: family, localContext: "remove sign-in attempt workspace")
+                .accountRollback,
+                error: error,
+                providerID: family,
+                localContext: "remove sign-in attempt workspace"
+            )
             return .failed(error)
         }
     }

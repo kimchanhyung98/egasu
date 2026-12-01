@@ -92,7 +92,8 @@ struct ClaudeLegacyShellProfile {
             return line.range(
                 of:
                     #"(?:^|[;\s])(?:CLAUDE_CONFIG_DIR\s*=|(?:export|typeset|declare|set|setenv)\s+[^#;]*\bCLAUDE_CONFIG_DIR\b)"#,
-                options: .regularExpression) != nil
+                options: .regularExpression
+            ) != nil
         }
     }
 
@@ -113,7 +114,13 @@ struct ClaudeLegacyShellProfile {
             }
             guard let block = try shell.installedRange(in: bytes, configDirectory: directory) else { return nil }
             return Self(
-                shell: shell, path: path, target: target, original: bytes, block: block, configDirectory: directory)
+                shell: shell,
+                path: path,
+                target: target,
+                original: bytes,
+                block: block,
+                configDirectory: directory
+            )
         }
     }
 
@@ -157,7 +164,11 @@ struct ClaudeLegacyShellProfile {
     static func verifyDisplacedProfile(at displaced: URL, target: URL, original: Data, updated: Data) throws {
         guard
             try LocalTextFileAccessor.verifyExchangedFile(
-                at: displaced, target: target, expected: original, updated: updated)
+                at: displaced,
+                target: target,
+                expected: original,
+                updated: updated
+            )
         else { throw ClaudeShellLoginMigrationError.concurrentProfileEdit }
     }
 }

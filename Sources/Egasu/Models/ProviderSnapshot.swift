@@ -4,11 +4,11 @@ enum QuotaRecoveryScope: Hashable, Sendable {
     case account, team, unverified
 }
 
-/// provider refresh 1회의 최신 정규화 출력.
+/// 프로바이더 조회 한 번의 정규화 결과와 관측 시각.
 struct ProviderSnapshot: Hashable, Sendable, Codable {
     let providerID: String
-    /// refresh 시점의 provider 표시 이름 — 계정 label은 cache·iCloud에 영속하지 않고 신뢰된 로컬 CLI 복사본에만 적용.
-    /// 앱 카드와 브라우저 HTTP 응답은 계정과 무관한 고정 provider 제목 사용.
+    /// 조회 시점의 프로바이더 이름. 계정 이름은 신뢰된 로컬 CLI 복사본에만 적용하고 캐시·iCloud에서 제외.
+    /// 앱 카드와 브라우저 HTTP 응답은 계정과 무관한 고정 프로바이더 제목 사용.
     var displayName: String
     var plan: String?
     var lines: [MetricLine]
@@ -17,8 +17,7 @@ struct ProviderSnapshot: Hashable, Sendable, Codable {
     /// 전용 기간 통계의 기준 시각 — 한도 조회 시각과 별도 보존.
     var totalSpendRefreshedAt: Date? = nil
     var refreshedAt: Date
-    /// spend row 구성용 raw 정규화 일별 history — 항상 이 Mac 소유.
-    /// peer history는 in-memory 렌더 뷰에서만 결합, cache 미기록.
+    /// 이 Mac에서 수집한 일별 사용 이력. 다른 기기의 이력은 표시 단계에서만 결합하고 캐시에서 제외.
     var usageHistory: ProviderUsageHistory?
     /// 성공 snapshot에 실리는 non-blocking 알림 (예: scope 부족 시 재로그인 안내).
     /// refresh는 성공 상태 — provider header의 amber triangle로 표출, snapshot과 함께 cache, 해소 시 다음 refresh에서 제거.
@@ -61,7 +60,8 @@ struct ProviderSnapshot: Hashable, Sendable, Codable {
     var producedByIdentityKey: String? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case providerID, displayName, plan, lines, totalSpendLines, totalSpendRefreshedAt, refreshedAt, usageHistory, warning
+        case providerID, displayName, plan, lines, totalSpendLines, totalSpendRefreshedAt, refreshedAt, usageHistory,
+            warning
         case errorCategory, authenticationIssue, isDegraded, incompleteQuotaWindows, liveQuotaObservedAt
         case quotaObservedAt, usageRetryAfter, warningPresentation, metricPresentations
     }

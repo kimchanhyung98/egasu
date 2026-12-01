@@ -44,7 +44,8 @@ final class MenuBarPrivacyStore {
     init(
         defaults: UserDefaults = .standard,
         probe: @escaping @MainActor () -> Bool = ScreenCaptureProbe.isScreenCaptured,
-        installChangeNotifications: @escaping @MainActor (@escaping @Sendable () -> Void) -> Void = ScreenCaptureProbe.installChangeNotifications
+        installChangeNotifications: @escaping @MainActor (@escaping @Sendable () -> Void) -> Void = ScreenCaptureProbe
+            .installChangeNotifications
     ) {
         self.defaults = defaults
         self.probe = probe
@@ -74,9 +75,12 @@ final class MenuBarPrivacyStore {
         guard captured != screenIsCaptured else { return }
         screenIsCaptured = captured
         publishConcealUsageChange()
-        AppLog.info(.menubar, captured
-            ? "Screen capture detected; menu bar shows the wordmark"
-            : "Screen capture ended; menu bar shows usage again")
+        AppLog.info(
+            .menubar,
+            captured
+                ? "Screen capture detected; menu bar shows the wordmark"
+                : "Screen capture ended; menu bar shows usage again"
+        )
     }
 
     private func startMonitoring() {

@@ -1,5 +1,6 @@
 import CryptoKit
 import XCTest
+
 @testable import Egasu
 
 final class QwenManagedCollectionTests: XCTestCase {
@@ -14,17 +15,25 @@ final class QwenManagedCollectionTests: XCTestCase {
         try FileManager.default.createDirectory(at: chats, withIntermediateDirectories: true)
         let v1 = chats.appendingPathComponent("managed-v1.jsonl")
         let v2 = chats.appendingPathComponent("managed-v2.jsonl")
-        try FileManager.default.copyItem(at: root.appendingPathComponent("projects/-workspace/chats/managed-1.jsonl"), to: v1)
         try FileManager.default.copyItem(
-            at: fixtures.appendingPathComponent("qwen-managed-v2/projects/-workspace/chats/managed-1.jsonl"), to: v2
+            at: root.appendingPathComponent("projects/-workspace/chats/managed-1.jsonl"),
+            to: v1
+        )
+        try FileManager.default.copyItem(
+            at: fixtures.appendingPathComponent("qwen-managed-v2/projects/-workspace/chats/managed-1.jsonl"),
+            to: v2
         )
         let v1Records = try QwenSessionParser.parse(Data(contentsOf: v1), path: v1.path, resources: resources)
         let v2Records = try QwenSessionParser.parse(Data(contentsOf: v2), path: v1.path, resources: resources)
         XCTAssertEqual(v1Records.count, 2)
         XCTAssertEqual(v1Records, v2Records)
-        let collector = UsageFileCollector(sourceID: "qwen", roots: [v1, v2], scanner: IncrementalJSONLScanner(),
-                                           includeFile: { $0.pathExtension == "jsonl" },
-                                           parse: { try QwenSessionParser.parse($0, path: $1, resources: resources) })
+        let collector = UsageFileCollector(
+            sourceID: "qwen",
+            roots: [v1, v2],
+            scanner: IncrementalJSONLScanner(),
+            includeFile: { $0.pathExtension == "jsonl" },
+            parse: { try QwenSessionParser.parse($0, path: $1, resources: resources) }
+        )
         let coordinator = UsageCollectionCoordinator(collectors: [collector])
         let collection = await coordinator.collect(since: .distantPast)
         let result = try XCTUnwrap(collection)
@@ -60,18 +69,27 @@ final class QwenManagedCollectionTests: XCTestCase {
     func testUncommittedTailIsIgnoredButBrokenCommitIsAReadFailure() async throws {
         let root = fixtures.appendingPathComponent("qwen-managed-v1")
         let resources = root.appendingPathComponent("resources")
-        let text = try String(contentsOf: root.appendingPathComponent("projects/-workspace/chats/managed-1.jsonl"), encoding: .utf8)
+        let text = try String(
+            contentsOf: root.appendingPathComponent("projects/-workspace/chats/managed-1.jsonl"),
+            encoding: .utf8
+        )
         let directory = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let file = directory.appendingPathComponent("session.jsonl")
         let lines = text.split(separator: "\n")
         let withoutCommit = lines.filter { !$0.contains("managed_session_commit_v1") }.joined(separator: "\n")
-        XCTAssertTrue(try QwenSessionParser.parse(Data(withoutCommit.utf8), path: file.path, resources: resources).isEmpty)
+        XCTAssertTrue(
+            try QwenSessionParser.parse(Data(withoutCommit.utf8), path: file.path, resources: resources).isEmpty
+        )
         let corrupted = text.replacingOccurrences(of: #""eventCount":2"#, with: #""eventCount":3"#)
         try UsageRecordFixture.write(corrupted, to: file)
-        let collector = UsageFileCollector(sourceID: "qwen", roots: [file], scanner: IncrementalJSONLScanner(),
-                                           includeFile: { _ in true },
-                                           parse: { try QwenSessionParser.parse($0, path: $1, resources: resources) })
+        let collector = UsageFileCollector(
+            sourceID: "qwen",
+            roots: [file],
+            scanner: IncrementalJSONLScanner(),
+            includeFile: { _ in true },
+            parse: { try QwenSessionParser.parse($0, path: $1, resources: resources) }
+        )
         let collected = await collector.collect(since: .distantPast)
         let result = try XCTUnwrap(collected)
         XCTAssertTrue(result.records.isEmpty)
@@ -92,14 +110,20 @@ final class QwenManagedCollectionTests: XCTestCase {
         let resourceID = try XCTUnwrap(reference["resourceId"] as? String)
         let message = resources.appendingPathComponent("managed-1/managed-message/\(resourceID)")
         try UsageRecordFixture.write("{}", to: message)
-        XCTAssertThrowsError(try QwenSessionParser.parse(Data(contentsOf: journal), path: journal.path, resources: resources))
+        XCTAssertThrowsError(
+            try QwenSessionParser.parse(Data(contentsOf: journal), path: journal.path, resources: resources)
+        )
     }
 
     func testOwnershipPrefixDoesNotHideManagedV1OrV2() throws {
         let resources = fixtures.appendingPathComponent("qwen-managed-v1/resources")
-        let prefix = #"{"type":"system","subtype":"session_execution_engine","systemPayload":{"version":1,"engine":"managed"}}"# + "\n"
+        let prefix =
+            #"{"type":"system","subtype":"session_execution_engine","systemPayload":{"version":1,"engine":"managed"}}"#
+            + "\n"
         for version in ["v1", "v2"] {
-            let file = fixtures.appendingPathComponent("qwen-managed-\(version)/projects/-workspace/chats/managed-1.jsonl")
+            let file = fixtures.appendingPathComponent(
+                "qwen-managed-\(version)/projects/-workspace/chats/managed-1.jsonl"
+            )
             let data = Data(prefix.utf8) + (try Data(contentsOf: file))
             let records = try QwenSessionParser.parse(data, path: file.path, resources: resources)
             XCTAssertEqual(records.count, 2)
@@ -118,14 +142,18 @@ final class QwenManagedCollectionTests: XCTestCase {
         let committed = text + "\n"
         let torn = committed + #"{"subtype":"managed_session_event_v1""#
         XCTAssertEqual(try QwenSessionParser.parse(Data(torn.utf8), path: file.path, resources: resources).count, 2)
-        XCTAssertThrowsError(try QwenSessionParser.parse(Data((torn + "\n").utf8), path: file.path, resources: resources))
+        XCTAssertThrowsError(
+            try QwenSessionParser.parse(Data((torn + "\n").utf8), path: file.path, resources: resources)
+        )
     }
 
     func testJavaScriptGeneratedCommitDigestAcceptsKeyOrderAndFractionalNumbers() throws {
         let root = fixtures.appendingPathComponent("qwen-managed-v1")
         let file = root.appendingPathComponent("projects/-workspace/chats/managed-canonical.jsonl")
         let records = try QwenSessionParser.parse(
-            Data(contentsOf: file), path: file.path, resources: root.appendingPathComponent("resources")
+            Data(contentsOf: file),
+            path: file.path,
+            resources: root.appendingPathComponent("resources")
         )
         XCTAssertEqual(records.count, 2)
         XCTAssertEqual(records.reduce(0) { $0 + $1.totalTokens }, 275)
@@ -140,11 +168,16 @@ final class QwenManagedCollectionTests: XCTestCase {
                     let header = try XCTUnwrap(rows[0]["managedSession"] as? [String: Any])
                     let ref = try XCTUnwrap(header[field] as? [String: Any])
                     let url = try resourceURL(ref, resources: resources)
-                    if damage == "missing" { try FileManager.default.removeItem(at: url) }
-                    else { try Data("[]".utf8).write(to: url) }
+                    if damage == "missing" {
+                        try FileManager.default.removeItem(at: url)
+                    } else {
+                        try Data("[]".utf8).write(to: url)
+                    }
 
-                    XCTAssertThrowsError(try QwenManagedJournal.messages(rows, resources: resources),
-                                         "\(version):\(field):\(damage)")
+                    XCTAssertThrowsError(
+                        try QwenManagedJournal.messages(rows, resources: resources),
+                        "\(version):\(field):\(damage)"
+                    )
                 }
             }
         }
@@ -160,8 +193,10 @@ final class QwenManagedCollectionTests: XCTestCase {
                     header[field] = value
                     rows[0]["managedSession"] = header
 
-                    XCTAssertThrowsError(try QwenManagedJournal.messages(rows, resources: resources),
-                                         "\(version):\(field)")
+                    XCTAssertThrowsError(
+                        try QwenManagedJournal.messages(rows, resources: resources),
+                        "\(version):\(field)"
+                    )
                 }
             }
         }
@@ -278,9 +313,13 @@ final class QwenManagedCollectionTests: XCTestCase {
         let ref = try XCTUnwrap(header["definitionRef"] as? [String: Any])
         try FileManager.default.removeItem(at: resourceURL(ref, resources: resources))
         let journal = fixtures.appendingPathComponent("qwen-managed-v1/projects/-workspace/chats/managed-1.jsonl")
-        let collector = UsageFileCollector(sourceID: "qwen", roots: [journal], scanner: IncrementalJSONLScanner(),
-                                           includeFile: { _ in true },
-                                           parse: { try QwenSessionParser.parse($0, path: $1, resources: resources) })
+        let collector = UsageFileCollector(
+            sourceID: "qwen",
+            roots: [journal],
+            scanner: IncrementalJSONLScanner(),
+            includeFile: { _ in true },
+            parse: { try QwenSessionParser.parse($0, path: $1, resources: resources) }
+        )
 
         let collected = await collector.collect(since: .distantPast)
         let result = try XCTUnwrap(collected)
@@ -292,7 +331,9 @@ final class QwenManagedCollectionTests: XCTestCase {
 
     func testCommittedMessagesRequirePayloadAndContentReference() throws {
         let resources = fixtures.appendingPathComponent("qwen-managed-v1/resources")
-        for damage in ["missing-payload", "null-payload", "text-payload", "missing-ref", "null-ref", "text-ref", "array-ref"] {
+        for damage in [
+            "missing-payload", "null-payload", "text-payload", "missing-ref", "null-ref", "text-ref", "array-ref",
+        ] {
             let rows = try updatingFirstCommittedEvent { event in
                 switch damage {
                 case "missing-payload": event.removeValue(forKey: "payload")
@@ -343,9 +384,13 @@ final class QwenManagedCollectionTests: XCTestCase {
         }
         try bytes.write(to: journal)
         let resources = fixtures.appendingPathComponent("qwen-managed-v1/resources")
-        let collector = UsageFileCollector(sourceID: "qwen", roots: [journal], scanner: IncrementalJSONLScanner(),
-                                           includeFile: { _ in true },
-                                           parse: { try QwenSessionParser.parse($0, path: $1, resources: resources) })
+        let collector = UsageFileCollector(
+            sourceID: "qwen",
+            roots: [journal],
+            scanner: IncrementalJSONLScanner(),
+            includeFile: { _ in true },
+            parse: { try QwenSessionParser.parse($0, path: $1, resources: resources) }
+        )
 
         let collected = await collector.collect(since: .distantPast)
         let result = try XCTUnwrap(collected)
@@ -373,12 +418,17 @@ final class QwenManagedCollectionTests: XCTestCase {
         let directory = try UsageRecordFixture.temporaryDirectory()
         addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
         let resources = directory.appendingPathComponent("resources")
-        try FileManager.default.copyItem(at: fixtures.appendingPathComponent("qwen-managed-v1/resources"), to: resources)
+        try FileManager.default.copyItem(
+            at: fixtures.appendingPathComponent("qwen-managed-v1/resources"),
+            to: resources
+        )
         return resources
     }
 
     private func managedRows(_ version: String) throws -> [[String: Any]] {
-        let journal = fixtures.appendingPathComponent("qwen-managed-\(version)/projects/-workspace/chats/managed-1.jsonl")
+        let journal = fixtures.appendingPathComponent(
+            "qwen-managed-\(version)/projects/-workspace/chats/managed-1.jsonl"
+        )
         return try JSONLScanning.lines(in: Data(contentsOf: journal)).map(UsageJSON.object)
     }
 

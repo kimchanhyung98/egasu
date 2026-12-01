@@ -1,5 +1,6 @@
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -77,7 +78,8 @@ final class TokscaleSettingsSectionTests: XCTestCase {
                     try await waitForResult(store, phase: result.exitCode == 0 ? .submitFinished : .failed)
                     XCTAssertFalse(store.output.isEmpty)
                     let resultSize = try renderedSize(
-                        of: view, export: export?.appendingPathComponent("tokscale-\(variant).png")
+                        of: view,
+                        export: export?.appendingPathComponent("tokscale-\(variant).png")
                     )
                     XCTAssertEqual(resultSize.width, PanelMetrics.width, accuracy: 0.5, variant)
                     XCTAssertGreaterThan(resultSize.height, idleHeight + 100, variant)
@@ -90,7 +92,8 @@ final class TokscaleSettingsSectionTests: XCTestCase {
                     XCTAssertNil(store.failure)
                     XCTAssertEqual(store.isSyncCoolingDown, result.exitCode == 0)
                     let dismissedSize = try renderedSize(
-                        of: view, export: export?.appendingPathComponent("tokscale-\(variant)-dismissed.png")
+                        of: view,
+                        export: export?.appendingPathComponent("tokscale-\(variant)-dismissed.png")
                     )
                     XCTAssertEqual(dismissedSize.width, PanelMetrics.width, accuracy: 0.5, variant)
                     XCTAssertLessThan(dismissedSize.height, resultSize.height - 100, variant)
@@ -190,7 +193,8 @@ final class TokscaleSettingsSectionTests: XCTestCase {
     }
 
     private func accessibilityElements(in element: any NSAccessibilityProtocol) -> [any NSAccessibilityProtocol] {
-        [element] + (element.accessibilityChildren() ?? []).compactMap { $0 as? any NSAccessibilityProtocol }
+        [element]
+            + (element.accessibilityChildren() ?? []).compactMap { $0 as? any NSAccessibilityProtocol }
             .flatMap { accessibilityElements(in: $0) }
     }
 
@@ -204,12 +208,15 @@ final class TokscaleSettingsSectionTests: XCTestCase {
         var cardHeights: [CGFloat] = []
         var buttonHeights: [CGFloat] = []
         for controlSize in [ControlSize.regular, .large] {
-            cardHeights.append(try renderedSize(of:
-                TokscaleSettingsSection(store: store)
-                    .frame(width: PanelMetrics.width)
-                    .controlSize(controlSize)
-                    .defaultAppStorage(defaults)
-            ).height)
+            cardHeights.append(
+                try renderedSize(
+                    of:
+                        TokscaleSettingsSection(store: store)
+                        .frame(width: PanelMetrics.width)
+                        .controlSize(controlSize)
+                        .defaultAppStorage(defaults)
+                ).height
+            )
             buttonHeights.append(try renderedSize(of: Button("Install…") {}.controlSize(controlSize)).height)
             if let export {
                 let comparison = VStack(alignment: .leading, spacing: 12) {
@@ -237,7 +244,9 @@ final class TokscaleSettingsSectionTests: XCTestCase {
         let expectedIncrease = buttonHeights[1] - buttonHeights[0]
         XCTAssertGreaterThan(expectedIncrease, 0)
         XCTAssertEqual(
-            cardHeights[1] - cardHeights[0], expectedIncrease, accuracy: 0.5,
+            cardHeights[1] - cardHeights[0],
+            expectedIncrease,
+            accuracy: 0.5,
             "Sync should inherit the default settings button's regular-to-large size increase."
         )
         XCTAssertEqual(store.phase, .idle)
@@ -252,7 +261,9 @@ final class TokscaleSettingsSectionTests: XCTestCase {
         let hosting = NSHostingView(rootView: view)
         let window = NSWindow(
             contentRect: .init(x: 0, y: 0, width: PanelMetrics.width, height: 1000),
-            styleMask: .borderless, backing: .buffered, defer: false
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
         )
         window.isReleasedWhenClosed = false
         defer { window.close() }
@@ -293,7 +304,9 @@ final class TokscaleSettingsSectionTests: XCTestCase {
                     let hosting = NSHostingView(rootView: view)
                     let window = NSWindow(
                         contentRect: .init(x: 0, y: 0, width: PanelMetrics.width, height: 1000),
-                        styleMask: .borderless, backing: .buffered, defer: false
+                        styleMask: .borderless,
+                        backing: .buffered,
+                        defer: false
                     )
                     window.isReleasedWhenClosed = false
                     window.contentView = hosting
@@ -302,14 +315,17 @@ final class TokscaleSettingsSectionTests: XCTestCase {
                     XCTAssertEqual(hosting.bounds.width, PanelMetrics.width, accuracy: 0.5)
                     XCTAssertGreaterThan(hosting.bounds.height, 0)
                     XCTAssertLessThanOrEqual(
-                        hosting.bounds.height, 150,
+                        hosting.bounds.height,
+                        150,
                         "Idle Tokscale settings should stay compact for \(variant)."
                     )
                     if deviceName == nil {
                         defaultHeights[variant] = hosting.bounds.height
                     } else {
                         XCTAssertEqual(
-                            hosting.bounds.height, try XCTUnwrap(defaultHeights[variant]), accuracy: 0.5,
+                            hosting.bounds.height,
+                            try XCTUnwrap(defaultHeights[variant]),
+                            accuracy: 0.5,
                             "A long saved device name should not change the idle card height for \(variant)."
                         )
                     }
@@ -335,11 +351,13 @@ final class TokscaleSettingsSectionTests: XCTestCase {
 
 private actor StubFinishedBunInstaller: BunInstalling {
     func availability() async throws -> BunAvailability {
-        .available(BunRuntime(
-            bunURL: URL(fileURLWithPath: "/opt/bun/bin/bun"),
-            bunxURL: URL(fileURLWithPath: "/opt/bun/bin/bunx"),
-            executionPath: "/opt/bun/bin"
-        ))
+        .available(
+            BunRuntime(
+                bunURL: URL(fileURLWithPath: "/opt/bun/bin/bun"),
+                bunxURL: URL(fileURLWithPath: "/opt/bun/bin/bunx"),
+                executionPath: "/opt/bun/bin"
+            )
+        )
     }
 
     func install(onOutput: @escaping @Sendable (String) -> Void) async throws -> BunRuntime {

@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -73,7 +74,8 @@ final class ICloudUsageHistoryDeletionCoordinationTests: XCTestCase {
 
     private func makeFixture() throws -> (URL, ICloudUsageHistoryFileStore) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "ICloudHistoryDeletionCoordinationTests-\(UUID().uuidString)")
+            "ICloudHistoryDeletionCoordinationTests-\(UUID().uuidString)"
+        )
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         addTeardownBlock { try FileManager.default.removeItem(at: root) }
         return (root, ICloudUsageHistoryFileStore(containerURL: { root }))
@@ -81,8 +83,11 @@ final class ICloudUsageHistoryDeletionCoordinationTests: XCTestCase {
 
     private func document() -> UsageHistoryDocument {
         UsageHistoryDocument(
-            deviceID: UUID().uuidString.lowercased(), deviceName: "Fixture Mac",
-            updatedAt: Date(timeIntervalSince1970: 100), providers: [:])
+            deviceID: UUID().uuidString.lowercased(),
+            deviceName: "Fixture Mac",
+            updatedAt: Date(timeIntervalSince1970: 100),
+            providers: [:]
+        )
     }
 
     private func historyURL(_ root: URL, location: String, name: String) -> URL {

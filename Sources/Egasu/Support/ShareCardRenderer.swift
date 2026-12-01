@@ -33,15 +33,23 @@ enum ShareCardRenderer {
     @discardableResult
     static func copyToPasteboard(_ image: NSImage, pasteboard: NSPasteboard = .general) -> Bool {
         guard let png = pngData(from: image) else {
-            AppDiagnostics.record(.shareScreenshot, result: .failure, category: .decoding,
-                                  localContext: "Share card could not be encoded as PNG for the clipboard")
+            AppDiagnostics.record(
+                .shareScreenshot,
+                result: .failure,
+                category: .decoding,
+                localContext: "Share card could not be encoded as PNG for the clipboard"
+            )
             NSSound.beep()
             return false
         }
         pasteboard.clearContents()
         guard pasteboard.setData(png, forType: .png) else {
-            AppDiagnostics.record(.shareScreenshot, result: .failure, category: .other,
-                                  localContext: "Share card pasteboard rejected the PNG")
+            AppDiagnostics.record(
+                .shareScreenshot,
+                result: .failure,
+                category: .other,
+                localContext: "Share card pasteboard rejected the PNG"
+            )
             NSSound.beep()
             return false
         }
@@ -60,10 +68,16 @@ enum ShareCardRenderer {
         layoutStyle: DashboardLayoutStyle = .minimal,
         pasteboard: NSPasteboard = .general
     ) -> Bool {
-        renderAndCopy(ShareCardView(
-            family: family, plans: plans, appearance: appearance,
-            blursAccountNames: blursAccountNames, layoutStyle: layoutStyle
-        ), pasteboard: pasteboard)
+        renderAndCopy(
+            ShareCardView(
+                family: family,
+                plans: plans,
+                appearance: appearance,
+                blursAccountNames: blursAccountNames,
+                layoutStyle: layoutStyle
+            ),
+            pasteboard: pasteboard
+        )
     }
 
     /// Priority 등 임의 공유 카드를 렌더링하여 복사.
@@ -94,11 +108,16 @@ enum ShareCardRenderer {
     /// 실패 시 경고음과 단계별 로그 — 클립보드 기록 성공 여부 반환.
     @discardableResult
     private static func renderAndCopy<Card: View>(
-        _ view: Card, pasteboard: NSPasteboard = .general
+        _ view: Card,
+        pasteboard: NSPasteboard = .general
     ) -> Bool {
         guard let image = image(for: view) else {
-            AppDiagnostics.record(.shareScreenshot, result: .failure, category: .other,
-                                  localContext: "Share card ImageRenderer produced no image")
+            AppDiagnostics.record(
+                .shareScreenshot,
+                result: .failure,
+                category: .other,
+                localContext: "Share card ImageRenderer produced no image"
+            )
             NSSound.beep()
             return false
         }

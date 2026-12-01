@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class ClaudeReconciliationHTTPClient: HTTPClient, @unchecked Sendable {
@@ -18,7 +19,8 @@ final class ClaudeReconciliationHTTPClient: HTTPClient, @unchecked Sendable {
         }
         let components = identity.split(separator: "|")
         return HTTPResponse(
-            statusCode: 200, headers: [:],
+            statusCode: 200,
+            headers: [:],
             body: Data(#"{"account":{"uuid":"\#(components[0])"},"organization":{"uuid":"\#(components[1])"}}"#.utf8)
         )
     }
@@ -26,7 +28,8 @@ final class ClaudeReconciliationHTTPClient: HTTPClient, @unchecked Sendable {
 
 @MainActor
 func claudeReconciliationResult(
-    _ importer: AccountCredentialImporter, in store: AccountProfilesStore
+    _ importer: AccountCredentialImporter,
+    in store: AccountProfilesStore
 ) async -> Result<AccountCredentialImporter.ExternalReauthenticationResult, any Error> {
     do {
         return .success(try await importer.reconcileSelectedClaudeSharedAuthenticationAfterStartup(in: store))

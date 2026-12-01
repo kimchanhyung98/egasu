@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -139,12 +140,20 @@ final class TelemetryRecorderTests: XCTestCase {
             providerIDForMetric: providerIDForMetric
         )
 
-        XCTAssertEqual(snapshot.enabledProviders, ["claude", "codex", "cursor"],
-                       "account card ids and their count must never reach telemetry")
-        XCTAssertEqual(snapshot.enabledMetricIDs,
-                       ["claude.session", "claude.weekly", "codex.session", "cursor.usage"])
-        XCTAssertEqual(snapshot.pinnedMetricIDs, ["claude.weekly", "codex.session"],
-                       "카드 단위 Priority 고정은 family 지표로 축약·중복 제거")
+        XCTAssertEqual(
+            snapshot.enabledProviders,
+            ["claude", "codex", "cursor"],
+            "account card ids and their count must never reach telemetry"
+        )
+        XCTAssertEqual(
+            snapshot.enabledMetricIDs,
+            ["claude.session", "claude.weekly", "codex.session", "cursor.usage"]
+        )
+        XCTAssertEqual(
+            snapshot.pinnedMetricIDs,
+            ["claude.weekly", "codex.session"],
+            "카드 단위 Priority 고정은 family 지표로 축약·중복 제거"
+        )
     }
 
     func testInstallIDIsStableAcrossStoreInstances() {
@@ -174,7 +183,10 @@ final class TelemetryRecorderTests: XCTestCase {
         ])
         let sink = FakeSink()
         let recorder = TelemetryRecorder(
-            sink: sink, store: TelemetryStore(defaults: defaults), snapshot: { self.snapshot }, now: { self.day(26) }
+            sink: sink,
+            store: TelemetryStore(defaults: defaults),
+            snapshot: { self.snapshot },
+            now: { self.day(26) }
         )
         recorder.tick()
 
@@ -227,9 +239,23 @@ final class TelemetryRecorderTests: XCTestCase {
             "codex@profile-A": ProviderDailyCounter(day: TelemetryRecorder.dayString(day(23)), success: 2),
             "codex@profile-B": ProviderDailyCounter(day: TelemetryRecorder.dayString(day(24)), success: 3),
         ])
-        let old = TelemetryRecorder(sink: sink, store: store, snapshot: { self.snapshot }, now: { clock }, appVersion: "0.7.1", buildChannel: "stable")
+        let old = TelemetryRecorder(
+            sink: sink,
+            store: store,
+            snapshot: { self.snapshot },
+            now: { clock },
+            appVersion: "0.7.1",
+            buildChannel: "stable"
+        )
         old.record(providerID: "codex", outcome: .refreshed, category: nil, trigger: .scheduled)
-        let upgraded = TelemetryRecorder(sink: sink, store: store, snapshot: { self.snapshot }, now: { clock }, appVersion: "0.7.2", buildChannel: "stable")
+        let upgraded = TelemetryRecorder(
+            sink: sink,
+            store: store,
+            snapshot: { self.snapshot },
+            now: { clock },
+            appVersion: "0.7.2",
+            buildChannel: "stable"
+        )
         upgraded.record(providerID: "codex", outcome: .refreshed, category: nil, trigger: .manual)
         clock = day(26)
         upgraded.tick()
@@ -245,7 +271,10 @@ final class TelemetryRecorderTests: XCTestCase {
     /// 2026-06-`d` 현지 정오 — recorder의 local-calendar 일 경계와 일치
     private func day(_ d: Int) -> Date {
         var c = DateComponents()
-        c.year = 2026; c.month = 6; c.day = d; c.hour = 12
+        c.year = 2026
+        c.month = 6
+        c.day = d
+        c.hour = 12
         return Calendar.current.date(from: c)!
     }
 

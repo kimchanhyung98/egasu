@@ -15,9 +15,8 @@ final class ProviderRefreshWork {
     private(set) var refreshingProviderIDs: Set<String> = []
     private var waitingProviderIDs: Set<String> = []
     @ObservationIgnored private var pending: [ObjectIdentifier: String] = [:]
-    @ObservationIgnored private var waiters: [
-        (providerIDs: Set<String>, continuation: CheckedContinuation<Void, Never>)
-    ] = []
+    @ObservationIgnored private var waiters:
+        [(providerIDs: Set<String>, continuation: CheckedContinuation<Void, Never>)] = []
 
     init(queue: BackgroundWorkQueue, timeout: TimeInterval) {
         self.queue = queue
@@ -48,7 +47,9 @@ final class ProviderRefreshWork {
 
     /// 큐 대기 뒤 실행 직전에 현재 카탈로그·인증 연결을 확인.
     func run(
-        _ lease: Lease, provider: ProviderRuntime, trigger: RefreshTrigger,
+        _ lease: Lease,
+        provider: ProviderRuntime,
+        trigger: RefreshTrigger,
         isCurrent: @escaping @MainActor () -> Bool = { true },
         prepare: @MainActor () -> Bool
     ) async -> ProviderRefreshDeadline.Result? {
@@ -92,8 +93,7 @@ final class ProviderRefreshWork {
         let current = waiters
         waiters.removeAll()
         for waiter in current {
-            if hasWork(waiter.providerIDs) { waiters.append(waiter) }
-            else { waiter.continuation.resume() }
+            if hasWork(waiter.providerIDs) { waiters.append(waiter) } else { waiter.continuation.resume() }
         }
     }
 

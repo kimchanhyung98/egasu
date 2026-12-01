@@ -1,6 +1,7 @@
 import Foundation
 import SQLite3
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -12,13 +13,17 @@ final class AntigravityUsageScannerTests: XCTestCase {
             supplement: PricingSupplement(),
             primary: PricingCatalog(entries: [
                 "gemini-3.8-flash": ModelRates(
-                    inputPerMillion: input, outputPerMillion: 20,
-                    cacheWritePerMillion: 12, cacheReadPerMillion: 1
+                    inputPerMillion: input,
+                    outputPerMillion: 20,
+                    cacheWritePerMillion: 12,
+                    cacheReadPerMillion: 1
                 ),
                 "other-test-model": ModelRates(
-                    inputPerMillion: 30, outputPerMillion: 40,
-                    cacheWritePerMillion: 30, cacheReadPerMillion: 3
-                )
+                    inputPerMillion: 30,
+                    outputPerMillion: 40,
+                    cacheWritePerMillion: 30,
+                    cacheReadPerMillion: 3
+                ),
             ]),
             secondary: PricingCatalog()
         )
@@ -56,21 +61,32 @@ final class AntigravityUsageScannerTests: XCTestCase {
 
         XCTAssertEqual(scan?.series.daily.first?.totalTokens, 300)
         XCTAssertEqual(try XCTUnwrap(scan?.series.daily.first?.costUSD), 0.005, accuracy: 1e-12)
-        XCTAssertEqual(Set(scan?.modelUsage?.daily.first?.models.map(\.model) ?? []),
-                       ["gemini-3.8-flash", "other-test-model"])
+        XCTAssertEqual(
+            Set(scan?.modelUsage?.daily.first?.models.map(\.model) ?? []),
+            ["gemini-3.8-flash", "other-test-model"]
+        )
     }
 
     func testDeduplicatesCopiesAcrossRootsAndSkipsParentReplay() async throws {
         let original = try AntigravityScannerDatabase()
         let duplicate = try AntigravityScannerDatabase()
         let child = try AntigravityScannerDatabase(cascade: "child", trajectory: "child-trajectory")
-        defer { original.remove(); duplicate.remove(); child.remove() }
+        defer {
+            original.remove()
+            duplicate.remove()
+            child.remove()
+        }
         for db in [original, duplicate] {
             try db.model(index: 0, name: "gemini-3.8-flash")
             try db.step(index: 1, date: now, input: 100, output: 0)
         }
-        try child.step(index: 9, date: now, input: 100, output: 0,
-                       source: ("conversation", "trajectory", 1))
+        try child.step(
+            index: 9,
+            date: now,
+            input: 100,
+            output: 0,
+            source: ("conversation", "trajectory", 1)
+        )
         let paths = [child.path, duplicate.path, original.path, original.path]
 
         let scan = try await AntigravityUsageScanner(databasePaths: { paths })
@@ -83,8 +99,13 @@ final class AntigravityUsageScannerTests: XCTestCase {
         let db = try AntigravityScannerDatabase()
         defer { db.remove() }
         let cutoff = JSONLScanning.sinceDate(daysBack: 30, now: now)
-        try db.step(index: 1, date: cutoff.addingTimeInterval(-1), input: 10, output: 0,
-                    metadataIndex: 99)
+        try db.step(
+            index: 1,
+            date: cutoff.addingTimeInterval(-1),
+            input: 10,
+            output: 0,
+            metadataIndex: 99
+        )
         try db.model(index: 0, name: "gemini-3.8-flash")
         try db.step(index: 2, date: cutoff, input: 20, output: 0)
 
@@ -158,8 +179,13 @@ final class AntigravityUsageScannerTests: XCTestCase {
             let db = try AntigravityScannerDatabase()
             defer { db.remove() }
             try db.model(index: 0, name: "gemini-3.8-flash")
-            try db.step(index: 1, date: omitDate ? nil : now, input: 10, output: 0,
-                        omitSource: !omitDate)
+            try db.step(
+                index: 1,
+                date: omitDate ? nil : now,
+                input: 10,
+                output: 0,
+                omitSource: !omitDate
+            )
             await assertFailure(AntigravityUsageScanner(databasePaths: { [db.path] }))
         }
     }
@@ -169,17 +195,23 @@ final class AntigravityUsageScannerTests: XCTestCase {
             Data([0x4A, 0x80]),
             Data([0x4A, 0x0B, 0x10] + Array(repeating: 0xFF, count: 9) + [0x02]),
             AntigravityWire.bytes(9, AntigravityWire.number(2, UInt64.max)),
-            AntigravityWire.bytes(9, AntigravityWire.number(2, UInt64(Int.max))
-                + AntigravityWire.number(3, 1)),
-            Data([0x00])
+            AntigravityWire.bytes(
+                9,
+                AntigravityWire.number(2, UInt64(Int.max))
+                    + AntigravityWire.number(3, 1)
+            ),
+            Data([0x00]),
         ]
         for metadata in malformed {
             let db = try AntigravityScannerDatabase()
             defer { db.remove() }
             try db.model(index: 0, name: "gemini-3.8-flash")
             let timestamp = AntigravityWire.bytes(1, AntigravityWire.number(1, UInt64(now.timeIntervalSince1970)))
-            let reference = AntigravityWire.bytes(20, AntigravityWire.string(1, "trajectory")
-                + AntigravityWire.number(2, 1) + AntigravityWire.string(4, "conversation"))
+            let reference = AntigravityWire.bytes(
+                20,
+                AntigravityWire.string(1, "trajectory")
+                    + AntigravityWire.number(2, 1) + AntigravityWire.string(4, "conversation")
+            )
             try db.rawStep(index: 1, metadata: timestamp + reference + metadata)
             await assertFailure(AntigravityUsageScanner(databasePaths: { [db.path] }))
         }
@@ -284,15 +316,20 @@ final class AntigravityUsageScannerTests: XCTestCase {
     }
 
     func testDiscoveryErrorsPropagateInsteadOfReturningAnEmptyHistory() async {
-        await assertFailure(AntigravityUsageScanner(databasePaths: {
-            throw CocoaError(.fileReadNoPermission)
-        }))
+        await assertFailure(
+            AntigravityUsageScanner(databasePaths: {
+                throw CocoaError(.fileReadNoPermission)
+            })
+        )
     }
 
     func testUnreadableDatabaseDoesNotAddItsPreviousCacheToFreshUsage() async throws {
         let healthy = try AntigravityScannerDatabase(cascade: "healthy")
         let failing = try AntigravityScannerDatabase(cascade: "failing")
-        defer { healthy.remove(); failing.remove() }
+        defer {
+            healthy.remove()
+            failing.remove()
+        }
         for db in [healthy, failing] {
             try db.model(index: 0, name: "gemini-3.8-flash")
             try db.step(index: 1, date: now, input: 100, output: 0)
@@ -349,8 +386,13 @@ final class AntigravityUsageScannerTests: XCTestCase {
         defer { db.remove() }
         try db.model(index: 0, name: "gemini-3.8-flash")
         try db.step(index: 0, date: now, input: 10, output: 0)
-        try db.step(index: 1, date: now, input: 100, output: 0,
-                    source: ("conversation", "different-trajectory", 1))
+        try db.step(
+            index: 1,
+            date: now,
+            input: 100,
+            output: 0,
+            source: ("conversation", "different-trajectory", 1)
+        )
 
         let scan = try await AntigravityUsageScanner(databasePaths: { [db.path] })
             .scan(now: now, pricing: pricing())
@@ -358,14 +400,21 @@ final class AntigravityUsageScannerTests: XCTestCase {
         XCTAssertEqual(scan?.series.daily.first?.totalTokens, 10)
     }
 
-    private func assertFailure(_ scanner: AntigravityUsageScanner,
-                               file: StaticString = #filePath, line: UInt = #line) async {
+    private func assertFailure(
+        _ scanner: AntigravityUsageScanner,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async {
         do {
             _ = try await scanner.scan(now: now, pricing: pricing())
             XCTFail("Expected unreadable usage history", file: file, line: line)
         } catch {
-            XCTAssertEqual(error.localizedDescription,
-                           "Antigravity usage history could not be read. Try again later.", file: file, line: line)
+            XCTAssertEqual(
+                error.localizedDescription,
+                "Antigravity usage history could not be read. Try again later.",
+                file: file,
+                line: line
+            )
         }
     }
 
@@ -390,12 +439,14 @@ final class AntigravityScannerDatabase {
             throw CocoaError(.fileWriteUnknown)
         }
         if wal { try execute("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0") }
-        try execute("""
-        CREATE TABLE trajectory_meta(trajectory_id TEXT, cascade_id TEXT, trajectory_type INTEGER, source INTEGER);
-        CREATE TABLE steps(idx INTEGER PRIMARY KEY, metadata BLOB);
-        CREATE TABLE gen_metadata(idx INTEGER PRIMARY KEY, data BLOB, size INTEGER);
-        INSERT INTO trajectory_meta VALUES('\(trajectory)', '\(cascade)', 0, 0);
-        """)
+        try execute(
+            """
+            CREATE TABLE trajectory_meta(trajectory_id TEXT, cascade_id TEXT, trajectory_type INTEGER, source INTEGER);
+            CREATE TABLE steps(idx INTEGER PRIMARY KEY, metadata BLOB);
+            CREATE TABLE gen_metadata(idx INTEGER PRIMARY KEY, data BLOB, size INTEGER);
+            INSERT INTO trajectory_meta VALUES('\(trajectory)', '\(cascade)', 0, 0);
+            """
+        )
     }
 
     func model(index: Int, name: String, opaquePrompt: Data = Data()) throws {
@@ -404,20 +455,30 @@ final class AntigravityScannerDatabase {
         try execute("INSERT INTO gen_metadata VALUES(\(index), X'\(hex(blob))', \(blob.count))")
     }
 
-    func step(index: Int, date: Date?, input: UInt64, output: UInt64,
-              cacheRead: UInt64 = 0, cacheWrite: UInt64 = 0, metadataIndex: UInt64 = 0,
-              source: (String, String, Int)? = nil, omitSource: Bool = false) throws {
+    func step(
+        index: Int,
+        date: Date?,
+        input: UInt64,
+        output: UInt64,
+        cacheRead: UInt64 = 0,
+        cacheWrite: UInt64 = 0,
+        metadataIndex: UInt64 = 0,
+        source: (String, String, Int)? = nil,
+        omitSource: Bool = false
+    ) throws {
         var metadata = Data()
         if let date {
             metadata += AntigravityWire.bytes(1, AntigravityWire.number(1, UInt64(date.timeIntervalSince1970)))
         }
-        let usage = AntigravityWire.number(2, input) + AntigravityWire.number(3, output)
+        let usage =
+            AntigravityWire.number(2, input) + AntigravityWire.number(3, output)
             + AntigravityWire.number(4, cacheWrite) + AntigravityWire.number(5, cacheRead)
             + AntigravityWire.number(9, output > 0 ? output - 1 : 0) + AntigravityWire.number(10, output > 0 ? 1 : 0)
         metadata += AntigravityWire.bytes(9, usage)
         if !omitSource {
             let origin = source ?? (cascade, trajectory, index)
-            let reference = AntigravityWire.string(1, origin.1)
+            let reference =
+                AntigravityWire.string(1, origin.1)
                 + AntigravityWire.number(2, UInt64(origin.2)) + AntigravityWire.number(3, metadataIndex)
                 + AntigravityWire.string(4, origin.0)
             metadata += AntigravityWire.bytes(20, reference)

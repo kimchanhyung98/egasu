@@ -37,7 +37,9 @@ struct DashboardView: View {
                 Color.clear
                     .modifier(
                         PanelHeightModifier(
-                            path: heightPath, progress: slideProgress, motion: heightMotion,
+                            path: heightPath,
+                            progress: slideProgress,
+                            motion: heightMotion,
                             presentation: heightPresentation
                         )
                     )
@@ -49,9 +51,13 @@ struct DashboardView: View {
             .overlay(alignment: .topLeading) {
                 if let reorderLift {
                     ReorderLiftPreview(lift: reorderLift)
-                        .environment(\.concealsAccountNames, AccountNamePrivacy.concealsAccountNames(
-                            on: popover.screen, isEnabled: container.privacy.hideUsageWhileScreenSharing
-                        ))
+                        .environment(
+                            \.concealsAccountNames,
+                            AccountNamePrivacy.concealsAccountNames(
+                                on: popover.screen,
+                                isEnabled: container.privacy.hideUsageWhileScreenSharing
+                            )
+                        )
                 }
             }
             .coordinateSpace(name: Self.reorderSpace)
@@ -241,9 +247,13 @@ struct DashboardView: View {
                 footer
             }
             // 전환 중 두 페이지도 각 화면의 범위 유지 — Accounts 본문·상단 바·확인창은 항상 원문.
-            .environment(\.concealsAccountNames, AccountNamePrivacy.concealsAccountNames(
-                on: screen, isEnabled: container.privacy.hideUsageWhileScreenSharing
-            ))
+            .environment(
+                \.concealsAccountNames,
+                AccountNamePrivacy.concealsAccountNames(
+                    on: screen,
+                    isEnabled: container.privacy.hideUsageWhileScreenSharing
+                )
+            )
     }
 
     private var accountPageAnimation: Animation? {

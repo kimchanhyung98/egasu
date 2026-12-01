@@ -1,5 +1,6 @@
 import Darwin
 import XCTest
+
 @testable import Egasu
 
 final class JSONLParsingWorkTests: XCTestCase {
@@ -8,7 +9,7 @@ final class JSONLParsingWorkTests: XCTestCase {
             Data(), Data([0x0A]), Data("\n\n".utf8), Data("first".utf8),
             Data("\nfirst\n\nlast".utf8), Data("first\r\nlast\r\n".utf8),
             Data(#"{"text":"escaped\nnewline"}"#.utf8),
-            Data([0xFF, 0x0A, 0x00, 0xFE, 0x0A]), Data("한국어\n日本語\n".utf8)
+            Data([0xFF, 0x0A, 0x00, 0xFE, 0x0A]), Data("한국어\n日本語\n".utf8),
         ]
         for input in inputs {
             XCTAssertEqual(Array(JSONLScanning.lines(in: input)), input.split(separator: 0x0A))
@@ -68,7 +69,7 @@ final class JSONLParsingWorkTests: XCTestCase {
             CodexLogFixture.tokenCount(
                 timestamp: "2026-05-12T08:02:00.000Z",
                 totals: CodexLogFixture.usage(input: 150, output: 30)
-            )
+            ),
         ]
         let expected = CodexLogUsageScanner.parseFile(Data(lines.joined(separator: "\n").utf8))
         XCTAssertEqual(expected.map(\.input), [100, 50])
@@ -78,23 +79,33 @@ final class JSONLParsingWorkTests: XCTestCase {
     }
 
     func testClaudeRetainsUsageAcrossUnusedRows() {
-        let lines = [ClaudeLogFixture.usageLine(
-            timestamp: "2026-05-12T08:00:00.000Z", input: 100, output: 20, speed: "fast"
-        )]
+        let lines = [
+            ClaudeLogFixture.usageLine(
+                timestamp: "2026-05-12T08:00:00.000Z",
+                input: 100,
+                output: 20,
+                speed: "fast"
+            )
+        ]
         let expected = ClaudeLogUsageScanner.parseFile(Data(lines[0].utf8))
         XCTAssertEqual(expected.count, 1)
         check(provider: "claude", lines: lines, expected: expected, parse: ClaudeLogUsageScanner.parseFile)
     }
 
     func testPiRetainsUsageAcrossUnusedRows() throws {
-        let lines = [#"{"type":"message","timestamp":"2026-05-12T08:00:00.000Z","message":{"role":"assistant","provider":"openai-codex","model":"gpt-5.2","usage":{"input":100,"output":20,"totalTokens":120}}}"#]
+        let lines = [
+            #"{"type":"message","timestamp":"2026-05-12T08:00:00.000Z","message":{"role":"assistant","provider":"openai-codex","model":"gpt-5.2","usage":{"input":100,"output":20,"totalTokens":120}}}"#
+        ]
         let expected = try UsageRecordFixture.piRecords(Data(lines[0].utf8))
         XCTAssertEqual(expected.count, 1)
         try check(provider: "pi", lines: lines, expected: expected, parse: UsageRecordFixture.piRecords)
     }
 
     private func check<Item: Equatable>(
-        provider: String, lines: [String], expected: [Item], parse: (Data) throws -> [Item]
+        provider: String,
+        lines: [String],
+        expected: [Item],
+        parse: (Data) throws -> [Item]
     ) rethrows {
         let benchmarking = ProcessInfo.processInfo.environment["EGASU_JSONL_BENCHMARK"] == "1"
         let row = "{\"type\":\"response_item\",\"payload\":\"" + String(repeating: "x", count: 1_024) + "\"}\r\n"
@@ -108,7 +119,9 @@ final class JSONLParsingWorkTests: XCTestCase {
             let wallSeconds = Date().timeIntervalSince(wallStart)
             XCTAssertEqual(actual, expected)
             if benchmarking {
-                print("JSONL_BENCH provider=\(provider) run=\(run) bytes=\(input.count) cpu=\(cpuSeconds) wall=\(wallSeconds)")
+                print(
+                    "JSONL_BENCH provider=\(provider) run=\(run) bytes=\(input.count) cpu=\(cpuSeconds) wall=\(wallSeconds)"
+                )
             }
         }
     }

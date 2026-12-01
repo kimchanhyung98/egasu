@@ -1,6 +1,7 @@
 import SwiftUI
 import Vision
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -11,8 +12,12 @@ final class SoftLimitSettingsSectionTests: XCTestCase {
             L10n.withLanguage(language) {
                 func label(_ state: SoftLimitQuotaState, used: Double?, estimate: Double? = nil) -> String {
                     SoftLimitAccountStatus(
-                        id: "fixture", name: "Fixture", quota: state, usedFraction: used,
-                        estimatedFraction: estimate, cancellation: cancellation
+                        id: "fixture",
+                        name: "Fixture",
+                        quota: state,
+                        usedFraction: used,
+                        estimatedFraction: estimate,
+                        cancellation: cancellation
                     ).usageLabel
                 }
                 XCTAssertEqual(label(.belowLimit, used: 0.5), L10n.metrics("%@ used", "50%"))
@@ -40,7 +45,10 @@ final class SoftLimitSettingsSectionTests: XCTestCase {
                 let host = NSHostingView(rootView: form)
                 let window = NSWindow(
                     contentRect: .init(origin: .zero, size: host.fittingSize),
-                    styleMask: .borderless, backing: .buffered, defer: false)
+                    styleMask: .borderless,
+                    backing: .buffered,
+                    defer: false
+                )
                 window.isReleasedWhenClosed = false
                 window.contentView = host
                 defer { window.close() }
@@ -71,9 +79,14 @@ final class SoftLimitSettingsSectionTests: XCTestCase {
                 accounts: {
                     [
                         SoftLimitAccountStatus(
-                            id: "codex", name: "Codex", quota: .belowLimit, usedFraction: 0.5,
-                            estimatedFraction: nil, cancellation: .init(phase: .unsupported, message: ""),
-                            supportsPreflight: true)
+                            id: "codex",
+                            name: "Codex",
+                            quota: .belowLimit,
+                            usedFraction: 0.5,
+                            estimatedFraction: nil,
+                            cancellation: .init(phase: .unsupported, message: ""),
+                            supportsPreflight: true
+                        )
                     ]
                 },
                 commandLineTool: .init(sourcePath: "/bin/sh")
@@ -86,7 +99,9 @@ final class SoftLimitSettingsSectionTests: XCTestCase {
             let hosting = NSHostingView(rootView: view)
             let window = NSWindow(
                 contentRect: .init(x: 0, y: 0, width: 360, height: 1000),
-                styleMask: .borderless, backing: .buffered, defer: false
+                styleMask: .borderless,
+                backing: .buffered,
+                defer: false
             )
             window.isReleasedWhenClosed = false
             window.appearance = NSAppearance(named: appearance == .light ? .aqua : .darkAqua)
@@ -136,7 +151,9 @@ final class SoftLimitSettingsSectionTests: XCTestCase {
             if [ "${EGASU_DEFAULTS_SUITE+x}${OPENUSAGE_DEFAULTS_SUITE+x}" ]; then exit 0; fi
             printf 'check:%s\\n' "$*"
             exit "$EGASU_TEST_CHECK_CODE"
-            """ + "\n", at: helper)
+            """ + "\n",
+            at: helper
+        )
         for id in ["codex", "claude", "kimi"] {
             try executable(
                 """
@@ -144,15 +161,20 @@ final class SoftLimitSettingsSectionTests: XCTestCase {
                 printf 'launch:\(id)'
                 for argument do printf ' <%s>' "$argument"; done
                 printf '\\n'
-                """ + "\n", at: directory.appendingPathComponent(id))
+                """ + "\n",
+                at: directory.appendingPathComponent(id)
+            )
             let command = try XCTUnwrap(SoftLimitTerminalCommand(helperPath: helper.path, cardID: id)?.launch)
             for status in [0, 2, 3, 4] as [Int32] {
                 let result = try SystemProcessRunner().run(
-                    executable: "/bin/zsh", arguments: ["-fc", command],
+                    executable: "/bin/zsh",
+                    arguments: ["-fc", command],
                     environment: [
                         "PATH": directory.path, "EGASU_TEST_CHECK_CODE": String(status),
-                        "EGASU_DEFAULTS_SUITE": "OtherApp", "OPENUSAGE_DEFAULTS_SUITE": "LegacyApp"
-                    ], timeout: 5)
+                        "EGASU_DEFAULTS_SUITE": "OtherApp", "OPENUSAGE_DEFAULTS_SUITE": "LegacyApp",
+                    ],
+                    timeout: 5
+                )
                 XCTAssertEqual(result.exitCode, status, id)
                 let arguments = id == "codex" ? " <-c> <cli_auth_credentials_store=\"file\">" : ""
                 let launch = status == 0 ? "launch:\(id)\(arguments)\n" : ""
@@ -184,13 +206,16 @@ final class SoftLimitSettingsSectionTests: XCTestCase {
                     let aliasSetup = isBash ? "shopt -s expand_aliases\n" : ""
                     setup = [
                         "\(aliasSetup)alias \(id)='printf shell-alias'",
-                        "\(id)() { printf shell-function; }"
+                        "\(id)() { printf shell-function; }",
                     ]
                 }
                 for wrapper in setup {
                     let result = try SystemProcessRunner().run(
-                        executable: shell, arguments: flags + ["\(wrapper)\n\(launch)"],
-                        environment: ["PATH": directory.path], timeout: 5)
+                        executable: shell,
+                        arguments: flags + ["\(wrapper)\n\(launch)"],
+                        environment: ["PATH": directory.path],
+                        timeout: 5
+                    )
                     XCTAssertEqual(result.exitCode, 0, "\(shell) \(id)")
                     XCTAssertEqual(result.stdout, "path-executable\n", "\(shell) \(id)")
                 }

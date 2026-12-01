@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -9,7 +10,7 @@ final class UsageTrendTests: XCTestCase {
             DailyUsageSeries(daily: [
                 DailyUsageEntry(date: "2026-06-21", totalTokens: 222_000_000, costUSD: nil),
                 DailyUsageEntry(date: "2026-06-19", totalTokens: 500, costUSD: nil),
-                DailyUsageEntry(date: "2026-06-20", totalTokens: 1_500_000, costUSD: nil)
+                DailyUsageEntry(date: "2026-06-20", totalTokens: 1_500_000, costUSD: nil),
             ]),
             to: &lines,
             now: date(2026, 6, 21),
@@ -41,9 +42,11 @@ final class UsageTrendTests: XCTestCase {
         SpendTileMapper.appendUsageTrend(
             DailyUsageSeries(daily: [
                 DailyUsageEntry(date: "2026-06-19", totalTokens: 500, costUSD: nil),
-                DailyUsageEntry(date: "2026-06-21", totalTokens: 222_000_000, costUSD: nil)
+                DailyUsageEntry(date: "2026-06-21", totalTokens: 222_000_000, costUSD: nil),
             ]),
-            to: &lines, now: date(2026, 6, 21), note: "n"
+            to: &lines,
+            now: date(2026, 6, 21),
+            note: "n"
         )
 
         guard case .chart(_, let points, _) = lines.first else { return XCTFail("expected a chart line") }
@@ -57,7 +60,9 @@ final class UsageTrendTests: XCTestCase {
         var lines: [MetricLine] = []
         SpendTileMapper.appendUsageTrend(
             DailyUsageSeries(daily: [DailyUsageEntry(date: "2026-06-19", totalTokens: 500, costUSD: nil)]),
-            to: &lines, now: date(2026, 6, 21), note: "n"
+            to: &lines,
+            now: date(2026, 6, 21),
+            note: "n"
         )
 
         guard case .chart(_, let points, _) = lines.first else { return XCTFail("expected a chart line") }
@@ -68,8 +73,12 @@ final class UsageTrendTests: XCTestCase {
     }
 
     func testTrendDropsDaysOlderThanTheWindow() {
-        var daily = (1...31).map { DailyUsageEntry(date: String(format: "2026-05-%02d", $0), totalTokens: $0 * 1000, costUSD: nil) }
-        daily += (1...9).map { DailyUsageEntry(date: String(format: "2026-06-%02d", $0), totalTokens: $0 * 1000, costUSD: nil) }
+        var daily = (1...31).map {
+            DailyUsageEntry(date: String(format: "2026-05-%02d", $0), totalTokens: $0 * 1000, costUSD: nil)
+        }
+        daily += (1...9).map {
+            DailyUsageEntry(date: String(format: "2026-06-%02d", $0), totalTokens: $0 * 1000, costUSD: nil)
+        }
 
         var lines: [MetricLine] = []
         SpendTileMapper.appendUsageTrend(DailyUsageSeries(daily: daily), to: &lines, now: date(2026, 6, 9), note: "n")
@@ -85,9 +94,11 @@ final class UsageTrendTests: XCTestCase {
         SpendTileMapper.appendUsageTrend(
             DailyUsageSeries(daily: [
                 DailyUsageEntry(date: "20260620", totalTokens: 1000, costUSD: nil),
-                DailyUsageEntry(date: "2026-06-20", totalTokens: 500, costUSD: nil)
+                DailyUsageEntry(date: "2026-06-20", totalTokens: 500, costUSD: nil),
             ]),
-            to: &lines, now: date(2026, 6, 20), note: "n"
+            to: &lines,
+            now: date(2026, 6, 20),
+            note: "n"
         )
 
         guard case .chart(_, let points, _) = lines.first else { return XCTFail("expected a chart line") }
@@ -103,7 +114,9 @@ final class UsageTrendTests: XCTestCase {
         var allZero: [MetricLine] = []
         SpendTileMapper.appendUsageTrend(
             DailyUsageSeries(daily: [DailyUsageEntry(date: "2026-06-20", totalTokens: 0, costUSD: nil)]),
-            to: &allZero, now: date(2026, 6, 21), note: "n"
+            to: &allZero,
+            now: date(2026, 6, 21),
+            note: "n"
         )
         XCTAssertTrue(allZero.isEmpty, "a fully idle window has no trend to draw")
     }
@@ -142,10 +155,15 @@ final class UsageTrendTests: XCTestCase {
         let descriptor = WidgetDescriptor.usageTrend(provider: provider)
         let store = makeDataStore(provider: provider, descriptor: descriptor)
         store.snapshots["claude"] = ProviderSnapshot(
-            providerID: "claude", displayName: "Claude",
-            lines: [.chart(label: "Usage Trend",
-                           points: [MetricChartPoint(value: 5000, label: "6/20", valueLabel: "5K tokens")],
-                           note: "src")]
+            providerID: "claude",
+            displayName: "Claude",
+            lines: [
+                .chart(
+                    label: "Usage Trend",
+                    points: [MetricChartPoint(value: 5000, label: "6/20", valueLabel: "5K tokens")],
+                    note: "src"
+                )
+            ]
         )
 
         let data = store.data(for: descriptor)
@@ -178,7 +196,8 @@ final class UsageTrendTests: XCTestCase {
 
     private func makeDataStore(provider: Provider, descriptor: WidgetDescriptor) -> WidgetDataStore {
         let runtime = TestProviderRuntime(
-            provider: provider, descriptors: [descriptor],
+            provider: provider,
+            descriptors: [descriptor],
             snapshot: ProviderSnapshot(providerID: provider.id, displayName: provider.displayName, lines: [])
         )
         return WidgetDataStore(

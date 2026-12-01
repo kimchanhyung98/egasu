@@ -9,7 +9,10 @@ struct OpenAIAdminKeyStore: Sendable {
     func load(allowInteraction: Bool = false) throws -> String? {
         guard
             let value = try keychain.readAppOwnedPassword(
-                service: service, forCurrentUser: true, allowInteraction: allowInteraction)
+                service: service,
+                forCurrentUser: true,
+                allowInteraction: allowInteraction
+            )
         else { return nil }
         let key = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { throw KeychainError.invalidData }

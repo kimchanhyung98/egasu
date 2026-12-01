@@ -1,4 +1,5 @@
 import Foundation
+
 @testable import Egasu
 
 /// AppDiagnostics 단일 구독을 독점하는 테스트 수집기 — 다른 수집기·TelemetryRecorder와 동시 사용 금지.

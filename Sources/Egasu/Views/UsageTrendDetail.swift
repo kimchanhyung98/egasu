@@ -28,7 +28,9 @@ struct UsageTrendDetail: View {
         .onContinuousHover { phase in
             switch phase {
             case .active: onHoverChange(true)
-            case .ended: onHoverChange(false); activeIndex = nil
+            case .ended:
+                onHoverChange(false)
+                activeIndex = nil
             }
         }
     }

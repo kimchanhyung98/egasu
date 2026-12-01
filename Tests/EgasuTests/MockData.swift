@@ -1,4 +1,5 @@
 import SwiftUI
+
 @testable import Egasu
 
 /// test fixture — 실제 metric·단위를 모사한 sample provider와 widget (test target 전용)
@@ -20,13 +21,27 @@ enum MockData {
 
         percent(id: "codex.session", provider: codex, title: "Session", used: 80),
         percent(id: "codex.weekly", provider: codex, title: "Weekly", used: 20),
-        countBounded(id: "codex.credits", provider: codex, title: "Extra Usage", used: 320, limit: 1000, suffix: "credits"),
+        countBounded(
+            id: "codex.credits",
+            provider: codex,
+            title: "Extra Usage",
+            used: 320,
+            limit: 1000,
+            suffix: "credits"
+        ),
         amount(id: "codex.today", provider: codex, title: "Today", used: 569.09),
 
         percent(id: "cursor.usage", provider: cursor, title: "Usage", used: 98),
         amount(id: "cursor.credits", provider: cursor, title: "Credits", used: 12.48),
-        countBounded(id: "cursor.requests", provider: cursor, title: "Requests", used: 412, limit: 500, suffix: "requests"),
-        amount(id: "cursor.today", provider: cursor, title: "Today", used: 12.48)
+        countBounded(
+            id: "cursor.requests",
+            provider: cursor,
+            title: "Requests",
+            used: 412,
+            limit: 500,
+            suffix: "requests"
+        ),
+        amount(id: "cursor.today", provider: cursor, title: "Today", used: 12.48),
     ]
 
     static func descriptor(_ id: String) -> WidgetDescriptor? { descriptors.first { $0.id == id } }
@@ -45,7 +60,14 @@ enum MockData {
         )
     }
 
-    private static func countBounded(id: String, provider: Provider, title: String, used: Double, limit: Double, suffix: String) -> WidgetDescriptor {
+    private static func countBounded(
+        id: String,
+        provider: Provider,
+        title: String,
+        used: Double,
+        limit: Double,
+        suffix: String
+    ) -> WidgetDescriptor {
         descriptor(
             id,
             provider,

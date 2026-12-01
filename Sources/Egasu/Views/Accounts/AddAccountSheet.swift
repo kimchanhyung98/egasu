@@ -106,15 +106,18 @@ private struct APIKeyAddStep: View {
                 message: openAI == nil
                     ? L10n.accounts(
                         "Enter an API key from your %@ account. egasu saves it on this Mac.",
-                        provider.provider.displayName)
+                        provider.provider.displayName
+                    )
                     : L10n.accounts(
-                        "Enter an organization Admin API key with access to costs. egasu saves it in Keychain."),
+                        "Enter an organization Admin API key with access to costs. egasu saves it in Keychain."
+                    ),
                 link: keyPage.map { (L10n.accounts("Get Your API Key"), $0) }
             )
             Form {
                 Section {
                     SecureField(
-                        L10n.customize("API Key"), text: $apiKey,
+                        L10n.customize("API Key"),
+                        text: $apiKey,
                         prompt: Text(L10n.accounts(hasExistingKey ? "Optional" : "Required"))
                     )
                     .onSubmit(add)
@@ -230,7 +233,10 @@ private struct TurnOnStep: View {
         case false?:
             SheetStatus(
                 text: L10n.accounts(
-                    "No sign-in found. Sign in with %@ on this Mac first.", runtime.provider.displayName), isError: true
+                    "No sign-in found. Sign in with %@ on this Mac first.",
+                    runtime.provider.displayName
+                ),
+                isError: true
             )
         }
     }

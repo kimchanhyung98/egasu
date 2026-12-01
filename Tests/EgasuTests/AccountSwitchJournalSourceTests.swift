@@ -1,5 +1,6 @@
 import XCTest
 import os
+
 @testable import Egasu
 
 @MainActor
@@ -156,7 +157,9 @@ final class AccountSwitchJournalSourceTests: XCTestCase {
         let fixture = try AccountSwitchRecoveryFixture(test: self)
         let original = try fixture.stageIntent()
         try fixture.switcher.mergeClaudeOAuthAccount(
-            fixture.entryB.claudeOAuthAccount, at: fixture.root.appendingPathComponent(".claude.json"))
+            fixture.entryB.claudeOAuthAccount,
+            at: fixture.root.appendingPathComponent(".claude.json")
+        )
         let mixed = try fixture.switcher.readClaudeSwitchState()
         let c = try fixture.store.add(family: "claude", label: "C", identityKey: "acct-c|org-c", id: "profile-c")
         let entryC = AccountSwitchRecoveryFixture.entry("c")
@@ -196,7 +199,9 @@ final class AccountSwitchJournalSourceTests: XCTestCase {
         fixture.keychain.beforeWrite = nil
         let record = try XCTUnwrap(fixture.journal.load())
         try fixture.switcher.mergeClaudeOAuthAccount(
-            fixture.entryB.claudeOAuthAccount, at: fixture.root.appendingPathComponent(".claude.json"))
+            fixture.entryB.claudeOAuthAccount,
+            at: fixture.root.appendingPathComponent(".claude.json")
+        )
         let rotated = AccountSwitchRecoveryFixture.entry("c", token: "rotated-c")
         fixture.keychain.currentUserValues[base] = rotated.credential
         fixture.http.identities["rotated-c"] = "acct-c|org-c"
@@ -232,7 +237,9 @@ final class AccountSwitchJournalSourceTests: XCTestCase {
         fixture.keychain.beforeWrite = nil
         let record = try XCTUnwrap(fixture.journal.load())
         try fixture.switcher.mergeClaudeOAuthAccount(
-            AccountSwitchRecoveryFixture.entry("c").claudeOAuthAccount, at: stateURL)
+            AccountSwitchRecoveryFixture.entry("c").claudeOAuthAccount,
+            at: stateURL
+        )
 
         await assertSwitchFails {
             try await fixture.selectionSwitcher.switchAuthentication(to: fixture.b, in: fixture.store)
@@ -325,7 +332,9 @@ final class AccountSwitchJournalSourceTests: XCTestCase {
                 try await fixture.selectionSwitcher.switchAuthentication(to: fixture.b, in: reloaded)
             } else {
                 let recovered = try await fixture.selectionSwitcher.recoverInterruptedSwitchAfterStartup(
-                    in: reloaded, allowInteraction: false)
+                    in: reloaded,
+                    allowInteraction: false
+                )
                 XCTAssertTrue(recovered)
             }
 
@@ -416,7 +425,9 @@ final class AccountSwitchJournalSourceTests: XCTestCase {
         var record = original
         let before = try fixture.switcher.readClaudeSwitchState()
         record.retryStateFingerprints = try before.retryStateFingerprints(
-            staging: XCTUnwrap(fixture.entryB.claudeOAuthAccount), identity: fixture.b.identityKey)
+            staging: XCTUnwrap(fixture.entryB.claudeOAuthAccount),
+            identity: fixture.b.identityKey
+        )
         try fixture.journal.save(record, replacing: original)
         return record
     }
@@ -454,7 +465,9 @@ final class AccountSwitchJournalSourceTests: XCTestCase {
             }
             do {
                 try await fixture.selectionSwitcher.recoverInterruptedSwitchAfterStartup(
-                    in: fixture.store, allowInteraction: false)
+                    in: fixture.store,
+                    allowInteraction: false
+                )
                 XCTFail("Recovery should wait for the current shared login operation to finish")
             } catch {
                 XCTAssertEqual(error as? ClaudeShellLoginMigrationError, .busy)
@@ -480,14 +493,18 @@ final class AccountSwitchJournalSourceTests: XCTestCase {
             let ownJournal = AccountSwitchJournal(
                 path: support.appendingPathComponent(
                     "\(StorageNamespace.current.name)/AccountSignIn/claude-switch.json"
-                ).path)
+                ).path
+            )
             let peerJournal = AccountSwitchJournal(
-                path: support.appendingPathComponent("\(peerNamespace.name)/AccountSignIn/claude-switch.json").path)
+                path: support.appendingPathComponent("\(peerNamespace.name)/AccountSignIn/claude-switch.json").path
+            )
             try peerJournal.save(record, replacing: nil)
             if hasOwnJournal {
                 try ownJournal.save(record, replacing: nil)
                 try fixture.switcher.mergeClaudeOAuthAccount(
-                    fixture.entryB.claudeOAuthAccount, at: fixture.root.appendingPathComponent(".claude.json"))
+                    fixture.entryB.claudeOAuthAccount,
+                    at: fixture.root.appendingPathComponent(".claude.json")
+                )
             }
             let switcher = AccountSelectionSwitcher(switcher: fixture.switcher, journal: ownJournal)
             let writesBefore = fixture.keychain.writeCount

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -19,19 +20,24 @@ final class AntigravityUsageIntegrationTests: XCTestCase {
         XCTAssertEqual(snapshot.plan, "Pro")
         XCTAssertEqual(snapshot.refreshedAt, now)
         XCTAssertEqual(snapshot.usageHistory, scan.usageHistory)
-        XCTAssertEqual(snapshot.lines.compactMap { line -> String? in
-            guard case .progress = line else { return nil }
-            return line.label
-        }, ["Session", "Weekly", "Claude", "Claude Weekly"])
+        XCTAssertEqual(
+            snapshot.lines.compactMap { line -> String? in
+                guard case .progress = line else { return nil }
+                return line.label
+            },
+            ["Session", "Weekly", "Claude", "Claude Weekly"]
+        )
         XCTAssertNil(snapshot.warning)
         XCTAssertFalse(snapshot.lines.contains(where: \.isError))
 
         let expectations: [(TotalSpendPeriod, Double, Double)] = [
-            (.today, 1.25, 100), (.yesterday, 2.5, 200), (.last30, 7.75, 600)
+            (.today, 1.25, 100), (.yesterday, 2.5, 200), (.last30, 7.75, 600),
         ]
         for (period, dollars, tokens) in expectations {
             let total = TotalSpendAggregator.total(
-                for: period, providers: [provider.provider], snapshots: [provider.provider.id: snapshot]
+                for: period,
+                providers: [provider.provider],
+                snapshots: [provider.provider.id: snapshot]
             )
             XCTAssertEqual(total.projection(for: .cost).centerValue, dollars, accuracy: 0.000_001)
             XCTAssertEqual(total.projection(for: .tokens).centerValue, tokens, accuracy: 0.000_001)
@@ -57,19 +63,28 @@ final class AntigravityUsageIntegrationTests: XCTestCase {
         XCTAssertEqual(snapshot.usageHistory, scan.usageHistory)
         XCTAssertEqual(snapshot.isDegraded, true)
         XCTAssertFalse(snapshot.lines.contains(where: \.isError))
-        XCTAssertFalse(snapshot.lines.contains { if case .progress = $0 { return true }; return false })
+        XCTAssertFalse(
+            snapshot.lines.contains {
+                if case .progress = $0 { return true }
+                return false
+            }
+        )
         XCTAssertTrue(try XCTUnwrap(snapshot.warning).contains(AntigravityError.unavailable.localizedDescription))
         XCTAssertNotNil(fixture.store.headerNotice(for: provider.provider.id))
         XCTAssertNil(fixture.store.errorMessage(for: provider.provider.id))
         XCTAssertEqual(fixture.cache.loadSnapshots(providerIDs: [provider.provider.id])[provider.provider.id], snapshot)
 
         let total = TotalSpendAggregator.total(
-            for: .today, providers: [provider.provider], snapshots: fixture.store.snapshots
+            for: .today,
+            providers: [provider.provider],
+            snapshots: fixture.store.snapshots
         )
         XCTAssertEqual(total.projection(for: .cost).centerValue, 1.25, accuracy: 0.000_001)
 
         let document = fixture.store.localHistoryDocument(
-            deviceID: "fixture-mac", deviceName: "Fixture Mac", updatedAt: fixedNow
+            deviceID: "fixture-mac",
+            deviceName: "Fixture Mac",
+            updatedAt: fixedNow
         )
         XCTAssertEqual(document.providers[provider.provider.id], scan.usageHistory)
         XCTAssertNil(document.identities?[provider.provider.id])
@@ -95,7 +110,9 @@ final class AntigravityUsageIntegrationTests: XCTestCase {
         XCTAssertNotNil(snapshot.line(label: "Session"))
 
         let total = TotalSpendAggregator.total(
-            for: .today, providers: [provider.provider], snapshots: fixture.store.snapshots
+            for: .today,
+            providers: [provider.provider],
+            snapshots: fixture.store.snapshots
         )
         XCTAssertTrue(total.projection(for: .cost).isEmpty)
         XCTAssertEqual(total.projection(for: .tokens).centerValue, 150, accuracy: 0.000_001)
@@ -119,7 +136,9 @@ final class AntigravityUsageIntegrationTests: XCTestCase {
         XCTAssertNotNil(snapshot.line(label: "Session"))
         for period in TotalSpendPeriod.allCases {
             let total = TotalSpendAggregator.total(
-                for: period, providers: [provider.provider], snapshots: fixture.store.snapshots
+                for: period,
+                providers: [provider.provider],
+                snapshots: fixture.store.snapshots
             )
             XCTAssertTrue(total.projection(for: .cost).isEmpty)
             XCTAssertEqual(total.projection(for: .tokens).centerValue, period == .yesterday ? 0 : 50)
@@ -163,13 +182,17 @@ final class AntigravityUsageIntegrationTests: XCTestCase {
         XCTAssertEqual(fixture.cache.loadSnapshots(providerIDs: [provider.provider.id])[provider.provider.id], snapshot)
         for period in TotalSpendPeriod.allCases {
             let total = TotalSpendAggregator.total(
-                for: period, providers: [provider.provider], snapshots: fixture.store.snapshots
+                for: period,
+                providers: [provider.provider],
+                snapshots: fixture.store.snapshots
             )
             XCTAssertTrue(total.projection(for: .cost).isEmpty)
             XCTAssertEqual(total.projection(for: .tokens).centerValue, period == .yesterday ? 0 : 50)
         }
         let document = fixture.store.localHistoryDocument(
-            deviceID: "fixture-mac", deviceName: "Fixture Mac", updatedAt: fixedNow
+            deviceID: "fixture-mac",
+            deviceName: "Fixture Mac",
+            updatedAt: fixedNow
         )
         XCTAssertEqual(document.providers[provider.provider.id], scan.usageHistory)
     }
@@ -212,7 +235,8 @@ final class AntigravityUsageIntegrationTests: XCTestCase {
 
     func testQuotaFailureAndUnreadableLocalHistoryRemainAnError() async {
         let provider = makeProvider(
-            usageScan: { _, _ in throw LocalScanFailure() }, quotaAvailable: false
+            usageScan: { _, _ in throw LocalScanFailure() },
+            quotaAvailable: false
         )
 
         let snapshot = await provider.refresh()
@@ -254,9 +278,12 @@ final class AntigravityUsageIntegrationTests: XCTestCase {
         defer { database.remove() }
         try database.model(index: 0, name: "unpriced-synthetic-model")
         try database.step(index: 1, date: fixedNow, input: 100, output: 0)
-        let failed = UsageCollection(records: [], sources: [
-            UsageSourceState(sourceID: "pi", providerID: "antigravity", failedStores: 1)
-        ])
+        let failed = UsageCollection(
+            records: [],
+            sources: [
+                UsageSourceState(sourceID: "pi", providerID: "antigravity", failedStores: 1)
+            ]
+        )
         let shared = AntigravitySharedUsageFixture(collection: failed)
         let provider = makeProvider(
             usageScanner: AntigravityUsageScanner(databasePaths: { [database.path] }),
@@ -302,13 +329,13 @@ final class AntigravityUsageIntegrationTests: XCTestCase {
         usageCollection: UsageCollectionCoordinator? = nil
     ) -> AntigravityProvider {
         let summary = """
-        {"groups":[{"buckets":[
-          {"bucketId":"gemini-5h","remainingFraction":0.75},
-          {"bucketId":"gemini-weekly","remainingFraction":0.9},
-          {"bucketId":"3p-5h","remainingFraction":0.4},
-          {"bucketId":"3p-weekly","remainingFraction":1}
-        ]}]}
-        """
+            {"groups":[{"buckets":[
+              {"bucketId":"gemini-5h","remainingFraction":0.75},
+              {"bucketId":"gemini-weekly","remainingFraction":0.9},
+              {"bucketId":"3p-5h","remainingFraction":0.4},
+              {"bucketId":"3p-weekly","remainingFraction":1}
+            ]}]}
+            """
         let http = RoutingHTTPClient { request in
             guard quotaAvailable else {
                 return HTTPResponse(statusCode: 503, headers: [:], body: Data())
@@ -318,7 +345,9 @@ final class AntigravityUsageIntegrationTests: XCTestCase {
             }
             if request.url.path == AntigravityUsageClient.loadCodeAssistPath {
                 return HTTPResponse(
-                    statusCode: 200, headers: [:], body: Data(#"{"paidTier":{"id":"g1-pro-tier"}}"#.utf8)
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(#"{"paidTier":{"id":"g1-pro-tier"}}"#.utf8)
                 )
             }
             return HTTPResponse(statusCode: 404, headers: [:], body: Data())
@@ -346,22 +375,38 @@ final class AntigravityUsageIntegrationTests: XCTestCase {
     }
 
     private func sharedUsage(tokens: Int) -> UsageCollection {
-        UsageCollection(records: [UsageRecord(
-            sourceID: "pi", formatID: "fixture", sessionID: "shared", id: "step", kind: "assistant",
-            timestamp: fixedNow, providerID: "google-antigravity", model: "shared-fixture-model",
-            tokens: TokenBreakdown(input: tokens), totalTokens: tokens, recordedCostUSD: 0.5
-        )], sources: [UsageSourceState(sourceID: "pi", providerID: "antigravity", completedStores: 1)])
+        UsageCollection(
+            records: [
+                UsageRecord(
+                    sourceID: "pi",
+                    formatID: "fixture",
+                    sessionID: "shared",
+                    id: "step",
+                    kind: "assistant",
+                    timestamp: fixedNow,
+                    providerID: "google-antigravity",
+                    model: "shared-fixture-model",
+                    tokens: TokenBreakdown(input: tokens),
+                    totalTokens: tokens,
+                    recordedCostUSD: 0.5
+                )
+            ],
+            sources: [UsageSourceState(sourceID: "pi", providerID: "antigravity", completedStores: 1)]
+        )
     }
 
     private func usageScan() -> LogUsageScan {
         let days = [0, -1, -2].map { offset in
             DailyUsageAccumulator.dayKey(from: Calendar.current.date(byAdding: .day, value: offset, to: fixedNow)!)
         }
-        return LogUsageScan(series: DailyUsageSeries(daily: [
-            DailyUsageEntry(date: days[0], totalTokens: 100, costUSD: 1.25),
-            DailyUsageEntry(date: days[1], totalTokens: 200, costUSD: 2.5),
-            DailyUsageEntry(date: days[2], totalTokens: 300, costUSD: 4)
-        ]), unknownModelsByDay: [:])
+        return LogUsageScan(
+            series: DailyUsageSeries(daily: [
+                DailyUsageEntry(date: days[0], totalTokens: 100, costUSD: 1.25),
+                DailyUsageEntry(date: days[1], totalTokens: 200, costUSD: 2.5),
+                DailyUsageEntry(date: days[2], totalTokens: 300, costUSD: 4),
+            ]),
+            unknownModelsByDay: [:]
+        )
     }
 
     private func makeStore(_ provider: AntigravityProvider) -> (store: WidgetDataStore, cache: ProviderSnapshotCache) {
@@ -387,7 +432,12 @@ private struct LocalScanFailure: Error, LocalizedError {
 }
 
 private struct UsageEmptyProcessRunner: ProcessRunning {
-    func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) throws -> ProcessResult {
+    func run(
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
+    ) throws -> ProcessResult {
         ProcessResult(exitCode: 0, stdout: "", stderr: "")
     }
 }

@@ -44,7 +44,8 @@ class MenuBarPanel: NSPanel {
     /// 패널 클릭을 먼저 키 창으로 처리 — AppKit의 포커스 전환이 이름 변경용 더블클릭의 첫 클릭을 소비하지 않도록 방지.
     override func sendEvent(_ event: NSEvent) {
         if !isKeyWindow, attachedSheet == nil,
-           [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) {
+            [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type)
+        {
             makeKey()
         }
         super.sendEvent(event)
@@ -123,12 +124,14 @@ final class StatusItemController: NSObject {
         )
         self.host = host
 
-        let panel = MenuBarPanel(contentRect: NSRect(
-            x: 0,
-            y: 0,
-            width: PanelMetrics.width,
-            height: PanelHeightController.defaultHeight
-        ))
+        let panel = MenuBarPanel(
+            contentRect: NSRect(
+                x: 0,
+                y: 0,
+                width: PanelMetrics.width,
+                height: PanelHeightController.defaultHeight
+            )
+        )
         self.panel = panel
         self.heightController = PanelHeightController(
             panel: panel,
@@ -168,7 +171,10 @@ final class StatusItemController: NSObject {
 
         heightController.installBridge()
 
-        AppLog.info(.statusItem, "Status item ready (button: \(self.statusItem.button != nil), shortcut: \(KeyboardShortcuts.getShortcut(for: .togglePopover)?.description ?? "none"))")
+        AppLog.info(
+            .statusItem,
+            "Status item ready (button: \(self.statusItem.button != nil), shortcut: \(KeyboardShortcuts.getShortcut(for: .togglePopover)?.description ?? "none"))"
+        )
     }
 
     // MARK: - Panel configuration
@@ -199,7 +205,8 @@ final class StatusItemController: NSObject {
 
     @objc private func statusButtonClicked() {
         let event = NSApp.currentEvent
-        let isContextClick = event?.type == .rightMouseUp
+        let isContextClick =
+            event?.type == .rightMouseUp
             || event?.modifierFlags.contains(.control) == true
         if isContextClick {
             showContextMenu()
@@ -215,16 +222,23 @@ final class StatusItemController: NSObject {
         if panel.isVisible { hidePanel() }
 
         let menu = NSMenu()
-        menu.addItem(ClosureMenuItem(title: L10n.common("Accounts"), systemSymbol: "person.crop.circle") { [weak self] in
-            self?.openScreen(.accounts)
-        })
-        menu.addItem(ClosureMenuItem(title: L10n.common("Settings"), systemSymbol: "gearshape", keyEquivalent: ",") { [weak self] in
-            self?.openScreen(.settings)
-        })
+        menu.addItem(
+            ClosureMenuItem(title: L10n.common("Accounts"), systemSymbol: "person.crop.circle") { [weak self] in
+                self?.openScreen(.accounts)
+            }
+        )
+        menu.addItem(
+            ClosureMenuItem(title: L10n.common("Settings"), systemSymbol: "gearshape", keyEquivalent: ",") {
+                [weak self] in
+                self?.openScreen(.settings)
+            }
+        )
         menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem(title: L10n.common("Quit egasu"), systemSymbol: "power", keyEquivalent: "q") {
-            NSApplication.shared.terminate(nil)
-        })
+        menu.addItem(
+            ClosureMenuItem(title: L10n.common("Quit egasu"), systemSymbol: "power", keyEquivalent: "q") {
+                NSApplication.shared.terminate(nil)
+            }
+        )
 
         statusItem.menu = menu
         statusItem.button?.performClick(nil)

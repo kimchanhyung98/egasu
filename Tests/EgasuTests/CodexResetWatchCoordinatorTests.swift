@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import XCTest
+
 @testable import Egasu
 
 @MainActor

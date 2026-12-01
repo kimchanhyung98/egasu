@@ -7,7 +7,9 @@ enum StorageMigration {
     static let completedKey = "openusage.storageMigration.v1"
     static let configCompletedKey = "openusage.storageMigration.config.v1"
     /// 로그인 작업 공간과 상태 — 운영은 이동, 다른 번들은 복사.
-    static let stateEntries = ["AccountSignIn", "antigravity", "claude-usage-state", "codex-weekly-timer-attempts.json"]
+    static let stateEntries = [
+        "AccountSignIn", "antigravity", "claude-usage-state", "codex-weekly-timer-attempts.json",
+    ]
     /// 다시 만들 수 있는 캐시 — 운영만 이동(로그 캐시 재생성 시간 절약).
     static let cacheEntries = ["log-scan-cache", "pricing"]
     /// `~/.config/openusage`의 API 키 — 원본 OpenUsage 앱도 읽을 수 있어 복사만.
@@ -19,7 +21,9 @@ enum StorageMigration {
         var namespace: StorageNamespace = .current
         var applicationSupportRoot: URL = StorageNamespace.applicationSupportRoot()
         var configRoot: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-            ".config", isDirectory: true)
+            ".config",
+            isDirectory: true
+        )
         var defaults: UserDefaults = .standard
         var keychain: KeychainAccessing = SecurityKeychainAccessor()
         var pending: PendingKeychainMigration = .shared
@@ -51,7 +55,8 @@ enum StorageMigration {
                     try sourceExists(source, fileManager: fileManager)
                 else { return }
                 try fileManager.createDirectory(
-                    at: destination.deletingLastPathComponent(), withIntermediateDirectories: true,
+                    at: destination.deletingLastPathComponent(),
+                    withIntermediateDirectories: true,
                     attributes: [.posixPermissions: 0o700]
                 )
                 if move {
@@ -63,14 +68,19 @@ enum StorageMigration {
                 succeeded = false
                 AppLog.error(
                     .config,
-                    "storage migration couldn't carry \(source.lastPathComponent): \(error.localizedDescription)")
+                    "storage migration couldn't carry \(source.lastPathComponent): \(error.localizedDescription)"
+                )
             }
         }
 
         let legacy = environment.applicationSupportRoot.appendingPathComponent(
-            StorageNamespace.legacyName, isDirectory: true)
+            StorageNamespace.legacyName,
+            isDirectory: true
+        )
         let target = environment.applicationSupportRoot.appendingPathComponent(
-            environment.namespace.name, isDirectory: true)
+            environment.namespace.name,
+            isDirectory: true
+        )
         for entry in stateEntries {
             if entry == "claude-usage-state" {
                 succeeded = carryClaudeUsageState(environment) && succeeded
@@ -92,11 +102,13 @@ enum StorageMigration {
     static func runForCLI(_ environment: Environment = Environment()) throws {
         guard carryConfigFiles(environment) else {
             throw UsageReaderError.refreshFailed(
-                "Couldn't prepare the saved API key files. Check the egasu log and try again.")
+                "Couldn't prepare the saved API key files. Check the egasu log and try again."
+            )
         }
         guard carryClaudeUsageState(environment) else {
             throw UsageReaderError.refreshFailed(
-                "Couldn't prepare the saved Claude usage state. Check the egasu log and try again.")
+                "Couldn't prepare the saved Claude usage state. Check the egasu log and try again."
+            )
         }
     }
 
@@ -112,14 +124,18 @@ enum StorageMigration {
             guard try sourceExists(legacy, fileManager: fileManager) else { return true }
             let files = try fileManager.contentsOfDirectory(at: legacy, includingPropertiesForKeys: nil)
             try fileManager.createDirectory(
-                at: target, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+                at: target,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
             var succeeded = true
             let names = Set(
                 files.compactMap { file -> String? in
                     let name = file.lastPathComponent
                     if name.hasSuffix(".json.lock") { return String(name.dropLast(5)) }
                     return name.hasSuffix(".json") ? name : nil
-                })
+                }
+            )
             for name in names {
                 let source = legacy.appendingPathComponent(name)
                 let destination = target.appendingPathComponent(name)
@@ -145,7 +161,9 @@ enum StorageMigration {
                 } catch {
                     succeeded = false
                     AppLog.error(
-                        .config, "storage migration couldn't carry Claude usage state: \(error.localizedDescription)")
+                        .config,
+                        "storage migration couldn't carry Claude usage state: \(error.localizedDescription)"
+                    )
                 }
             }
             return succeeded
@@ -171,7 +189,10 @@ enum StorageMigration {
                     try sourceExists(source, fileManager: fileManager)
                 else { continue }
                 try fileManager.createDirectory(
-                    at: target, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+                    at: target,
+                    withIntermediateDirectories: true,
+                    attributes: [.posixPermissions: 0o700]
+                )
                 try copyComplete(source.resolvingSymlinksInPath(), to: destination, fileManager: fileManager)
             } catch CocoaError.fileWriteFileExists where fileManager.fileExists(atPath: destination.path) {
                 // 앱과 CLI가 함께 시작해 먼저 복사한 파일은 보존.
@@ -202,6 +223,7 @@ enum StorageMigration {
         }
     }
 
+    /// 임시 경로에 복사를 마친 뒤 대상 경로로 이동. 다른 실행이 먼저 만든 대상은 덮어쓰지 않음.
     private static func copyComplete(_ source: URL, to destination: URL, fileManager: FileManager) throws {
         let staging = destination.deletingLastPathComponent()
             .appendingPathComponent(".\(destination.lastPathComponent).\(UUID().uuidString).tmp")
@@ -214,7 +236,9 @@ enum StorageMigration {
                     try fileManager.removeItem(at: staging)
                 } catch {
                     AppLog.error(
-                        .config, "storage migration couldn't remove temporary copy: \(error.localizedDescription)")
+                        .config,
+                        "storage migration couldn't remove temporary copy: \(error.localizedDescription)"
+                    )
                     throw error
                 }
             }
@@ -239,7 +263,9 @@ enum StorageMigration {
             return nil
         }
         let vault = AccountCredentialVault(
-            keychain: environment.keychain, pendingMigration: environment.pending, namespace: environment.namespace
+            keychain: environment.keychain,
+            pendingMigration: environment.pending,
+            namespace: environment.namespace
         )
         var waiting = 0
         for profile in registry.profiles
@@ -252,7 +278,8 @@ enum StorageMigration {
                 waiting += 1
                 AppLog.warn(
                     .keychain,
-                    "a saved \(profile.family) sign-in needs Keychain approval before it can move to the egasu name")
+                    "a saved \(profile.family) sign-in needs Keychain approval before it can move to the egasu name"
+                )
             }
         }
         return waiting

@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import XCTest
+
 @testable import Egasu
 
 final class PopoverShortcutTests: XCTestCase {
@@ -51,7 +52,7 @@ final class PopoverShortcutTests: XCTestCase {
             ([46: ","], CommandShortcutKeys(undo: 6, settings: 46)),
             ([6: "z", 43: ","], .physical),
             ([16: "z", 46: ","], CommandShortcutKeys(undo: 16, settings: 46)),
-            ([43: "z", 6: ","], CommandShortcutKeys(undo: 43, settings: 6))
+            ([43: "z", 6: ","], CommandShortcutKeys(undo: 43, settings: 6)),
         ]
         for (characters, expected) in cases {
             let keys = KeyboardLayoutCharacters.shortcutKeys { characters[$0] }
@@ -76,7 +77,7 @@ final class PopoverShortcutTests: XCTestCase {
             ("Kurdish-Kurmanji", 6, 42),
             // 쉼표·Z를 입력하는 키가 없는 배열은 물리 위치 유지.
             ("Azeri", 6, 43),
-            ("UmeSami", 6, 43)
+            ("UmeSami", 6, 43),
         ]
         for (layout, undo, settings) in cases {
             let id = "com.apple.keylayout.\(layout)"
@@ -84,12 +85,15 @@ final class PopoverShortcutTests: XCTestCase {
             XCTAssertEqual(
                 KeyboardLayoutCharacters.shortcutKeys(layoutData: data),
                 CommandShortcutKeys(undo: undo, settings: settings),
-                id)
+                id
+            )
         }
     }
 
     private func shortcut(
-        _ keyCode: UInt16, _ modifiers: NSEvent.ModifierFlags, _ keys: CommandShortcutKeys
+        _ keyCode: UInt16,
+        _ modifiers: NSEvent.ModifierFlags,
+        _ keys: CommandShortcutKeys
     ) -> PopoverKeyReader.Shortcut? {
         PopoverKeyReader.shortcut(keyCode: keyCode, modifiers: modifiers, commandKeys: keys)
     }

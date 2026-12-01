@@ -23,7 +23,7 @@ enum LogRedaction {
     private static let urlSensitiveParams = [
         "key", "api_key", "apikey", "token", "access_token", "secret", "password",
         "auth", "authorization", "bearer", "credential", "user", "user_id", "userid",
-        "account_id", "accountid", "profilearn", "profile_arn", "email", "login", "signature", "code", "state"
+        "account_id", "accountid", "profilearn", "profile_arn", "email", "login", "signature", "code", "state",
     ]
 
     /// 고정 라우트의 인증 정보와 fragment를 제거하고 인코딩된 쿼리 이름도 검사.
@@ -61,7 +61,9 @@ enum LogRedaction {
         result = replaceAll(devinRegex, in: result) { redactValue($0) }
         result = replaceAccountEq(in: result)
         result = pathRegex.stringByReplacingMatches(
-            in: result, range: NSRange(result.startIndex..., in: result), withTemplate: "[PATH]"
+            in: result,
+            range: NSRange(result.startIndex..., in: result),
+            withTemplate: "[PATH]"
         )
         return result
     }
@@ -107,9 +109,9 @@ enum LogRedaction {
         var result = input
         for match in matches.reversed() {
             guard match.numberOfRanges >= 3,
-                  let fullRange = Range(match.range, in: result),
-                  let prefixRange = Range(match.range(at: 1), in: result),
-                  let valueRange = Range(match.range(at: 2), in: result)
+                let fullRange = Range(match.range, in: result),
+                let prefixRange = Range(match.range(at: 1), in: result),
+                let valueRange = Range(match.range(at: 2), in: result)
             else { continue }
             let prefix = String(result[prefixRange])
             let value = String(result[valueRange])

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -24,19 +25,35 @@ final class FeatureTelemetryTests: XCTestCase {
             defaults = UserDefaults(suiteName: suite)!
             store = TelemetryStore(defaults: defaults)
             store.enabled = true
-            let sink = self.sink, clock = self.clock
-            recorder = TelemetryRecorder(sink: sink, store: store, snapshot: {
-                TelemetryConfigSnapshot(enabledProviders: ["claude"], enabledMetricIDs: [], pinnedMetricIDs: [])
-            }, now: { clock.value })
+            let sink = self.sink
+            let clock = self.clock
+            recorder = TelemetryRecorder(
+                sink: sink,
+                store: store,
+                snapshot: {
+                    TelemetryConfigSnapshot(enabledProviders: ["claude"], enabledMetricIDs: [], pinnedMetricIDs: [])
+                },
+                now: { clock.value }
+            )
         }
-        func cleanUp() { recorder.stopDiagnostics(); defaults.removePersistentDomain(forName: suite) }
+        func cleanUp() {
+            recorder.stopDiagnostics()
+            defaults.removePersistentDomain(forName: suite)
+        }
     }
 
     func testRepeatedFailureIsImmediateOnceAndDailyCounterRetainsEveryOccurrence() {
         let f = Fixture()
         defer { f.cleanUp() }
         for _ in 0..<10 {
-            f.recorder.recordDiagnostic(DiagnosticEvent(.accountReconcile, result: .failure, category: .credentialAccess, providerID: "claude@profile-A"))
+            f.recorder.recordDiagnostic(
+                DiagnosticEvent(
+                    .accountReconcile,
+                    result: .failure,
+                    category: .credentialAccess,
+                    providerID: "claude@profile-A"
+                )
+            )
         }
         XCTAssertEqual(f.sink.events("feature_operation_result").count, 1)
         f.clock.value = f.clock.value.addingTimeInterval(86400)
@@ -55,7 +72,10 @@ final class FeatureTelemetryTests: XCTestCase {
         f.recorder.recordDiagnostic(DiagnosticEvent(.tokscaleSubmit, result: .failure, category: .subprocess))
         f.recorder.recordDiagnostic(DiagnosticEvent(.tokscaleSubmit, result: .success))
         f.recorder.recordDiagnostic(DiagnosticEvent(.tokscaleSubmit, result: .success))
-        XCTAssertEqual(f.sink.events("feature_operation_result").compactMap { $0["result"] as? String }, ["failure", "recovered"])
+        XCTAssertEqual(
+            f.sink.events("feature_operation_result").compactMap { $0["result"] as? String },
+            ["failure", "recovered"]
+        )
     }
 
     func testOneAccountSuccessCannotDeclareAnotherAccountRecovered() {
@@ -69,9 +89,13 @@ final class FeatureTelemetryTests: XCTestCase {
     func testCursorOptionalSuccessCannotDeclareAPreviousAccountRecovered() {
         let f = Fixture()
         defer { f.cleanUp() }
-        let operations: [DiagnosticOperation] = [.cursorPlan, .cursorCredits, .cursorBalance, .cursorSummary, .cursorFallback]
+        let operations: [DiagnosticOperation] = [
+            .cursorPlan, .cursorCredits, .cursorBalance, .cursorSummary, .cursorFallback,
+        ]
         for operation in operations {
-            f.recorder.recordDiagnostic(DiagnosticEvent(operation, result: .degraded, category: .network, providerID: "cursor"))
+            f.recorder.recordDiagnostic(
+                DiagnosticEvent(operation, result: .degraded, category: .network, providerID: "cursor")
+            )
             f.recorder.recordDiagnostic(DiagnosticEvent(operation, result: .success, providerID: "cursor"))
         }
         let results = f.sink.events("feature_operation_result").compactMap { $0["result"] as? String }
@@ -90,7 +114,9 @@ final class FeatureTelemetryTests: XCTestCase {
         let f = Fixture()
         defer { f.cleanUp() }
         f.recorder.recordDiagnostic(DiagnosticEvent(.accountSignIn, result: .cancelled))
-        f.recorder.recordDiagnostic(DiagnosticEvent(.providerRefresh, result: .failure, category: .notLoggedIn, providerID: "codex"))
+        f.recorder.recordDiagnostic(
+            DiagnosticEvent(.providerRefresh, result: .failure, category: .notLoggedIn, providerID: "codex")
+        )
         XCTAssertTrue(f.sink.events("feature_operation_result").isEmpty)
         for operation in DiagnosticOperation.allCases {
             f.recorder.recordDiagnostic(DiagnosticEvent(operation, result: .failure, category: .network))
@@ -133,8 +159,11 @@ final class FeatureTelemetryTests: XCTestCase {
         f.recorder.startDiagnostics()
         AppDiagnostics.failure(
             .accountSwitch,
-            error: NSError(domain: "PRIVATE_ERROR_DOMAIN", code: 314,
-                           userInfo: [NSLocalizedDescriptionKey: "PRIVATE_ERROR_DESCRIPTION"]),
+            error: NSError(
+                domain: "PRIVATE_ERROR_DOMAIN",
+                code: 314,
+                userInfo: [NSLocalizedDescriptionKey: "PRIVATE_ERROR_DESCRIPTION"]
+            ),
             providerID: "claude@profile-private",
             localContext: "PRIVATE_LOCAL_CONTEXT"
         )
@@ -147,8 +176,14 @@ final class FeatureTelemetryTests: XCTestCase {
         for name in ["feature_operation_result", "feature_operation_daily"] {
             let event = try XCTUnwrap(f.sink.events(name).first)
             XCTAssertEqual(event["provider_id"] as? String, "claude")
-            let json = String(decoding: try JSONSerialization.data(withJSONObject: event, options: [.sortedKeys]), as: UTF8.self)
-            for value in ["PRIVATE_ERROR_DOMAIN", "PRIVATE_ERROR_DESCRIPTION", "PRIVATE_LOCAL_CONTEXT", "profile-private", "error_code"] {
+            let json = String(
+                decoding: try JSONSerialization.data(withJSONObject: event, options: [.sortedKeys]),
+                as: UTF8.self
+            )
+            for value in [
+                "PRIVATE_ERROR_DOMAIN", "PRIVATE_ERROR_DESCRIPTION", "PRIVATE_LOCAL_CONTEXT", "profile-private",
+                "error_code",
+            ] {
                 XCTAssertFalse(json.contains(value), json)
             }
         }
@@ -162,17 +197,30 @@ final class FeatureTelemetryTests: XCTestCase {
             XCTAssertTrue(f.store.featureFailures.isEmpty)
             f.recorder.recordDiagnostic(DiagnosticEvent(operation, result: .success))
         }
-        XCTAssertEqual(f.sink.events("feature_operation_result").compactMap { $0["result"] as? String }, ["failure", "failure"])
+        XCTAssertEqual(
+            f.sink.events("feature_operation_result").compactMap { $0["result"] as? String },
+            ["failure", "failure"]
+        )
     }
 
     func testForcedAccountSelectionAndClaimRefreshAreNotManual() async {
         let f = Fixture()
         defer { f.cleanUp() }
         let runtime = Runtime()
-        let store = WidgetDataStore(registry: WidgetRegistry.from([runtime]), providers: [runtime],
-            cache: ProviderSnapshotCache(userDefaults: f.defaults, storageKey: "snapshots"), defaults: f.defaults)
+        let store = WidgetDataStore(
+            registry: WidgetRegistry.from([runtime]),
+            providers: [runtime],
+            cache: ProviderSnapshotCache(userDefaults: f.defaults, storageKey: "snapshots"),
+            defaults: f.defaults
+        )
         store.onRefreshOutcome = { id, outcome, category, trigger, degraded in
-            f.recorder.record(providerID: id, outcome: outcome, category: category, trigger: trigger, degraded: degraded)
+            f.recorder.record(
+                providerID: id,
+                outcome: outcome,
+                category: category,
+                trigger: trigger,
+                degraded: degraded
+            )
         }
         await store.refreshAfterAccountSelection(providerID: "claude", maxAttempts: 1)
         await store.refreshAfterClaim(providerID: "claude", maxAttempts: 1)
@@ -181,7 +229,10 @@ final class FeatureTelemetryTests: XCTestCase {
         f.recorder.tick()
         let rollup = f.sink.events("provider_refresh_daily").first
         XCTAssertEqual(rollup?["manual_refresh_count"] as? Int, 1)
-        XCTAssertEqual(rollup?["trigger_counts"] as? [String: Int], ["account_change": 1, "reset_claim": 1, "manual": 1])
+        XCTAssertEqual(
+            rollup?["trigger_counts"] as? [String: Int],
+            ["account_change": 1, "reset_claim": 1, "manual": 1]
+        )
     }
 
     func testPartialQuotaAndRateLimitAreCountedAsDegradedRefreshes() async throws {
@@ -190,21 +241,42 @@ final class FeatureTelemetryTests: XCTestCase {
         let now = f.clock.value
         let period: [MetricLine] = [.progress(label: "Weekly", used: 20, limit: 100, format: .percent)]
         let runtime = TestProviderRuntime(
-            provider: MockData.codex, descriptors: [],
+            provider: MockData.codex,
+            descriptors: [],
             snapshot: .make(
-                provider: MockData.codex, plan: nil, lines: period, refreshedAt: now,
-                incompleteQuotaWindows: [.monthly], liveQuotaObservedAt: now))
+                provider: MockData.codex,
+                plan: nil,
+                lines: period,
+                refreshedAt: now,
+                incompleteQuotaWindows: [.monthly],
+                liveQuotaObservedAt: now
+            )
+        )
         let limited = TestProviderRuntime(
-            provider: MockData.claude, descriptors: [],
+            provider: MockData.claude,
+            descriptors: [],
             snapshot: .make(
-                provider: MockData.claude, plan: nil, lines: period, refreshedAt: now,
-                usageRetryAfter: now.addingTimeInterval(60)))
+                provider: MockData.claude,
+                plan: nil,
+                lines: period,
+                refreshedAt: now,
+                usageRetryAfter: now.addingTimeInterval(60)
+            )
+        )
         let store = WidgetDataStore(
-            registry: .from([runtime, limited]), providers: [runtime, limited],
-            cache: ProviderSnapshotCache(userDefaults: f.defaults), defaults: f.defaults)
+            registry: .from([runtime, limited]),
+            providers: [runtime, limited],
+            cache: ProviderSnapshotCache(userDefaults: f.defaults),
+            defaults: f.defaults
+        )
         store.onRefreshOutcome = { id, outcome, category, trigger, degraded in
             f.recorder.record(
-                providerID: id, outcome: outcome, category: category, trigger: trigger, degraded: degraded)
+                providerID: id,
+                outcome: outcome,
+                category: category,
+                trigger: trigger,
+                degraded: degraded
+            )
         }
 
         for id in ["codex", "claude"] {

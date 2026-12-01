@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -44,12 +45,15 @@ final class FailureBackoffTests: XCTestCase {
         var clock = Date(timeIntervalSince1970: 1_800_000_000)
         let provider = Provider(id: "devin", displayName: "Devin", icon: .providerMark("devin"))
         let descriptor = WidgetDescriptor(
-            id: "devin.weekly", providerID: provider.id, metricLabel: "Weekly quota",
+            id: "devin.weekly",
+            providerID: provider.id,
+            metricLabel: "Weekly quota",
             sample: WidgetData(title: "Weekly", icon: provider.icon, kind: .percent, used: 0, limit: 100)
         )
         // 의도적으로 stale한 success snapshot — snapshot cache가 backoff 동작을 가리지 않도록
         let okSnapshot = ProviderSnapshot(
-            providerID: provider.id, displayName: provider.displayName,
+            providerID: provider.id,
+            displayName: provider.displayName,
             lines: [.progress(label: "Weekly quota", used: 12, limit: 100, format: .percent)],
             refreshedAt: Date(timeIntervalSince1970: 0)
         )
@@ -60,11 +64,11 @@ final class FailureBackoffTests: XCTestCase {
         )
         let store = makeStore(provider: provider, descriptor: descriptor, runtime: runtime, clock: { clock })
 
-        await store.refreshAll()                       // pass 1: 실패 → +60s까지 backoff
+        await store.refreshAll()  // pass 1: 실패 → +60s까지 backoff
         XCTAssertEqual(runtime.refreshCount, 1)
 
         clock = clock.addingTimeInterval(1)
-        await store.refreshAll(force: true)            // pass 2: window 내 forced success → backoff 해제
+        await store.refreshAll(force: true)  // pass 2: window 내 forced success → backoff 해제
         XCTAssertEqual(runtime.refreshCount, 2)
         XCTAssertNil(store.errorMessage(for: provider.id))
 
@@ -80,15 +84,15 @@ final class FailureBackoffTests: XCTestCase {
         let runtime = makeFailingRuntime()
         let store = makeStore(runtime: runtime, clock: { clock })
 
-        await store.refreshAll()                       // 실패 → backoff
+        await store.refreshAll()  // 실패 → backoff
         XCTAssertEqual(runtime.refreshCount, 1)
 
         clock = clock.addingTimeInterval(5)
-        await store.refreshAll()                       // window 내 → 억제
+        await store.refreshAll()  // window 내 → 억제
         XCTAssertEqual(runtime.refreshCount, 1)
 
         store.clearFailureBackoff(for: runtime.provider.id)
-        await store.refreshAll()                       // backoff 해제 → 즉시 probe
+        await store.refreshAll()  // backoff 해제 → 즉시 probe
         XCTAssertEqual(runtime.refreshCount, 2)
     }
 
@@ -97,19 +101,21 @@ final class FailureBackoffTests: XCTestCase {
         let keychainFailure = KeychainError.readFailed("Couldn't read the saved account from Keychain (status -25293).")
         let providers = [
             Provider(id: "claude", displayName: "Claude", icon: .providerMark("claude")),
-            Provider(id: "codex@profile-work", displayName: "Codex", icon: .providerMark("codex"))
+            Provider(id: "codex@profile-work", displayName: "Codex", icon: .providerMark("codex")),
         ]
         for provider in providers {
             let runtime = SequenceProviderRuntime(
-                provider: provider, descriptors: [weeklyDescriptor(provider)],
+                provider: provider,
+                descriptors: [weeklyDescriptor(provider)],
                 snapshots: [
                     .error(provider: provider, error: keychainFailure),
                     .error(provider: provider, message: "Not logged in", category: .notLoggedIn),
                     ProviderSnapshot(
-                        providerID: provider.id, displayName: provider.displayName,
+                        providerID: provider.id,
+                        displayName: provider.displayName,
                         lines: [.progress(label: "Weekly quota", used: 12, limit: 100, format: .percent)],
                         refreshedAt: Date(timeIntervalSince1970: 0)
-                    )
+                    ),
                 ]
             )
             let store = makeStore(runtime: runtime, clock: { clock })
@@ -130,7 +136,8 @@ final class FailureBackoffTests: XCTestCase {
 
         let devin = Provider(id: "devin", displayName: "Devin", icon: .providerMark("devin"))
         let devinRuntime = CountingProviderRuntime(
-            provider: devin, descriptors: [weeklyDescriptor(devin)],
+            provider: devin,
+            descriptors: [weeklyDescriptor(devin)],
             snapshot: .error(provider: devin, error: keychainFailure)
         )
         let devinStore = makeStore(runtime: devinRuntime, clock: { clock })
@@ -144,7 +151,9 @@ final class FailureBackoffTests: XCTestCase {
 
     private func weeklyDescriptor(_ provider: Provider) -> WidgetDescriptor {
         WidgetDescriptor(
-            id: "\(provider.id).weekly", providerID: provider.id, metricLabel: "Weekly quota",
+            id: "\(provider.id).weekly",
+            providerID: provider.id,
+            metricLabel: "Weekly quota",
             sample: WidgetData(title: "Weekly", icon: provider.icon, kind: .percent, used: 0, limit: 100)
         )
     }
@@ -152,7 +161,9 @@ final class FailureBackoffTests: XCTestCase {
     private func makeFailingRuntime() -> CountingProviderRuntime {
         let provider = Provider(id: "devin", displayName: "Devin", icon: .providerMark("devin"))
         let descriptor = WidgetDescriptor(
-            id: "devin.weekly", providerID: provider.id, metricLabel: "Weekly quota",
+            id: "devin.weekly",
+            providerID: provider.id,
+            metricLabel: "Weekly quota",
             sample: WidgetData(title: "Weekly", icon: provider.icon, kind: .percent, used: 0, limit: 100)
         )
         return CountingProviderRuntime(

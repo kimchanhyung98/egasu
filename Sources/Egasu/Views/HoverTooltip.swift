@@ -18,8 +18,8 @@ private struct TooltipDepthKey: EnvironmentKey {
     static let defaultValue = 0
 }
 
-private extension EnvironmentValues {
-    var tooltipDepth: Int {
+extension EnvironmentValues {
+    fileprivate var tooltipDepth: Int {
         get { self[TooltipDepthKey.self] }
         set { self[TooltipDepthKey.self] = newValue }
     }
@@ -166,7 +166,7 @@ private final class TooltipPresenter {
     private let host = NSHostingView(rootView: AnyView(EmptyView()))
     private let panel = NonKeyPanel(
         contentRect: .zero,
-        styleMask: [.borderless, .nonactivatingPanel],   // init에서 1회 설정 — 이후 토글은 activation desync 유발
+        styleMask: [.borderless, .nonactivatingPanel],  // init에서 1회 설정 — 이후 토글은 activation desync 유발
         backing: .buffered,
         defer: false
     )
@@ -179,10 +179,10 @@ private final class TooltipPresenter {
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue + 1)
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
-        panel.ignoresMouseEvents = true                   // click-through — hover를 가로채지 않음
+        panel.ignoresMouseEvents = true  // click-through — hover를 가로채지 않음
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true                            // window shadow가 bubble의 rounded shape을 따름
+        panel.hasShadow = true  // window shadow가 bubble의 rounded shape을 따름
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         panel.animationBehavior = .none
         panel.contentView = host
@@ -214,8 +214,8 @@ private final class TooltipPresenter {
             hide()
             return
         }
-        if shownID == top.key {                     // 이미 올바른 대상이 표시 중
-            if shownText != top.value.text {        // 텍스트만 live 변경 — 재표시
+        if shownID == top.key {  // 이미 올바른 대상이 표시 중
+            if shownText != top.value.text {  // 텍스트만 live 변경 — 재표시
                 present(top.value)
                 shownText = top.value.text
             }
@@ -234,7 +234,7 @@ private final class TooltipPresenter {
         if shownID != nil {
             hide()
         }
-        if pendingID == top.key { return }          // 이미 이 대상으로 예약됨
+        if pendingID == top.key { return }  // 이미 이 대상으로 예약됨
         cancelPending()
         pendingID = top.key
         let target = top.value
@@ -268,10 +268,11 @@ private final class TooltipPresenter {
         panel.setContentSize(size)
         // 대상 view가 이미 사라졌으면 cursor 위치의 빈 rect로 fallback(방어적).
         let cursor = NSEvent.mouseLocation
-        let anchorRect = target.anchor.screenRect
+        let anchorRect =
+            target.anchor.screenRect
             ?? NSRect(x: cursor.x, y: cursor.y, width: 0, height: 0)
         panel.setFrameOrigin(origin(for: size, anchor: anchorRect))
-        panel.orderFrontRegardless()                   // 앱 activation/key 없이 표시
+        panel.orderFrontRegardless()  // 앱 activation/key 없이 표시
     }
 
     /// 자연 크기로 측정 후 `maxTooltipWidth` 초과 시에만 wrap 재측정(#696). wrap 폭은 같은 줄 수를 유지하는
@@ -306,7 +307,8 @@ private final class TooltipPresenter {
         var x = anchor.midX - size.width / 2
         var y = anchor.maxY + anchorGap
         // `contains` 조건은 cursor fallback의 zero-size anchor용 — 빈 rect는 어떤 것과도 intersect하지 않음.
-        let screen = NSScreen.screens.first { $0.frame.intersects(anchor) || $0.frame.contains(anchor.origin) }
+        let screen =
+            NSScreen.screens.first { $0.frame.intersects(anchor) || $0.frame.contains(anchor.origin) }
             ?? NSScreen.main
         if let visible = screen?.visibleFrame {
             // leading edge를 visible frame 안으로 clamp — bubble이 화면보다 넓어도 왼쪽 edge 유지.

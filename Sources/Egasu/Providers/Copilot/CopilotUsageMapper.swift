@@ -26,7 +26,8 @@ enum CopilotUsageMapper {
     static func map(body: [String: Any]) throws -> CopilotMappedUsage {
         let isKnownFree = body["access_type_sku"] as? String == "free_limited_copilot"
         let plan = isKnownFree ? "Free" : planLabel(body["copilot_plan"])
-        let resetsAt = parseResetDate(body["quota_reset_date"])
+        let resetsAt =
+            parseResetDate(body["quota_reset_date"])
             ?? parseResetDate(body["limited_user_reset_date"])
 
         var lines: [MetricLine] = []
@@ -54,7 +55,10 @@ enum CopilotUsageMapper {
             let monthly = body["monthly_quotas"] as? [String: Any]
             for (label, key) in requestQuotas {
                 let line = limitedLine(
-                    label: label, remaining: limited?[key], total: monthly?[key], resetsAt: resetsAt,
+                    label: label,
+                    remaining: limited?[key],
+                    total: monthly?[key],
+                    resetsAt: resetsAt,
                     incomplete: &incompleteLabels
                 )
                 appendIfPresent(&lines, line)
@@ -89,7 +93,10 @@ enum CopilotUsageMapper {
     /// `quota_snapshots` bucket → percent-used meter, 억제 시 nil.
     /// 억제 대상: bucket 부재, `unlimited` 또는 `-1` sentinel(usage-based billing의 유료 chat·completions는 실제 meter가 없어 오해의 0% 대신 숨김), zero-entitlement placeholder(allotment 없는 무료 계정의 Credits 등).
     private static func snapshotLine(
-        label: String, _ raw: Any?, resetsAt: Date?, incomplete: inout Set<String>
+        label: String,
+        _ raw: Any?,
+        resetsAt: Date?,
+        incomplete: inout Set<String>
     ) -> MetricLine? {
         guard let raw else { return nil }
         guard let snapshot = raw as? [String: Any] else {
@@ -133,7 +140,7 @@ enum CopilotUsageMapper {
     /// endpoint가 spending cap을 노출하지 않아 meter가 아닌 unbounded count.
     private static func overageLine(_ raw: Any?) -> MetricLine? {
         guard let snapshot = raw as? [String: Any],
-              ProviderParse.bool(snapshot["overage_permitted"]) == true
+            ProviderParse.bool(snapshot["overage_permitted"]) == true
         else {
             return nil
         }
@@ -143,7 +150,10 @@ enum CopilotUsageMapper {
 
     /// 무료 tier bucket: 월 한도 `total` 대비 `remaining` → percent-used meter. 양수 한도와 remaining이 모두 있어야 함 — 분모 없이 정직한 percentage 불가.
     private static func limitedLine(
-        label: String, remaining rawRemaining: Any?, total rawTotal: Any?, resetsAt: Date?,
+        label: String,
+        remaining rawRemaining: Any?,
+        total rawTotal: Any?,
+        resetsAt: Date?,
         incomplete: inout Set<String>
     ) -> MetricLine? {
         guard rawTotal != nil || rawRemaining != nil else { return nil }

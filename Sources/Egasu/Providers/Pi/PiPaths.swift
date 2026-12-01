@@ -8,11 +8,13 @@ enum PiPaths {
     }
 
     static func sessionsDirectory(
-        environment: EnvironmentReading, homeDirectory: URL,
+        environment: EnvironmentReading,
+        homeDirectory: URL,
         files: TextFileAccessing = LocalTextFileAccessor()
     ) throws -> URL {
         if let override = environment.value(for: "PI_CODING_AGENT_SESSION_DIR")?
-            .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty {
+            .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        {
             guard override.hasPrefix("/") || override == "~" || override.hasPrefix("~/") else {
                 throw SettingsError.relativeSessionDirectory
             }
@@ -21,7 +23,8 @@ enum PiPaths {
         let configDir = environment.value(for: "PI_CODING_AGENT_DIR")?
             .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         if let configDir, !isAbsoluteOrHome(configDir) { throw SettingsError.relativeSessionDirectory }
-        let agent = configDir.map { resolve($0, home: homeDirectory) }
+        let agent =
+            configDir.map { resolve($0, home: homeDirectory) }
             ?? homeDirectory.appendingPathComponent(".pi/agent")
         let fallback = agent.appendingPathComponent("sessions")
         guard let text = try files.readTextIfPresent(agent.appendingPathComponent("settings.json").path) else {
@@ -43,7 +46,8 @@ enum PiPaths {
         let ompProfile: String?
         if let process = environment as? ProcessEnvironmentReader {
             // OMP는 빈 환경 변수도 기본 프로필 선택으로 취급.
-            ompProfile = process.processEnvironment["OMP_PROFILE"]
+            ompProfile =
+                process.processEnvironment["OMP_PROFILE"]
                 ?? process.shellEnvironment.environmentSnapshot()?["OMP_PROFILE"]
         } else {
             ompProfile = environment.value(for: "OMP_PROFILE")
@@ -58,13 +62,15 @@ enum PiPaths {
         let defaultAgent = root.appendingPathComponent("agent")
         var override = profile.isEmpty ? environment.value(for: "PI_CODING_AGENT_DIR")?.nilIfEmpty : nil
         if let legacy = normalizedProfile(environment.value(for: "PI_PROFILE")), !legacy.isEmpty,
-           override == base.appendingPathComponent("profiles/" + legacy + "/agent").path {
+            override == base.appendingPathComponent("profiles/" + legacy + "/agent").path
+        {
             override = nil
         }
         if let override, !isAbsoluteOrHome(override) { return nil }
         let agent = override.map { resolve($0, home: homeDirectory) } ?? defaultAgent
         if agent.standardizedFileURL == defaultAgent.standardizedFileURL,
-           let xdg = environment.value(for: "XDG_DATA_HOME")?.nilIfEmpty {
+            let xdg = environment.value(for: "XDG_DATA_HOME")?.nilIfEmpty
+        {
             guard isAbsoluteOrHome(xdg) else { return nil }
             var data = resolve(xdg, home: homeDirectory).appendingPathComponent("omp")
             if !profile.isEmpty { data.appendPathComponent("profiles/" + profile) }
@@ -77,8 +83,11 @@ enum PiPaths {
         let profile = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if profile.isEmpty || profile == "default" { return "" }
         guard profile.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil,
-              !profile.hasSuffix("."),
-              profile.range(of: "^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\\..*)?$", options: [.regularExpression, .caseInsensitive]) == nil
+            !profile.hasSuffix("."),
+            profile.range(
+                of: "^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\\..*)?$",
+                options: [.regularExpression, .caseInsensitive]
+            ) == nil
         else { return nil }
         return profile
     }

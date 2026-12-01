@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -42,10 +43,14 @@ final class KiroProviderTests: XCTestCase {
             (KiroProviderSQLiteFake(queryError: KiroProviderTestError.queryFailed), .credentialAccess),
             (KiroProviderSQLiteFake(tokenRows: []), .notLoggedIn),
             (KiroProviderSQLiteFake(tokenRows: ["not-json"]), .authInvalid),
-            (KiroProviderSQLiteFake(tokenRows: [kiroProviderTokenJSON(
-                token: "expired",
-                expiresAt: "2020-01-01T00:00:00Z"
-            )]), .authExpired),
+            (
+                KiroProviderSQLiteFake(tokenRows: [
+                    kiroProviderTokenJSON(
+                        token: "expired",
+                        expiresAt: "2020-01-01T00:00:00Z"
+                    )
+                ]), .authExpired
+            ),
         ]
 
         for (sqlite, expectedCategory) in cases {
@@ -225,7 +230,10 @@ final class KiroProviderTests: XCTestCase {
         KiroProvider(
             authStore: KiroAuthStore(sqlite: sqlite),
             usageClient: KiroUsageClient(http: http),
-            usageScanner: KiroUsageScanner(environment: FakeEnvironment(), homeDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)),
+            usageScanner: KiroUsageScanner(
+                environment: FakeEnvironment(),
+                homeDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            ),
             now: { [now] in now }
         )
     }
@@ -236,26 +244,34 @@ private func kiroProviderTokenJSON(
     expiresAt: String = "2099-01-01T00:00:00Z",
     profileArn: String = "arn:aws:codewhisperer:us-east-1:123456789012:profile/ABC"
 ) -> String {
-    let data = try! JSONSerialization.data(withJSONObject: [
-        "access_token": token,
-        "expires_at": expiresAt,
-        "profile_arn": profileArn,
-    ], options: [.sortedKeys])
+    let data = try! JSONSerialization.data(
+        withJSONObject: [
+            "access_token": token,
+            "expires_at": expiresAt,
+            "profile_arn": profileArn,
+        ],
+        options: [.sortedKeys]
+    )
     return String(decoding: data, as: UTF8.self)
 }
 
 private func kiroProviderUsageData() -> Data {
-    try! JSONSerialization.data(withJSONObject: [
-        "subscriptionInfo": ["subscriptionTitle": "Kiro Pro"],
-        "usageBreakdownList": [[
-            "resourceType": "CREDIT",
-            "currentUsageWithPrecision": 10.25,
-            "usageLimitWithPrecision": 50.0,
-            "nextDateReset": 1_788_134_400,
-            "bonuses": [],
-        ]],
-        "overageConfiguration": ["overageStatus": "DISABLED"],
-    ], options: [.sortedKeys])
+    try! JSONSerialization.data(
+        withJSONObject: [
+            "subscriptionInfo": ["subscriptionTitle": "Kiro Pro"],
+            "usageBreakdownList": [
+                [
+                    "resourceType": "CREDIT",
+                    "currentUsageWithPrecision": 10.25,
+                    "usageLimitWithPrecision": 50.0,
+                    "nextDateReset": 1_788_134_400,
+                    "bonuses": [],
+                ]
+            ],
+            "overageConfiguration": ["overageStatus": "DISABLED"],
+        ],
+        options: [.sortedKeys]
+    )
 }
 
 private enum KiroProviderTestError: Error {
@@ -308,6 +324,6 @@ private final class KiroProviderHTTPFake: HTTPClient, @unchecked Sendable {
     }
 }
 
-private extension Array {
-    var only: Element? { count == 1 ? first : nil }
+extension Array {
+    fileprivate var only: Element? { count == 1 ? first : nil }
 }

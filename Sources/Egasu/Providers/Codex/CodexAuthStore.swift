@@ -105,7 +105,7 @@ enum CodexAuthError: Error, LocalizedError, Equatable {
 }
 
 /// `CodexAuthStore`가 볼 수 있는 login의 범위. `.standard`는 기본 카드 (`CODEX_HOME`, 기본 home 목록, 공유 keychain item).
-    /// `.home`은 지정 홈의 `auth.json`만 조회. 환경 변수·다른 홈·공유 Keychain으로 대체하지 않음.
+/// `.home`은 지정 홈의 `auth.json`만 조회. 환경 변수·다른 홈·공유 Keychain으로 대체하지 않음.
 enum CodexCredentialScope: Hashable, Sendable {
     case standard
     /// 등록된 launch-profile home 하나 — `<path>/auth.json`만 읽기.
@@ -150,6 +150,7 @@ struct CodexAuthStore: Sendable {
         self.managedSharedAuthHome = managedSharedAuthHome
     }
 
+    /// 비대화형 로컬 감지용 조회. 접근 실패는 사용 가능한 후보가 없는 상태로 반환.
     func loadAuthCandidates() -> [CodexAuthState] {
         (try? loadAuthCandidates(allowInteraction: false)) ?? []
     }
@@ -157,7 +158,8 @@ struct CodexAuthStore: Sendable {
     func loadAuthCandidates(allowInteraction: Bool) throws -> [CodexAuthState] {
         let candidates: [CodexAuthState]
         if case .accountSnapshot(let profileID) = scope {
-            candidates = [try loadAccountSnapshot(profileID: profileID, allowInteraction: allowInteraction)].compactMap { $0 }
+            candidates = [try loadAccountSnapshot(profileID: profileID, allowInteraction: allowInteraction)].compactMap
+            { $0 }
         } else {
             candidates = authPaths().compactMap { loadAuth(at: $0) }
         }
@@ -165,6 +167,7 @@ struct CodexAuthStore: Sendable {
         return candidates
     }
 
+    /// 계정 카드에 연결된 신원만 허용. 다른 로그인으로 바뀐 인증을 같은 카드의 사용량으로 처리하지 않음.
     func validateAccountIdentity(_ auth: CodexAuth) throws {
         guard let expectedIdentityKey else { return }
         guard DefaultAccountObserver.codexIdentity(for: auth)?.identityKey == expectedIdentityKey else {
@@ -179,8 +182,8 @@ struct CodexAuthStore: Sendable {
 
     func readAuth(at path: String) throws -> CodexAuthState? {
         guard let text = try files.readTextIfPresent(path),
-              let auth = Self.parseAuth(text),
-              Self.hasTokenLikeAuth(auth)
+            let auth = Self.parseAuth(text),
+            Self.hasTokenLikeAuth(auth)
         else {
             return nil
         }
@@ -195,8 +198,8 @@ struct CodexAuthStore: Sendable {
         // scoped 카드는 공유 "Codex Auth" item 접근 금지 — 다른 카드의 login이고, 읽기만으로도 Keychain prompt 유발 가능.
         guard case .standard = scope else { return nil }
         guard let value = try keychain.readGenericPassword(service: Self.keychainService),
-              let auth = Self.parseAuth(value),
-              Self.hasTokenLikeAuth(auth)
+            let auth = Self.parseAuth(value),
+            Self.hasTokenLikeAuth(auth)
         else {
             return nil
         }
@@ -205,8 +208,13 @@ struct CodexAuthStore: Sendable {
 
     func loadKeychainAuth(allowInteraction: Bool) throws -> CodexAuthState? {
         guard case .standard = scope else { return nil }
-        guard let value = try keychain.readGenericPassword(service: Self.keychainService, allowInteraction: allowInteraction),
-              let auth = Self.parseAuth(value), Self.hasTokenLikeAuth(auth) else { return nil }
+        guard
+            let value = try keychain.readGenericPassword(
+                service: Self.keychainService,
+                allowInteraction: allowInteraction
+            ),
+            let auth = Self.parseAuth(value), Self.hasTokenLikeAuth(auth)
+        else { return nil }
         return CodexAuthState(auth: auth, source: .keychain, sourceText: value, usesNativeKeychainRead: true)
     }
 
@@ -241,7 +249,10 @@ struct CodexAuthStore: Sendable {
             try keychain.writeGenericPassword(service: Self.keychainService, value: text)
         case .accountSnapshot(let profileID):
             synchronizationError = try saveSnapshotCredential(
-                text, replacing: original, profileID: profileID, allowInteraction: allowInteraction
+                text,
+                replacing: original,
+                profileID: profileID,
+                allowInteraction: allowInteraction
             )
         }
         guard let auth = Self.parseAuth(text) else { throw CodexAuthError.invalidAuthPayload }
@@ -256,11 +267,15 @@ struct CodexAuthStore: Sendable {
 
     /// 비활성 조회 도중 선택된 같은 인증만 공유 홈에 동기화. 부분 실패 시 이전 원문 표시와 회전본을 함께 보존.
     private func saveSnapshotCredential(
-        _ text: String, replacing original: String, profileID: String, allowInteraction: Bool
+        _ text: String,
+        replacing original: String,
+        profileID: String,
+        allowInteraction: Bool
     ) throws -> Error? {
         let vault = AccountCredentialVault(keychain: keychain)
         guard let snapshot = try vault.load(family: "codex", profileID: profileID, allowInteraction: allowInteraction),
-              snapshot.credential.utf8.elementsEqual(original.utf8) else { throw CodexAuthError.credentialsChanged }
+            snapshot.credential.utf8.elementsEqual(original.utf8)
+        else { throw CodexAuthError.credentialsChanged }
         var staleFingerprints = snapshot.codexStaleSharedCredentialFingerprints
         var synchronizationError: Error?
         var sharedToReplace: String?
@@ -268,8 +283,9 @@ struct CodexAuthStore: Sendable {
         if let sharedPath {
             do {
                 if let shared = try files.readTextIfPresent(sharedPath),
-                   shared.utf8.elementsEqual(original.utf8)
-                    || staleFingerprints?.contains(Self.credentialFingerprint(shared)) == true {
+                    shared.utf8.elementsEqual(original.utf8)
+                        || staleFingerprints?.contains(Self.credentialFingerprint(shared)) == true
+                {
                     sharedToReplace = shared
                     staleFingerprints = [Self.credentialFingerprint(shared)]
                 } else {
@@ -283,15 +299,25 @@ struct CodexAuthStore: Sendable {
         }
         // 공유 홈보다 먼저 회전본과 이전 원문 표시 저장 — 이후 어느 쓰기가 실패해도 이전 토큰의 역덮어쓰기 방지.
         try vault.replaceCredential(
-            text, family: "codex", profileID: profileID, allowInteraction: allowInteraction,
+            text,
+            family: "codex",
+            profileID: profileID,
+            allowInteraction: allowInteraction,
             codexStaleSharedCredentialFingerprints: staleFingerprints
         )
         if let sharedPath, let sharedToReplace {
             do {
-                if let current = try files.readTextIfPresent(sharedPath), current.utf8.elementsEqual(sharedToReplace.utf8) {
+                if let current = try files.readTextIfPresent(sharedPath),
+                    current.utf8.elementsEqual(sharedToReplace.utf8)
+                {
                     try files.writeText(sharedPath, text)
                 }
-                try vault.replaceCredential(text, family: "codex", profileID: profileID, allowInteraction: allowInteraction)
+                try vault.replaceCredential(
+                    text,
+                    family: "codex",
+                    profileID: profileID,
+                    allowInteraction: allowInteraction
+                )
             } catch {
                 synchronizationError = error
             }
@@ -305,16 +331,20 @@ struct CodexAuthStore: Sendable {
 
     /// 공유 홈이 전환되어도 요청 시작 시점과 같은 관리 계정 snapshot에는 회전된 토큰 보존.
     private func preserveRotatedManagedSnapshot(
-        _ state: CodexAuthState, original: String, allowInteraction: Bool
+        _ state: CodexAuthState,
+        original: String,
+        allowInteraction: Bool
     ) {
         guard let profileID = managedSnapshotProfileID,
-              case .home(let home) = scope,
-              case .file(let path) = state.source,
-              path == joinPath(home, Self.authFile) else { return }
+            case .home(let home) = scope,
+            case .file(let path) = state.source,
+            path == joinPath(home, Self.authFile)
+        else { return }
         do {
             guard var snapshot = try loadAccountSnapshot(profileID: profileID, allowInteraction: allowInteraction),
-                  let snapshotText = snapshot.sourceText,
-                  snapshotText.utf8.elementsEqual(original.utf8) else { return }
+                let snapshotText = snapshot.sourceText,
+                snapshotText.utf8.elementsEqual(original.utf8)
+            else { return }
             snapshot.auth = state.auth
             try save(snapshot, allowInteraction: allowInteraction)
             AppLog.info(.auth, "Codex rotated credentials preserved in the departed account snapshot")
@@ -332,19 +362,25 @@ struct CodexAuthStore: Sendable {
             return try files.readTextIfPresent(path)
         case .keychain:
             if state.usesNativeKeychainRead {
-                return try keychain.readGenericPassword(service: Self.keychainService, allowInteraction: allowInteraction)
+                return try keychain.readGenericPassword(
+                    service: Self.keychainService,
+                    allowInteraction: allowInteraction
+                )
             }
             return try keychain.readGenericPassword(service: Self.keychainService)
         case .accountSnapshot(let profileID):
             return try AccountCredentialVault(keychain: keychain).load(
-                family: "codex", profileID: profileID, allowInteraction: allowInteraction
+                family: "codex",
+                profileID: profileID,
+                allowInteraction: allowInteraction
             )?.credential
         }
     }
 
     private func refreshedText(_ state: CodexAuthState, original: String) throws -> String {
         guard var document = ProviderParse.jsonObjectWithHexFallback(original),
-              let previous = Self.parseAuth(original) else { throw CodexAuthError.invalidAuthPayload }
+            let previous = Self.parseAuth(original)
+        else { throw CodexAuthError.invalidAuthPayload }
         var tokens = document["tokens"] as? [String: Any] ?? [:]
         if state.auth.tokens?.accessToken != previous.tokens?.accessToken {
             tokens["access_token"] = state.auth.tokens?.accessToken
@@ -358,7 +394,8 @@ struct CodexAuthStore: Sendable {
         if !tokens.isEmpty { document["tokens"] = tokens }
         if state.auth.lastRefresh != previous.lastRefresh { document["last_refresh"] = state.auth.lastRefresh }
         let data = try JSONSerialization.data(
-            withJSONObject: document, options: state.source.isFile ? [.prettyPrinted, .sortedKeys] : []
+            withJSONObject: document,
+            options: state.source.isFile ? [.prettyPrinted, .sortedKeys] : []
         )
         return String(decoding: data, as: UTF8.self)
     }
@@ -367,11 +404,12 @@ struct CodexAuthStore: Sendable {
     /// 8일 wall-clock age는 `exp` 미판독 token 전용 fallback — 단독 적용 시 유효한 token까지 refresh해 `refresh_token_reused` 유발 (issue #516).
     func needsRefresh(_ auth: CodexAuth) -> Bool {
         if let accessToken = auth.tokens?.accessToken,
-           let expiresAt = accessTokenExpiresAt(accessToken) {
+            let expiresAt = accessTokenExpiresAt(accessToken)
+        {
             return expiresAt.timeIntervalSince(now()) <= Self.accessTokenRefreshWindow
         }
         guard let lastRefresh = auth.lastRefresh,
-              let date = EgasuISO8601.date(from: lastRefresh)
+            let date = EgasuISO8601.date(from: lastRefresh)
         else {
             return false
         }
@@ -401,13 +439,14 @@ struct CodexAuthStore: Sendable {
     }
 
     func loadAccountSnapshot(profileID: String, allowInteraction: Bool = false) throws -> CodexAuthState? {
-        guard let entry = try AccountCredentialVault(keychain: keychain).load(
-            family: "codex",
-            profileID: profileID,
-            allowInteraction: allowInteraction
-        ),
-        let auth = Self.parseAuth(entry.credential),
-        Self.hasTokenLikeAuth(auth)
+        guard
+            let entry = try AccountCredentialVault(keychain: keychain).load(
+                family: "codex",
+                profileID: profileID,
+                allowInteraction: allowInteraction
+            ),
+            let auth = Self.parseAuth(entry.credential),
+            Self.hasTokenLikeAuth(auth)
         else {
             return nil
         }
@@ -416,7 +455,7 @@ struct CodexAuthStore: Sendable {
 
     func codexHome() -> String? {
         guard let codexHome = environment.value(for: "CODEX_HOME")?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !codexHome.isEmpty
+            !codexHome.isEmpty
         else {
             return nil
         }
@@ -438,8 +477,8 @@ struct CodexAuthStore: Sendable {
     }
 }
 
-private extension CodexAuthState.Source {
-    var isFile: Bool {
+extension CodexAuthState.Source {
+    fileprivate var isFile: Bool {
         if case .file = self { return true }
         return false
     }

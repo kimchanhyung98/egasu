@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -14,8 +15,9 @@ final class LegacyOnDemandMigrationTests: XCTestCase {
             providers: [provider],
             descriptors: [
                 .percent(id: "claude.session", provider: provider, title: "Session"),
-                .percent(id: "claude.weekly", provider: provider, title: "Weekly")
-            ])
+                .percent(id: "claude.weekly", provider: provider, title: "Weekly"),
+            ]
+        )
         let store = LayoutStore(registry: registry, defaults: defaults, storageKey: "layout")
 
         XCTAssertEqual(store.displayGroups.first?.widgets.map(\.descriptorID), ["claude.session", "claude.weekly"])
@@ -39,8 +41,9 @@ final class LegacyOnDemandMigrationTests: XCTestCase {
             providers: [provider],
             descriptors: [
                 .percent(id: "claude.session", provider: provider, title: "Session"),
-                .percent(id: "claude.weekly", provider: provider, title: "Weekly")
-            ])
+                .percent(id: "claude.weekly", provider: provider, title: "Weekly"),
+            ]
+        )
 
         let store = LayoutStore(registry: registry, defaults: defaults, storageKey: "layout")
 
@@ -55,7 +58,7 @@ final class LegacyOnDemandMigrationTests: XCTestCase {
         let persistence = LayoutPersistence(defaults: defaults, storageKey: "layout")
         persistence.savePlaced([
             PlacedWidget(descriptorID: "claude.session"),
-            PlacedWidget(descriptorID: "claude.weekly")
+            PlacedWidget(descriptorID: "claude.weekly"),
         ])
         try saveOrder(["claude": ["claude.extra", "claude.weekly", "claude.session"]], in: defaults)
         defaults.set(["claude.extra"], forKey: "layout.expandOnEnable")
@@ -71,8 +74,9 @@ final class LegacyOnDemandMigrationTests: XCTestCase {
         XCTAssertEqual(
             reloaded.displayGroups.first?.widgets.map(\.descriptorID),
             [
-                "claude.weekly", "claude.session", "claude.extra"
-            ])
+                "claude.weekly", "claude.session", "claude.extra",
+            ]
+        )
     }
 
     func testCardOnlySharedHistoryGroupingIsPromotedBeforeClearing() throws {
@@ -87,8 +91,9 @@ final class LegacyOnDemandMigrationTests: XCTestCase {
             descriptors: [
                 .usageTrend(provider: provider),
                 .percent(id: "claude.session", provider: provider, title: "Session"),
-                .percent(id: card + ".session", provider: extra, title: "Session")
-            ])
+                .percent(id: card + ".session", provider: extra, title: "Session"),
+            ]
+        )
 
         let store = LayoutStore(registry: registry, defaults: defaults, storageKey: "layout")
 

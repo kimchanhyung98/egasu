@@ -24,7 +24,10 @@ enum FirstRunSeeder {
         // known-provider set baseline — `NewProviderSeeder`가 이후 릴리스에 추가된 provider만 probe.
         enablement.registerKnownProviders(Set(providers.map(\.provider.id)))
         return seedFallbackThenDetect(
-            providers: providers, enablement: enablement, logPrefix: "first run", workQueue: workQueue,
+            providers: providers,
+            enablement: enablement,
+            logPrefix: "first run",
+            workQueue: workQueue,
             preserveEnabledProviders: isRetry && enablement.enabledIDs != nil
         )
     }
@@ -37,8 +40,13 @@ enum FirstRunSeeder {
         enablement: ProviderEnablementStore,
         workQueue: BackgroundWorkQueue = BackgroundWorkQueue()
     ) -> Task<Void, Never> {
-        seedFallbackThenDetect(providers: providers, enablement: enablement,
-                               logPrefix: "reset all", probeVerb: "re-probing", workQueue: workQueue)
+        seedFallbackThenDetect(
+            providers: providers,
+            enablement: enablement,
+            logPrefix: "reset all",
+            probeVerb: "re-probing",
+            workQueue: workQueue
+        )
     }
 
     /// 첫 런치 seeding과 "Reset All" 공용의 seed→probe→replace 시퀀스.
@@ -53,7 +61,10 @@ enum FirstRunSeeder {
     ) -> Task<Void, Never> {
         let fallback = fallbackProviderIDs.intersection(Set(providers.map(\.provider.id)))
         if !preserveEnabledProviders { enablement.seedEnabledProviders(fallback) }
-        AppLog.info(.config, "\(logPrefix): enabled providers \((enablement.enabledIDs ?? []).sorted()); \(probeVerb) local credentials")
+        AppLog.info(
+            .config,
+            "\(logPrefix): enabled providers \((enablement.enabledIDs ?? []).sorted()); \(probeVerb) local credentials"
+        )
         return Task {
             let detected = await detectLocalProviders(providers, workQueue: workQueue)
             guard !Task.isCancelled else { return }
@@ -69,7 +80,8 @@ enum FirstRunSeeder {
     /// 전체 provider의 로컬 전용 credential probe — `hasLocalCredentials()`가 로그인을 보고하는 set.
     /// 첫 런치 seeding·`NewProviderSeeder`·"Reset All"이 같은 큐 사용.
     static func detectLocalProviders(
-        _ providers: [ProviderRuntime], workQueue: BackgroundWorkQueue = BackgroundWorkQueue()
+        _ providers: [ProviderRuntime],
+        workQueue: BackgroundWorkQueue = BackgroundWorkQueue()
     ) async -> Set<String> {
         var detected = Set<String>()
         for provider in providers {

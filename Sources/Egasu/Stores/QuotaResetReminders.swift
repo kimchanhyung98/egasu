@@ -154,20 +154,35 @@ final class QuotaResetReminders {
                     if previous.hasReset, let window = self.windows[key], let presentation {
                         observedKeys.insert(key)
                         reminders += Self.reminders(
-                            key: key, period: window.period, reset: window.reset, account: presentation.name,
-                            descriptor: presentation.descriptor, now: now, elapsedHours: { window.elapsedHours })
+                            key: key,
+                            period: window.period,
+                            reset: window.reset,
+                            account: presentation.name,
+                            descriptor: presentation.descriptor,
+                            now: now,
+                            elapsedHours: { window.elapsedHours }
+                        )
                     }
                     continue
                 }
 
                 let requests = Self.reminders(
-                    for: reading.snapshot, descriptors: [reading.descriptor], account: presentation?.name ?? "",
-                    now: now, accountIdentity: reading.identity
+                    for: reading.snapshot,
+                    descriptors: [reading.descriptor],
+                    account: presentation?.name ?? "",
+                    now: now,
+                    accountIdentity: reading.identity
                 ) { key, period, reset, duration, used in
                     observedKeys.insert(key)
                     return self.elapsedHours(
-                        key: key, period: period, reset: reset, duration: duration,
-                        used: used, observedAt: reading.source.observedAt, now: now)
+                        key: key,
+                        period: period,
+                        reset: reset,
+                        duration: duration,
+                        used: used,
+                        observedAt: reading.source.observedAt,
+                        now: now
+                    )
                 }
                 self.observations[key] = (reading.source, observedKeys.contains(key))
                 if presentation != nil { reminders += requests }
@@ -230,18 +245,35 @@ final class QuotaResetReminders {
     }
 
     private func elapsedHours(
-        key: LimitKey, period: SoftLimitWindow, reset: Date, duration: Int?, used: Double, observedAt: Date,
+        key: LimitKey,
+        period: SoftLimitWindow,
+        reset: Date,
+        duration: Int?,
+        used: Double,
+        observedAt: Date,
         now: Date
     ) -> Set<Int> {
         let stored = windows[key]
         let previous = stored?.period == period ? stored : nil
         let state = NotificationState(
-            resetsAt: previous?.reset, positiveUsageObservedAt: previous?.positiveUsageObservedAt,
-            pendingRecovery: previous?.pendingRecovery)
+            resetsAt: previous?.reset,
+            positiveUsageObservedAt: previous?.positiveUsageObservedAt,
+            pendingRecovery: previous?.pendingRecovery
+        )
         let change = PaceNotificationLogic.windowChange(
-            from: state, used: used, resetsAt: reset, period: duration.map { Double($0) / 1000 }, now: observedAt)
+            from: state,
+            used: used,
+            resetsAt: reset,
+            period: duration.map { Double($0) / 1000 },
+            now: observedAt
+        )
         let updated = PaceNotificationLogic.carriedOver(
-            state, used: used, resetsAt: reset, change: change, now: observedAt)
+            state,
+            used: used,
+            resetsAt: reset,
+            change: change,
+            now: observedAt
+        )
 
         var elapsed = Set(Self.leadHours.filter { Self.fireDate(reset: reset, hours: $0) <= now })
         if change == .unchanged, let previous {
@@ -249,8 +281,12 @@ final class QuotaResetReminders {
             elapsed.formUnion(Self.leadHours.filter { Self.fireDate(reset: previous.reset, hours: $0) <= now })
         }
         windows[key] = Window(
-            period: period, reset: reset, positiveUsageObservedAt: updated.positiveUsageObservedAt,
-            pendingRecovery: updated.pendingRecovery, elapsedHours: elapsed)
+            period: period,
+            reset: reset,
+            positiveUsageObservedAt: updated.positiveUsageObservedAt,
+            pendingRecovery: updated.pendingRecovery,
+            elapsedHours: elapsed
+        )
         return elapsed
     }
 
@@ -259,7 +295,10 @@ final class QuotaResetReminders {
     }
 
     static func reminders(
-        for snapshot: ProviderSnapshot, descriptors: [WidgetDescriptor], account: String, now: Date,
+        for snapshot: ProviderSnapshot,
+        descriptors: [WidgetDescriptor],
+        account: String,
+        now: Date,
         accountIdentity: String?,
         elapsedHours: (LimitKey, SoftLimitWindow, Date, Int?, Double) -> Set<Int> = { _, _, _, _, _ in [] }
     ) -> [ScheduledReminder] {
@@ -284,22 +323,35 @@ final class QuotaResetReminders {
                 }
                 if let duration {
                     return window.matches(
-                        periodDurationMs: duration, allowsDSTOffset: descriptor.softLimitAllowsDSTOffset)
+                        periodDurationMs: duration,
+                        allowsDSTOffset: descriptor.softLimitAllowsDSTOffset
+                    )
                 }
                 return descriptor.acceptsMissingSoftLimitDuration && descriptor.softLimitWindows == [window]
             }
             guard let window else { continue }
             let key = LimitKey(descriptorID: descriptor.id, account: accountIdentity)
             reminders += self.reminders(
-                key: key, period: window, reset: reset, account: account, descriptor: descriptor, now: now,
-                elapsedHours: { elapsedHours(key, window, reset, duration, used) })
+                key: key,
+                period: window,
+                reset: reset,
+                account: account,
+                descriptor: descriptor,
+                now: now,
+                elapsedHours: { elapsedHours(key, window, reset, duration, used) }
+            )
         }
         return reminders
     }
 
     private static func reminders(
-        key: LimitKey, period: SoftLimitWindow, reset: Date, account: String, descriptor: WidgetDescriptor,
-        now: Date, elapsedHours: () -> Set<Int>
+        key: LimitKey,
+        period: SoftLimitWindow,
+        reset: Date,
+        account: String,
+        descriptor: WidgetDescriptor,
+        now: Date,
+        elapsedHours: () -> Set<Int>
     ) -> [ScheduledReminder] {
         guard let resetSeconds = Int64(exactly: reset.timeIntervalSince1970.rounded(.down)) else { return [] }
         let elapsed = elapsedHours()
@@ -308,9 +360,12 @@ final class QuotaResetReminders {
             let fire = fireDate(reset: reset, hours: hours)
             guard !elapsed.contains(hours), fire > now else { return nil }
             return ScheduledReminder(
-                id: "\(prefix)\(key.requestKey).\(resetSeconds).\(hours)", date: fire, title: title,
+                id: "\(prefix)\(key.requestKey).\(resetSeconds).\(hours)",
+                date: fire,
+                title: title,
                 subtitle: L10n.metrics("%@ %@", account, descriptor.sample.localizedTitle),
-                body: L10n.settings("This limit resets in %lld hours.", hours))
+                body: L10n.settings("This limit resets in %lld hours.", hours)
+            )
         }
     }
 }

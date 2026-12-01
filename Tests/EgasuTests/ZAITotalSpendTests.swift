@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -12,7 +13,9 @@ final class ZAITotalSpendTests: XCTestCase {
         let enablement = ProviderEnablementStore(defaults: defaults)
         let registry = WidgetRegistry.from([runtime])
         let layout = LayoutStore(
-            registry: registry, defaults: defaults, storageKey: "layout",
+            registry: registry,
+            defaults: defaults,
+            storageKey: "layout",
             isProviderEnabled: { enablement.isEnabled($0) }
         )
         for descriptor in registry.descriptors {
@@ -32,7 +35,9 @@ final class ZAITotalSpendTests: XCTestCase {
         XCTAssertFalse(registry.descriptors.contains(where: \.isSpendTile))
         for (period, expected): (TotalSpendPeriod, Double) in [(.today, 300), (.yesterday, 200), (.last30, 600)] {
             let total = TotalSpendAggregator.total(
-                for: period, providers: layout.spendCapableProviders, snapshots: ["zai": snapshot]
+                for: period,
+                providers: layout.spendCapableProviders,
+                snapshots: ["zai": snapshot]
             )
             XCTAssertEqual(total.projection(for: .tokens).centerValue, expected)
             XCTAssertTrue(total.projection(for: .cost).isEmpty)
@@ -45,23 +50,30 @@ final class ZAITotalSpendTests: XCTestCase {
     func testRequestUsesPersonalScopeRawKeyAndCommonLocalDateWindow() async {
         let runtime = ZAIProvider(
             authStore: authStore(),
-            usageClient: ZAIUsageClient(http: RoutingHTTPClient { request in
-                if request.url.path == ZAIUsageClient.activityURL.path {
-                    XCTAssertEqual(request.method, "GET")
-                    XCTAssertEqual(request.url.host, "api.z.ai")
+            usageClient: ZAIUsageClient(
+                http: RoutingHTTPClient { request in
+                    if request.url.path == ZAIUsageClient.activityURL.path {
+                        XCTAssertEqual(request.method, "GET")
+                        XCTAssertEqual(request.url.host, "api.z.ai")
+                        XCTAssertEqual(request.headers["Authorization"], "test-key")
+                        let items = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+                        let query = Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") })
+                        XCTAssertEqual(
+                            query,
+                            [
+                                "type": "1", "startTime": "2026-10-03 00:00:00", "endTime": "2026-11-02 23:59:59",
+                            ]
+                        )
+                        return response(activityBody)
+                    }
                     XCTAssertEqual(request.headers["Authorization"], "test-key")
-                    let items = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-                    let query = Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") })
-                    XCTAssertEqual(query, [
-                        "type": "1", "startTime": "2026-10-03 00:00:00", "endTime": "2026-11-02 23:59:59"
-                    ])
-                    return response(activityBody)
+                    if request.url.path == ZAIUsageClient.detailURL.path { return response(emptyDetailBody) }
+                    return response(request.url == ZAIUsageClient.quotaURL ? quotaBody : subscriptionBody)
                 }
-                XCTAssertEqual(request.headers["Authorization"], "test-key")
-                if request.url.path == ZAIUsageClient.detailURL.path { return response(emptyDetailBody) }
-                return response(request.url == ZAIUsageClient.quotaURL ? quotaBody : subscriptionBody)
-            }),
-            now: { fixedNow }, calendar: calendar("Asia/Seoul"), pricing: { .empty }
+            ),
+            now: { fixedNow },
+            calendar: calendar("Asia/Seoul"),
+            pricing: { .empty }
         )
 
         let snapshot = await runtime.refresh()
@@ -74,7 +86,7 @@ final class ZAITotalSpendTests: XCTestCase {
             HTTPResponse(statusCode: 403, headers: [:], body: Data()),
             HTTPResponse(statusCode: 500, headers: [:], body: Data()),
             response(#"{"success":false,"code":500,"data":{"series":[]}}"#),
-            response(#"{"success":true,"code":200,"data":{}}"#)
+            response(#"{"success":true,"code":200,"data":{}}"#),
         ]
         for failure in failures {
             let snapshot = await provider(activity: failure).refresh()
@@ -84,19 +96,29 @@ final class ZAITotalSpendTests: XCTestCase {
             XCTAssertNotNil(snapshot.warning)
             XCTAssertNotNil(snapshot.line(label: "Session"))
             XCTAssertNil(snapshot.totalSpendLines)
-            XCTAssertTrue(TotalSpendAggregator.total(
-                for: .today, providers: [provider(activity: failure).provider], snapshots: ["zai": snapshot]
-            ).isEmpty)
+            XCTAssertTrue(
+                TotalSpendAggregator.total(
+                    for: .today,
+                    providers: [provider(activity: failure).provider],
+                    snapshots: ["zai": snapshot]
+                ).isEmpty
+            )
         }
     }
 
     func testTransportFailureDoesNotEraseQuota() async {
         let runtime = ZAIProvider(
-            authStore: authStore(), usageClient: ZAIUsageClient(http: RoutingHTTPClient { request in
-                if request.url.path == ZAIUsageClient.activityURL.path { throw URLError(.timedOut) }
-                if request.url.path == ZAIUsageClient.detailURL.path { return response(emptyDetailBody) }
-                return response(request.url == ZAIUsageClient.quotaURL ? quotaBody : subscriptionBody)
-            }), now: { fixedNow }, calendar: calendar("Asia/Seoul"), pricing: { .empty }
+            authStore: authStore(),
+            usageClient: ZAIUsageClient(
+                http: RoutingHTTPClient { request in
+                    if request.url.path == ZAIUsageClient.activityURL.path { throw URLError(.timedOut) }
+                    if request.url.path == ZAIUsageClient.detailURL.path { return response(emptyDetailBody) }
+                    return response(request.url == ZAIUsageClient.quotaURL ? quotaBody : subscriptionBody)
+                }
+            ),
+            now: { fixedNow },
+            calendar: calendar("Asia/Seoul"),
+            pricing: { .empty }
         )
         let snapshot = await runtime.refresh()
 
@@ -107,25 +129,35 @@ final class ZAITotalSpendTests: XCTestCase {
     }
 
     func testExplicitEmptyActivityIsSuccessfulAndDoesNotInventCost() async {
-        let runtime = provider(activity: response(#"{"code":200,"success":true,"data":{"summary":{"totalTokens":0},"series":[]}}"#))
+        let runtime = provider(
+            activity: response(#"{"code":200,"success":true,"data":{"summary":{"totalTokens":0},"series":[]}}"#)
+        )
         let snapshot = await runtime.refresh()
 
         XCTAssertNil(snapshot.warning)
         XCTAssertNil(snapshot.isDegraded)
         XCTAssertEqual(snapshot.totalSpendLines?.count, 3)
         for period in TotalSpendPeriod.allCases {
-            XCTAssertTrue(TotalSpendAggregator.total(
-                for: period, providers: [runtime.provider], snapshots: ["zai": snapshot]
-            ).isEmpty)
+            XCTAssertTrue(
+                TotalSpendAggregator.total(
+                    for: period,
+                    providers: [runtime.provider],
+                    snapshots: ["zai": snapshot]
+                ).isEmpty
+            )
         }
     }
 
     func testInvalidQuotaDoesNotRequestActivity() async {
         let runtime = ZAIProvider(
-            authStore: authStore(), usageClient: ZAIUsageClient(http: RoutingHTTPClient { request in
-                XCTAssertNotEqual(request.url.path, ZAIUsageClient.activityURL.path)
-                return response(request.url == ZAIUsageClient.quotaURL ? "{}" : subscriptionBody)
-            }), pricing: { .empty }
+            authStore: authStore(),
+            usageClient: ZAIUsageClient(
+                http: RoutingHTTPClient { request in
+                    XCTAssertNotEqual(request.url.path, ZAIUsageClient.activityURL.path)
+                    return response(request.url == ZAIUsageClient.quotaURL ? "{}" : subscriptionBody)
+                }
+            ),
+            pricing: { .empty }
         )
         let snapshot = await runtime.refresh()
         XCTAssertNotNil(snapshot.errorCategory)
@@ -133,11 +165,17 @@ final class ZAITotalSpendTests: XCTestCase {
 
     private func provider(activity: HTTPResponse) -> ZAIProvider {
         ZAIProvider(
-            authStore: authStore(), usageClient: ZAIUsageClient(http: RoutingHTTPClient { request in
-                if request.url.path == ZAIUsageClient.activityURL.path { return activity }
-                if request.url.path == ZAIUsageClient.detailURL.path { return response(emptyDetailBody) }
-                return response(request.url == ZAIUsageClient.quotaURL ? quotaBody : subscriptionBody)
-            }), now: { fixedNow }, calendar: calendar("Asia/Seoul"), pricing: { .empty }
+            authStore: authStore(),
+            usageClient: ZAIUsageClient(
+                http: RoutingHTTPClient { request in
+                    if request.url.path == ZAIUsageClient.activityURL.path { return activity }
+                    if request.url.path == ZAIUsageClient.detailURL.path { return response(emptyDetailBody) }
+                    return response(request.url == ZAIUsageClient.quotaURL ? quotaBody : subscriptionBody)
+                }
+            ),
+            now: { fixedNow },
+            calendar: calendar("Asia/Seoul"),
+            pricing: { .empty }
         )
     }
 
@@ -150,18 +188,24 @@ final class ZAIActivityMapperTests: XCTestCase {
     func testUsesDailySeriesWithoutAssumingSummaryHasTheSameTimeRange() throws {
         let body = activityBody.replacingOccurrences(of: "\"totalTokens\":600", with: "\"totalTokens\":999999")
         let lines = try ZAIActivityMapper.map(
-            Data(body.utf8), window: ZAIActivityWindow(now: fixedNow, calendar: calendar("Asia/Seoul"))
+            Data(body.utf8),
+            window: ZAIActivityWindow(now: fixedNow, calendar: calendar("Asia/Seoul"))
         )
-        XCTAssertEqual(lines.last, .values(
-            label: "Last 30 Days", values: [MetricValue(number: 600, kind: .count, label: "tokens")]
-        ))
+        XCTAssertEqual(
+            lines.last,
+            .values(
+                label: "Last 30 Days",
+                values: [MetricValue(number: 600, kind: .count, label: "tokens")]
+            )
+        )
     }
 
     func testAcceptsBothOfficialSuccessCodes() throws {
         for code in [0, 200] {
             let body = activityBody.replacingOccurrences(of: "\"code\":200", with: "\"code\":\(code)")
             let lines = try ZAIActivityMapper.map(
-                Data(body.utf8), window: ZAIActivityWindow(now: fixedNow, calendar: calendar("Asia/Seoul"))
+                Data(body.utf8),
+                window: ZAIActivityWindow(now: fixedNow, calendar: calendar("Asia/Seoul"))
             )
             XCTAssertEqual(lines.count, 3)
         }
@@ -182,7 +226,7 @@ final class ZAIActivityMapperTests: XCTestCase {
             #"[{"date":"2026-11-03","totalTokens":1}]"#,
             #"[{"date":"2026-10-32","totalTokens":1}]"#,
             #"[{"date":"2026-11-02T00:00:00Z","totalTokens":1}]"#,
-            #"[{"date":"2026-11-01","totalTokens":9223372036854775807},{"date":"2026-11-02","totalTokens":1}]"#
+            #"[{"date":"2026-11-01","totalTokens":9223372036854775807},{"date":"2026-11-02","totalTokens":1}]"#,
         ]
         for row in rows {
             assertInvalid(#"{"data":{"series":\#(row)}}"#)
@@ -191,7 +235,7 @@ final class ZAIActivityMapperTests: XCTestCase {
             #"{"data":{"series":null}}"#,
             #"{"data":{"series":{},"summary":{"totalTokens":0}}}"#,
             #"{"code":500,"data":{"series":[]}}"#,
-            #"{"success":false,"data":{"series":[]}}"#
+            #"{"success":false,"data":{"series":[]}}"#,
         ] { assertInvalid(body) }
     }
 
@@ -199,7 +243,7 @@ final class ZAIActivityMapperTests: XCTestCase {
         let examples = [
             ("2026-03-09T00:30:00Z", "America/New_York", "2026-02-06 00:00:00", "2026-03-08 23:59:59"),
             ("2026-11-02T00:30:00Z", "America/New_York", "2026-10-02 00:00:00", "2026-11-01 23:59:59"),
-            ("2026-11-01T18:30:00Z", "Asia/Kathmandu", "2026-10-03 00:00:00", "2026-11-02 23:59:59")
+            ("2026-11-01T18:30:00Z", "Asia/Kathmandu", "2026-10-03 00:00:00", "2026-11-02 23:59:59"),
         ]
         for (now, zone, start, end) in examples {
             let window = ZAIActivityWindow(now: EgasuISO8601.date(from: now)!, calendar: calendar(zone))
@@ -210,9 +254,14 @@ final class ZAIActivityMapperTests: XCTestCase {
     }
 
     private func assertInvalid(_ body: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertThrowsError(try ZAIActivityMapper.map(
-            Data(body.utf8), window: ZAIActivityWindow(now: fixedNow, calendar: calendar("Asia/Seoul"))
-        ), file: file, line: line) { error in
+        XCTAssertThrowsError(
+            try ZAIActivityMapper.map(
+                Data(body.utf8),
+                window: ZAIActivityWindow(now: fixedNow, calendar: calendar("Asia/Seoul"))
+            ),
+            file: file,
+            line: line
+        ) { error in
             XCTAssertEqual(error as? ZAIUsageError, .invalidResponse, file: file, line: line)
         }
     }
@@ -223,12 +272,12 @@ private let quotaBody = #"{"data":{"limits":[{"type":"CREDIT_LIMIT","unit":3,"nu
 private let emptyDetailBody = #"{"data":{"modelUsage":{"xTime":[],"modelDataList":[]}}}"#
 private let subscriptionBody = #"{"data":[{"productName":"GLM Coding Max"}]}"#
 private let activityBody = #"""
-{"code":200,"success":true,"data":{"summary":{"totalTokens":600},"series":[
-{"date":"2026-11-02","totalTokens":300,"modelCallCount":5,"mcpCalls":2},
-{"date":"2026-10-03","totalTokens":100},
-{"date":"2026-11-01","totalTokens":200}
-]}}
-"""#
+    {"code":200,"success":true,"data":{"summary":{"totalTokens":600},"series":[
+    {"date":"2026-11-02","totalTokens":300,"modelCallCount":5,"mcpCalls":2},
+    {"date":"2026-10-03","totalTokens":100},
+    {"date":"2026-11-01","totalTokens":200}
+    ]}}
+    """#
 
 private func response(_ body: String) -> HTTPResponse {
     HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))

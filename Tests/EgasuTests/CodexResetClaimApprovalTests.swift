@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -8,10 +9,14 @@ final class CodexResetClaimApprovalTests: XCTestCase {
     private nonisolated static let credential = #"{"tokens":{"access_token":"fixture-token","account_id":"account-A"}}"#
 
     private func binding() throws -> CodexResetClaimBinding {
-        try XCTUnwrap(CodexResetClaimBinding(authState: CodexAuthState(
-            auth: try XCTUnwrap(CodexAuthStore.parseAuth(Self.credential)),
-            source: .accountSnapshot(profileID: Self.profileID)
-        )))
+        try XCTUnwrap(
+            CodexResetClaimBinding(
+                authState: CodexAuthState(
+                    auth: try XCTUnwrap(CodexAuthStore.parseAuth(Self.credential)),
+                    source: .accountSnapshot(profileID: Self.profileID)
+                )
+            )
+        )
     }
 
     private func makeService(
@@ -22,7 +27,8 @@ final class CodexResetClaimApprovalTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url {
             case CodexUsageClient.resetCreditsURL:
-                let body = hasCredit
+                let body =
+                    hasCredit
                     ? """
                     {"credits":[{"id":"credit-target","status":"available","expires_at":\(Self.expiry.timeIntervalSince1970)}]}
                     """
@@ -35,23 +41,30 @@ final class CodexResetClaimApprovalTests: XCTestCase {
                 return HTTPResponse(statusCode: 500, headers: [:], body: Data())
             }
         }
-        return (CodexResetClaimService(
-            authStore: CodexAuthStore(
-                environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-                scope: .accountSnapshot(profileID: Self.profileID)
-            ),
-            usageClient: CodexUsageClient(http: http), refreshAfterClaim: { _ in await refreshAfterClaim() }
-        ), http)
+        return (
+            CodexResetClaimService(
+                authStore: CodexAuthStore(
+                    environment: FakeEnvironment(),
+                    files: FakeFiles(),
+                    keychain: keychain,
+                    scope: .accountSnapshot(profileID: Self.profileID)
+                ),
+                usageClient: CodexUsageClient(http: http),
+                refreshAfterClaim: { _ in await refreshAfterClaim() }
+            ), http
+        )
     }
 
     private func keychain(
-        deniedReads: Set<Int> = [], deniedNoninteractiveReads: Set<Int> = []
+        deniedReads: Set<Int> = [],
+        deniedNoninteractiveReads: Set<Int> = []
     ) throws -> ClaimApprovalKeychain {
         let entry = AccountCredentialVault.Entry(credential: Self.credential, claudeOAuthAccount: nil)
         return ClaimApprovalKeychain(
             service: AccountCredentialVault.service(family: "codex", profileID: Self.profileID),
             value: String(decoding: try JSONEncoder().encode(entry), as: UTF8.self),
-            deniedReads: deniedReads, deniedNoninteractiveReads: deniedNoninteractiveReads
+            deniedReads: deniedReads,
+            deniedNoninteractiveReads: deniedNoninteractiveReads
         )
     }
 
@@ -61,7 +74,9 @@ final class CodexResetClaimApprovalTests: XCTestCase {
         let (service, http) = makeService(keychain: keychain, refreshAfterClaim: { refreshes += 1 })
 
         let outcome = await service.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "success", binding: try binding()
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "success",
+            binding: try binding()
         )
 
         XCTAssertEqual(outcome, .success)
@@ -76,7 +91,9 @@ final class CodexResetClaimApprovalTests: XCTestCase {
         let (service, http) = makeService(keychain: keychain, hasCredit: false, refreshAfterClaim: { refreshes += 1 })
 
         let outcome = await service.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "no-credit", binding: try binding()
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "no-credit",
+            binding: try binding()
         )
 
         XCTAssertEqual(outcome, .noCredit)
@@ -91,7 +108,9 @@ final class CodexResetClaimApprovalTests: XCTestCase {
         let (service, http) = makeService(keychain: keychain, refreshAfterClaim: { refreshes += 1 })
 
         let outcome = await service.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "denied", binding: try binding()
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "denied",
+            binding: try binding()
         )
 
         XCTAssertEqual(outcome, .failed)
@@ -106,7 +125,9 @@ final class CodexResetClaimApprovalTests: XCTestCase {
         let (service, http) = makeService(keychain: keychain, refreshAfterClaim: { refreshes += 1 })
 
         let outcome = await service.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "pre-consume", binding: try binding()
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "pre-consume",
+            binding: try binding()
         )
 
         XCTAssertEqual(outcome, .failed)
@@ -121,7 +142,9 @@ final class CodexResetClaimApprovalTests: XCTestCase {
         let (service, http) = makeService(keychain: keychain, refreshAfterClaim: { refreshes += 1 })
 
         let outcome = await service.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "post-consume", binding: try binding()
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "post-consume",
+            binding: try binding()
         )
 
         XCTAssertEqual(outcome, .success)
@@ -173,7 +196,8 @@ private final class ClaimApprovalKeychain: KeychainAccessing, @unchecked Sendabl
         return try lock.withLock {
             reads.append(allowInteraction)
             if deniedReads.contains(reads.count)
-                || (!allowInteraction && deniedNoninteractiveReads.contains(reads.count)) {
+                || (!allowInteraction && deniedNoninteractiveReads.contains(reads.count))
+            {
                 throw KeychainError.readFailed("Saved account requires Keychain access.")
             }
             return value

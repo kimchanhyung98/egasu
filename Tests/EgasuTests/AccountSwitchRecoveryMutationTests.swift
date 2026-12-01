@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -20,7 +21,8 @@ final class AccountSwitchRecoveryMutationTests: XCTestCase {
         let fresh = AccountSwitchRecoveryFixture.entry("a", token: "fresh-sign-in-a")
         try fixture.switcher.writeWorkspaceAuthentication(fresh, for: fixture.a)
         let signedIn = try fixture.importer.completeReSignIn(
-            profileID: fixture.a.id, in: fixture.store,
+            profileID: fixture.a.id,
+            in: fixture.store,
             isActive: fixture.store.preferredProfileID(family: "claude") == fixture.a.id
         )
 
@@ -49,9 +51,13 @@ final class AccountSwitchRecoveryMutationTests: XCTestCase {
         try fixture.switcher.writeWorkspaceAuthentication(fresh, for: fixture.a)
         let writesBefore = fixture.keychain.writeCount
 
-        XCTAssertThrowsError(try fixture.importer.completeReSignIn(
-            profileID: fixture.a.id, in: fixture.store, isActive: true
-        ))
+        XCTAssertThrowsError(
+            try fixture.importer.completeReSignIn(
+                profileID: fixture.a.id,
+                in: fixture.store,
+                isActive: true
+            )
+        )
 
         XCTAssertEqual(try fixture.journal.load(), record)
         XCTAssertEqual(fixture.keychain.writeCount, writesBefore)
@@ -128,7 +134,9 @@ final class AccountSwitchRecoveryMutationTests: XCTestCase {
         }
         defer { gate.release() }
         let writesBefore = fixture.keychain.writeCount
-        let recovery = Task { try await fixture.selectionSwitcher.recoverInterruptedSwitchAfterStartup(in: fixture.store) }
+        let recovery = Task {
+            try await fixture.selectionSwitcher.recoverInterruptedSwitchAfterStartup(in: fixture.store)
+        }
         await fulfillment(of: [started], timeout: 3)
 
         fixture.store.setPreferred(family: "claude", profileID: fixture.b.id)
@@ -157,7 +165,9 @@ final class AccountSwitchRecoveryMutationTests: XCTestCase {
         }
         defer { gate.release() }
         let writesBefore = fixture.keychain.writeCount
-        let recovery = Task { try await fixture.selectionSwitcher.recoverInterruptedSwitchAfterStartup(in: fixture.store) }
+        let recovery = Task {
+            try await fixture.selectionSwitcher.recoverInterruptedSwitchAfterStartup(in: fixture.store)
+        }
         await fulfillment(of: [started], timeout: 3)
 
         var replacement = record
@@ -246,7 +256,9 @@ final class AccountSwitchRecoveryMutationTests: XCTestCase {
                     fixture.store.setPreferred(family: "claude", profileID: fixture.b.id)
                 case "revision", "identityTransaction":
                     let transaction = try fixture.store.beginIdentityReplacement(
-                        profileID: fixture.b.id, with: fixture.b.identityKey, replacesSharedAuthentication: false
+                        profileID: fixture.b.id,
+                        with: fixture.b.identityKey,
+                        replacesSharedAuthentication: false
                     )
                     if mutation == "revision" {
                         try fixture.store.commitIdentityReplacement(transaction)

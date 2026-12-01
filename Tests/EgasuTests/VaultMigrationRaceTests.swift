@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class VaultMigrationRaceTests: XCTestCase {
@@ -34,7 +35,10 @@ final class VaultMigrationRaceTests: XCTestCase {
             fixture.keychain.gate.release()
 
             try fixture.makeVault().replaceCredential(
-                "rotated-fixture-credential", family: family, profileID: fixture.profile.id, allowInteraction: true
+                "rotated-fixture-credential",
+                family: family,
+                profileID: fixture.profile.id,
+                allowInteraction: true
             )
 
             var expected = fixture.oldEntry
@@ -55,14 +59,20 @@ final class VaultMigrationRaceTests: XCTestCase {
                 throw VaultMigrationRaceError.gateNotReached
             }
             let other = AccountProfile(
-                id: UUID().uuidString, family: family, label: "Other",
-                identityKey: "other", createdAt: .distantPast
+                id: UUID().uuidString,
+                family: family,
+                label: "Other",
+                identityKey: "other",
+                createdAt: .distantPast
             )
             let otherSaved = DispatchGroup()
             let otherFinished = expectation(description: "another account saved")
             otherSaved.enter()
             DispatchQueue.global().async {
-                defer { otherSaved.leave(); otherFinished.fulfill() }
+                defer {
+                    otherSaved.leave()
+                    otherFinished.fulfill()
+                }
                 do { try fixture.makeVault().save(fixture.oldEntry, profile: other) } catch {
                     XCTFail("Another account save failed: \(error)")
                 }
@@ -93,7 +103,10 @@ final class VaultMigrationRaceTests: XCTestCase {
         let mutationDone = DispatchGroup()
         mutationDone.enter()
         DispatchQueue.global().async {
-            defer { mutationDone.leave(); mutationFinished.fulfill() }
+            defer {
+                mutationDone.leave()
+                mutationFinished.fulfill()
+            }
             do { try fixture.mutate(replacement: replacement) } catch { XCTFail("Mutation failed: \(error)") }
         }
         let completion = mutationDone.wait(timeout: .now() + 3)
@@ -123,7 +136,10 @@ final class VaultMigrationRaceTests: XCTestCase {
         let mutationFinished = expectation(description: "mutation after migration write finished")
         mutationDone.enter()
         DispatchQueue.global().async {
-            defer { mutationDone.leave(); mutationFinished.fulfill() }
+            defer {
+                mutationDone.leave()
+                mutationFinished.fulfill()
+            }
             mutationStarted.signal()
             do { try fixture.mutate(replacement: replacement) } catch { XCTFail("Mutation failed: \(error)") }
         }
@@ -138,7 +154,8 @@ final class VaultMigrationRaceTests: XCTestCase {
     }
 
     private func startMigration(
-        _ fixture: VaultMigrationRaceFixture, expected: AccountCredentialVault.Entry?
+        _ fixture: VaultMigrationRaceFixture,
+        expected: AccountCredentialVault.Entry?
     ) -> XCTestExpectation {
         let finished = expectation(description: "migration finished")
         DispatchQueue.global().async {
@@ -161,7 +178,9 @@ private final class VaultMigrationRaceFixture: @unchecked Sendable {
     let legacyService: String
     let currentService: String
     let oldEntry = AccountCredentialVault.Entry(
-        credential: "old-fixture-credential", claudeOAuthAccount: "old-fixture-account")
+        credential: "old-fixture-credential",
+        claudeOAuthAccount: "old-fixture-account"
+    )
     private let namespace = StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage.vault-race-test")
     private let suite: String
     private let defaults: UserDefaults
@@ -171,14 +190,19 @@ private final class VaultMigrationRaceFixture: @unchecked Sendable {
         defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         pending = PendingKeychainMigration(defaults: defaults)
         profile = AccountProfile(
-            id: UUID().uuidString, family: family, label: "Fixture",
-            identityKey: "fixture", createdAt: .distantPast
+            id: UUID().uuidString,
+            family: family,
+            label: "Fixture",
+            identityKey: "fixture",
+            createdAt: .distantPast
         )
         legacyService = AccountCredentialVault.legacyService(family: family, profileID: profile.id)
         currentService = AccountCredentialVault.service(family: family, profileID: profile.id, namespace: namespace)
         keychain = VaultMigrationRaceKeychain(
-            legacyService: legacyService, currentService: currentService,
-            oldValue: String(decoding: try JSONEncoder().encode(oldEntry), as: UTF8.self), phase: phase
+            legacyService: legacyService,
+            currentService: currentService,
+            oldValue: String(decoding: try JSONEncoder().encode(oldEntry), as: UTF8.self),
+            phase: phase
         )
         pending.record(family: family, profileID: profile.id)
     }

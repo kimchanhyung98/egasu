@@ -6,7 +6,12 @@ final class PricingSupplementLongContextTests: XCTestCase {
     func testLongContextStartsAfterThresholdAndCountsAllPromptBuckets() throws {
         let rates = try XCTUnwrap(makePricing().resolve(model: "tiered-model"))
         let atThreshold = TokenBreakdown(
-            input: 40_000, cacheWrite5m: 20_000, cacheWrite1h: 10_000, cacheRead: 30_000, output: 1_000)
+            input: 40_000,
+            cacheWrite5m: 20_000,
+            cacheWrite1h: 10_000,
+            cacheRead: 30_000,
+            output: 1_000
+        )
         var aboveThreshold = atThreshold
         aboveThreshold.input += 1
 
@@ -18,10 +23,15 @@ final class PricingSupplementLongContextTests: XCTestCase {
     func testOutputDoesNotSelectLongContextTierAndAggregatedUsageCanOptOut() throws {
         let rates = try XCTUnwrap(makePricing().resolve(model: "tiered-model"))
         XCTAssertEqual(
-            rates.costDollars(for: .init(input: 100_000, output: 200_000)), 0.11, accuracy: 1e-12)
+            rates.costDollars(for: .init(input: 100_000, output: 200_000)),
+            0.11,
+            accuracy: 1e-12
+        )
         XCTAssertEqual(
             rates.costDollars(for: .init(input: 100_001, output: 1_000), applyLongContextRates: false),
-            0.0105001, accuracy: 1e-12)
+            0.0105001,
+            accuracy: 1e-12
+        )
     }
 
     func testFastResolutionPreservesThresholdAndScalesAllLongContextRatesOnce() throws {
@@ -29,8 +39,13 @@ final class PricingSupplementLongContextTests: XCTestCase {
         let base = try XCTUnwrap(pricing.resolve(model: "tiered-model"))
         let fast = try XCTUnwrap(pricing.resolve(model: "tiered-model-fast"))
         let tokens = TokenBreakdown(
-            input: 40_001, cacheWrite5m: 20_000, cacheWrite1h: 10_000, cacheRead: 30_000,
-            output: 1_000, isFast: true)
+            input: 40_001,
+            cacheWrite5m: 20_000,
+            cacheWrite1h: 10_000,
+            cacheRead: 30_000,
+            output: 1_000,
+            isFast: true
+        )
 
         XCTAssertEqual(fast.longContextThresholdTokens, 100_000)
         XCTAssertEqual(fast.fastMultiplier, 1)
@@ -54,7 +69,7 @@ final class PricingSupplementLongContextTests: XCTestCase {
         let cases: [(explicitThreshold: Int?, threshold: Int, at: Double, above: Double)] = [
             (200_000, 200_000, 0.375, 0.745004),
             (500_000, 500_000, 0.975, 1.945004),
-            (nil, 272_000, 0.519, 1.033004)
+            (nil, 272_000, 0.519, 1.033004),
         ]
 
         for testCase in cases {
@@ -65,7 +80,11 @@ final class PricingSupplementLongContextTests: XCTestCase {
             XCTAssertEqual(rates.longContextThresholdTokens, testCase.explicitThreshold, message)
 
             var tokens = TokenBreakdown(
-                input: testCase.threshold - 50_000, cacheWrite5m: 25_000, cacheRead: 25_000, output: 1_000)
+                input: testCase.threshold - 50_000,
+                cacheWrite5m: 25_000,
+                cacheRead: 25_000,
+                output: 1_000
+            )
             let at = try XCTUnwrap(CodexUsagePricing.estimate(model: model, tokens: tokens, pricing: pricing))
             XCTAssertEqual(at, testCase.at, accuracy: 1e-12, message)
 
@@ -81,22 +100,36 @@ final class PricingSupplementLongContextTests: XCTestCase {
             ("gpt-6.2-sol", false, 200_000, 0.75, 1.490008),
             ("gpt-6.2-sol-fast", false, 200_000, 0.75, 1.490008),
             ("gpt-6.2-sol", true, 500_000, 5.85, 11.670024),
-            ("gpt-6.2-sol-ultrafast", false, 500_000, 5.85, 11.670024)
+            ("gpt-6.2-sol-ultrafast", false, 500_000, 5.85, 11.670024),
         ]
 
         for testCase in cases {
             var tokens = TokenBreakdown(
-                input: testCase.threshold - 50_000, cacheWrite5m: 25_000, cacheRead: 25_000,
-                output: 1_000, isFast: true)
+                input: testCase.threshold - 50_000,
+                cacheWrite5m: 25_000,
+                cacheRead: 25_000,
+                output: 1_000,
+                isFast: true
+            )
             let at = try XCTUnwrap(
                 CodexUsagePricing.estimate(
-                    model: testCase.model, tokens: tokens, pricing: pricing, isUltrafast: testCase.isUltrafast))
+                    model: testCase.model,
+                    tokens: tokens,
+                    pricing: pricing,
+                    isUltrafast: testCase.isUltrafast
+                )
+            )
             XCTAssertEqual(at, testCase.at, accuracy: 1e-12, testCase.model)
 
             tokens.input += 1
             let above = try XCTUnwrap(
                 CodexUsagePricing.estimate(
-                    model: testCase.model, tokens: tokens, pricing: pricing, isUltrafast: testCase.isUltrafast))
+                    model: testCase.model,
+                    tokens: tokens,
+                    pricing: pricing,
+                    isUltrafast: testCase.isUltrafast
+                )
+            )
             XCTAssertEqual(above, testCase.above, accuracy: 1e-12, testCase.model)
         }
     }
@@ -105,8 +138,15 @@ final class PricingSupplementLongContextTests: XCTestCase {
         let pricing = try makeCodexPricing(standardThreshold: 200_000)
         let tokens = TokenBreakdown(input: 300_000, cacheWrite5m: 25_000, cacheRead: 25_000, output: 1_000)
         let record = UsageRecord(
-            sourceID: "pi", formatID: "pi-session", granularity: .aggregate, kind: "message",
-            providerID: "codex", model: "gpt-6.2-sol", tokens: tokens, totalTokens: tokens.totalTokens)
+            sourceID: "pi",
+            formatID: "pi-session",
+            granularity: .aggregate,
+            kind: "message",
+            providerID: "codex",
+            model: "gpt-6.2-sol",
+            tokens: tokens,
+            totalTokens: tokens.totalTokens
+        )
 
         guard case .priced(let cost) = CodexUsagePricing.estimateRecord(record, pricing: pricing) else {
             return XCTFail("Expected a cost estimate")
@@ -143,8 +183,10 @@ final class PricingSupplementLongContextTests: XCTestCase {
                 XCTAssertThrowsError(try makePricing(longContextJSON: jsonObject(tier)), "\(field): \(rate)")
             }
             let overflowing = try jsonObject(validLongContext).replacingOccurrences(
-                of: #""\#(field)"\s*:\s*[0-9.]+"#, with: #""\#(field)":1e309"#,
-                options: .regularExpression)
+                of: #""\#(field)"\s*:\s*[0-9.]+"#,
+                with: #""\#(field)":1e309"#,
+                options: .regularExpression
+            )
             XCTAssertThrowsError(try makePricing(longContextJSON: overflowing), field)
         }
     }
@@ -205,14 +247,16 @@ final class PricingSupplementLongContextTests: XCTestCase {
             """
         return ModelPricing(
             supplement: try PricingSupplement.decode(from: Data(json.utf8)),
-            primary: PricingCatalog(), secondary: PricingCatalog())
+            primary: PricingCatalog(),
+            secondary: PricingCatalog()
+        )
     }
 
     private func makePricing(
         longContextJSON: String? = """
-            {"threshold_tokens":100000,"input_per_million":0.5,"output_per_million":2.5,
-             "cache_write_per_million":0.625,"cache_read_per_million":0.05}
-            """
+        {"threshold_tokens":100000,"input_per_million":0.5,"output_per_million":2.5,
+         "cache_write_per_million":0.625,"cache_read_per_million":0.05}
+        """
     ) throws -> ModelPricing {
         let longContext = longContextJSON.map { ", \"long_context\": \($0)" } ?? ""
         let json = """
@@ -231,6 +275,8 @@ final class PricingSupplementLongContextTests: XCTestCase {
             """
         return ModelPricing(
             supplement: try PricingSupplement.decode(from: Data(json.utf8)),
-            primary: PricingCatalog(), secondary: PricingCatalog())
+            primary: PricingCatalog(),
+            secondary: PricingCatalog()
+        )
     }
 }

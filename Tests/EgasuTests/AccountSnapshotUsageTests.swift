@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -18,25 +19,35 @@ final class AccountSnapshotUsageTests: XCTestCase {
             let profile = try store.add(family: "claude", label: "Saved", identityKey: "previous|org")
             if hasInterruptedReplacement {
                 _ = try store.beginIdentityReplacement(
-                    profileID: profile.id, with: "saved|org", replacesSharedAuthentication: false
+                    profileID: profile.id,
+                    with: "saved|org",
+                    replacesSharedAuthentication: false
                 )
             }
-            try AccountCredentialVault(keychain: keychain).save(.init(
-                credential: #"{"claudeAiOauth":{"accessToken":"token"}}"#,
-                claudeOAuthAccount: #"{"accountUuid":"saved","organizationUuid":"org"}"#
-            ), profile: profile)
+            try AccountCredentialVault(keychain: keychain).save(
+                .init(
+                    credential: #"{"claudeAiOauth":{"accessToken":"token"}}"#,
+                    claudeOAuthAccount: #"{"accountUuid":"saved","organizationUuid":"org"}"#
+                ),
+                profile: profile
+            )
             keychain.requiresInteraction = true
             keychain.assertBackgroundReads = true
             let workspace = AccountSignInWorkspace(baseDirectory: home.appendingPathComponent("SignIn"))
             let directory = try workspace.directory(family: "claude", profileID: profile.id)
             let workspaceService = ClaudeAuthStore.scopedKeychainServiceName(
-                forConfigDirLiteral: directory.path, environment: FakeEnvironment())
+                forConfigDirLiteral: directory.path,
+                environment: FakeEnvironment()
+            )
             if hasInterruptedReplacement {
                 keychain.currentUserValues[workspaceService] = #"{"mcpOAuth":{"server":"existing"}}"#
                 keychain.protectedNativeServices.insert(workspaceService)
             }
             let importer = AccountCredentialImporter(
-                keychain: keychain, environment: FakeEnvironment(), homeDirectory: home, workspace: workspace
+                keychain: keychain,
+                environment: FakeEnvironment(),
+                homeDirectory: home,
+                workspace: workspace
             )
             do {
                 _ = try await importer.reconcileSelectedClaudeSharedAuthenticationAfterStartup(in: store)
@@ -52,7 +63,9 @@ final class AccountSnapshotUsageTests: XCTestCase {
             }
             XCTAssertEqual(result, .noUsableAuthentication)
             XCTAssertEqual(
-                keychain.interactionRequests, hasInterruptedReplacement ? [false, true, true] : [false, true])
+                keychain.interactionRequests,
+                hasInterruptedReplacement ? [false, true, true] : [false, true]
+            )
             if hasInterruptedReplacement {
                 let saved = try XCTUnwrap(keychain.currentUserValues[workspaceService])
                 let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(saved.utf8)) as? [String: Any])
@@ -62,16 +75,21 @@ final class AccountSnapshotUsageTests: XCTestCase {
             XCTAssertNil(try store.pendingIdentityReplacement())
             XCTAssertEqual(
                 store.profile(id: profile.id)?.identityKey,
-                hasInterruptedReplacement ? "saved|org" : "previous|org")
+                hasInterruptedReplacement ? "saved|org" : "previous|org"
+            )
             if hasInterruptedReplacement {
                 keychain.assertBackgroundReads = false
                 try AccountCredentialVault(keychain: keychain).save(
                     .init(
                         credential: #"{"claudeAiOauth":{"accessToken":"re-signed-token"}}"#,
-                    claudeOAuthAccount: #"{"accountUuid":"re-signed","organizationUuid":"org"}"#
-                ), profile: profile)
+                        claudeOAuthAccount: #"{"accountUuid":"re-signed","organizationUuid":"org"}"#
+                    ),
+                    profile: profile
+                )
                 _ = try store.beginIdentityReplacement(
-                    profileID: profile.id, with: "re-signed|org", replacesSharedAuthentication: false
+                    profileID: profile.id,
+                    with: "re-signed|org",
+                    replacesSharedAuthentication: false
                 )
                 keychain.interactionRequests = []
                 let reauthenticated = try importer.completeReSignIn(profileID: profile.id, in: store, isActive: false)
@@ -86,16 +104,23 @@ final class AccountSnapshotUsageTests: XCTestCase {
     func testCodexCredentialDetectionChecksPresenceWithoutReadingSecrets() async throws {
         let keychain = SnapshotUsageKeychain()
         let profile = profile(id: "detection", family: "codex")
-        try AccountCredentialVault(keychain: keychain).save(.init(
-            credential: #"{"tokens":{"access_token":"token","account_id":"personal"}}"#,
-            claudeOAuthAccount: nil
-        ), profile: profile)
+        try AccountCredentialVault(keychain: keychain).save(
+            .init(
+                credential: #"{"tokens":{"access_token":"token","account_id":"personal"}}"#,
+                claudeOAuthAccount: nil
+            ),
+            profile: profile
+        )
         keychain.assertBackgroundReads = true
         keychain.requiresInteraction = true
-        let runtime = CodexProvider(authStore: CodexAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-            scope: .accountSnapshot(profileID: profile.id)
-        ))
+        let runtime = CodexProvider(
+            authStore: CodexAuthStore(
+                environment: FakeEnvironment(),
+                files: FakeFiles(),
+                keychain: keychain,
+                scope: .accountSnapshot(profileID: profile.id)
+            )
+        )
 
         let detected = await runtime.hasLocalCredentials()
 
@@ -108,14 +133,23 @@ final class AccountSnapshotUsageTests: XCTestCase {
         for presence in [true, false, nil] as [Bool?] {
             let keychain = SnapshotPresenceKeychain(presence: presence)
             XCTAssertEqual(AccountCredentialVault(keychain: keychain).contains(profile: profile), presence != false)
-            XCTAssertEqual(ClaudeAuthStore(
-                environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-                scope: .accountSnapshot(profileID: profile.id)
-            ).hasCredentialFootprint(), presence != false)
-            let codex = CodexProvider(authStore: CodexAuthStore(
-                environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-                scope: .accountSnapshot(profileID: profile.id)
-            ))
+            XCTAssertEqual(
+                ClaudeAuthStore(
+                    environment: FakeEnvironment(),
+                    files: FakeFiles(),
+                    keychain: keychain,
+                    scope: .accountSnapshot(profileID: profile.id)
+                ).hasCredentialFootprint(),
+                presence != false
+            )
+            let codex = CodexProvider(
+                authStore: CodexAuthStore(
+                    environment: FakeEnvironment(),
+                    files: FakeFiles(),
+                    keychain: keychain,
+                    scope: .accountSnapshot(profileID: profile.id)
+                )
+            )
             let detected = await codex.hasLocalCredentials()
             XCTAssertEqual(detected, presence != false)
         }
@@ -132,29 +166,46 @@ final class AccountSnapshotUsageTests: XCTestCase {
             let diagnostics = DiagnosticEventRecorder()
             let keychain = SnapshotUsageKeychain()
             let profile = profile(id: "claim", family: "codex")
-            try AccountCredentialVault(keychain: keychain).save(.init(
-                credential: validCredential,
-                claudeOAuthAccount: nil
-            ), profile: profile)
+            try AccountCredentialVault(keychain: keychain).save(
+                .init(
+                    credential: validCredential,
+                    claudeOAuthAccount: nil
+                ),
+                profile: profile
+            )
             if category == .authInvalid {
-                keychain.currentUserValues[AccountCredentialVault.service(family: "codex", profileID: profile.id)] = "invalid-json"
+                keychain.currentUserValues[AccountCredentialVault.service(family: "codex", profileID: profile.id)] =
+                    "invalid-json"
             }
             keychain.requiresInteraction = true
             keychain.assertBackgroundReads = true
             keychain.readError = failure
-            let http = FakeHTTPClient(response: HTTPResponse(
-                statusCode: 200, headers: [:], body: Data(#"{"credits":[]}"#.utf8)
-            ))
+            let http = FakeHTTPClient(
+                response: HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(#"{"credits":[]}"#.utf8)
+                )
+            )
             let service = CodexResetClaimService(
-                authStore: CodexAuthStore(environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-                                         scope: .accountSnapshot(profileID: profile.id)),
-                usageClient: CodexUsageClient(http: http), refreshAfterClaim: { _ in}
+                authStore: CodexAuthStore(
+                    environment: FakeEnvironment(),
+                    files: FakeFiles(),
+                    keychain: keychain,
+                    scope: .accountSnapshot(profileID: profile.id)
+                ),
+                usageClient: CodexUsageClient(http: http),
+                refreshAfterClaim: { _ in }
             )
 
-            let binding = try XCTUnwrap(CodexResetClaimBinding(authState: CodexAuthState(
-                auth: try XCTUnwrap(CodexAuthStore.parseAuth(validCredential)),
-                source: .accountSnapshot(profileID: profile.id)
-            )))
+            let binding = try XCTUnwrap(
+                CodexResetClaimBinding(
+                    authState: CodexAuthState(
+                        auth: try XCTUnwrap(CodexAuthStore.parseAuth(validCredential)),
+                        source: .accountSnapshot(profileID: profile.id)
+                    )
+                )
+            )
             let outcome = await service.claim(creditExpiringAt: Date(), redeemRequestID: "fixture", binding: binding)
 
             let readSucceeded = category == .notAvailable
@@ -162,16 +213,24 @@ final class AccountSnapshotUsageTests: XCTestCase {
             XCTAssertEqual(keychain.interactionRequests, readSucceeded ? [true, false] : [true])
             XCTAssertEqual(http.requests.count, readSucceeded ? 1 : 0)
             XCTAssertTrue(http.requests.allSatisfy { $0.method == "GET" })
-            XCTAssertEqual(diagnostics.events.filter { $0.operation == .resetClaim }, [
-                DiagnosticEvent(.resetClaim, result: readSucceeded ? .success : .failure,
-                                category: category, providerID: "codex")
-            ])
+            XCTAssertEqual(
+                diagnostics.events.filter { $0.operation == .resetClaim },
+                [
+                    DiagnosticEvent(
+                        .resetClaim,
+                        result: readSucceeded ? .success : .failure,
+                        category: category,
+                        providerID: "codex"
+                    )
+                ]
+            )
         }
     }
 
     func testUnknownPresenceDoesNotDetectAnUnregisteredClaudeLogin() {
         let authStore = ClaudeAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(),
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
             keychain: SnapshotPresenceKeychain(presence: nil),
             scope: .configDir(path: "/unused-claude", keychainLiteral: "/unused-claude")
         )
@@ -189,8 +248,8 @@ final class AccountSnapshotUsageTests: XCTestCase {
             ),
             profile: profile
         )
-        keychain.currentUserValues[ClaudeAuthStore.baseKeychainServiceName(environment: FakeEnvironment([:]))]
-            = #"{"claudeAiOauth":{"accessToken":"work-token"}}"#
+        keychain.currentUserValues[ClaudeAuthStore.baseKeychainServiceName(environment: FakeEnvironment([:]))] =
+            #"{"claudeAiOauth":{"accessToken":"work-token"}}"#
 
         let candidates = ClaudeAuthStore(
             environment: FakeEnvironment([:]),
@@ -212,8 +271,8 @@ final class AccountSnapshotUsageTests: XCTestCase {
             ),
             profile: profile
         )
-        keychain.values[CodexAuthStore.keychainService]
-            = #"{"tokens":{"access_token":"work-token","account_id":"work"}}"#
+        keychain.values[CodexAuthStore.keychainService] =
+            #"{"tokens":{"access_token":"work-token","account_id":"work"}}"#
 
         let candidates = CodexAuthStore(
             environment: FakeEnvironment([:]),
@@ -236,7 +295,7 @@ final class AccountSnapshotUsageTests: XCTestCase {
                 id: "codex@profile-codex-default-home",
                 profileID: "codex-default-home",
                 family: "codex"
-            )
+            ),
         ]
 
         let runtimes = ProviderCatalog.make(snapshotCards: cards)
@@ -281,7 +340,8 @@ final class AccountSnapshotUsageTests: XCTestCase {
         let vault = AccountCredentialVault(keychain: keychain)
         try vault.save(
             .init(
-                credential: #"{"tokens":{"access_token":"old-token","refresh_token":"refresh","account_id":"personal"}}"#,
+                credential:
+                    #"{"tokens":{"access_token":"old-token","refresh_token":"refresh","account_id":"personal"}}"#,
                 claudeOAuthAccount: nil
             ),
             profile: profile
@@ -323,15 +383,23 @@ final class AccountSnapshotUsageTests: XCTestCase {
             keychain.readError = failure
             let runtime: any ProviderRuntime
             if family == "claude" {
-                runtime = ClaudeProvider(authStore: ClaudeAuthStore(
-                    environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-                    scope: .accountSnapshot(profileID: "fixture")
-                ))
+                runtime = ClaudeProvider(
+                    authStore: ClaudeAuthStore(
+                        environment: FakeEnvironment(),
+                        files: FakeFiles(),
+                        keychain: keychain,
+                        scope: .accountSnapshot(profileID: "fixture")
+                    )
+                )
             } else {
-                runtime = CodexProvider(authStore: CodexAuthStore(
-                    environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-                    scope: .accountSnapshot(profileID: "fixture")
-                ))
+                runtime = CodexProvider(
+                    authStore: CodexAuthStore(
+                        environment: FakeEnvironment(),
+                        files: FakeFiles(),
+                        keychain: keychain,
+                        scope: .accountSnapshot(profileID: "fixture")
+                    )
+                )
             }
 
             for isManual in [false, true, false] {
@@ -354,15 +422,23 @@ final class AccountSnapshotUsageTests: XCTestCase {
             let keychain = SnapshotUsageKeychain()
             let profile = profile(id: "rotation", family: family)
             let vault = AccountCredentialVault(keychain: keychain)
-            let credential = family == "claude"
+            let credential =
+                family == "claude"
                 ? #"{"claudeAiOauth":{"accessToken":"old-token","refreshToken":"old-refresh","expiresAt":1}}"#
                 : #"{"tokens":{"access_token":"old-token","refresh_token":"old-refresh"},"last_refresh":"2000-01-01T00:00:00Z"}"#
             let metadata = #"{"accountUuid":"rotation","organizationUuid":"org"}"#
             try vault.save(.init(credential: credential, claudeOAuthAccount: metadata), profile: profile)
             keychain.requiresInteraction = true
-            let http = FakeHTTPClient(response: HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                #"{"access_token":"new-token","refresh_token":"new-refresh","expires_in":3600,"five_hour":{"utilization":12},"rate_limit":{"primary_window":{"used_percent":12}}}"#.utf8
-            )))
+            let http = FakeHTTPClient(
+                response: HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        #"{"access_token":"new-token","refresh_token":"new-refresh","expires_in":3600,"five_hour":{"utilization":12},"rate_limit":{"primary_window":{"used_percent":12}}}"#
+                            .utf8
+                    )
+                )
+            )
             let runtime = runtime(family: family, keychain: keychain, http: http, profileID: profile.id)
 
             _ = await ProviderRefreshContext.$isManual.withValue(true) { await runtime.refresh() }
@@ -379,11 +455,16 @@ final class AccountSnapshotUsageTests: XCTestCase {
         for family in ["claude", "codex"] {
             let keychain = SnapshotUsageKeychain()
             let profile = profile(id: "reload", family: family)
-            let credential = family == "claude"
+            let credential =
+                family == "claude"
                 ? #"{"claudeAiOauth":{"accessToken":"token"}}"#
                 : #"{"tokens":{"access_token":"token","refresh_token":"refresh"},"last_refresh":"2000-01-01T00:00:00Z"}"#
             try AccountCredentialVault(keychain: keychain).save(
-                .init(credential: credential, claudeOAuthAccount: #"{"accountUuid":"reload","organizationUuid":"org"}"#), profile: profile
+                .init(
+                    credential: credential,
+                    claudeOAuthAccount: #"{"accountUuid":"reload","organizationUuid":"org"}"#
+                ),
+                profile: profile
             )
             keychain.failAfterRead = 1
             let http = FakeHTTPClient(response: HTTPResponse(statusCode: 200, headers: [:], body: Data("{}".utf8)))
@@ -403,7 +484,8 @@ final class AccountSnapshotUsageTests: XCTestCase {
     func testCorruptSnapshotReportsActionableError() async {
         for family in ["claude", "codex"] {
             let keychain = SnapshotUsageKeychain()
-            keychain.currentUserValues[AccountCredentialVault.service(family: family, profileID: "corrupt")] = "invalid-json"
+            keychain.currentUserValues[AccountCredentialVault.service(family: family, profileID: "corrupt")] =
+                "invalid-json"
             let http = FakeHTTPClient(response: HTTPResponse(statusCode: 200, headers: [:], body: Data()))
             let snapshot = await runtime(family: family, keychain: keychain, http: http, profileID: "corrupt").refresh()
 
@@ -419,24 +501,37 @@ final class AccountSnapshotUsageTests: XCTestCase {
     }
 
     private func runtime(
-        family: String, keychain: SnapshotUsageKeychain, http: FakeHTTPClient, profileID: String
+        family: String,
+        keychain: SnapshotUsageKeychain,
+        http: FakeHTTPClient,
+        profileID: String
     ) -> any ProviderRuntime {
         if family == "claude" {
             return ClaudeProvider(
-                authStore: ClaudeAuthStore(environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-                                           scope: .accountSnapshot(profileID: profileID)),
+                authStore: ClaudeAuthStore(
+                    environment: FakeEnvironment(),
+                    files: FakeFiles(),
+                    keychain: keychain,
+                    scope: .accountSnapshot(profileID: profileID)
+                ),
                 usageClient: ClaudeUsageClient(httpClient: http),
                 usageStateStore: isolatedClaudeUsageStore(),
                 logUsageScanner: ClaudeLogUsageScanner(cacheIdentityOverride: "snapshot-review", rootsOverride: []),
-                includeSharedUsage: false, pricing: { .empty }
+                includeSharedUsage: false,
+                pricing: { .empty }
             )
         }
         return CodexProvider(
-            authStore: CodexAuthStore(environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-                                      scope: .accountSnapshot(profileID: profileID)),
+            authStore: CodexAuthStore(
+                environment: FakeEnvironment(),
+                files: FakeFiles(),
+                keychain: keychain,
+                scope: .accountSnapshot(profileID: profileID)
+            ),
             usageClient: CodexUsageClient(http: http),
             logUsageScanner: CodexLogUsageScanner(cacheIdentityOverride: "snapshot-review", rootsOverride: []),
-            includeSharedUsage: false, pricing: { .empty }
+            includeSharedUsage: false,
+            pricing: { .empty }
         )
     }
 
@@ -488,16 +583,24 @@ private final class SnapshotUsageKeychain: KeychainAccessing, @unchecked Sendabl
     func readGenericPassword(service: String, allowInteraction: Bool) throws -> String? {
         nativeReads.append(
             .init(
-                service: service, forCurrentUser: false, allowsInteraction: allowInteraction,
-                isMainThread: Thread.isMainThread))
+                service: service,
+                forCurrentUser: false,
+                allowsInteraction: allowInteraction,
+                isMainThread: Thread.isMainThread
+            )
+        )
         return values[service]
     }
 
     func readGenericPasswordForCurrentUser(service: String, allowInteraction: Bool) throws -> String? {
         nativeReads.append(
             .init(
-                service: service, forCurrentUser: true, allowsInteraction: allowInteraction,
-                isMainThread: Thread.isMainThread))
+                service: service,
+                forCurrentUser: true,
+                allowsInteraction: allowInteraction,
+                isMainThread: Thread.isMainThread
+            )
+        )
         if protectedNativeServices.contains(service), !allowInteraction { throw Self.approvalError }
         return currentUserValues[service]
     }

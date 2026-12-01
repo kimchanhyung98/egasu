@@ -1,15 +1,16 @@
 import XCTest
+
 @testable import Egasu
 
 final class GrokResponseUsageTests: XCTestCase {
     func testResponsesOutputAlreadyIncludesReasoning() {
         for (input, cached, output, reasoning, tokens, cost) in [
             (131, 128, 624, 246, 755, 0.003814),
-            (6_003, 1_984, 711, 388, 6_714, 0.013296)
+            (6_003, 1_984, 711, 388, 6_714, 0.013296),
         ] {
             let scan = parse([
                 applied(backend: "Responses"),
-                usage(input: input, cached: cached, output: output, reasoning: reasoning)
+                usage(input: input, cached: cached, output: output, reasoning: reasoning),
             ])
             assertUsage(scan, tokens: tokens, cost: cost)
         }
@@ -25,7 +26,7 @@ final class GrokResponseUsageTests: XCTestCase {
         let scan = parse([
             applied(backend: "Responses"), usage(),
             line("model changed", ctx: ["model": "grok-4.6", "api_backend": "ChatCompletions"]), usage(),
-            applied(backend: "ChatCompletions"), usage()
+            applied(backend: "ChatCompletions"), usage(),
         ])
         assertUsage(scan, tokens: 2_511, cost: 0.012918)
     }
@@ -35,20 +36,25 @@ final class GrokResponseUsageTests: XCTestCase {
             applied(backend: "Responses", sid: "first"),
             applied(backend: "ChatCompletions", sid: "second"),
             line("model catalog: notifying clients", sid: nil, ctx: ["current_model_id": "grok-4.6"]),
-            usage(sid: "first"), usage(sid: "second"), usage(sid: "first")
+            usage(sid: "first"), usage(sid: "second"), usage(sid: "first"),
         ])
         assertUsage(scan, tokens: 2_511, cost: 0.012918)
     }
 
     func testRestartAndUnmarkedModelApplicationClearOldBackend() {
         let suffixes = [
-            [line("process resource limits", sid: nil, ctx: [:]),
-             line("model catalog: notifying clients", sid: nil, ctx: ["current_model_id": "grok-4.6"])],
-            [applied(backend: nil)]
+            [
+                line("process resource limits", sid: nil, ctx: [:]),
+                line("model catalog: notifying clients", sid: nil, ctx: ["current_model_id": "grok-4.6"]),
+            ],
+            [applied(backend: nil)],
         ]
         for suffix in suffixes {
-            assertUsage(parse([applied(backend: "Responses"), usage()] + suffix + [usage()]),
-                        tokens: 1_756, cost: 0.009104)
+            assertUsage(
+                parse([applied(backend: "Responses"), usage()] + suffix + [usage()]),
+                tokens: 1_756,
+                cost: 0.009104
+            )
         }
     }
 
@@ -59,12 +65,21 @@ final class GrokResponseUsageTests: XCTestCase {
     }
 
     private func assertUsage(
-        _ scan: LogUsageScan, tokens: Int, cost: Double, rejected: Int = 0,
-        file: StaticString = #filePath, line: UInt = #line
+        _ scan: LogUsageScan,
+        tokens: Int,
+        cost: Double,
+        rejected: Int = 0,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) {
         XCTAssertEqual(scan.series.daily.reduce(0) { $0 + $1.totalTokens }, tokens, file: file, line: line)
-        XCTAssertEqual(scan.series.daily.compactMap(\.costUSD).reduce(0, +), cost,
-                       accuracy: 0.0000001, file: file, line: line)
+        XCTAssertEqual(
+            scan.series.daily.compactMap(\.costUSD).reduce(0, +),
+            cost,
+            accuracy: 0.0000001,
+            file: file,
+            line: line
+        )
         XCTAssertEqual(scan.rejectedNumericRows, rejected, file: file, line: line)
         XCTAssertEqual(scan.rejectedMetadataRows, 0, file: file, line: line)
     }
@@ -76,13 +91,20 @@ final class GrokResponseUsageTests: XCTestCase {
     }
 
     private func usage(
-        input: Int = 131, cached: Int = 128, output: Int = 624, reasoning: Int = 246,
+        input: Int = 131,
+        cached: Int = 128,
+        output: Int = 624,
+        reasoning: Int = 246,
         sid: String = "session"
     ) -> String {
-        line("shell.turn.inference_done", sid: sid, ctx: [
-            "prompt_tokens": input, "cached_prompt_tokens": cached,
-            "completion_tokens": output, "reasoning_tokens": reasoning
-        ])
+        line(
+            "shell.turn.inference_done",
+            sid: sid,
+            ctx: [
+                "prompt_tokens": input, "cached_prompt_tokens": cached,
+                "completion_tokens": output, "reasoning_tokens": reasoning,
+            ]
+        )
     }
 
     private func line(_ message: String, sid: String? = "session", ctx: [String: Any]) -> String {

@@ -72,12 +72,12 @@ struct ProviderStatusHTTPClient: HTTPClient {
                 && value.caseInsensitiveCompare("application/json") == .orderedSame
         }
         guard request.method == "GET",
-              request.body == nil,
-              request.url.scheme?.lowercased() == "https",
-              request.url.host() != nil,
-              request.url.user(percentEncoded: false) == nil,
-              request.url.password(percentEncoded: false) == nil,
-              allowedHeaders
+            request.body == nil,
+            request.url.scheme?.lowercased() == "https",
+            request.url.host() != nil,
+            request.url.user(percentEncoded: false) == nil,
+            request.url.password(percentEncoded: false) == nil,
+            allowedHeaders
         else {
             throw ProviderStatusHTTPClientError.invalidRequest
         }

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class CursorSpendCompletenessTests: XCTestCase {
@@ -11,23 +12,29 @@ final class CursorSpendCompletenessTests: XCTestCase {
         let history = ProviderUsageHistory(
             series: DailyUsageSeries(daily: [
                 DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: now), totalTokens: 100, costUSD: 5)
-            ]))
+            ])
+        )
         let cache = ProviderSnapshotCache(userDefaults: defaults)
         for id in ["cursor", "cursor@12345678", "claude"] {
             cache.store(ProviderSnapshot(providerID: id, displayName: id, lines: [], usageHistory: history))
         }
         let restored = ProviderSnapshotCache(userDefaults: defaults).loadSnapshots(providerIDs: [
-            "cursor", "cursor@12345678", "claude"
+            "cursor", "cursor@12345678", "claude",
         ])
         for id in ["cursor", "cursor@12345678"] {
             let snapshot = try XCTUnwrap(restored[id])
             let loadedHistory = try XCTUnwrap(snapshot.usageHistory)
             XCTAssertEqual(loadedHistory.estimatedCost, true)
             let rendered = UsageHistorySnapshotRenderer.render(
-                local: snapshot, history: loadedHistory,
+                local: snapshot,
+                history: loadedHistory,
                 descriptor: UsageHistoryDescriptor(
-                    scope: .accountWide, estimatedCost: false, sourceNote: WidgetData.cursorUsageHistoryNote),
-                now: now, combined: false
+                    scope: .accountWide,
+                    estimatedCost: false,
+                    sourceNote: WidgetData.cursorUsageHistoryNote
+                ),
+                now: now,
+                combined: false
             )
             XCTAssertEqual(dollars(rendered)?.estimated, true)
             XCTAssertEqual(dollars(rendered)?.number, 5)
@@ -42,20 +49,32 @@ final class CursorSpendCompletenessTests: XCTestCase {
         var lines: [MetricLine] = []
         let history = CursorUsageMapper.appendSpendLines(
             rows: [CursorUsageEvent(date: now, model: "new", tokens: TokenBreakdown(input: 100), costUSD: 0.23)],
-            now: now, pricing: .empty, to: &lines
+            now: now,
+            pricing: .empty,
+            to: &lines
         )
         ProviderSnapshotCache(userDefaults: defaults).store(
             ProviderSnapshot(
-                providerID: "cursor", displayName: "Cursor", lines: lines, usageHistory: history
-            ))
+                providerID: "cursor",
+                displayName: "Cursor",
+                lines: lines,
+                usageHistory: history
+            )
+        )
         let snapshot = try XCTUnwrap(
-            ProviderSnapshotCache(userDefaults: defaults).loadSnapshots(providerIDs: ["cursor"])["cursor"])
+            ProviderSnapshotCache(userDefaults: defaults).loadSnapshots(providerIDs: ["cursor"])["cursor"]
+        )
         XCTAssertEqual(snapshot.usageHistory?.estimatedCost, false)
         let rendered = UsageHistorySnapshotRenderer.render(
-            local: snapshot, history: try XCTUnwrap(snapshot.usageHistory),
+            local: snapshot,
+            history: try XCTUnwrap(snapshot.usageHistory),
             descriptor: UsageHistoryDescriptor(
-                scope: .accountWide, estimatedCost: false, sourceNote: WidgetData.cursorUsageHistoryNote),
-            now: now, combined: false
+                scope: .accountWide,
+                estimatedCost: false,
+                sourceNote: WidgetData.cursorUsageHistoryNote
+            ),
+            now: now,
+            combined: false
         )
         XCTAssertEqual(dollars(rendered)?.estimated, false)
         XCTAssertEqual(dollars(rendered)?.number, 0.23)

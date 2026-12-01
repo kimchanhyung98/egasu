@@ -14,7 +14,8 @@ final class SwiftFormattingWorkflowTests: XCTestCase {
         let workflow = try String(contentsOf: Self.workflowURL, encoding: .utf8)
         let triggers = try XCTUnwrap(
             workflow.components(separatedBy: "\non:\n").last?
-                .components(separatedBy: "\npermissions:").first)
+                .components(separatedBy: "\npermissions:").first
+        )
         let activeLines = triggers.split(separator: "\n")
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.hasPrefix("#") && !$0.isEmpty }
@@ -40,8 +41,9 @@ final class SwiftFormattingWorkflowTests: XCTestCase {
         try succeed(["make", "format-check"], in: repository)
 
         let formatted = try String(contentsOf: source, encoding: .utf8)
-        XCTAssertTrue(formatted.contains("    let value = 1000000\n"), formatted)
-        XCTAssertTrue(formatted.contains("fileprivate struct Example"), formatted)
+        XCTAssertTrue(formatted.contains("    let value = 1_000_000\n"), formatted)
+        XCTAssertTrue(formatted.contains("private struct Example"), formatted)
+        XCTAssertFalse(formatted.contains("fileprivate"), formatted)
         XCTAssertEqual(try String(contentsOf: excluded, encoding: .utf8), original)
         let package = try Data(contentsOf: repository.appendingPathComponent("Package.swift"))
         let test = try Data(contentsOf: repository.appendingPathComponent("Tests/ExampleTests.swift"))
@@ -56,10 +58,14 @@ final class SwiftFormattingWorkflowTests: XCTestCase {
         try initializeRemote(for: repository)
         try succeed(["make", "format"], in: repository)
         try "unrelated change\n".write(
-            to: repository.appendingPathComponent("README.md"), atomically: true, encoding: .utf8
+            to: repository.appendingPathComponent("README.md"),
+            atomically: true,
+            encoding: .utf8
         )
         try "unrelated lockfile\n".write(
-            to: repository.appendingPathComponent("Package.resolved"), atomically: true, encoding: .utf8
+            to: repository.appendingPathComponent("Package.resolved"),
+            atomically: true,
+            encoding: .utf8
         )
 
         let result = try runCommitStep(in: repository)
@@ -68,8 +74,9 @@ final class SwiftFormattingWorkflowTests: XCTestCase {
         XCTAssertEqual(
             Set(files.split(separator: "\n").map(String.init)),
             [
-                "Package.swift", "Sources/Nested/Example.swift", "Tests/ExampleTests.swift"
-            ])
+                "Package.swift", "Sources/Nested/Example.swift", "Tests/ExampleTests.swift",
+            ]
+        )
         let head = try succeed(["git", "rev-parse", "HEAD"], in: repository)
         XCTAssertEqual(try succeed(["git", "rev-parse", "origin/main"], in: repository), head)
         XCTAssertEqual(try runCommitStep(in: repository).status, 0)
@@ -86,7 +93,9 @@ final class SwiftFormattingWorkflowTests: XCTestCase {
         try succeed(["git", "config", "user.name", "Fixture"], in: competing)
         try succeed(["git", "config", "user.email", "fixture@example.invalid"], in: competing)
         try "new main change\n".write(
-            to: competing.appendingPathComponent("README.md"), atomically: true, encoding: .utf8
+            to: competing.appendingPathComponent("README.md"),
+            atomically: true,
+            encoding: .utf8
         )
         try succeed(["git", "add", "README.md"], in: competing)
         try succeed(["git", "commit", "-m", "advance main"], in: competing)
@@ -98,7 +107,8 @@ final class SwiftFormattingWorkflowTests: XCTestCase {
         XCTAssertNotEqual(result.status, 0, result.output)
         XCTAssertTrue(result.output.contains("[rejected]"), result.output)
         XCTAssertTrue(
-            result.output.contains("fetch first") || result.output.contains("non-fast-forward"), result.output
+            result.output.contains("fetch first") || result.output.contains("non-fast-forward"),
+            result.output
         )
         XCTAssertEqual(try succeed(["git", "--git-dir", remote.path, "rev-parse", "main"], in: repository), expected)
     }
@@ -109,17 +119,21 @@ final class SwiftFormattingWorkflowTests: XCTestCase {
         let repository = root.appendingPathComponent("checkout")
         for path in ["Sources/Nested", "Tests", ".build"] {
             try FileManager.default.createDirectory(
-                at: repository.appendingPathComponent(path), withIntermediateDirectories: true
+                at: repository.appendingPathComponent(path),
+                withIntermediateDirectories: true
             )
         }
         for path in ["Makefile", ".swift-format"] {
             try FileManager.default.copyItem(
-                at: Self.repositoryRoot.appendingPathComponent(path), to: repository.appendingPathComponent(path)
+                at: Self.repositoryRoot.appendingPathComponent(path),
+                to: repository.appendingPathComponent(path)
             )
         }
         for path in ["Package.swift", "Sources/Nested/Example.swift", "Tests/ExampleTests.swift"] {
             try "struct Example {\nlet value=1\n}\n".write(
-                to: repository.appendingPathComponent(path), atomically: true, encoding: .utf8
+                to: repository.appendingPathComponent(path),
+                atomically: true,
+                encoding: .utf8
             )
         }
         for path in ["README.md", "Package.resolved"] {

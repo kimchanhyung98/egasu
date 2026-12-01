@@ -1,5 +1,6 @@
 import XCTest
 import os
+
 @testable import Egasu
 
 @MainActor
@@ -25,7 +26,9 @@ final class AccountExternalLoginCommitTests: XCTestCase {
                 }
             }
             XCTAssertEqual(
-                try fixture.switcher.loadSnapshot(for: fixture.a), persistsSelection ? rotated : fixture.entryA)
+                try fixture.switcher.loadSnapshot(for: fixture.a),
+                persistsSelection ? rotated : fixture.entryA
+            )
             XCTAssertNil(try fixture.store.pendingIdentityReplacement())
         }
     }
@@ -36,7 +39,9 @@ final class AccountExternalLoginCommitTests: XCTestCase {
         fixture.keychain.currentUserValues[fixture.baseService] = replacement.credential
         let workspace = try fixture.workspace.directory(family: "claude", profileID: fixture.a.id)
         let service = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: workspace.path, environment: FakeEnvironment())
+            forConfigDirLiteral: workspace.path,
+            environment: FakeEnvironment()
+        )
         fixture.keychain.beforeWrite = { key, value in
             if key == service, ClaudeAuthStore.parseCredentials(value)?.claudeAiOauth?.accessToken == "token-a" {
                 throw SwitchRecoveryKeychain.Failure.injected
@@ -57,7 +62,8 @@ final class AccountExternalLoginCommitTests: XCTestCase {
         XCTAssertEqual(fixture.keychain.currentUserValues[service], replacement.credential)
         XCTAssertEqual(
             try String(contentsOf: workspace.appendingPathComponent(".credentials.json"), encoding: .utf8),
-            replacement.credential)
+            replacement.credential
+        )
     }
 
     func testExternalLoginChangedAtSelectionCommitDoesNotSelectStaleAccount() async throws {
@@ -137,7 +143,9 @@ final class AccountExternalLoginCommitTests: XCTestCase {
         let gate = SwitchRecoveryReadGate(started: started)
         let directory = try fixture.workspace.directory(family: "claude", profileID: fixture.a.id)
         let workspaceService = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: directory.path, environment: FakeEnvironment())
+            forConfigDirLiteral: directory.path,
+            environment: FakeEnvironment()
+        )
         fixture.keychain.beforeWrite = { service, _ in
             if service == workspaceService { try gate.pauseOnce() }
         }

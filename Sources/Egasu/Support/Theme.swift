@@ -1,5 +1,5 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 
 /// 중앙 팔레트 + surface 스타일 — surface는 light/dark 적응형 유지.
 /// Liquid Glass는 footer/top-bar chrome 전용, 데이터 카드에는 금지 — 콘텐츠 레이어는 표준 material로 받치는 Apple 가이드 준수.
@@ -52,9 +52,11 @@ enum Theme {
     }
 
     private static func adaptive(light: NSColor, dark: NSColor) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-        })
+        Color(
+            nsColor: NSColor(name: nil) { appearance in
+                appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            }
+        )
     }
 
     // MARK: - Surfaces

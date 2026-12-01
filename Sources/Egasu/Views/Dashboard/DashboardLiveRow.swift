@@ -59,7 +59,9 @@ struct DashboardLiveRow: View {
         let deadline = line.data.forecastDeadline ?? line.data.softLimitReachedUntil
         guard needsClock || deadline != nil else { return nil }
         return WidgetRowTimelineSchedule(
-            deadline: deadline, interval: needsClock ? 30 : nil, endsAtDeadline: line.data.forecastDeadline != nil
+            deadline: deadline,
+            interval: needsClock ? 30 : nil,
+            endsAtDeadline: line.data.forecastDeadline != nil
         )
     }
 
@@ -136,19 +138,31 @@ struct DashboardLiveRow: View {
                 onHoverChange: { inside in hover.detailHover(inside) }
             )
         case .breakdown, .empty:
-            let usage = UsageBreakdown(title: data.localizedTitle, breakdown: data.hasModelBreakdown ? data.modelBreakdown ?? .empty : .empty)
+            let usage = UsageBreakdown(
+                title: data.localizedTitle,
+                breakdown: data.hasModelBreakdown ? data.modelBreakdown ?? .empty : .empty
+            )
             UsageBreakdownDetail(
-                usage: usage, providerName: providerName, icon: data.icon,
+                usage: usage,
+                providerName: providerName,
+                icon: data.icon,
                 onCopy: { figure in
-                    ShareCardRenderer.copy(UsageBreakdownShareCard(
-                        usage: usage, providerName: providerName, icon: data.icon, figure: figure, appearance: colorScheme
-                    ))
+                    ShareCardRenderer.copy(
+                        UsageBreakdownShareCard(
+                            usage: usage,
+                            providerName: providerName,
+                            icon: data.icon,
+                            figure: figure,
+                            appearance: colorScheme
+                        )
+                    )
                 },
                 onHoverChange: { inside in hover.detailHover(inside) }
             )
         case .resets:
             RateLimitResetsDetail(
-                count: data.resetCreditCount, expiries: data.expiriesAt,
+                count: data.resetCreditCount,
+                expiries: data.expiriesAt,
                 onHoverChange: { inside in hover.detailHover(inside) },
                 onPinChange: { pinned in
                     hover.setPinned(pinned)
@@ -169,7 +183,8 @@ struct DashboardLiveRow: View {
 
     private var resetClaimAction: ((Date, String) async -> ResetClaimOutcome)? {
         guard let binding = line.data.codexResetClaimBinding,
-              let providerID = line.data.providerID else { return nil }
+            let providerID = line.data.providerID
+        else { return nil }
         return codexResetClaim?.claimAction(for: providerID, binding: binding)
     }
 }

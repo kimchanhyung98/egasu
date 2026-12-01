@@ -7,7 +7,10 @@ struct SettingsAdvancedTab: View {
 
     var body: some View {
         SettingsAdvancedSections(
-            privacy: container.privacy, telemetry: container.telemetry, tokscaleSync: container.tokscaleSync)
+            privacy: container.privacy,
+            telemetry: container.telemetry,
+            tokscaleSync: container.tokscaleSync
+        )
     }
 }
 
@@ -55,7 +58,8 @@ struct SettingsAdvancedSections: View {
                 SettingsTitle(
                     title: L10n.settings("Log Level"),
                     info: L10n.settings(
-                        "How much detail egasu writes to its log file. Choose Debug while you reproduce a problem.")
+                        "How much detail egasu writes to its log file. Choose Debug while you reproduce a problem."
+                    )
                 )
             }
             .onChange(of: logLevel) {

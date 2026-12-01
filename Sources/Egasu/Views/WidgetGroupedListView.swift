@@ -32,7 +32,13 @@ struct WidgetGroupedListView: View {
             ForEach(families) { family in
                 section(family)
                     .contextMenu {
-                        DashboardMenu(sections: DashboardMenus.provider(family, refreshDisabled: refreshBlocked(family.accounts.map(\.id))), perform: perform)
+                        DashboardMenu(
+                            sections: DashboardMenus.provider(
+                                family,
+                                refreshDisabled: refreshBlocked(family.accounts.map(\.id))
+                            ),
+                            perform: perform
+                        )
                     }
                     .opacity(activeFamilyID == Self.familyFrameID(family.id) ? 0 : 1)
                     .reorderFrame(id: Self.familyFrameID(family.id), in: .named(reorderSpaceName))
@@ -42,8 +48,10 @@ struct WidgetGroupedListView: View {
         .onPreferenceChange(ReorderFramePreferenceKey.self) { rowFrames = $0 }
         .animation(Motion.spring, value: families.map(\.id))
         .accountSwitchConfirmation(
-            selection: $pendingAccountSwitch, onError: { accountAlert = $0 },
-            allowsRecoveryRetry: pendingAccountSwitch?.family == "codex")
+            selection: $pendingAccountSwitch,
+            onError: { accountAlert = $0 },
+            allowsRecoveryRetry: pendingAccountSwitch?.family == "codex"
+        )
         .background {
             if let accountAlert, pendingAccountSwitch == nil, !container.accountSwitch.isSwitching, popover.popoverShown
             {
@@ -93,11 +101,15 @@ struct WidgetGroupedListView: View {
         return VStack(alignment: .leading, spacing: 0) {
             DashboardAccountCaption(
                 account: dataStore.showsAccountEmails ? account.showingEmail : account,
-                plan: dataStore.plan(for: account.id), status: accountStatus,
+                plan: dataStore.plan(for: account.id),
+                status: accountStatus,
                 signInFeedback: signInFeedback(for: account.id),
                 onToggleName: { dataStore.showsAccountEmails.toggle() }
             )
-                .highPriorityGesture(accountDragGesture(for: account, in: family), including: family.accounts.count > 1 ? .all : .subviews)
+            .highPriorityGesture(
+                accountDragGesture(for: account, in: family),
+                including: family.accounts.count > 1 ? .all : .subviews
+            )
             rows(of: account, status: accountStatus)
             if account.isInUse, account.id == family.id, container.orderedAccountProfiles(for: family.id).count > 1 {
                 AccountRecommendationRow(family: family.id, onError: { accountAlert = $0 })
@@ -131,7 +143,13 @@ struct WidgetGroupedListView: View {
             .contentShape(Rectangle())
             .contextMenu {
                 DashboardMenu(
-                    sections: [DashboardMenus.metric(line.id, pinnable: line.descriptor.pinnable, pinned: layout.isMetricPinned(line.id))]
+                    sections: [
+                        DashboardMenus.metric(
+                            line.id,
+                            pinnable: line.descriptor.pinnable,
+                            pinned: layout.isMetricPinned(line.id)
+                        )
+                    ]
                         + accountMenu(account, status: status),
                     perform: perform
                 )
@@ -154,25 +172,34 @@ struct WidgetGroupedListView: View {
     private func profileAction(for accountID: String) -> DashboardMenuItem? {
         guard
             let profile = AccountCardPresentationPlanner.switchProfile(
-                providerID: accountID, mode: .separateCards,
+                providerID: accountID,
+                mode: .separateCards,
                 profileID: container.accountProfileID(for: accountID),
                 profiles: container.accountProfiles.profiles
             )
         else { return nil }
         let name = AccountNamePrivacy.displayName(
-            profile.label, email: container.accountLoginEmail(for: profile), conceals: concealsAccountNames)
+            profile.label,
+            email: container.accountLoginEmail(for: profile),
+            conceals: concealsAccountNames
+        )
         let hasPendingRecovery: Bool
         do {
-            hasPendingRecovery = try profile.family == "codex"
+            hasPendingRecovery =
+                try profile.family == "codex"
                 && AccountSelectionSwitcher().hasPendingSwitch(for: profile, in: container.accountProfiles)
         } catch {
             AppDiagnostics.failure(.accountSwitch, error: error, providerID: profile.family)
             return nil
         }
         return DashboardMenus.profileAction(
-            for: profile, status: container.accountStatus(for: profile, localState: nil),
+            for: profile,
+            status: container.accountStatus(for: profile, localState: nil),
             isSelected: container.accountProfiles.preferredProfileID(family: profile.family) == profile.id,
-            displayName: name, isBusy: accountActionIsBusy, hasPendingRecovery: hasPendingRecovery)
+            displayName: name,
+            isBusy: accountActionIsBusy,
+            hasPendingRecovery: hasPendingRecovery
+        )
     }
 
     private var accountActionIsBusy: Bool {
@@ -247,10 +274,13 @@ struct WidgetGroupedListView: View {
         let plans = Dictionary(
             uniqueKeysWithValues: family.accounts.compactMap { account in
                 dataStore.plan(for: account.id).map { (account.id, $0) }
-            })
+            }
+        )
         guard
             ShareCardRenderer.share(
-                family: family, plans: plans, appearance: colorScheme,
+                family: family,
+                plans: plans,
+                appearance: colorScheme,
                 blursAccountNames: container.privacy.hideUsageWhileScreenSharing,
                 layoutStyle: layoutStyle
             )
@@ -272,11 +302,13 @@ struct WidgetGroupedListView: View {
             lift: $reorderLift,
             makeLift: { value in
                 let preview = DashboardMetricRow(
-                    model: line.dashboardRow(), chartPoints: line.data.chartPoints, layoutStyle: layoutStyle,
+                    model: line.dashboardRow(),
+                    chartPoints: line.data.chartPoints,
+                    layoutStyle: layoutStyle,
                     valueTooltip: line.data.isChart ? line.data.chartNote : nil
                 )
-                    .padding(.horizontal, DashboardGrid.cardPadding)
-                    .liftedRowSurface()
+                .padding(.horizontal, DashboardGrid.cardPadding)
+                .liftedRowSurface()
                 return ReorderLift.make(id: line.id, payload: .view(AnyView(preview)), value: value, frames: rowFrames)
             },
             orderedIDs: { account.lines.map(\.id) },
@@ -293,12 +325,18 @@ struct WidgetGroupedListView: View {
             lift: $reorderLift,
             makeLift: { value in
                 let preview = DashboardAccountRows(
-                    account: dataStore.showsAccountEmails ? account.showingEmail : account, plan: dataStore.plan(for: account.id),
+                    account: dataStore.showsAccountEmails ? account.showingEmail : account,
+                    plan: dataStore.plan(for: account.id),
                     layoutStyle: layoutStyle
                 )
-                    .padding(DashboardGrid.cardPadding)
-                    .liftedRowSurface()
-                return ReorderLift.make(id: account.id, payload: .view(AnyView(preview)), value: value, frames: rowFrames)
+                .padding(DashboardGrid.cardPadding)
+                .liftedRowSurface()
+                return ReorderLift.make(
+                    id: account.id,
+                    payload: .view(AnyView(preview)),
+                    value: value,
+                    frames: rowFrames
+                )
             },
             orderedIDs: { family.accounts.map(\.id) },
             reorder: { target in reorderAccount(account.id, onto: target, family: family.id) },
@@ -309,9 +347,12 @@ struct WidgetGroupedListView: View {
     /// 같은 프로바이더 안 계정 순서 — 등록 계정 순서 저장소를 그대로 사용.
     private func reorderAccount(_ dragged: String, onto target: String, family: String) -> Bool {
         guard let draggedProfile = container.accountProfileID(for: dragged),
-              let targetProfile = container.accountProfileID(for: target) else { return false }
+            let targetProfile = container.accountProfileID(for: target)
+        else { return false }
         return container.accountCardPresentation.reorder(
-            dragged: draggedProfile, target: targetProfile, family: family,
+            dragged: draggedProfile,
+            target: targetProfile,
+            family: family,
             profiles: container.accountProfiles.profiles(family: family)
         )
     }
@@ -325,12 +366,17 @@ struct WidgetGroupedListView: View {
             active: $activeFamilyID,
             lift: $reorderLift,
             makeLift: { value in
-                let plans = Dictionary(uniqueKeysWithValues: family.accounts.compactMap { account in
-                    dataStore.plan(for: account.id).map { (account.id, $0) }
-                })
+                let plans = Dictionary(
+                    uniqueKeysWithValues: family.accounts.compactMap { account in
+                        dataStore.plan(for: account.id).map { (account.id, $0) }
+                    }
+                )
                 let preview = DashboardProviderSection(family: family, layoutStyle: layoutStyle) { account in
-                    DashboardAccountRows(account: dataStore.showsAccountEmails ? account.showingEmail : account,
-                                         plan: plans[account.id], layoutStyle: layoutStyle)
+                    DashboardAccountRows(
+                        account: dataStore.showsAccountEmails ? account.showingEmail : account,
+                        plan: plans[account.id],
+                        layoutStyle: layoutStyle
+                    )
                 }
                 return ReorderLift.make(id: frameID, payload: .view(AnyView(preview)), value: value, frames: rowFrames)
             },
@@ -340,8 +386,8 @@ struct WidgetGroupedListView: View {
             reorder: { target in
                 let targetFamilyID = String(target.dropFirst("family:".count))
                 guard let draggedID = family.accounts.first?.id,
-                      let targetID = container.dashboardFamilies(retainingResetClaims: retainedResetClaims)
-                          .first(where: { $0.id == targetFamilyID })?.accounts.first?.id
+                    let targetID = container.dashboardFamilies(retainingResetClaims: retainedResetClaims)
+                        .first(where: { $0.id == targetFamilyID })?.accounts.first?.id
                 else { return false }
                 return layout.reorderProvider(dragged: draggedID, target: targetID)
             }

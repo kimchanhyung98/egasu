@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -21,7 +22,9 @@ final class QuotaResetReminderLifecycleTests: XCTestCase {
 
         func scheduler(now: Date) -> ScheduledReminders {
             ScheduledReminders(
-                prefix: QuotaResetReminders.prefix, now: { now }, pending: { Array(self.pending.values) },
+                prefix: QuotaResetReminders.prefix,
+                now: { now },
+                pending: { Array(self.pending.values) },
                 schedule: { item, isCurrent in
                     guard isCurrent() else { return }
                     self.pending[item.id] = item
@@ -32,7 +35,8 @@ final class QuotaResetReminderLifecycleTests: XCTestCase {
                     for id in ids { self.pending[id] = nil }
                     self.removed.append(contentsOf: ids)
                     self.didRemove?(ids)
-                })
+                }
+            )
         }
     }
 
@@ -43,8 +47,11 @@ final class QuotaResetReminderLifecycleTests: XCTestCase {
     }
 
     private func reading(
-        profileID: String? = nil, subject: String = "fixture-user", observedAt: Date,
-        weekly: Date? = nil, monthly: Date? = nil
+        profileID: String? = nil,
+        subject: String = "fixture-user",
+        observedAt: Date,
+        weekly: Date? = nil,
+        monthly: Date? = nil
     ) throws -> TestProviderRuntime {
         let card = profileID.map { AccountUsageCardPlanner.cardID(family: shared, profileID: $0) } ?? shared
         let provider = CodexProvider.makeProvider(id: card)
@@ -58,37 +65,67 @@ final class QuotaResetReminderLifecycleTests: XCTestCase {
         if let weekly {
             lines.append(
                 .progress(
-                    label: "Weekly", used: 25, limit: 100, format: .percent,
-                    resetsAt: weekly, periodDurationMs: MetricPeriod.weekMs))
+                    label: "Weekly",
+                    used: 25,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: weekly,
+                    periodDurationMs: MetricPeriod.weekMs
+                )
+            )
         }
         if let monthly {
             lines.append(
                 .progress(
-                    label: "Monthly", used: 20, limit: 100, format: .percent,
-                    resetsAt: monthly, periodDurationMs: MetricPeriod.monthMs))
+                    label: "Monthly",
+                    used: 20,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: monthly,
+                    periodDurationMs: MetricPeriod.monthMs
+                )
+            )
         }
         var snapshot = ProviderSnapshot.make(
-            provider: provider, plan: nil, lines: lines, refreshedAt: observedAt,
-            liveQuotaObservedAt: observedAt, liveQuotaAccountKey: key, codexResetClaimBinding: binding)
+            provider: provider,
+            plan: nil,
+            lines: lines,
+            refreshedAt: observedAt,
+            liveQuotaObservedAt: observedAt,
+            liveQuotaAccountKey: key,
+            codexResetClaimBinding: binding
+        )
         snapshot.codexSwitchIdentity = workspace
         return TestProviderRuntime(
-            provider: provider, descriptors: CodexProvider(provider: provider).widgetDescriptors, snapshot: snapshot)
+            provider: provider,
+            descriptors: CodexProvider(provider: provider).widgetDescriptors,
+            snapshot: snapshot
+        )
     }
 
     private func marker() throws -> TestProviderRuntime {
         try reading(
-            profileID: UUID().uuidString, subject: "independent-fixture-user", observedAt: now,
-            monthly: now.addingTimeInterval(14 * 86_400))
+            profileID: UUID().uuidString,
+            subject: "independent-fixture-user",
+            observedAt: now,
+            monthly: now.addingTimeInterval(14 * 86_400)
+        )
     }
 
     private func requests(for runtime: TestProviderRuntime) -> [ScheduledReminder] {
         QuotaResetReminders.reminders(
-            for: runtime.snapshot, descriptors: runtime.widgetDescriptors, account: "Codex", now: now,
-            accountIdentity: runtime.snapshot.liveQuotaAccountKey)
+            for: runtime.snapshot,
+            descriptors: runtime.widgetDescriptors,
+            account: "Codex",
+            now: now,
+            accountIdentity: runtime.snapshot.liveQuotaAccountKey
+        )
     }
 
     private func observe(
-        _ observer: QuotaResetReminders, store: WidgetDataStore, settings: NotificationSettingsStore,
+        _ observer: QuotaResetReminders,
+        store: WidgetDataStore,
+        settings: NotificationSettingsStore,
         enablement: ProviderEnablementStore
     ) {
         store.onQuotaInvalidated = { [weak observer] ids in observer?.invalidate(ids) }
@@ -101,13 +138,17 @@ final class QuotaResetReminderLifecycleTests: XCTestCase {
     }
 
     private func expectPending(
-        _ items: [ScheduledReminder], in center: Center, line: UInt = #line
+        _ items: [ScheduledReminder],
+        in center: Center,
+        line: UInt = #line
     ) {
         XCTAssertEqual(center.pending, Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) }), line: line)
     }
 
     private func waitForSubmission(
-        of item: ScheduledReminder, in center: Center, after action: () async -> Void
+        of item: ScheduledReminder,
+        in center: Center,
+        after action: () async -> Void
     ) async {
         let submitted = expectation(description: "예약 제출 \(item.id)")
         center.didSubmit = { id in
@@ -119,7 +160,9 @@ final class QuotaResetReminderLifecycleTests: XCTestCase {
     }
 
     private func waitForRemoval(
-        of items: [ScheduledReminder], in center: Center, after action: () async -> Void
+        of items: [ScheduledReminder],
+        in center: Center,
+        after action: () async -> Void
     ) async {
         let removed = expectation(description: "기존 예약 취소")
         var remaining = Set(items.map(\.id))
@@ -147,19 +190,27 @@ final class QuotaResetReminderLifecycleTests: XCTestCase {
         let enablement = ProviderEnablementStore(defaults: defaults)
         let old = try reading(observedAt: now.addingTimeInterval(-60), weekly: now.addingTimeInterval(2 * 86_400))
         let latest = try reading(
-            profileID: UUID().uuidString, observedAt: now,
+            profileID: UUID().uuidString,
+            observedAt: now,
             weekly: latestHasWeekly ? now.addingTimeInterval(3 * 86_400) : nil,
-            monthly: now.addingTimeInterval(8 * 86_400))
+            monthly: now.addingTimeInterval(8 * 86_400)
+        )
         let fresh = try reading(
-            observedAt: now.addingTimeInterval(60), weekly: now.addingTimeInterval(4 * 86_400),
-            monthly: now.addingTimeInterval(9 * 86_400))
+            observedAt: now.addingTimeInterval(60),
+            weekly: now.addingTimeInterval(4 * 86_400),
+            monthly: now.addingTimeInterval(9 * 86_400)
+        )
         let witness = try marker()
         let providers = [old, latest, witness]
         let identities = Dictionary(uniqueKeysWithValues: providers.map { ($0.provider.id, workspace) })
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from(providers), providers: providers,
-            cache: ProviderSnapshotCache(userDefaults: defaults, persistsWrites: false), defaults: defaults,
-            isProviderEnabled: { enablement.isEnabled($0) }, providerIdentityKeys: identities)
+            registry: WidgetRegistry.from(providers),
+            providers: providers,
+            cache: ProviderSnapshotCache(userDefaults: defaults, persistsWrites: false),
+            defaults: defaults,
+            isProviderEnabled: { enablement.isEnabled($0) },
+            providerIdentityKeys: identities
+        )
         for provider in providers {
             let outcome = await store.refresh(providerID: provider.provider.id, force: true)
             XCTAssertEqual(outcome, .refreshed)
@@ -185,8 +236,10 @@ final class QuotaResetReminderLifecycleTests: XCTestCase {
         // 다른 계정의 마지막 예약을 관측할 때까지 앞선 예약 변경도 적용됨.
         await waitForSubmission(of: try XCTUnwrap(witnesses.last), in: center) {
             store.replaceProviderCatalog(
-                registry: WidgetRegistry.from([fresh, witness]), providers: [fresh, witness],
-                identityKeys: [shared: workspace, witness.provider.id: workspace])
+                registry: WidgetRegistry.from([fresh, witness]),
+                providers: [fresh, witness],
+                identityKeys: [shared: workspace, witness.provider.id: workspace]
+            )
             enablement.setEnabled(true, for: witness.provider.id)
         }
         XCTAssertNil(store.localSnapshots[latest.provider.id])
@@ -223,8 +276,10 @@ final class QuotaResetReminderLifecycleTests: XCTestCase {
 
         await waitForRemoval(of: freshRequests, in: center) {
             store.replaceProviderCatalog(
-                registry: WidgetRegistry.from([witness]), providers: [witness],
-                identityKeys: [witness.provider.id: workspace])
+                registry: WidgetRegistry.from([witness]),
+                providers: [witness],
+                identityKeys: [witness.provider.id: workspace]
+            )
         }
         expectPending([unrelated] + witnesses, in: center)
         await waitForRemoval(of: witnesses, in: center) { settings.weeklyMonthlyResetReminders = false }
@@ -244,14 +299,19 @@ final class QuotaResetReminderLifecycleTests: XCTestCase {
         let network = ProviderSnapshot.error(provider: initial.provider, message: "network", category: .network)
         let expired = ProviderSnapshot.error(provider: initial.provider, message: "signed out", category: .authExpired)
         let runtime = SequenceProviderRuntime(
-            provider: initial.provider, descriptors: initial.widgetDescriptors,
-            snapshots: [initial.snapshot, network, expired, stale, initial.snapshot])
+            provider: initial.provider,
+            descriptors: initial.widgetDescriptors,
+            snapshots: [initial.snapshot, network, expired, stale, initial.snapshot]
+        )
         let providers: [any ProviderRuntime] = [runtime, witness]
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from(providers), providers: providers,
-            cache: ProviderSnapshotCache(userDefaults: defaults, persistsWrites: false), defaults: defaults,
+            registry: WidgetRegistry.from(providers),
+            providers: providers,
+            cache: ProviderSnapshotCache(userDefaults: defaults, persistsWrites: false),
+            defaults: defaults,
             isProviderEnabled: { enablement.isEnabled($0) },
-            providerIdentityKeys: [shared: workspace, witness.provider.id: workspace])
+            providerIdentityKeys: [shared: workspace, witness.provider.id: workspace]
+        )
         let unrelated = ScheduledReminder(id: "other.expiry", date: now, title: "", subtitle: "", body: "")
         let center = Center([unrelated.id: unrelated])
         let scheduler = center.scheduler(now: now)

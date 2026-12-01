@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// `LayoutStore`의 저장 담당 절반 — key 이름·encoding·UserDefaults 접근 소유
+/// `LayoutStore`의 저장 키·인코딩·UserDefaults 접근 담당.
 @MainActor
 final class LayoutPersistence {
     struct LegacyOrderEvidence: Codable {
@@ -28,8 +28,7 @@ final class LayoutPersistence {
         self.importsUpstreamLayout = storageKey == "openusage.layout.v1"
     }
 
-    /// 존재 여부는 decode 성공과 별개 — 손상된 데이터도 기존 layout이므로
-    /// startup이 corruption을 신규 설치로 오인해 신규 전용 default를 적용하지 않도록 하는 규칙
+    /// 디코딩 성공과 별개로 저장값 존재 여부 확인. 손상된 레이아웃에 신규 설치 기본값을 덮어쓰지 않음.
     var hasStoredLayout: Bool { defaults.object(forKey: keys.placed) != nil }
     var hasStoredSeededDefaults: Bool { defaults.object(forKey: keys.seededDefaults) != nil }
     var hasStoredMetricOrder: Bool { defaults.object(forKey: keys.metricOrder) != nil }
@@ -129,7 +128,8 @@ final class LayoutPersistence {
             defaults.set(ids.sorted(), forKey: keys.deferredMenuBarStars)
         }
         saveDeclinedMenuBarStars(
-            loadDeclinedMenuBarStars().filter { ids.contains(ProviderAccountID.canonicalMetricID($0)) })
+            loadDeclinedMenuBarStars().filter { ids.contains(ProviderAccountID.canonicalMetricID($0)) }
+        )
     }
 
     func loadDeclinedMenuBarStars() -> Set<String> {
@@ -158,7 +158,9 @@ final class LayoutPersistence {
             Set(
                 (loadDeferredMenuBarStars() ?? []).filter {
                     family != nil && LayoutOrdering.family(ofMetric: $0) != family
-                }))
+                }
+            )
+        )
     }
 
     var hasOnDemandState: Bool {
@@ -188,7 +190,10 @@ final class LayoutPersistence {
         if !unresolvedProfileCards.isEmpty {
             let original = loadMetricOrder() ?? [:]
             for card in unresolvedProfileCards {
-                guard let requested = next[card] else { next[card] = original[card]; continue }
+                guard let requested = next[card] else {
+                    next[card] = original[card]
+                    continue
+                }
                 var shared = requested.filter(ProviderAccountID.isSharedMetric).makeIterator()
                 next[card] =
                     (original[card] ?? []).compactMap {
@@ -242,7 +247,9 @@ final class LayoutPersistence {
         let resolvedMapping = hasUnresolvedProfileMapping
         hasUnresolvedProfileMapping = false
         unresolvedProfileCards = []
-        let knownCards = Set(profileIDsByCard.keys).union(previous?.keys.map { $0 } ?? []).union(loadSeededCards() ?? [])
+        let knownCards = Set(profileIDsByCard.keys).union(previous?.keys.map { $0 } ?? []).union(
+            loadSeededCards() ?? []
+        )
         let sharedMetricsChanged = removeSharedMetricAliases(knownCards: knownCards)
         guard previous != profileIDsByCard else { return sharedMetricsChanged || resolvedMapping }
         var journaled = false
@@ -294,17 +301,22 @@ final class LayoutPersistence {
             deferredVisibility = remapped
         }
         if !hasStoredDisabledMetrics, let placed = loadPlaced() {
-            savePlaced(placed.compactMap { widget in
-                metricID(widget.descriptorID).map { PlacedWidget(id: widget.id, descriptorID: $0) }
-            })
+            savePlaced(
+                placed.compactMap { widget in
+                    metricID(widget.descriptorID).map { PlacedWidget(id: widget.id, descriptorID: $0) }
+                }
+            )
         }
         if let order = loadMetricOrder() {
-            var nextOrder: [String: [String]] = Dictionary(uniqueKeysWithValues: order.compactMap { cardID, ids in
-                guard !replacedCards.contains(cardID) else { return nil }
-                let personalIDs = knownCards.contains(cardID)
-                    ? ids.filter { !ProviderAccountID.isSharedMetric($0) } : ids
-                return (moves[cardID] ?? cardID, personalIDs.compactMap(metricID))
-            })
+            var nextOrder: [String: [String]] = Dictionary(
+                uniqueKeysWithValues: order.compactMap { cardID, ids in
+                    guard !replacedCards.contains(cardID) else { return nil }
+                    let personalIDs =
+                        knownCards.contains(cardID)
+                        ? ids.filter { !ProviderAccountID.isSharedMetric($0) } : ids
+                    return (moves[cardID] ?? cardID, personalIDs.compactMap(metricID))
+                }
+            )
             for (cardID, ids) in order where !ProviderAccountID.isAccountCard(cardID) && knownCards.contains(cardID) {
                 guard ids.contains(where: ProviderAccountID.isSharedMetric) else { continue }
                 // 기본 카드의 공통 지표 위치에 새 계정의 개인 순서를 끼워 넣어 양쪽 상대순서 유지.
@@ -312,18 +324,21 @@ final class LayoutPersistence {
                     .filter { !ProviderAccountID.isSharedMetric($0.id) }.map(\.id)
                 let savedIDs = nextOrder[cardID] ?? []
                 var personalIDs = LayoutOrdering.normalizedMetricIDs(
-                    savedIDs, validIDs: LayoutOrdering.deferringAnchoredMetrics(defaultIDs) + savedIDs
+                    savedIDs,
+                    validIDs: LayoutOrdering.deferringAnchoredMetrics(defaultIDs) + savedIDs
                 ).makeIterator()
-                nextOrder[cardID] = ids.compactMap { id in
-                    ProviderAccountID.isSharedMetric(id) ? id : personalIDs.next()
-                } + Array(personalIDs)
+                nextOrder[cardID] =
+                    ids.compactMap { id in
+                        ProviderAccountID.isSharedMetric(id) ? id : personalIDs.next()
+                    } + Array(personalIDs)
             }
             var evidence: LegacyOrderEvidence?
             if usesLegacyOrderEvidence {
                 let legacy = legacyMetricOrderEvidence(order)
                 evidence = LegacyOrderEvidence(
                     cards: Set(legacy.cards.subtracting(replacedCards).map { moves[$0] ?? $0 }),
-                    metrics: Set(legacy.metrics.compactMap(metricID)))
+                    metrics: Set(legacy.metrics.compactMap(metricID))
+                )
             }
             saveMetricOrder(nextOrder, legacyEvidence: evidence)
         }
@@ -331,9 +346,13 @@ final class LayoutPersistence {
         let declined = loadDeclinedMenuBarStars()
         if !declined.isEmpty { saveDeclinedMenuBarStars(Set(declined.compactMap(metricID))) }
         if let seededCards = loadSeededCards() {
-            saveSeededCards(Set(seededCards.compactMap { cardID in
-                replacedCards.contains(cardID) ? nil : moves[cardID] ?? cardID
-            }))
+            saveSeededCards(
+                Set(
+                    seededCards.compactMap { cardID in
+                        replacedCards.contains(cardID) ? nil : moves[cardID] ?? cardID
+                    }
+                )
+            )
         }
         return true
     }
@@ -342,14 +361,17 @@ final class LayoutPersistence {
     var accountRemapKeys: [String] {
         [
             keys.disabledMetrics, keys.deferredVisibility, keys.placed, keys.metricOrder, keys.migrationOrderWrites,
-            keys.priorityPins, keys.declinedMenuBarStars, keys.seededCards
+            keys.priorityPins, keys.declinedMenuBarStars, keys.seededCards,
         ]
     }
 
     private var accountRemapJournal: LayoutAccountRemapJournal {
         LayoutAccountRemapJournal(
-            defaults: defaults, journalKey: keys.accountRemapJournal, mappingKey: keys.accountProfilesByCard,
-            valueKeys: accountRemapKeys)
+            defaults: defaults,
+            journalKey: keys.accountRemapJournal,
+            mappingKey: keys.accountProfilesByCard,
+            valueKeys: accountRemapKeys
+        )
     }
 
     /// 추가 계정의 공통 저장값 제거 — 기본 카드의 꺼짐·고정 해제를 다른 계정 값으로 덮어쓰지 않음.
@@ -381,7 +403,8 @@ final class LayoutPersistence {
                     normalized,
                     legacyEvidence: legacy.map {
                         LegacyOrderEvidence(cards: $0.cards, metrics: $0.metrics.filter { !isAlias($0) })
-                    })
+                    }
+                )
                 changed = true
             }
         }
@@ -406,7 +429,10 @@ final class LayoutPersistence {
     }
 
     private func saveOrder<T: Encodable>(_ order: T, forKey key: String, legacyEvidence: LegacyOrderEvidence?) {
-        guard usesLegacyOrderEvidence else { encode(order, forKey: key); return }
+        guard usesLegacyOrderEvidence else {
+            encode(order, forKey: key)
+            return
+        }
         do {
             let encoder = JSONEncoder()
             let data = try encoder.encode(order)
@@ -452,7 +478,10 @@ final class LayoutPersistence {
         do {
             return try JSONDecoder().decode(type, from: data)
         } catch {
-            AppLog.warn(.config, "saved layout '\(key)' failed to decode; reseeding default: \(error.localizedDescription)")
+            AppLog.warn(
+                .config,
+                "saved layout '\(key)' failed to decode; reseeding default: \(error.localizedDescription)"
+            )
             return nil
         }
     }

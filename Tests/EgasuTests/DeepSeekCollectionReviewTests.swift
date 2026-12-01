@@ -1,5 +1,6 @@
-import libzstd
 import XCTest
+import libzstd
+
 @testable import Egasu
 
 @MainActor
@@ -11,12 +12,16 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
                 header(version, id: "fork", seeded: true), route(0), message(1, input: 100),
                 event("session/end-seed", 2, ["inherited": true]), message(3, input: 200),
                 event("session/end-seed", 4, ["inherited": true]),
-                event("session/end-seed", 5, ["inherited": false]), message(6, input: 20)
+                event("session/end-seed", 5, ["inherited": false]), message(6, input: 20),
             ]
-            let result = try await UsageRecordFixture.collect([
-                "parent/session.v\(version).jsonl": String(decoding: encode(parent), as: UTF8.self),
-                "fork/session.v\(version).jsonl": String(decoding: encode(fork), as: UTF8.self)
-            ], sourceID: "dsh", parse: DeepSeekSessionParser.parse)
+            let result = try await UsageRecordFixture.collect(
+                [
+                    "parent/session.v\(version).jsonl": String(decoding: encode(parent), as: UTF8.self),
+                    "fork/session.v\(version).jsonl": String(decoding: encode(fork), as: UTF8.self),
+                ],
+                sourceID: "dsh",
+                parse: DeepSeekSessionParser.parse
+            )
             XCTAssertEqual(result.records.count, 2)
             XCTAssertEqual(result.records.reduce(0) { $0 + $1.totalTokens }, 120)
             XCTAssertTrue(result.records.allSatisfy { $0.issues.isEmpty })
@@ -27,7 +32,7 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
         for version in [2, 4] {
             let cases = [
                 [header(version, seeded: true), route(0), message(1, input: 100)],
-                [header(version), event("session/end-seed", 0, ["inherited": true])]
+                [header(version), event("session/end-seed", 0, ["inherited": true])],
             ]
             for rows in cases {
                 XCTAssertThrowsError(try parse(rows, version: version))
@@ -52,10 +57,14 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
     }
 
     func testCompactionUsesItsExplicitRouteWithoutChangingTheMainRequestRoute() throws {
-        let compaction = event("compaction/summary", 2, [
-            "compactionId": "summary", "provider": "deepseek", "model": "summary-model",
-            "source": ["provider": "anthropic", "model": "wrong-model"], "usage": usage(20)
-        ])
+        let compaction = event(
+            "compaction/summary",
+            2,
+            [
+                "compactionId": "summary", "provider": "deepseek", "model": "summary-model",
+                "source": ["provider": "anthropic", "model": "wrong-model"], "usage": usage(20),
+            ]
+        )
         let rows = [header(4), route(0), message(1, input: 100), compaction, message(3, input: 10, step: 2)]
         let result = try parse(rows)
         let summary = try XCTUnwrap(result.first { $0.kind == "compaction" })
@@ -64,7 +73,9 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
         XCTAssertNil(summary.responseModel)
         XCTAssertEqual(result.last?.providerID, "anthropic")
         XCTAssertEqual(result.last?.model, "main-model")
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(.init(records: result), providerID: "claude", since: .distantPast, pricing: .empty))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(.init(records: result), providerID: "claude", since: .distantPast, pricing: .empty)
+        )
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 110)
     }
 
@@ -84,7 +95,7 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
                 event("llm/retry-started", 4, ["turn": 1, "step": 1]),
                 chunk(5, input: 20, output: 2), settlement(6, input: 30, output: 3, sources: [5]),
                 event("llm/retry-started", 7, ["turn": 1, "step": 1]), chunk(8, input: 40, output: 4),
-                event("step/end", 9, ["turn": 1, "step": 1]), chunk(10, input: 50, output: 5)
+                event("step/end", 9, ["turn": 1, "step": 1]), chunk(10, input: 50, output: 5),
             ]
             let result = try parse(rows, version: version)
             XCTAssertEqual(result.count, 4)
@@ -99,7 +110,7 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
                 header(version), route(0), chunk(1, input: 100),
                 event("assistant/chunk", 2, ["turn": 1, "step": 1, "chunk": ["type": "finish"]]),
                 event("assistant/chunk", 3, ["turn": 1, "step": 1, "chunk": ["type": "text-delta", "text": "next"]]),
-                chunk(4, input: 20), settlement(5, input: 30, sources: [[3, 4]] as [[Int]])
+                chunk(4, input: 20), settlement(5, input: 30, sources: [[3, 4]] as [[Int]]),
             ]
             let result = try parse(rows, version: version)
             XCTAssertEqual(result.map(\.totalTokens), [100, 30])
@@ -109,12 +120,12 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
     func testLegacyPackedChunksRespectFinishedAttemptBoundary() throws {
         let packed: [String: Any] = [
             "type": "text-chunks", "seq0": 3, "time0": timestamp,
-            "data": ["turn": 1, "step": 1, "index": 0, "dt": [], "texts": ["next"]]
+            "data": ["turn": 1, "step": 1, "index": 0, "dt": [], "texts": ["next"]],
         ]
         let rows = [
             header(1), route(0), chunk(1, input: 100),
             event("assistant/chunk", 2, ["turn": 1, "step": 1, "chunk": ["type": "finish"]]),
-            packed, chunk(4, input: 20)
+            packed, chunk(4, input: 20),
         ]
         XCTAssertEqual(try parse(rows, version: 1).map(\.totalTokens), [100, 20])
     }
@@ -129,7 +140,7 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
         let rows = [
             header(1), route(0),
             event("assistant/chunk", 1, ["turn": 1, "step": 1, "chunk": ["type": "usage", "usage": sample]]),
-            settled
+            settled,
         ]
         let result = try parse(rows, version: 1)
         XCTAssertEqual(result.count, 1)
@@ -154,7 +165,10 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let supported = directory.appendingPathComponent("session.v4.jsonl")
         try UsageRecordFixture.write(encode([header(4)]), to: supported)
-        for name in ["session.v04.jsonl", "session.v0.jsonl", "session.v-1.jsonl", "session.v+9.jsonl", "session.v9007199254740992.jsonl", "session.V9.jsonl", "session.v9.jsonl.tmp"] {
+        for name in [
+            "session.v04.jsonl", "session.v0.jsonl", "session.v-1.jsonl", "session.v+9.jsonl",
+            "session.v9007199254740992.jsonl", "session.V9.jsonl", "session.v9.jsonl.tmp",
+        ] {
             let file = directory.appendingPathComponent(name)
             try UsageRecordFixture.write(encode([header(4)]), to: file)
             XCTAssertFalse(DeepSeekSessionParser.isCurrentGeneration(file), name)
@@ -166,10 +180,21 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
     func testFutureCanonicalGenerationFailsWithoutFallingBack() async throws {
         let directory = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        try UsageRecordFixture.write(encode([header(4), route(0), message(1, input: 100)]), to: directory.appendingPathComponent("session.v4.jsonl"))
-        try UsageRecordFixture.write(encode([header(5), route(0), message(1, input: 200)]), to: directory.appendingPathComponent("session.v5.jsonl"))
-        let collector = UsageFileCollector(sourceID: "dsh", roots: [directory], scanner: IncrementalJSONLScanner(),
-                                           includeFile: DeepSeekSessionParser.isCurrentGeneration, parse: DeepSeekSessionParser.parse)
+        try UsageRecordFixture.write(
+            encode([header(4), route(0), message(1, input: 100)]),
+            to: directory.appendingPathComponent("session.v4.jsonl")
+        )
+        try UsageRecordFixture.write(
+            encode([header(5), route(0), message(1, input: 200)]),
+            to: directory.appendingPathComponent("session.v5.jsonl")
+        )
+        let collector = UsageFileCollector(
+            sourceID: "dsh",
+            roots: [directory],
+            scanner: IncrementalJSONLScanner(),
+            includeFile: DeepSeekSessionParser.isCurrentGeneration,
+            parse: DeepSeekSessionParser.parse
+        )
         let result = await collector.collect(since: .distantPast)
         XCTAssertEqual(result?.records.count, 0)
         XCTAssertEqual(result?.sources.first?.completedStores, 0)
@@ -195,10 +220,14 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
     }
 
     func testInvalidSettlementKeepsValidAttempt() throws {
-        let attempt = event("assistant/attempt", 1, [
-            "turn": 1, "step": 1, "attemptId": "attempt",
-            "stream": [["type": "chunk", "chunk": ["type": "usage", "usage": usage(100)]]]
-        ])
+        let attempt = event(
+            "assistant/attempt",
+            1,
+            [
+                "turn": 1, "step": 1, "attemptId": "attempt",
+                "stream": [["type": "chunk", "chunk": ["type": "usage", "usage": usage(100)]]],
+            ]
+        )
         for invalidNumber in [true, false] {
             var settlement = message(2, input: 20)
             if invalidNumber {
@@ -211,9 +240,14 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
             let result = try parse([header(4), route(0), attempt, settlement])
             XCTAssertEqual(result.count, 2)
             XCTAssertEqual(result.filter { $0.issues.isEmpty }.map(\.totalTokens), [100])
-            let scan = try XCTUnwrap(UsageHistoryBuilder.scan(
-                .init(records: result), providerID: "claude", since: .distantPast, pricing: .empty
-            ))
+            let scan = try XCTUnwrap(
+                UsageHistoryBuilder.scan(
+                    .init(records: result),
+                    providerID: "claude",
+                    since: .distantPast,
+                    pricing: .empty
+                )
+            )
             XCTAssertEqual(scan.series.daily.first?.totalTokens, 100)
             XCTAssertEqual(scan.rejectedNumericRows, invalidNumber ? 1 : 0)
             XCTAssertEqual(scan.rejectedMetadataRows, invalidNumber ? 0 : 1)
@@ -225,24 +259,54 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
         let dsh = try DeepSeekSessionParser.parse(partial, path: "/fixture/session.v4.jsonl")
         XCTAssertNil(dsh.first?.providerID)
         for source in ["dsh", "openclaw", "hermes"] {
-            let records = source == "dsh" ? dsh : [UsageRecord(
-                sourceID: source, formatID: "fixture", kind: "incomplete", issues: [.invalidMetadata]
-            )]
-            XCTAssertNil(UsageHistoryBuilder.scan(
-                .init(records: records), providerID: "claude", since: .distantPast, pricing: .empty
-            ), source)
+            let records =
+                source == "dsh"
+                ? dsh
+                : [
+                    UsageRecord(
+                        sourceID: source,
+                        formatID: "fixture",
+                        kind: "incomplete",
+                        issues: [.invalidMetadata]
+                    )
+                ]
+            XCTAssertNil(
+                UsageHistoryBuilder.scan(
+                    .init(records: records),
+                    providerID: "claude",
+                    since: .distantPast,
+                    pricing: .empty
+                ),
+                source
+            )
         }
     }
 
     func testUnterminatedRawTailKeepsOnlyCompleteRowsAndReportsIncompleteMetadata() throws {
         let prefix = try encode([header(4), route(0), message(1, input: 100)])
-        for tail in [Data(#"{"type":"assistant/message","seq":2"#.utf8), try encode([message(2, input: 200)]).dropLast()] {
+        for tail in [
+            Data(#"{"type":"assistant/message","seq":2"#.utf8), try encode([message(2, input: 200)]).dropLast(),
+        ] {
             let result = try DeepSeekSessionParser.parse(prefix + tail, path: "/fixture/session.v4.jsonl")
             XCTAssertEqual(result.filter { $0.kind == "assistant" }.map(\.totalTokens), [100])
             XCTAssertEqual(result.filter { $0.issues.contains(.invalidMetadata) }.count, 1)
             XCTAssertEqual(result.last?.providerID, "anthropic")
-            XCTAssertNil(UsageHistoryBuilder.scan(.init(records: result), providerID: "codex", since: .distantPast, pricing: .empty))
-            let scan = try XCTUnwrap(UsageHistoryBuilder.scan(.init(records: result), providerID: "claude", since: .distantPast, pricing: .empty))
+            XCTAssertNil(
+                UsageHistoryBuilder.scan(
+                    .init(records: result),
+                    providerID: "codex",
+                    since: .distantPast,
+                    pricing: .empty
+                )
+            )
+            let scan = try XCTUnwrap(
+                UsageHistoryBuilder.scan(
+                    .init(records: result),
+                    providerID: "claude",
+                    since: .distantPast,
+                    pricing: .empty
+                )
+            )
             XCTAssertEqual(scan.series.daily.first?.totalTokens, 100)
             XCTAssertEqual(scan.rejectedMetadataRows, 1)
         }
@@ -250,8 +314,12 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
 
     func testCompleteMalformedJSONLineStillRejectsTheFile() throws {
         let prefix = try encode([header(4), route(0), message(1, input: 100)])
-        XCTAssertThrowsError(try DeepSeekSessionParser.parse(prefix + Data("{invalid}\n".utf8), path: "/fixture/session.v4.jsonl"))
-        XCTAssertThrowsError(try DeepSeekSessionParser.parse(Data(#"{"type":"session""#.utf8), path: "/fixture/session.v4.jsonl"))
+        XCTAssertThrowsError(
+            try DeepSeekSessionParser.parse(prefix + Data("{invalid}\n".utf8), path: "/fixture/session.v4.jsonl")
+        )
+        XCTAssertThrowsError(
+            try DeepSeekSessionParser.parse(Data(#"{"type":"session""#.utf8), path: "/fixture/session.v4.jsonl")
+        )
     }
 
     func testTornLastZstandardFrameKeepsCompleteDecodedRows() throws {
@@ -283,7 +351,9 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
     private var timestamp: Int { 1_793_494_800_000 }
 
     private func header(_ version: Int, id: String = "session", seeded: Bool = false) -> [String: Any] {
-        var value: [String: Any] = ["type": "session", "version": version, "id": id, "createdAt": timestamp, "delegationDepth": 0]
+        var value: [String: Any] = [
+            "type": "session", "version": version, "id": id, "createdAt": timestamp, "delegationDepth": 0,
+        ]
         if version >= 2 { value["isSeeded"] = seeded }
         return value
     }
@@ -301,11 +371,19 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
     }
 
     private func message(_ seq: Int, input: Int, output: Int = 0, step: Int = 1) -> [String: Any] {
-        event("assistant/message", seq, ["turn": 1, "step": step, "message": ["id": "message-\(seq)"], "usage": usage(input, output: output)])
+        event(
+            "assistant/message",
+            seq,
+            ["turn": 1, "step": step, "message": ["id": "message-\(seq)"], "usage": usage(input, output: output)]
+        )
     }
 
     private func chunk(_ seq: Int, input: Int, output: Int = 0) -> [String: Any] {
-        event("assistant/chunk", seq, ["turn": 1, "step": 1, "chunk": ["type": "usage", "usage": usage(input, output: output)]])
+        event(
+            "assistant/chunk",
+            seq,
+            ["turn": 1, "step": 1, "chunk": ["type": "usage", "usage": usage(input, output: output)]]
+        )
     }
 
     private func settlement(_ seq: Int, input: Int, output: Int = 0, sources: [Any]) -> [String: Any] {
@@ -335,7 +413,9 @@ final class DeepSeekCollectionReviewTests: XCTestCase {
         var output = Data(count: ZSTD_compressBound(input.count))
         let capacity = output.count
         let count = input.withUnsafeBytes { bytes in
-            output.withUnsafeMutableBytes { target in ZSTD_compress2(context, target.baseAddress, capacity, bytes.baseAddress, bytes.count) }
+            output.withUnsafeMutableBytes { target in
+                ZSTD_compress2(context, target.baseAddress, capacity, bytes.baseAddress, bytes.count)
+            }
         }
         guard ZSTD_isError(count) == 0 else { throw CocoaError(.coderInvalidValue) }
         output.count = count

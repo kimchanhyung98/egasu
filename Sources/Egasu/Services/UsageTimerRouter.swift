@@ -59,7 +59,8 @@ final class UsageTimerRouter {
             }
             if !result.launched, permission.isRevoked { result.launchObservationInvalidated = true }
             if !self.isShuttingDown, hadStartupFailure, self.executors.codex.startupFailureDescription == nil {
-                for (id, binding) in self.bindings where binding.provider is CodexProvider && self.isProviderEnabled(id) {
+                for (id, binding) in self.bindings where binding.provider is CodexProvider && self.isProviderEnabled(id)
+                {
                     self.report(id, binding.accountKey.flatMap { self.warning(for: $0) })
                 }
             }
@@ -74,13 +75,17 @@ final class UsageTimerRouter {
         },
         report: { [weak self] providerID, bindingID, timerID, message in
             guard let self, let binding = self.bindings[providerID], binding.id == bindingID,
-                  let accountKey = binding.accountKey else { return }
+                let accountKey = binding.accountKey
+            else { return }
             self.warningsByAccount[accountKey, default: [:]][timerID] = message
             for (id, current) in self.bindings where current.accountKey == accountKey && self.isProviderEnabled(id) {
                 self.report(id, self.warning(for: accountKey))
             }
-            AppDiagnostics.record(.weeklyTimer, result: message == nil ? .success : .failure,
-                                  providerID: providerID)
+            AppDiagnostics.record(
+                .weeklyTimer,
+                result: message == nil ? .success : .failure,
+                providerID: providerID
+            )
         },
         finished: { [weak self] providerID, bindingID in
             guard let self, !self.isShuttingDown, self.usageTimerSetting.isEnabled,
@@ -115,7 +120,11 @@ final class UsageTimerRouter {
         wait: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         workQueue: BackgroundWorkQueue = BackgroundWorkQueue()
     ) {
-        self.bindings = Dictionary(uniqueKeysWithValues: providers.compactMap { $0 as? any UsageTimerProviding }.map { ($0.provider.id, Binding(provider: $0)) })
+        self.bindings = Dictionary(
+            uniqueKeysWithValues: providers.compactMap { $0 as? any UsageTimerProviding }.map {
+                ($0.provider.id, Binding(provider: $0))
+            }
+        )
         self.identityKeys = identityKeys
         self.isProviderEnabled = isProviderEnabled
         self.usageTimerSetting = usageTimerSetting
@@ -127,7 +136,9 @@ final class UsageTimerRouter {
         self.wait = wait
         self.workQueue = workQueue
         clockObserver = NotificationCenter.default.addObserver(
-            forName: .NSSystemClockDidChange, object: nil, queue: .main
+            forName: .NSSystemClockDidChange,
+            object: nil,
+            queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.clockDidChange() }
         }
@@ -154,8 +165,9 @@ final class UsageTimerRouter {
 
     func receive(_ snapshot: ProviderSnapshot, trigger: RefreshTrigger) {
         guard !isShuttingDown, usageTimerSetting.isEnabled, trigger != .cli, trigger != .weeklyTimer,
-              var binding = bindings[snapshot.providerID],
-              let quotaObservedAt = snapshot.liveQuotaObservedAt else { return }
+            var binding = bindings[snapshot.providerID],
+            let quotaObservedAt = snapshot.liveQuotaObservedAt
+        else { return }
         let observedAt = snapshot.usageTimerObservedAt ?? quotaObservedAt
         guard observedAt <= now() else {
             AppLog.debug(.refresh, "Ignored quota observation from before a backward clock change")
@@ -185,7 +197,8 @@ final class UsageTimerRouter {
             if try activeLaunch?.permission.revokeIf(discard) ?? discard() { invalidateObservations() }
             if warningsByAccount[observation.accountKey]?["state"] != nil {
                 warningsByAccount[observation.accountKey]?["state"] = nil
-                for (id, current) in bindings where current.accountKey == observation.accountKey && isProviderEnabled(id) {
+                for (id, current) in bindings
+                where current.accountKey == observation.accountKey && isProviderEnabled(id) {
                     report(id, warning(for: observation.accountKey))
                 }
             }
@@ -198,7 +211,9 @@ final class UsageTimerRouter {
         for observation in observations {
             let receiveObservation = {
                 self.coordinator.receive(
-                    providerID: snapshot.providerID, bindingID: binding.id, observation: observation,
+                    providerID: snapshot.providerID,
+                    bindingID: binding.id,
+                    observation: observation,
                     checkUnconfirmedReset: checkTimer
                 )
             }
@@ -219,6 +234,7 @@ final class UsageTimerRouter {
         }
     }
 
+    /// 예약 당시의 실행 세대만 허용. 기능을 껐다 켜도 이전 조회의 실행 권한은 복원하지 않음.
     func scheduledCheckValidity() -> @MainActor () -> Bool {
         let generation = scheduledCheckGeneration
         return { [weak self] in
@@ -248,6 +264,7 @@ final class UsageTimerRouter {
             || followUpRefreshes.values.contains { affected.contains($0.providerID) }
     }
 
+    /// 같은 계정에 연결된 카드의 실행과 후속 갱신까지 대기.
     func waitForPendingWork(providerIDs: Set<String>) async {
         let affected = relatedProviderIDs(to: providerIDs)
         while true {
@@ -260,9 +277,11 @@ final class UsageTimerRouter {
 
     private func relatedProviderIDs(to providerIDs: Set<String>) -> Set<String> {
         let accountKeys = Set(providerIDs.compactMap { bindings[$0]?.accountKey })
-        return providerIDs.union(bindings.compactMap { id, binding in
-            binding.accountKey.map { accountKeys.contains($0) } == true ? id : nil
-        })
+        return providerIDs.union(
+            bindings.compactMap { id, binding in
+                binding.accountKey.map { accountKeys.contains($0) } == true ? id : nil
+            }
+        )
     }
 
     func shutdown() async {
@@ -292,9 +311,10 @@ final class UsageTimerRouter {
         for provider in providers.compactMap({ $0 as? any UsageTimerProviding }) {
             let providerID = provider.provider.id
             if var binding = bindings[providerID],
-               binding.provider === provider
-                || (identityKeys[providerID] != nil && self.identityKeys[providerID] == identityKeys[providerID])
-                || !ProviderAccountID.families.contains(ProviderAccountID.family(of: providerID)) {
+                binding.provider === provider
+                    || (identityKeys[providerID] != nil && self.identityKeys[providerID] == identityKeys[providerID])
+                    || !ProviderAccountID.families.contains(ProviderAccountID.family(of: providerID))
+            {
                 binding.provider = provider
                 bindings[providerID] = binding
             } else {
@@ -314,7 +334,8 @@ final class UsageTimerRouter {
     }
 
     private func report(_ providerID: String, _ message: [String]?) {
-        let startupWarning = bindings[providerID]?.provider is CodexProvider
+        let startupWarning =
+            bindings[providerID]?.provider is CodexProvider
             ? executors.codex.startupFailureDescription.map { [$0] } : nil
         publishWarning(providerID, startupWarning ?? message)
     }
@@ -333,8 +354,12 @@ final class UsageTimerRouter {
 
     private func reportStateReadFailure(_ error: Error, providerID: String, accountKey: String) {
         AppDiagnostics.record(
-            .weeklyTimer, result: .failure, providerID: providerID, error: error,
-            localContext: "Could not check timer observation state")
+            .weeklyTimer,
+            result: .failure,
+            providerID: providerID,
+            error: error,
+            localContext: "Could not check timer observation state"
+        )
         coordinator.clearReportedSendLimit(for: accountKey)
         let message =
             activeLaunch == nil
@@ -357,7 +382,9 @@ final class UsageTimerRouter {
     }
 
     private func isCurrent(_ providerID: String, bindingID: UUID, accountKey: String) -> Bool {
-        guard !isShuttingDown, isProviderEnabled(providerID), let binding = bindings[providerID], binding.id == bindingID else { return false }
+        guard !isShuttingDown, isProviderEnabled(providerID), let binding = bindings[providerID],
+            binding.id == bindingID
+        else { return false }
         return binding.accountKey == accountKey
     }
 }

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -11,7 +12,7 @@ final class NovemberModelPricingTests: XCTestCase {
             ("claude-mythos-5-2", 8, 10, 0.2, 40),
             ("gemini-4-carbon", 4, 4, 0.2, 20),
             ("gemini-4-neon", 3, 3, 0.15, 15),
-            ("gemini-4-hydrogen", 1.5, 1.5, 0.075, 7.5)
+            ("gemini-4-hydrogen", 1.5, 1.5, 0.075, 7.5),
         ]
         for (model, input, write, read, output) in cases {
             let rates = try XCTUnwrap(pricing.resolve(model: model), model)
@@ -26,8 +27,11 @@ final class NovemberModelPricingTests: XCTestCase {
 
     func testClaude52AliasesAndFastSignalChargeTheSameAmount() throws {
         let tokens = TokenBreakdown(
-            input: 100_000, cacheWrite5m: 100_000, cacheWrite1h: 100_000,
-            cacheRead: 500_000, output: 20_000
+            input: 100_000,
+            cacheWrite5m: 100_000,
+            cacheWrite1h: 100_000,
+            cacheRead: 500_000,
+            output: 20_000
         )
         var fastTokens = tokens
         fastTokens.isFast = true
@@ -37,7 +41,7 @@ final class NovemberModelPricingTests: XCTestCase {
             for model in [
                 "anthropic/claude-\(family)-5.2[1m]-thinking-high",
                 "claude-5.2-\(family)-max",
-                "claude-\(family)-5-2-20261112"
+                "claude-\(family)-5-2-20261112",
             ] {
                 XCTAssertEqual(pricing.resolve(model: model), standard, model)
                 XCTAssertEqual(pricing.resolve(model: model, source: .cursor), standard, model)
@@ -45,7 +49,7 @@ final class NovemberModelPricingTests: XCTestCase {
             for model in [
                 "anthropic/claude-\(family)-5.2-thinking-high-fast",
                 "claude-5.2-\(family)-max.fast",
-                "claude-\(family)-5-2-fast-20261112"
+                "claude-\(family)-5-2-fast-20261112",
             ] {
                 XCTAssertEqual(pricing.resolve(model: model), fast, model)
             }
@@ -59,7 +63,7 @@ final class NovemberModelPricingTests: XCTestCase {
     func testGoogleCLIAndProviderAliasesUseDirectPrices() throws {
         for (model, efforts) in [
             ("gemini-4-carbon", ["low", "medium", "high"]),
-            ("gemini-4-hydrogen", ["low", "medium", "high", "xhigh"])
+            ("gemini-4-hydrogen", ["low", "medium", "high", "xhigh"]),
         ] {
             let rates = try XCTUnwrap(pricing.resolve(model: model))
             for prefix in ["", "google/", "gemini/"] {
@@ -74,8 +78,10 @@ final class NovemberModelPricingTests: XCTestCase {
 
     func testCarbonAliasAvoidsResellerCacheRateAndKeepsExplicitReseller() throws {
         let direct = ModelRates(
-            inputPerMillion: 4, outputPerMillion: 20,
-            cacheWritePerMillion: 4, cacheReadPerMillion: 0.2
+            inputPerMillion: 4,
+            outputPerMillion: 20,
+            cacheWritePerMillion: 4,
+            cacheReadPerMillion: 0.2
         )
         var reseller = direct
         reseller.cacheReadPerMillion = 2
@@ -83,7 +89,7 @@ final class NovemberModelPricingTests: XCTestCase {
             supplement: pricing.supplement,
             primary: PricingCatalog(entries: [
                 "gemini/gemini-4-carbon": direct,
-                "databricks/databricks-gemini-4-carbon": reseller
+                "databricks/databricks-gemini-4-carbon": reseller,
             ]),
             secondary: PricingCatalog()
         )
@@ -116,11 +122,13 @@ final class NovemberModelPricingTests: XCTestCase {
             ("gemini-4-carbon", 4.0, 0.2, 20.0),
             ("gemini-4-argon", 4.0, 0.2, 20.0),
             ("gemini-3.6-flash", 1.5, 0.15, 7.5),
-            ("gemini-3.8-flash", 1.5, 0.15, 7.5)
+            ("gemini-3.8-flash", 1.5, 0.15, 7.5),
         ] {
             let promotional = ModelRates(
-                inputPerMillion: input / 2, outputPerMillion: output / 2,
-                cacheWritePerMillion: input / 2, cacheReadPerMillion: read / 2
+                inputPerMillion: input / 2,
+                outputPerMillion: output / 2,
+                cacheWritePerMillion: input / 2,
+                cacheReadPerMillion: read / 2
             )
             let catalog = PricingCatalog(entries: [model: promotional, "gemini/" + model: promotional])
             let refreshed = ModelPricing(
@@ -142,15 +150,17 @@ final class NovemberModelPricingTests: XCTestCase {
 
     func testSolListPricesKeepCacheFastAndLongContextRatesAfterCatalogRefresh() throws {
         let promotional = ModelRates(
-            inputPerMillion: 4, outputPerMillion: 20,
-            cacheWritePerMillion: 5, cacheReadPerMillion: 0.4
+            inputPerMillion: 4,
+            outputPerMillion: 20,
+            cacheWritePerMillion: 5,
+            cacheReadPerMillion: 0.4
         )
         let refreshed = ModelPricing(
             supplement: pricing.supplement,
             primary: PricingCatalog(entries: [
                 "gpt-5.6-sol": promotional,
                 "openai/gpt-5.6-sol": promotional,
-                "gpt-5.6-sol-fast": promotional.scaled(by: 2)
+                "gpt-5.6-sol-fast": promotional.scaled(by: 2),
             ]),
             secondary: pricing.secondary
         )
@@ -174,15 +184,21 @@ final class NovemberModelPricingTests: XCTestCase {
         for model in ["gpt-5.6-sol", "openai/gpt-5.6-sol", "openai/gpt-5.6-sol-2026-07-09"] {
             XCTAssertEqual(
                 try XCTUnwrap(CodexUsagePricing.estimate(model: model, tokens: boundary, pricing: refreshed)),
-                1.4625, accuracy: 1e-9, model
+                1.4625,
+                accuracy: 1e-9,
+                model
             )
             XCTAssertEqual(
                 try XCTUnwrap(CodexUsagePricing.estimate(model: model, tokens: over, pricing: refreshed)),
-                2.77501, accuracy: 1e-9, model
+                2.77501,
+                accuracy: 1e-9,
+                model
             )
             XCTAssertEqual(
                 try XCTUnwrap(CodexUsagePricing.estimate(model: model + "-fast", tokens: over, pricing: refreshed)),
-                5.55002, accuracy: 1e-9, model
+                5.55002,
+                accuracy: 1e-9,
+                model
             )
         }
         var fastTokens = boundary
@@ -200,7 +216,7 @@ final class NovemberModelPricingTests: XCTestCase {
             primary: PricingCatalog(entries: [fireworksKey: fireworks]),
             secondary: PricingCatalog(entries: [
                 "kimi-k3-fast": reseller,
-                "reseller/kimi-k3-fast": reseller
+                "reseller/kimi-k3-fast": reseller,
             ])
         )
 
@@ -215,7 +231,7 @@ final class NovemberModelPricingTests: XCTestCase {
             "gemini-4-carbon-audio", "gemini-4-carbon-fast", "gemini-4-carbon-xhigh",
             "gemini-4-carbon-cyber-permissive", "gemini-4-hydrogen-max",
             "claude-fable-5-2-ultrafast", "claude-mythos-5-2-audio",
-            "claude-fable-5-3", "other/claude-fable-5-2"
+            "claude-fable-5-3", "other/claude-fable-5-2",
         ] {
             XCTAssertNil(pricing.supplement.canonicalName(for: model), model)
         }
@@ -232,7 +248,9 @@ final class NovemberModelPricingTests: XCTestCase {
         let history = CursorUsageMapper.appendSpendLines(rows: rows, now: now, pricing: pricing, to: &lines)
         let models = try XCTUnwrap(history.modelUsage?.daily.first?.models)
         XCTAssertEqual(
-            Set(models.map(\.model)), ["gemini-4-carbon", "gemini-4-hydrogen", "claude-fable-5-2", "kimi-k3"])
+            Set(models.map(\.model)),
+            ["gemini-4-carbon", "gemini-4-hydrogen", "claude-fable-5-2", "kimi-k3"]
+        )
         XCTAssertEqual(models.map(\.costUSD), Array(repeating: 0.17, count: 4))
     }
 

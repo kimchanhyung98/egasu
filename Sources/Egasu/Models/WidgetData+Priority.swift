@@ -29,8 +29,12 @@ extension WidgetData {
     func runway(now: Date = Date()) -> TimeInterval? {
         guard let ctx = paceContext, !isFreshSessionWindow(now: now),
             let result = Pace.evaluate(
-                used: used, limit: ctx.limit, resetsAt: ctx.resetsAt,
-                periodDuration: ctx.period, now: now)
+                used: used,
+                limit: ctx.limit,
+                resetsAt: ctx.resetsAt,
+                periodDuration: ctx.period,
+                now: now
+            )
         else { return nil }
         // 초반 정수 백분율의 거친 값으로 잘못 예측하지 않도록 사용량 5% 미만은 제외.
         guard result.status == .ahead || used / ctx.limit >= 0.05 else { return nil }

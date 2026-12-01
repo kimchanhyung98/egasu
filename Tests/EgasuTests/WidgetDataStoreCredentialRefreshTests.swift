@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -14,11 +15,16 @@ final class WidgetDataStoreCredentialRefreshTests: XCTestCase {
 
     func testStaleCredentialLookupCannotDiscardACompletedRefreshAfterExternalRoundTrip() async throws {
         try await verifyStaleCredentialLookupPreservesTheNewSnapshot(
-            notifyChange: false, lookupIdentity: "account-b", replacementIdentity: "account-a")
+            notifyChange: false,
+            lookupIdentity: "account-b",
+            replacementIdentity: "account-a"
+        )
     }
 
     private func verifyStaleCredentialLookupPreservesTheNewSnapshot(
-        notifyChange: Bool, lookupIdentity: String = "account-a", replacementIdentity: String = "account-b"
+        notifyChange: Bool,
+        lookupIdentity: String = "account-a",
+        replacementIdentity: String = "account-b"
     ) async throws {
         let suite = "EgasuTests.StaleCredentialLookup.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -29,8 +35,11 @@ final class WidgetDataStoreCredentialRefreshTests: XCTestCase {
         let runtime = CredentialLookupProvider(lookupStarted: lookupStarted, pendingLookup: pendingLookup)
         let id = runtime.provider.id
         let store = WidgetDataStore(
-            registry: .from([runtime]), providers: [runtime],
-            cache: ProviderSnapshotCache(userDefaults: defaults, persistsWrites: false), defaults: defaults)
+            registry: .from([runtime]),
+            providers: [runtime],
+            cache: ProviderSnapshotCache(userDefaults: defaults, persistsWrites: false),
+            defaults: defaults
+        )
         var invalidations = 0
         store.onQuotaInvalidated = { ids in
             if ids?.contains(id) == true { invalidations += 1 }
@@ -63,8 +72,12 @@ final class WidgetDataStoreCredentialRefreshTests: XCTestCase {
         XCTAssertEqual(invalidations, invalidationsBeforeResume)
     }
 
-    private func fixture(blockedKeys: Set<String> = ["fixture-a", "fixture-b"], failedKeys: Set<String> = [],
-                         environmentKey: String? = nil, control: CredentialControlProvider? = nil) -> Fixture {
+    private func fixture(
+        blockedKeys: Set<String> = ["fixture-a", "fixture-b"],
+        failedKeys: Set<String> = [],
+        environmentKey: String? = nil,
+        control: CredentialControlProvider? = nil
+    ) -> Fixture {
         let suite = "EgasuTests.CredentialRefresh.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
@@ -75,16 +88,37 @@ final class WidgetDataStoreCredentialRefreshTests: XCTestCase {
             usageClient: OpenRouterUsageClient(http: http)
         )
         let clock = TestClock()
-        let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", ttl: 600, now: { clock.date })
-        let lastGood = ProviderSnapshot(providerID: "openrouter", displayName: "OpenRouter",
-                                        lines: [.progress(label: "Credits", used: 7, limit: 100, format: .dollars)])
+        let cache = ProviderSnapshotCache(
+            userDefaults: defaults,
+            storageKey: "snapshots",
+            ttl: 600,
+            now: { clock.date }
+        )
+        let lastGood = ProviderSnapshot(
+            providerID: "openrouter",
+            displayName: "OpenRouter",
+            lines: [.progress(label: "Credits", used: 7, limit: 100, format: .dollars)]
+        )
         cache.store(lastGood)
         let enabled = Enablement()
         let providers: [ProviderRuntime] = [runtime] + (control.map { [$0] } ?? [])
-        let store = WidgetDataStore(registry: .from(providers), providers: providers, cache: cache,
-                                    defaults: defaults, isProviderEnabled: { _ in enabled.value }, now: { clock.date })
-        return Fixture(runtime: runtime, store: store, cache: cache, http: http,
-                       enabled: enabled, clock: clock, lastGood: lastGood)
+        let store = WidgetDataStore(
+            registry: .from(providers),
+            providers: providers,
+            cache: cache,
+            defaults: defaults,
+            isProviderEnabled: { _ in enabled.value },
+            now: { clock.date }
+        )
+        return Fixture(
+            runtime: runtime,
+            store: store,
+            cache: cache,
+            http: http,
+            enabled: enabled,
+            clock: clock,
+            lastGood: lastGood
+        )
     }
 
     func testSavingKeyDuringOldRequestDiscardsOldSuccessAndFetchesNewKey() async throws {
@@ -184,7 +218,10 @@ final class WidgetDataStoreCredentialRefreshTests: XCTestCase {
                 XCTAssertEqual(f.runtime.apiKeyStatus, .fromEnvironment)
             } else {
                 await replacement.value
-                XCTAssertEqual(f.store.providerErrors["openrouter"], OpenRouterAuthError.missingKey.localizedDescription)
+                XCTAssertEqual(
+                    f.store.providerErrors["openrouter"],
+                    OpenRouterAuthError.missingKey.localizedDescription
+                )
                 XCTAssertEqual(f.store.localSnapshots["openrouter"], f.lastGood)
                 XCTAssertEqual(f.cache.snapshot(providerID: "openrouter"), f.lastGood)
                 XCTAssertEqual(f.runtime.apiKeyStatus, .notSet)
@@ -351,12 +388,20 @@ final class WidgetDataStoreCredentialRefreshTests: XCTestCase {
     }
 
     private func refreshChange(_ store: WidgetDataStore, generation: Int, maxAttempts: Int = 45) async {
-        await store.refreshAfterCredentialChange(providerID: "openrouter", credentialGeneration: generation,
-                                                maxAttempts: maxAttempts, retryDelay: .milliseconds(1))
+        await store.refreshAfterCredentialChange(
+            providerID: "openrouter",
+            credentialGeneration: generation,
+            maxAttempts: maxAttempts,
+            retryDelay: .milliseconds(1)
+        )
     }
 
-    private func waitForRequest(_ key: String, in http: CredentialRefreshHTTP,
-                                file: StaticString = #filePath, line: UInt = #line) async {
+    private func waitForRequest(
+        _ key: String,
+        in http: CredentialRefreshHTTP,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async {
         let deadline = ContinuousClock.now.advanced(by: .seconds(2))
         while ContinuousClock.now < deadline {
             if await http.keys.contains(key) { return }
@@ -417,7 +462,9 @@ private final class CredentialLookupProvider: CredentialBoundSnapshotProvider {
         fetchedIdentities.append(identity)
         let reading = "\(identity) reading \(fetchedIdentities.count)"
         var snapshot = ProviderSnapshot(
-            providerID: provider.id, displayName: provider.displayName, lines: [.text(label: "Account", value: reading)]
+            providerID: provider.id,
+            displayName: provider.displayName,
+            lines: [.text(label: "Account", value: reading)]
         )
         snapshot.producedByIdentityKey = identity
         return snapshot
@@ -457,7 +504,8 @@ private actor CredentialRefreshHTTP: HTTPClient {
         }
         if failedKeys.contains(key) { return HTTPResponse(statusCode: 401, headers: [:], body: Data()) }
         let used = key == "fixture-a" ? 11 : key == "fixture-b" ? 82 : 93
-        let body = request.url.path == "/api/v1/credits"
+        let body =
+            request.url.path == "/api/v1/credits"
             ? "{\"data\":{\"total_credits\":100,\"total_usage\":\(used)}}"
             : "{\"data\":{\"usage_daily\":\(used),\"is_free_tier\":false}}"
         return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))

@@ -11,8 +11,10 @@ final class UsageDatabase {
             if let opened { sqlite3_close(opened) }
             throw CocoaError(.fileReadUnknown)
         }
+        // 스키마와 사용량을 읽는 여러 쿼리가 WAL을 포함한 같은 스냅샷을 보도록 읽기 트랜잭션 유지.
         guard sqlite3_busy_timeout(opened, 1000) == SQLITE_OK,
-              sqlite3_exec(opened, "BEGIN", nil, nil, nil) == SQLITE_OK else {
+            sqlite3_exec(opened, "BEGIN", nil, nil, nil) == SQLITE_OK
+        else {
             sqlite3_close(opened)
             throw CocoaError(.fileReadUnknown)
         }
@@ -66,14 +68,22 @@ final class UsageDatabase {
                 case SQLITE_FLOAT: row[name] = NSNumber(value: sqlite3_column_double(statement, index))
                 case SQLITE_TEXT:
                     guard let bytes = sqlite3_column_text(statement, index),
-                          let value = String(bytes: UnsafeBufferPointer(
-                            start: bytes, count: Int(sqlite3_column_bytes(statement, index))
-                          ), encoding: .utf8) else { throw CocoaError(.coderReadCorrupt) }
+                        let value = String(
+                            bytes: UnsafeBufferPointer(
+                                start: bytes,
+                                count: Int(sqlite3_column_bytes(statement, index))
+                            ),
+                            encoding: .utf8
+                        )
+                    else { throw CocoaError(.coderReadCorrupt) }
                     row[name] = value
                 case SQLITE_BLOB:
                     let count = Int(sqlite3_column_bytes(statement, index))
                     guard let bytes = sqlite3_column_blob(statement, index) else {
-                        if count == 0 { row[name] = Data(); continue }
+                        if count == 0 {
+                            row[name] = Data()
+                            continue
+                        }
                         throw CocoaError(.coderReadCorrupt)
                     }
                     row[name] = Data(bytes: bytes, count: count)
@@ -118,7 +128,10 @@ struct UsageSQLiteCollector: UsageCollecting {
         guard !Task.isCancelled else { return nil }
         if state.failedStores > 0 {
             AppDiagnostics.record(
-                .historyScan, result: .degraded, category: .storage, providerID: sourceID,
+                .historyScan,
+                result: .degraded,
+                category: .storage,
+                providerID: sourceID,
                 localContext: "source=\(sourceID); database_read_failures=\(state.failedStores)"
             )
         }

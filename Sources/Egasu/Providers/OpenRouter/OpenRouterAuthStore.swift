@@ -39,7 +39,7 @@ struct OpenRouterAuthStore: Sendable {
     /// 순서대로 확인하는 config 파일 — 처음 읽히는 key 사용. JSON(`apiKey`/`api_key`/`key`) 또는 key만 담긴 plain text.
     static let configPaths = [
         StorageNamespace.current.configPath("openrouter.json"),
-        "~/.config/openrouter/key.json"
+        "~/.config/openrouter/key.json",
     ]
     /// 순서대로 확인하는 환경 변수 — `OPENROUTER_API_KEY`가 사실상 표준.
     static let environmentNames = ["OPENROUTER_API_KEY", "OPENROUTER_KEY"]

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -31,7 +32,9 @@ final class AccountSwitchRecoveryTests: XCTestCase {
     func testSharedCommitBeforeSelectionPersistenceRecoversWithoutOverwritingA() async throws {
         let fixture = try AccountSwitchRecoveryFixture(test: self, synchronize: { false })
         let originalRegistry = fixture.defaults.data(forKey: AccountProfilesStore.storageKey)
-        await assertSwitchFails { try await fixture.selectionSwitcher.switchAuthentication(to: fixture.b, in: fixture.store) }
+        await assertSwitchFails {
+            try await fixture.selectionSwitcher.switchAuthentication(to: fixture.b, in: fixture.store)
+        }
         XCTAssertNotNil(try fixture.journal.load())
         fixture.defaults.set(originalRegistry, forKey: AccountProfilesStore.storageKey)
         let reloaded = try fixture.freshStore()
@@ -144,7 +147,8 @@ final class AccountSwitchRecoveryTests: XCTestCase {
         let files = SwitchJournalFiles()
         files.failRemove = true
         let service = AccountSelectionSwitcher(
-            switcher: fixture.switcher, journal: AccountSwitchJournal(path: fixture.journal.path, files: files)
+            switcher: fixture.switcher,
+            journal: AccountSwitchJournal(path: fixture.journal.path, files: files)
         )
         await assertSwitchFails { try await service.switchAuthentication(to: fixture.b, in: fixture.store) }
         let reloaded = try fixture.freshStore()
@@ -165,7 +169,8 @@ final class AccountSwitchRecoveryTests: XCTestCase {
         let files = SwitchJournalFiles()
         files.failWrite = true
         let service = AccountSelectionSwitcher(
-            switcher: fixture.switcher, journal: AccountSwitchJournal(path: fixture.journal.path, files: files)
+            switcher: fixture.switcher,
+            journal: AccountSwitchJournal(path: fixture.journal.path, files: files)
         )
         let before = try fixture.switcher.readClaudeSwitchState()
         let writesBefore = fixture.keychain.writeCount
@@ -185,7 +190,9 @@ final class AccountSwitchRecoveryTests: XCTestCase {
         fixture.keychain.beforeWrite = { service, _ in
             if service == snapshotService { throw SwitchRecoveryKeychain.Failure.injected }
         }
-        await assertSwitchFails { try await fixture.selectionSwitcher.switchAuthentication(to: fixture.b, in: fixture.store) }
+        await assertSwitchFails {
+            try await fixture.selectionSwitcher.switchAuthentication(to: fixture.b, in: fixture.store)
+        }
         XCTAssertNotNil(try fixture.journal.load())
         fixture.keychain.beforeWrite = nil
 
@@ -223,7 +230,8 @@ final class AccountSwitchRecoveryTests: XCTestCase {
     }
 
     func testNewExternalAndSameIdentityNewGenerationStayUntouched() async throws {
-        for entry in [AccountSwitchRecoveryFixture.entry("c"), AccountSwitchRecoveryFixture.entry("b", token: "new-b")] {
+        for entry in [AccountSwitchRecoveryFixture.entry("c"), AccountSwitchRecoveryFixture.entry("b", token: "new-b")]
+        {
             let fixture = try AccountSwitchRecoveryFixture(test: self)
             let record = try fixture.stageIntent()
             try fixture.switcher.applySharedAuthentication(entry, family: "claude")
@@ -314,7 +322,9 @@ final class AccountSwitchRecoveryTests: XCTestCase {
 
         let reconciliation10 = try await claudeReconciliationResult(fixture.importer, in: fixture.freshStore())
         XCTAssertThrowsError(try reconciliation10.get())
-        await assertSwitchFails { try await fixture.selectionSwitcher.switchAuthentication(to: fixture.b, in: fixture.store) }
+        await assertSwitchFails {
+            try await fixture.selectionSwitcher.switchAuthentication(to: fixture.b, in: fixture.store)
+        }
 
         XCTAssertEqual(try String(contentsOfFile: fixture.journal.path, encoding: .utf8), "broken-journal")
         XCTAssertEqual(fixture.keychain.writeCount, writesBefore)
@@ -323,7 +333,9 @@ final class AccountSwitchRecoveryTests: XCTestCase {
 
     func testExplicitRetryKeepsOriginalDepartureProofAfterSelectionWasSaved() async throws {
         let fixture = try AccountSwitchRecoveryFixture(test: self, synchronize: { false })
-        await assertSwitchFails { try await fixture.selectionSwitcher.switchAuthentication(to: fixture.b, in: fixture.store) }
+        await assertSwitchFails {
+            try await fixture.selectionSwitcher.switchAuthentication(to: fixture.b, in: fixture.store)
+        }
         let first = try XCTUnwrap(fixture.journal.load())
         XCTAssertEqual(fixture.store.preferredProfileID(family: "claude"), fixture.b.id)
         fixture.keychain.currentUserValues[fixture.baseService] = fixture.entryA.credential
@@ -355,19 +367,25 @@ final class AccountSwitchRecoveryTests: XCTestCase {
 
     func testRepeatedRetriesRecoverFromAnEarlierPersistedSelection() async throws {
         let fixture = try AccountSwitchRecoveryFixture(test: self, synchronize: { false })
-        await assertSwitchFails { try await fixture.selectionSwitcher.switchAuthentication(to: fixture.b, in: fixture.store) }
+        await assertSwitchFails {
+            try await fixture.selectionSwitcher.switchAuthentication(to: fixture.b, in: fixture.store)
+        }
         let first = try XCTUnwrap(fixture.journal.load())
         var selected = fixture.b
         for suffix in ["c", "d"] {
             fixture.keychain.currentUserValues[fixture.baseService] = fixture.entryA.credential
             selected = try fixture.store.add(
-                family: "claude", label: suffix.uppercased(), identityKey: "acct-\(suffix)|org-\(suffix)",
+                family: "claude",
+                label: suffix.uppercased(),
+                identityKey: "acct-\(suffix)|org-\(suffix)",
                 id: "profile-\(suffix)"
             )
             let entry = AccountSwitchRecoveryFixture.entry(suffix)
             try fixture.switcher.saveSnapshot(entry, for: selected)
             try fixture.switcher.writeWorkspaceAuthentication(entry, for: selected)
-            await assertSwitchFails { try await fixture.selectionSwitcher.switchAuthentication(to: selected, in: fixture.store) }
+            await assertSwitchFails {
+                try await fixture.selectionSwitcher.switchAuthentication(to: selected, in: fixture.store)
+            }
         }
         let record = try XCTUnwrap(fixture.journal.load())
         XCTAssertEqual(record.previousStateFingerprint, first.previousStateFingerprint)
@@ -406,7 +424,8 @@ final class AccountSwitchRecoveryTests: XCTestCase {
         let files = SwitchJournalFiles()
         files.failWrite = true
         let service = AccountSelectionSwitcher(
-            switcher: fixture.switcher, journal: AccountSwitchJournal(path: fixture.journal.path, files: files)
+            switcher: fixture.switcher,
+            journal: AccountSwitchJournal(path: fixture.journal.path, files: files)
         )
 
         await assertSwitchFails { try await service.switchAuthentication(to: fixture.b, in: fixture.store) }
@@ -432,7 +451,8 @@ final class AccountSwitchRecoveryTests: XCTestCase {
         let files = SwitchJournalFiles()
         files.failRead = true
         let service = AccountSelectionSwitcher(
-            switcher: fixture.switcher, journal: AccountSwitchJournal(path: fixture.journal.path, files: files)
+            switcher: fixture.switcher,
+            journal: AccountSwitchJournal(path: fixture.journal.path, files: files)
         )
         let before = try fixture.switcher.readClaudeSwitchState()
         let writesBefore = fixture.keychain.writeCount

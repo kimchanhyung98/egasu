@@ -18,7 +18,8 @@ extension ClaudeProvider {
         if let identity, identity.contains("|") {
             let components = identity.split(separator: "|", omittingEmptySubsequences: false)
             guard components.count == 2,
-                  components.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
+                components.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+            else {
                 AppLog.error(LogTag.plugin("claude"), "usage blocked: invalid account identity")
                 throw ClaudeUsageStateStore.StoreError.identityUnavailable
             }
@@ -32,7 +33,9 @@ extension ClaudeProvider {
                 throw ClaudeUsageStateStore.StoreError.identityUnavailable
             }
             accountKey = try await recoverUsageIdentity(
-                state: &state, credentialGeneration: &credentialGeneration, rejectedGrant: &rejectedGrant,
+                state: &state,
+                credentialGeneration: &credentialGeneration,
+                rejectedGrant: &rejectedGrant,
                 config: config
             )
             verifiedThroughProfile = true
@@ -49,7 +52,8 @@ extension ClaudeProvider {
         }
         // 잠금을 기다린 앱·CLI는 방금 끝난 같은 계정의 결과를 공유하며 수동 요청도 중복 전송하지 않음.
         if let completedAt = record.completedAt, completedAt <= now(),
-           (completedAt > requestedAt || (lease.waited && completedAt == requestedAt)) {
+            completedAt > requestedAt || (lease.waited && completedAt == requestedAt)
+        {
             if let failure = record.lastFailure { throw failure }
             if let failure = record.authenticationFailure?.error(matching: state.oauth, config: config) {
                 if failure == .sessionExpired { rejectedGrant = record.authenticationFailure }
@@ -66,10 +70,14 @@ extension ClaudeProvider {
             defer { credentialGeneration = expectedGeneration }
             // 프로필에서 확인한 토큰은 바로 사용하고, 만료 시 사용량 요청의 인증 재시도로 갱신.
             if !verifiedThroughProfile, authStore.needsRefresh(state.oauth),
-               let refreshToken = state.oauth.refreshToken, !refreshToken.isEmpty {
+                let refreshToken = state.oauth.refreshToken, !refreshToken.isEmpty
+            {
                 let refreshed = try await refreshAccessToken(
-                    state: &state, refreshToken: refreshToken, expectedGeneration: expectedGeneration,
-                    rejectedGrant: &rejectedGrant, config: config
+                    state: &state,
+                    refreshToken: refreshToken,
+                    expectedGeneration: expectedGeneration,
+                    rejectedGrant: &rejectedGrant,
+                    config: config
                 )
                 state.oauth.accessToken = refreshed.accessToken
                 if refreshed.persisted { expectedGeneration = expectedGeneration.replacing(state) }
@@ -87,8 +95,11 @@ extension ClaudeProvider {
                         throw ClaudeAuthError.tokenExpired
                     }
                     let refreshed = try await self.refreshAccessToken(
-                        state: &working, refreshToken: refreshToken, expectedGeneration: expectedGeneration,
-                        rejectedGrant: &rejectedGrant, config: config
+                        state: &working,
+                        refreshToken: refreshToken,
+                        expectedGeneration: expectedGeneration,
+                        rejectedGrant: &rejectedGrant,
+                        config: config
                     )
                     if refreshed.persisted { expectedGeneration = expectedGeneration.replacing(working) }
                     return refreshed.accessToken
@@ -130,19 +141,27 @@ extension ClaudeProvider {
                 ? []
                 : [
                     UsageTimerObservation.from(
-                        lines: mapped.lines, accountKey: verifiedKey,
-                        timerID: "claude.session", observedAt: observedAt, startRule: .missingReset
+                        lines: mapped.lines,
+                        accountKey: verifiedKey,
+                        timerID: "claude.session",
+                        observedAt: observedAt,
+                        startRule: .missingReset
                     )
                 ].compactMap { $0 }
             return mapped
         } catch {
-            let failure: ClaudeUsageError? = switch error {
-            case let error as ClaudeUsageError: error
-            case is DecodingError: .invalidResponse
-            case let error as URLError where error.code != .cancelled: .connectionFailed
-            default: nil
-            }
-            let authenticationFailure = ClaudeUsageStateStore.AuthenticationFailure(error, credentials: state.oauth, config: config)
+            let failure: ClaudeUsageError? =
+                switch error {
+                case let error as ClaudeUsageError: error
+                case is DecodingError: .invalidResponse
+                case let error as URLError where error.code != .cancelled: .connectionFailed
+                default: nil
+                }
+            let authenticationFailure = ClaudeUsageStateStore.AuthenticationFailure(
+                error,
+                credentials: state.oauth,
+                config: config
+            )
             guard !Task.isCancelled else { throw error }
             if let failure {
                 record.failed(failure, at: now())
@@ -187,8 +206,11 @@ extension ClaudeProvider {
                         throw ClaudeAuthError.tokenExpired
                     }
                     let refreshed = try await self.refreshAccessToken(
-                        state: &working, refreshToken: refreshToken, expectedGeneration: expectedGeneration,
-                        rejectedGrant: &rejectedGrant, config: config
+                        state: &working,
+                        refreshToken: refreshToken,
+                        expectedGeneration: expectedGeneration,
+                        rejectedGrant: &rejectedGrant,
+                        config: config
                     )
                     if refreshed.persisted { expectedGeneration = expectedGeneration.replacing(working) }
                     return refreshed.accessToken
@@ -199,7 +221,9 @@ extension ClaudeProvider {
             try await validateUsageCredentials(working, expected: expectedGeneration)
             try Task.checkCancellation()
             try ProviderAuthRetry.requireSuccess(
-                response, authExpired: ClaudeAuthError.tokenExpired, requestFailed: ClaudeUsageError.requestFailed
+                response,
+                authExpired: ClaudeAuthError.tokenExpired,
+                requestFailed: ClaudeUsageError.requestFailed
             )
             let profile = try JSONDecoder().decode(ClaudeProfileResponse.self, from: response.body)
             let identity = try profile.accountIdentityKey()
@@ -222,7 +246,8 @@ extension ClaudeProvider {
     }
 
     private func validateUsageCredentials(
-        _ state: ClaudeCredentialState, expected: ClaudeCredentialGeneration
+        _ state: ClaudeCredentialState,
+        expected: ClaudeCredentialGeneration
     ) async throws {
         let allowInteraction = ProviderRefreshContext.isManual
         let current = try await loadOffMainActor { [authStore] in
@@ -235,14 +260,18 @@ extension ClaudeProvider {
     }
 
     private func rateLimitedUsage(
-        _ record: ClaudeUsageStateStore.Record, credentials: ClaudeOAuth
+        _ record: ClaudeUsageStateStore.Record,
+        credentials: ClaudeOAuth
     ) -> ClaudeMappedUsage {
         let seconds = record.retryAfter.map {
             Int(min(Double(Int.max / 2), max(0, $0.timeIntervalSince(now()).rounded(.up))))
         }
-        var mapped = record.lastGood ?? ClaudeUsageMapper.rateLimitedUsage(
-            credentials: credentials, retryAfterSeconds: seconds
-        )
+        var mapped =
+            record.lastGood
+            ?? ClaudeUsageMapper.rateLimitedUsage(
+                credentials: credentials,
+                retryAfterSeconds: seconds
+            )
         if record.lastGood != nil {
             mapped.lines.append(ClaudeUsageMapper.rateLimitedNote(retryAfterSeconds: seconds))
             mapped.warning = ClaudeUsageMapper.rateLimitedWarning(retryAfterSeconds: seconds)
@@ -274,8 +303,10 @@ extension ClaudeProvider {
         let rotationCandidate = state
         let rotation = try await loadOffMainActor { [authStore] in
             try authStore.beginManagedRotation(
-                for: rotationCandidate, ifUnchanged: expectedGeneration,
-                allowAccountInteraction: allowAccountInteraction)
+                for: rotationCandidate,
+                ifUnchanged: expectedGeneration,
+                allowAccountInteraction: allowAccountInteraction
+            )
         }
         defer { withExtendedLifetime(rotation) {} }
         try Task.checkCancellation()
@@ -291,9 +322,14 @@ extension ClaudeProvider {
             do {
                 result = .success(
                     try await performRotation(
-                        state: &state, refreshToken: refreshToken, expectedGeneration: expectedGeneration,
-                        rejectedGrant: &rejectedGrant, config: config, allowAccountInteraction: allowAccountInteraction
-                    ))
+                        state: &state,
+                        refreshToken: refreshToken,
+                        expectedGeneration: expectedGeneration,
+                        rejectedGrant: &rejectedGrant,
+                        config: config,
+                        allowAccountInteraction: allowAccountInteraction
+                    )
+                )
             } catch {
                 result = .failure(error)
             }
@@ -338,7 +374,12 @@ extension ClaudeProvider {
             AppDiagnostics.record(.credentialRefresh, result: .bindingChanged, providerID: provider.id)
             throw ClaudeAuthError.credentialsChanged
         } catch {
-            AppDiagnostics.failure(.credentialRefresh, error: error, providerID: provider.id, localContext: "token refresh request failed")
+            AppDiagnostics.failure(
+                .credentialRefresh,
+                error: error,
+                providerID: provider.id,
+                localContext: "token refresh request failed"
+            )
             throw error
         }
         AppDiagnostics.record(.credentialRefresh, result: .success, providerID: provider.id)
@@ -354,11 +395,18 @@ extension ClaudeProvider {
         // "session expired" 오인; refresh된 토큰은 이번 세션에 유효하므로 로그 후 계속.
         let persisted: Bool
         do {
-            guard try await Task.detached(priority: .utility, operation: { [authStore, state] in
-                try authStore.save(
-                    state, ifUnchanged: expectedGeneration, allowAccountInteraction: allowAccountInteraction
-                )
-            }).value else {
+            guard
+                try await Task.detached(
+                    priority: .utility,
+                    operation: { [authStore, state] in
+                        try authStore.save(
+                            state,
+                            ifUnchanged: expectedGeneration,
+                            allowAccountInteraction: allowAccountInteraction
+                        )
+                    }
+                ).value
+            else {
                 throw ClaudeAuthError.credentialsChanged
             }
             persisted = true
@@ -370,8 +418,13 @@ extension ClaudeProvider {
         } catch {
             persisted = false
             refreshIsDegraded = true
-            AppDiagnostics.record(.credentialSave, result: .degraded, providerID: provider.id, error: error,
-                                  localContext: "failed to persist rotated credentials; using the refreshed token for this session only")
+            AppDiagnostics.record(
+                .credentialSave,
+                result: .degraded,
+                providerID: provider.id,
+                error: error,
+                localContext: "failed to persist rotated credentials; using the refreshed token for this session only"
+            )
         }
         // 회전한 인증을 저장한 뒤 새 권한으로 프로필·사용량 재시도 여부 확인.
         guard authStore.liveUsageAvailability(state) != .missingProfileScope else {

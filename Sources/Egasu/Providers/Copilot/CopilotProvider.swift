@@ -11,7 +11,7 @@ final class CopilotProvider: ProviderRuntime {
         icon: .providerMark("copilot"),
         links: [
             .init(label: "Status", url: "https://www.githubstatus.com/"),
-            .init(label: "Dashboard", url: "https://github.com/settings/billing")
+            .init(label: "Dashboard", url: "https://github.com/settings/billing"),
         ]
     )
 
@@ -52,21 +52,29 @@ final class CopilotProvider: ProviderRuntime {
                 .exportingLimit("extraUsage", unit: "count", source: .value(kind: .count)),
             .values(id: "copilot.orgCredits", provider: provider, title: "Org Credits", selection: .kind(.count))
                 .exportingLimit("orgCredits", unit: "credits", source: .value(kind: .count, label: "credits")),
-            .values(id: "copilot.orgSpend", provider: provider, title: "Org Spend", selection: .kind(.dollars), valueWord: "spent")
-                .exportingLimit("orgSpend", unit: "usd", source: .value(kind: .dollars)),
+            .values(
+                id: "copilot.orgSpend",
+                provider: provider,
+                title: "Org Spend",
+                selection: .kind(.dollars),
+                valueWord: "spent"
+            )
+            .exportingLimit("orgSpend", unit: "usd", source: .value(kind: .dollars)),
             .percent(id: "copilot.chat", provider: provider, title: "Chat")
                 .supportingSoftLimit(.monthly)
                 .exportingLimit("chat", unit: "percent"),
             .percent(id: "copilot.completions", provider: provider, title: "Completions")
                 .supportingSoftLimit(.monthly)
-                .exportingLimit("completions", unit: "percent")
+                .exportingLimit("completions", unit: "percent"),
         ]
     }
 
     func hasLocalCredentials() async -> Bool {
         if await loadOffMainActor({ [authStore, usageScanner] in
             usageScanner.hasLocalUsageStore() || authStore.loadToken() != nil
-        }) { return true }
+        }) {
+            return true
+        }
         let shared = await sharedUsage.scan(providerID: provider.id, now: now(), pricing: .empty, allowEstimates: false)
         return !Task.isCancelled && shared?.usageHistory?.series.daily.isEmpty == false
     }
@@ -88,12 +96,20 @@ final class CopilotProvider: ProviderRuntime {
             return snapshot
         } catch {
             AppDiagnostics.record(
-                .historyScan, result: .failure, category: ErrorCategory.classify(error), providerID: provider.id
+                .historyScan,
+                result: .failure,
+                category: ErrorCategory.classify(error),
+                providerID: provider.id
             )
             appendWarning(error.localizedDescription, presentation: UserFacingErrors.presentation(error), to: &snapshot)
             native = LogUsageScan(series: .init(daily: []), unknownModelsByDay: [:], readFailureCount: 1)
         }
-        let shared = await sharedUsage.scan(providerID: provider.id, now: refreshedAt, pricing: .empty, allowEstimates: false)
+        let shared = await sharedUsage.scan(
+            providerID: provider.id,
+            now: refreshedAt,
+            pricing: .empty,
+            allowEstimates: false
+        )
         guard !Task.isCancelled else { return snapshot }
         if let scan = DailyUsageAccumulator.merged([native, shared]) {
             if let history = scan.usageHistory {
@@ -101,11 +117,15 @@ final class CopilotProvider: ProviderRuntime {
                 snapshot.usageHistory = history
                 if snapshot.errorCategory == nil {
                     snapshot = UsageHistorySnapshotRenderer.render(
-                        local: snapshot, history: history,
+                        local: snapshot,
+                        history: history,
                         descriptor: UsageHistoryDescriptor(
-                            scope: .machineLocal, estimatedCost: false, sourceNote: Self.historySourceNote
+                            scope: .machineLocal,
+                            estimatedCost: false,
+                            sourceNote: Self.historySourceNote
                         ),
-                        now: refreshedAt, combined: false
+                        now: refreshedAt,
+                        combined: false
                     )
                 }
             }
@@ -114,7 +134,11 @@ final class CopilotProvider: ProviderRuntime {
         return snapshot
     }
 
-    private func appendWarning(_ message: String, presentation: LocalizedMessage? = nil, to snapshot: inout ProviderSnapshot) {
+    private func appendWarning(
+        _ message: String,
+        presentation: LocalizedMessage? = nil,
+        to snapshot: inout ProviderSnapshot
+    ) {
         snapshot.warningPresentation = (snapshot.warningPresentation ?? []) + [presentation ?? .init(message)]
         snapshot.warning = [snapshot.warning, message].compactMap { $0 }.joined(separator: " ")
         snapshot.isDegraded = true
@@ -151,7 +175,10 @@ final class CopilotProvider: ProviderRuntime {
             }
 
             var snapshot = ProviderSnapshot.make(
-                provider: provider, plan: mapped.plan, lines: mapped.lines, refreshedAt: refreshedAt,
+                provider: provider,
+                plan: mapped.plan,
+                lines: mapped.lines,
+                refreshedAt: refreshedAt,
                 warning: warning,
                 isDegraded: warning == nil ? nil : true,
                 incompleteQuotaWindows: mapped.hasIncompleteQuota ? [.monthly] : nil,
@@ -167,9 +194,13 @@ final class CopilotProvider: ProviderRuntime {
                     }
                     snapshot.reportedPartialFailure = ErrorCategory.classify(error)
                     appendWarning(
-                        "Copilot organization billing is unavailable. Try refreshing again later.", to: &snapshot)
+                        "Copilot organization billing is unavailable. Try refreshing again later.",
+                        to: &snapshot
+                    )
                     AppLog.warn(
-                        LogTag.plugin("copilot"), "organization billing unavailable \(AppLog.errorDetails(error))")
+                        LogTag.plugin("copilot"),
+                        "organization billing unavailable \(AppLog.errorDetails(error))"
+                    )
                 }
             }
             return snapshot
@@ -213,7 +244,9 @@ final class CopilotProvider: ProviderRuntime {
                 try ProviderAuthRetry.rethrowCancellation(error)
                 if lookupError == nil { lookupError = error }
                 AppLog.debug(
-                    LogTag.plugin("copilot"), "organization summary lookup failed \(AppLog.errorDetails(error))")
+                    LogTag.plugin("copilot"),
+                    "organization summary lookup failed \(AppLog.errorDetails(error))"
+                )
             }
         }
         if let lookupError { throw lookupError }

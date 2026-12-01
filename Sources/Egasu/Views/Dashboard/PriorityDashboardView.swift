@@ -156,8 +156,11 @@ struct PriorityBoardList: View {
             pin.item?.runOutText(now: now).map { ($0, Theme.severityTextColor(.warning)) }
             ?? pin.item?.resetsInText(now: now).map { ($0, Theme.severityTextColor(.normal)) }
         return limitRow(
-            pin.account, pin.data, severity: pin.item?.severity ?? pin.data.fillSeverity,
-            callout: callout, status: spent ? L10n.dashboard("Used Up") : nil,
+            pin.account,
+            pin.data,
+            severity: pin.item?.severity ?? pin.data.fillSeverity,
+            callout: callout,
+            status: spent ? L10n.dashboard("Used Up") : nil,
             truncatesValue: pin.line.dashboardRow(now: now).truncatesValue
         )
     }
@@ -168,7 +171,9 @@ struct PriorityBoardList: View {
             if board.attention.isEmpty { clearRow }
             ForEach(board.attention) { item in
                 limitRow(
-                    item.account, item.data, severity: item.severity,
+                    item.account,
+                    item.data,
+                    severity: item.severity,
                     callout: item.runOutText(now: now).map { ($0, Theme.severityTextColor(.warning)) }
                 )
                 .padding(.horizontal, 4)
@@ -196,7 +201,9 @@ struct PriorityBoardList: View {
             sectionLabel(L10n.dashboard("Use It or Lose It"))
             ForEach(board.useItOrLoseIt) { item in
                 limitRow(
-                    item.account, item.data, severity: item.severity,
+                    item.account,
+                    item.data,
+                    severity: item.severity,
                     callout: item.resetsInText(now: now).map { ($0, Theme.severityTextColor(.normal)) }
                 )
                 .padding(.horizontal, 4)
@@ -249,13 +256,20 @@ struct PriorityBoardList: View {
 
     /// `callout`은 초기화 자리를 대신 — 빠른 소진으로만 오른 한도의 소진 시각, 초기화 전 사용 한도의 초기화.
     private func limitRow(
-        _ account: DashboardAccount, _ data: WidgetData, severity: WidgetData.MeterSeverity,
-        callout: (text: String, color: Color)? = nil, status: String? = nil, truncatesValue: Bool = false
+        _ account: DashboardAccount,
+        _ data: WidgetData,
+        severity: WidgetData.MeterSeverity,
+        callout: (text: String, color: Color)? = nil,
+        status: String? = nil,
+        truncatesValue: Bool = false
     ) -> some View {
         HStack(spacing: 10) {
             PriorityGauge(
-                fraction: data.fraction, severity: severity, icon: account.provider.icon,
-                paceMark: data.paceMark(now: now))
+                fraction: data.fraction,
+                severity: severity,
+                icon: account.provider.icon,
+                paceMark: data.paceMark(now: now)
+            )
             VStack(alignment: .leading, spacing: 1) {
                 Text(data.localizedTitle)
                     .font(.system(size: 13, weight: .medium))

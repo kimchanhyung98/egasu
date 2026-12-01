@@ -24,7 +24,12 @@ enum ClaudeUsageMapper {
     static let sessionPeriodMs = MetricPeriod.sessionMs
     static let weeklyPeriodMs = MetricPeriod.weekMs
 
-    static func mapUsageResponse(_ response: HTTPResponse, credentials: ClaudeOAuth, now: Date = Date()) throws -> ClaudeMappedUsage {
+    /// 기본 한도의 해석 실패는 오류로 반환하고, 모델별 한도만 불완전하면 유효한 행과 경고 반환.
+    static func mapUsageResponse(
+        _ response: HTTPResponse,
+        credentials: ClaudeOAuth,
+        now: Date = Date()
+    ) throws -> ClaudeMappedUsage {
         try ProviderAuthRetry.requireSuccess(
             response,
             authExpired: ClaudeAuthError.tokenExpired,
@@ -40,7 +45,11 @@ enum ClaudeUsageMapper {
         else { throw ClaudeUsageError.invalidResponse }
 
         let sonnetComplete = appendUsageWindow(
-            body["seven_day_sonnet"], label: "Sonnet", periodDurationMs: weeklyPeriodMs, to: &lines)
+            body["seven_day_sonnet"],
+            label: "Sonnet",
+            periodDurationMs: weeklyPeriodMs,
+            to: &lines
+        )
         let fableComplete = appendScopedWeeklyLimit(body["limits"], modelName: "Fable", label: "Fable", to: &lines)
         appendExtraUsage(body["extra_usage"], to: &lines)
 
@@ -66,7 +75,7 @@ enum ClaudeUsageMapper {
             plan: formatPlan(subscriptionType: credentials.subscriptionType, rateLimitTier: credentials.rateLimitTier),
             lines: [
                 .badge(label: "Status", text: waitText, colorHex: "#F59E0B"),
-                rateLimitedNote(retryAfterSeconds: retryAfterSeconds)
+                rateLimitedNote(retryAfterSeconds: retryAfterSeconds),
             ],
             warning: rateLimitedWarning(retryAfterSeconds: retryAfterSeconds),
             warningPresentation: rateLimitedWarningPresentation(retryAfterSeconds: retryAfterSeconds)
@@ -86,26 +95,34 @@ enum ClaudeUsageMapper {
             return .init("Usage updates are rate limited by Anthropic. Automatic and manual refreshes will wait.")
         }
         guard retryAfterSeconds > 0 else {
-            return .init("Usage updates are rate limited by Anthropic. Automatic and manual refreshes will wait. Retrying in ~now.")
+            return .init(
+                "Usage updates are rate limited by Anthropic. Automatic and manual refreshes will wait. Retrying in ~now."
+            )
         }
         let minutes = Int(ceil(Double(retryAfterSeconds) / 60))
-        return .init("Usage updates are rate limited by Anthropic. Automatic and manual refreshes will wait. Retrying in ~%@m.", [String(minutes)])
+        return .init(
+            "Usage updates are rate limited by Anthropic. Automatic and manual refreshes will wait. Retrying in ~%@m.",
+            [String(minutes)]
+        )
     }
 
     /// `user:profile` scope 없는 로그인(inference 전용 토큰)의 header 경고 — 재로그인으로
     /// Session/Weekly 복구 안내; 스캔된 spend 타일은 영향 없음.
-    static let missingProfileScopeWarning = "Re-login for live usage. Run `claude` and sign in again to restore session and weekly limits."
+    static let missingProfileScopeWarning =
+        "Re-login for live usage. Run `claude` and sign in again to restore session and weekly limits."
 
     /// last-good snapshot에 덧붙는 rate-limited note(바의 stale 가능성 표시) — `rateLimitedUsage`와 문구 공유.
     static func rateLimitedNote(retryAfterSeconds: Int?) -> MetricLine {
         let retryText = retryAfterSeconds.map(formatRateLimitMinutes)
-        let noteText = retryText.map { "Live usage rate limited - retry in ~\($0)" } ?? "Live usage rate limited - data may be stale"
+        let noteText =
+            retryText.map { "Live usage rate limited - retry in ~\($0)" }
+            ?? "Live usage rate limited - data may be stale"
         return .text(label: "Note", value: noteText)
     }
 
     static func parseRetryAfterSeconds(_ response: HTTPResponse, now: Date = Date()) -> Int? {
         guard let raw = response.header("retry-after")?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty
+            !raw.isEmpty
         else {
             return nil
         }
@@ -120,7 +137,7 @@ enum ClaudeUsageMapper {
 
     static func formatPlan(subscriptionType: String?, rateLimitTier: String?) -> String? {
         guard let raw = subscriptionType?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty
+            !raw.isEmpty
         else {
             return nil
         }
@@ -128,7 +145,7 @@ enum ClaudeUsageMapper {
         if base == "Ultra" { return base }
 
         guard let tier = rateLimitTier?.lowercased(),
-              let match = tier.range(of: #"\d+x"#, options: .regularExpression)
+            let match = tier.range(of: #"\d+x"#, options: .regularExpression)
         else {
             return base
         }
@@ -145,7 +162,10 @@ enum ClaudeUsageMapper {
 
     /// 미제공 한도는 정상 처리하고, 응답에 있는 한도를 읽을 수 없을 때만 false 반환.
     private static func appendUsageWindow(
-        _ value: Any?, label: String, periodDurationMs: Int?, valueKey: String = "utilization",
+        _ value: Any?,
+        label: String,
+        periodDurationMs: Int?,
+        valueKey: String = "utilization",
         to lines: inout [MetricLine]
     ) -> Bool {
         guard let value, !(value is NSNull) else { return true }
@@ -155,16 +175,25 @@ enum ClaudeUsageMapper {
         let reset = object["resets_at"]
         let resetsAt = resetDate(reset)
         if let reset, !(reset is NSNull), resetsAt == nil { return false }
-        lines.append(.progress(
-                label: label, used: used, limit: 100, format: .percent, resetsAt: resetsAt,
+        lines.append(
+            .progress(
+                label: label,
+                used: used,
+                limit: 100,
+                format: .percent,
+                resetsAt: resetsAt,
                 periodDurationMs: periodDurationMs
-        ))
+            )
+        )
         return true
     }
 
     /// 모델별 주간 한도는 limits 배열의 모델 이름과 percent 필드로 식별.
     private static func appendScopedWeeklyLimit(
-        _ limits: Any?, modelName: String, label: String, to lines: inout [MetricLine]
+        _ limits: Any?,
+        modelName: String,
+        label: String,
+        to lines: inout [MetricLine]
     ) -> Bool {
         guard let limits, !(limits is NSNull) else { return true }
         guard let entries = limits as? [Any] else { return false }
@@ -192,27 +221,33 @@ enum ClaudeUsageMapper {
         }
         // 중복된 모델 한도는 첫 값을 표시하되 한도 판정에서는 제외.
         let usable = appendUsageWindow(
-            firstMatch, label: label, periodDurationMs: hasDuplicate ? nil : weeklyPeriodMs,
-            valueKey: "percent", to: &lines)
+            firstMatch,
+            label: label,
+            periodDurationMs: hasDuplicate ? nil : weeklyPeriodMs,
+            valueKey: "percent",
+            to: &lines
+        )
         return complete && usable && !hasDuplicate
     }
 
     private static func appendExtraUsage(_ value: Any?, to lines: inout [MetricLine]) {
         guard let object = value as? [String: Any],
-              object["is_enabled"] as? Bool == true,
-              let usedCents = ProviderParse.number(object["used_credits"])
+            object["is_enabled"] as? Bool == true,
+            let usedCents = ProviderParse.number(object["used_credits"])
         else {
             return
         }
 
         let used = ProviderParse.centsToDollars(usedCents)
         if let limitCents = ProviderParse.number(object["monthly_limit"]), limitCents > 0 {
-            lines.append(.progress(
-                label: "Extra usage spent",
-                used: used,
-                limit: ProviderParse.centsToDollars(limitCents),
-                format: .dollars
-            ))
+            lines.append(
+                .progress(
+                    label: "Extra usage spent",
+                    used: used,
+                    limit: ProviderParse.centsToDollars(limitCents),
+                    format: .dollars
+                )
+            )
         } else if used > 0 {
             // monthly cap 없음: unbounded spend를 raw로 전달 — `MetricFormatter`의 compact 포맷 적용.
             lines.append(.values(label: "Extra usage spent", values: [MetricValue(number: used, kind: .dollars)]))
@@ -221,8 +256,9 @@ enum ClaudeUsageMapper {
 
     private static func resetDate(_ value: Any?) -> Date? {
         if let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !text.isEmpty,
-           let date = EgasuISO8601.date(from: text) {
+            !text.isEmpty,
+            let date = EgasuISO8601.date(from: text)
+        {
             return date.timeIntervalSince1970 >= 0 ? date : nil
         }
         guard let number = ProviderParse.number(value), number.isFinite, number >= 0 else {

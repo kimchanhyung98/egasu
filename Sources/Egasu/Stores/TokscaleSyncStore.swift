@@ -121,7 +121,8 @@ final class TokscaleSyncStore {
 
     func startLogin() {
         guard activeTask == nil,
-              phase == .loginRequired || (phase == .failed && failure == .login) else { return }
+            phase == .loginRequired || (phase == .failed && failure == .login)
+        else { return }
         let generation = beginOperation(initialPhase: .loggingIn)
         activeTask = Task { @MainActor [weak self] in
             await self?.performLogin(generation: generation)
@@ -333,7 +334,9 @@ final class TokscaleSyncStore {
     ) {
         guard isCurrent(generation), acceptsOutput else { return }
         let streamed = relay.snapshot
-        output = streamed.isEmpty ? TokscaleOutputRelay.bounded(fallback, limit: TokscaleCommandRunner.outputLimit) : streamed
+        output =
+            streamed.isEmpty
+            ? TokscaleOutputRelay.bounded(fallback, limit: TokscaleCommandRunner.outputLimit) : streamed
     }
 
     private func finish(phase: TokscaleSyncPhase, generation: Int) {
@@ -363,10 +366,15 @@ final class TokscaleSyncStore {
             isRunning = false
             return
         }
-        let context = exitCode.map { "Tokscale command exited with status \($0)" }
+        let context =
+            exitCode.map { "Tokscale command exited with status \($0)" }
             ?? "Tokscale \(failure) operation failed before completion"
-        AppDiagnostics.record(failure.diagnosticOperation, result: .failure, category: .subprocess,
-                              localContext: context)
+        AppDiagnostics.record(
+            failure.diagnosticOperation,
+            result: .failure,
+            category: .subprocess,
+            localContext: context
+        )
         self.failure = failure
         errorMessage = message ?? Self.message(for: failure, exitCode: exitCode)
         phase = .failed
@@ -388,10 +396,17 @@ final class TokscaleSyncStore {
         case .bunxMissing:
             L10n.errors("Bun is installed, but bunx couldn’t be found. Repair the Bun installation and try again.")
         case .submit:
-            exitCode.map { L10n.errors("Tokscale finished with status %@. Review the command output and try again.", String($0)) }
+            exitCode.map {
+                L10n.errors("Tokscale finished with status %@. Review the command output and try again.", String($0))
+            }
                 ?? L10n.errors("egasu couldn’t run Tokscale. Try again.")
         case .login:
-            exitCode.map { L10n.errors("Tokscale login finished with status %@. Review the command output and try again.", String($0)) }
+            exitCode.map {
+                L10n.errors(
+                    "Tokscale login finished with status %@. Review the command output and try again.",
+                    String($0)
+                )
+            }
                 ?? L10n.errors("egasu couldn’t run Tokscale login. Try again.")
         }
     }

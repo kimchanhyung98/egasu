@@ -29,12 +29,14 @@ struct LanguageServerDiscovery: Sendable {
 
     func discover(_ options: Options) -> Result? {
         let currentUID = getuid()
-        guard let psOutput = try? processRunner.run(
-            executable: "/bin/ps",
-            arguments: Self.processListArguments(currentUID: currentUID),
-            environment: [:],
-            timeout: 5
-        ), psOutput.succeeded else {
+        guard
+            let psOutput = try? processRunner.run(
+                executable: "/bin/ps",
+                arguments: Self.processListArguments(currentUID: currentUID),
+                environment: [:],
+                timeout: 5
+            ), psOutput.succeeded
+        else {
             AppLog.warn(.subprocess, "ls discover: ps failed for \(options.processName)")
             return nil
         }
@@ -64,12 +66,14 @@ struct LanguageServerDiscovery: Sendable {
                 .flatMap { Int($0) }
 
             var ports: [Int] = []
-            if let lsofPath, let result = try? processRunner.run(
-                executable: lsofPath,
-                arguments: Self.listeningPortArguments(pid: candidate.pid, currentUID: currentUID),
-                environment: [:],
-                timeout: 5
-            ), result.succeeded {
+            if let lsofPath,
+                let result = try? processRunner.run(
+                    executable: lsofPath,
+                    arguments: Self.listeningPortArguments(pid: candidate.pid, currentUID: currentUID),
+                    environment: [:],
+                    timeout: 5
+                ), result.succeeded
+            {
                 ports = Self.parseListeningPorts(result.stdout)
             }
 
@@ -105,18 +109,19 @@ struct LanguageServerDiscovery: Sendable {
         for rawLine in psOutput.split(whereSeparator: \.isNewline) {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty,
-                  let spaceIndex = line.firstIndex(where: { $0 == " " || $0 == "\t" })
+                let spaceIndex = line.firstIndex(where: { $0 == " " || $0 == "\t" })
             else { continue }
             let pidString = String(line[..<spaceIndex])
             let command = String(line[line.index(after: spaceIndex)...]).trimmingCharacters(in: .whitespaces)
             guard let pid = Int32(pidString),
-                  commandMatchesProcess(command: command, processNameLower: processNameLower),
-                  let rank = markerRank(command: command, markersLower: markersLower)
+                commandMatchesProcess(command: command, processNameLower: processNameLower),
+                let rank = markerRank(command: command, markersLower: markersLower)
             else { continue }
             ranked.append((rank, pid, command))
         }
 
-        return ranked
+        return
+            ranked
             .sorted { $0.rank < $1.rank }
             .map { (pid: $0.pid, command: $0.command) }
     }
@@ -191,8 +196,9 @@ struct LanguageServerDiscovery: Sendable {
             // e.g. "... TCP 127.0.0.1:52168 (LISTEN)" — address:port를 찾아 token 역순 스캔.
             for token in line.split(separator: " ").reversed() {
                 if let colon = token.lastIndex(of: ":"),
-                   let port = Int(token[token.index(after: colon)...]),
-                   port > 0, port < 65_536 {
+                    let port = Int(token[token.index(after: colon)...]),
+                    port > 0, port < 65_536
+                {
                     ports.insert(port)
                     break
                 }

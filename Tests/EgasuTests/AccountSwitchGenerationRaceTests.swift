@@ -1,5 +1,6 @@
 import XCTest
 import os
+
 @testable import Egasu
 
 @MainActor
@@ -14,7 +15,9 @@ final class AccountSwitchGenerationRaceTests: XCTestCase {
             let baseline = try fixture.switcher.loadSnapshot(for: fixture.a)
             XCTAssertEqual(baseline != nil, hasSnapshot)
             let verification = try await fixture.switcher.readSharedClaudeExternalAuthentication(
-                comparedTo: baseline, allowInteraction: true)
+                comparedTo: baseline,
+                allowInteraction: true
+            )
             let verified = try XCTUnwrap(verification)
             XCTAssertEqual(verified.baseline, baseline)
             let newer = AccountSwitchRecoveryFixture.entry("a", token: "newer-snapshot")
@@ -23,7 +26,9 @@ final class AccountSwitchGenerationRaceTests: XCTestCase {
             let writes = fixture.keychain.writeCount
             XCTAssertThrowsError(
                 try fixture.switcher.switchAuthentication(
-                    to: fixture.b, from: fixture.a, verifiedClaudeDeparture: verified
+                    to: fixture.b,
+                    from: fixture.a,
+                    verifiedClaudeDeparture: verified
                 )
             ) {
                 XCTAssertEqual($0 as? ClaudeAuthError, .credentialsChanged)
@@ -49,7 +54,10 @@ final class AccountSwitchGenerationRaceTests: XCTestCase {
             if service == snapshotService { reads.withLock { $0 += 1 } }
             if service == baseService, reads.withLock({ $0 }) == 2 { try gate.pauseOnce() }
         }
-        defer { gate.release(); fixture.keychain.beforeRead = nil }
+        defer {
+            gate.release()
+            fixture.keychain.beforeRead = nil
+        }
         let operation = Task {
             try await fixture.selectionSwitcher.switchAuthentication(to: fixture.b, in: fixture.store)
         }

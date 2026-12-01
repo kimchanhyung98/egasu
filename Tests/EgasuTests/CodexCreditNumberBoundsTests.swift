@@ -1,10 +1,14 @@
 import XCTest
+
 @testable import Egasu
 
 final class CodexCreditNumberBoundsTests: XCTestCase {
     func testLargeFiniteFlexBalanceKeepsItsCreditAndDollarValues() throws {
         let usage = HTTPResponse(
-            statusCode: 200, headers: [:], body: Data(#"{"credits":{"balance":1e100}}"#.utf8))
+            statusCode: 200,
+            headers: [:],
+            body: Data(#"{"credits":{"balance":1e100}}"#.utf8)
+        )
         let mapped = try CodexUsageMapper.mapUsageResponse(usage)
 
         guard case .values(_, let values, _, _, _, _) = mapped.lines.first(where: { $0.label == "Credits" }),
@@ -22,7 +26,9 @@ final class CodexCreditNumberBoundsTests: XCTestCase {
     func testEmbeddedOversizedResetCountIsRejected() {
         for count in [Double(Int.max), 1e100, Double.greatestFiniteMagnitude] {
             let result = CodexUsageMapper.readResetCredits(
-                body: ["rate_limit_reset_credits": ["available_count": count]], resetCredits: nil)
+                body: ["rate_limit_reset_credits": ["available_count": count]],
+                resetCredits: nil
+            )
 
             XCTAssertNil(result)
         }
@@ -32,8 +38,10 @@ final class CodexCreditNumberBoundsTests: XCTestCase {
         let body: [String: Any] = ["rate_limit_reset_credits": ["available_count": 3]]
         for count in [Double(Int.max), 1e100, Double.greatestFiniteMagnitude] {
             let dedicated = HTTPResponse(
-                statusCode: 200, headers: [:],
-                body: try JSONSerialization.data(withJSONObject: ["available_count": count]))
+                statusCode: 200,
+                headers: [:],
+                body: try JSONSerialization.data(withJSONObject: ["available_count": count])
+            )
 
             XCTAssertNil(CodexUsageMapper.resetCreditsPayload(dedicated))
             XCTAssertEqual(CodexUsageMapper.readResetCredits(body: body, resetCredits: dedicated)?.count, 3)
@@ -44,15 +52,20 @@ final class CodexCreditNumberBoundsTests: XCTestCase {
         let largest = Double(Int.max).nextDown
         for (value, expected) in [(largest, Int.max - 1023), (2.8, 2), (0, 0)] {
             let dedicated = HTTPResponse(
-                statusCode: 200, headers: [:],
-                body: try JSONSerialization.data(withJSONObject: ["available_count": value]))
+                statusCode: 200,
+                headers: [:],
+                body: try JSONSerialization.data(withJSONObject: ["available_count": value])
+            )
 
             XCTAssertNotNil(CodexUsageMapper.resetCreditsPayload(dedicated))
             XCTAssertEqual(CodexUsageMapper.readResetCredits(body: [:], resetCredits: dedicated)?.count, expected)
             XCTAssertEqual(
                 CodexUsageMapper.readResetCredits(
-                    body: ["rate_limit_reset_credits": ["available_count": value]], resetCredits: nil
-                )?.count, expected)
+                    body: ["rate_limit_reset_credits": ["available_count": value]],
+                    resetCredits: nil
+                )?.count,
+                expected
+            )
         }
     }
 
@@ -62,14 +75,16 @@ final class CodexCreditNumberBoundsTests: XCTestCase {
                 CodexUsageMapper.creditValues(remaining: balance),
                 [
                     MetricValue(number: expected * 0.04, kind: .dollars),
-                    MetricValue(number: expected, kind: .count, label: "credits")
-                ])
+                    MetricValue(number: expected, kind: .count, label: "credits"),
+                ]
+            )
         }
     }
 
     func testFlexCreditHeaderAlsoSupportsLargeFiniteBalances() throws {
         let mapped = try CodexUsageMapper.mapUsageResponse(
-            HTTPResponse(statusCode: 200, headers: ["x-codex-credits-balance": "1e100"], body: Data("{}".utf8)))
+            HTTPResponse(statusCode: 200, headers: ["x-codex-credits-balance": "1e100"], body: Data("{}".utf8))
+        )
 
         guard case .values(_, let values, _, _, _, _) = mapped.lines.first(where: { $0.label == "Credits" }) else {
             return XCTFail("Expected the header Flex balance")

@@ -32,13 +32,19 @@ final class CodexResetClaimRouter {
 
     /// 확인한 인증은 고정하고 실행 시점의 카드 service 사용.
     func claimAction(
-        for cardID: String, binding: CodexResetClaimBinding
+        for cardID: String,
+        binding: CodexResetClaimBinding
     ) -> ((Date, String) async -> ResetClaimOutcome)? {
         guard service(for: cardID) != nil else { return nil }
         return { [weak self] expiry, redeemRequestID in
             guard let service = self?.service(for: cardID) else {
-                AppDiagnostics.record(.resetClaim, result: .failure, category: .authInvalid, providerID: "codex",
-                                      localContext: "Reset claim stopped because its card is no longer available")
+                AppDiagnostics.record(
+                    .resetClaim,
+                    result: .failure,
+                    category: .authInvalid,
+                    providerID: "codex",
+                    localContext: "Reset claim stopped because its card is no longer available"
+                )
                 return .failed
             }
             return await service.claim(creditExpiringAt: expiry, redeemRequestID: redeemRequestID, binding: binding)
@@ -64,9 +70,9 @@ final class CodexResetClaimRouter {
                 refreshAfterClaim: { [weak self] binding in
                     // 다른 카드 변경은 허용하되, identity 미해석 카드는 같은 catalog에서만 후속 조회.
                     guard let self,
-                          self.servicesByCard[cardID] != nil,
-                          self.identityKeysByCard[cardID] == boundIdentityKey,
-                          boundIdentityKey != nil || self.generation == boundGeneration
+                        self.servicesByCard[cardID] != nil,
+                        self.identityKeysByCard[cardID] == boundIdentityKey,
+                        boundIdentityKey != nil || self.generation == boundGeneration
                     else {
                         AppLog.info(LogTag.plugin("codex"), "post-claim refresh skipped: account binding changed")
                         AppDiagnostics.record(.postClaimRefresh, result: .bindingChanged, providerID: "codex")

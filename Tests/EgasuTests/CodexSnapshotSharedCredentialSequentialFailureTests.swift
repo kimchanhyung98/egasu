@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -37,14 +38,30 @@ final class CodexSnapshotSharedCredentialSequentialFailureTests: XCTestCase {
 
         let keychain = SequentialFailureKeychain()
         let vault = AccountCredentialVault(keychain: keychain)
-        let profileA = AccountProfile(id: "a", family: "codex", label: "A", identityKey: "account-a", createdAt: .distantPast)
-        let profileB = AccountProfile(id: "b", family: "codex", label: "B", identityKey: "account-b", createdAt: .distantPast)
-        let original = #"{"tokens":{"access_token":"access-a","refresh_token":"refresh-a","account_id":"account-a"},"last_refresh":"2020-01-01T00:00:00Z"}"#
+        let profileA = AccountProfile(
+            id: "a",
+            family: "codex",
+            label: "A",
+            identityKey: "account-a",
+            createdAt: .distantPast
+        )
+        let profileB = AccountProfile(
+            id: "b",
+            family: "codex",
+            label: "B",
+            identityKey: "account-b",
+            createdAt: .distantPast
+        )
+        let original =
+            #"{"tokens":{"access_token":"access-a","refresh_token":"refresh-a","account_id":"account-a"},"last_refresh":"2020-01-01T00:00:00Z"}"#
         try vault.save(.init(credential: original), profile: profileA)
         try vault.save(.init(credential: original.replacingOccurrences(of: "-a", with: "-b")), profile: profileB)
         let workspace = AccountSignInWorkspace(baseDirectory: home.appendingPathComponent("sign-in"))
         let switcher = AccountCredentialSwitcher(
-            keychain: keychain, environment: SequentialFailureEnvironment(), homeDirectory: home, workspace: workspace
+            keychain: keychain,
+            environment: SequentialFailureEnvironment(),
+            homeDirectory: home,
+            workspace: workspace
         )
         try switcher.switchAuthentication(to: profileA, from: nil)
         let sharedFile = home.appendingPathComponent(".codex/auth.json")
@@ -55,7 +72,9 @@ final class CodexSnapshotSharedCredentialSequentialFailureTests: XCTestCase {
         case .sharedWrite: files.failNextSharedWrite()
         }
         let authStore = CodexAuthStore(
-            environment: SequentialFailureEnvironment(), files: files, keychain: keychain,
+            environment: SequentialFailureEnvironment(),
+            files: files,
+            keychain: keychain,
             scope: .accountSnapshot(profileID: profileA.id),
             managedSharedAuthHome: sharedFile.deletingLastPathComponent().path
         )
@@ -65,9 +84,11 @@ final class CodexSnapshotSharedCredentialSequentialFailureTests: XCTestCase {
             logUsageScanner: CodexLogUsageScanner(
                 environment: SequentialFailureEnvironment(),
                 incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>(),
-                cacheIdentityOverride: UUID().uuidString, rootsOverride: []
+                cacheIdentityOverride: UUID().uuidString,
+                rootsOverride: []
             ),
-            includeSharedUsage: false, pricing: { .empty }
+            includeSharedUsage: false,
+            pricing: { .empty }
         )
 
         let result = await provider.refresh()
@@ -93,7 +114,8 @@ final class CodexSnapshotSharedCredentialSequentialFailureTests: XCTestCase {
         case .newCLISignIn:
             expectedToken = "cli-refresh-a"
             try LocalTextFileAccessor().writeText(
-                sharedFile.path, original.replacingOccurrences(of: "refresh-a", with: expectedToken)
+                sharedFile.path,
+                original.replacingOccurrences(of: "refresh-a", with: expectedToken)
             )
         case .recoverSynchronization:
             var third = try XCTUnwrap(authStore.loadAccountSnapshot(profileID: profileA.id))
@@ -126,7 +148,9 @@ final class CodexSnapshotSharedCredentialSequentialFailureTests: XCTestCase {
             "Switch-away must retain the newest known authentication after sequential synchronization failures"
         )
         if completion != .switchAway { XCTAssertNil(afterSwitch.codexStaleSharedCredentialFingerprints) }
-        let workspaceFile = try workspace.directory(family: "codex", profileID: profileA.id).appendingPathComponent("auth.json")
+        let workspaceFile = try workspace.directory(family: "codex", profileID: profileA.id).appendingPathComponent(
+            "auth.json"
+        )
         let workspaceText = try String(contentsOf: workspaceFile, encoding: .utf8)
         XCTAssertEqual(CodexAuthStore.parseAuth(workspaceText)?.tokens?.refreshToken, expectedToken)
     }
@@ -204,15 +228,24 @@ private actor SequentialFailureHTTP: HTTPClient {
             let token = body.components(separatedBy: "&refresh_token=").last?.removingPercentEncoding
             refreshTokens.append(token ?? "missing")
             if refreshTokens.count == 2 { files.failNextSharedRead() }
-            return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                "{\"access_token\":\"rotated-access-\(refreshTokens.count)\",\"refresh_token\":\"rotated-refresh-\(refreshTokens.count)\"}".utf8
-            ))
+            return HTTPResponse(
+                statusCode: 200,
+                headers: [:],
+                body: Data(
+                    "{\"access_token\":\"rotated-access-\(refreshTokens.count)\",\"refresh_token\":\"rotated-refresh-\(refreshTokens.count)\"}"
+                        .utf8
+                )
+            )
         }
         usageRequests += 1
         if usageRequests == 1 { return HTTPResponse(statusCode: 401, headers: [:], body: Data()) }
-        return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-            #"{"rate_limit":{"primary_window":{"used_percent":10,"limit_window_seconds":18000}},"credits":[]}"#.utf8
-        ))
+        return HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"rate_limit":{"primary_window":{"used_percent":10,"limit_window_seconds":18000}},"credits":[]}"#.utf8
+            )
+        )
     }
 }
 

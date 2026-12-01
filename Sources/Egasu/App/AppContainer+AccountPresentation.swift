@@ -30,7 +30,9 @@ extension AppContainer {
     }
 
     func accountRecommendation(
-        for family: String, at now: Date, confirming profileID: String? = nil
+        for family: String,
+        at now: Date,
+        confirming profileID: String? = nil
     ) -> AccountSwitchRecommendation? {
         guard AccountProfilesStore.isSupportedFamily(family), enablement.isEnabled(family),
             popover.signingInAgainAccountID == nil,
@@ -40,7 +42,9 @@ extension AppContainer {
         let profiles = orderedAccountProfiles(for: family)
         guard profiles.count > 1 else { return nil }
         let recommendation = accountRecommendationSettings.recommendation(
-            current: current, profiles: profiles, at: now
+            current: current,
+            profiles: profiles,
+            at: now
         ) { profile in
             recommendationQuota(for: profile, at: now)
         }
@@ -63,8 +67,11 @@ extension AppContainer {
     }
 
     static func observeAccountRecommendationSession(
-        _ snapshot: ProviderSnapshot, profiles: AccountProfilesStore, dataStore: WidgetDataStore,
-        settings: AccountRecommendationSettingsStore, at now: Date
+        _ snapshot: ProviderSnapshot,
+        profiles: AccountProfilesStore,
+        dataStore: WidgetDataStore,
+        settings: AccountRecommendationSettingsStore,
+        at now: Date
     ) {
         let family = ProviderAccountID.family(of: snapshot.providerID)
         guard let observedAt = snapshot.liveQuotaObservedAt else { return }
@@ -79,12 +86,16 @@ extension AppContainer {
 
     /// 등록 계정 표시 대상·순서만 계산 — 런타임 catalog·CLI·HTTP API는 유지.
     func orderedAccountCardIDs(_ cardIDs: [String]) -> [String] {
-        let profileOrders = Dictionary(uniqueKeysWithValues: AccountProfilesStore.supportedFamilies.map {
-            ($0, orderedAccountProfiles(for: $0).map(\.id))
-        })
-        let profileMapping = Dictionary(uniqueKeysWithValues: cardIDs.compactMap { cardID in
-            accountProfileID(for: cardID).map { (cardID, $0) }
-        })
+        let profileOrders = Dictionary(
+            uniqueKeysWithValues: AccountProfilesStore.supportedFamilies.map {
+                ($0, orderedAccountProfiles(for: $0).map(\.id))
+            }
+        )
+        let profileMapping = Dictionary(
+            uniqueKeysWithValues: cardIDs.compactMap { cardID in
+                accountProfileID(for: cardID).map { (cardID, $0) }
+            }
+        )
         return AccountCardPresentationPlanner.orderedCardIDs(
             cardIDs,
             familyOrder: layout.customizeProviderRows.map(\.id),
@@ -92,6 +103,5 @@ extension AppContainer {
             profileIDsByCardID: profileMapping
         )
     }
-
 
 }

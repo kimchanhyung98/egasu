@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class ProviderSnapshotCacheSharedWriteTests: XCTestCase {
@@ -7,9 +8,11 @@ final class ProviderSnapshotCacheSharedWriteTests: XCTestCase {
 
     private func reading(_ id: String, used: Double) -> ProviderSnapshot {
         ProviderSnapshot(
-            providerID: id, displayName: id,
+            providerID: id,
+            displayName: id,
             lines: [.progress(label: "Session", used: used, limit: 100, format: .percent)],
-            refreshedAt: now)
+            refreshedAt: now
+        )
     }
 
     func testAnotherWriterDoesNotRestoreOtherCardsFromItsOldMirror() throws {
@@ -59,10 +62,14 @@ final class ProviderSnapshotCacheSharedWriteTests: XCTestCase {
             XCTAssertEqual(app.snapshot(providerID: providerID)?.lines, local.lines)
             XCTAssertEqual(app.snapshot(providerID: providerID)?.liveQuotaAccountKey, local.liveQuotaAccountKey)
             let reloaded = ProviderSnapshotCache(
-                userDefaults: defaults, storageDomainName: suite, ignoresPersistedSnapshotsFor: [])
+                userDefaults: defaults,
+                storageDomainName: suite,
+                ignoresPersistedSnapshotsFor: []
+            )
             XCTAssertEqual(
                 reloaded.loadSnapshots(providerIDs: [providerID])[providerID]?.lines,
-                reading(providerID, used: 80).lines)
+                reading(providerID, used: 80).lines
+            )
         }
     }
 
@@ -208,7 +215,8 @@ final class ProviderSnapshotCacheSharedWriteTests: XCTestCase {
             local.quotaObservedAt = now.addingTimeInterval(-6)
             local.liveQuotaObservedAt = local.quotaObservedAt
             local.codexResetClaimBinding = try XCTUnwrap(
-                recommendationCodexBinding(account: "local", source: .keychain))
+                recommendationCodexBinding(account: "local", source: .keychain)
+            )
             app.store(local, producedByIdentityKey: "local")
             let disk = ProviderSnapshotCache(userDefaults: defaults, storageDomainName: suite, now: { clock })
             let newer = reading("codex", used: 80)
@@ -218,7 +226,8 @@ final class ProviderSnapshotCacheSharedWriteTests: XCTestCase {
             retained.usageHistory = ProviderUsageHistory(
                 series: DailyUsageSeries(daily: [
                     DailyUsageEntry(date: "2027-01-15", totalTokens: 100, costUSD: 1)
-                ]))
+                ])
+            )
             retained.warning = "quota unavailable"
             retained.isDegraded = true
             retained.liveQuotaObservedAt = nil
@@ -257,7 +266,8 @@ final class ProviderSnapshotCacheSharedWriteTests: XCTestCase {
         retained.usageHistory = ProviderUsageHistory(
             series: DailyUsageSeries(daily: [
                 DailyUsageEntry(date: "2027-01-15", totalTokens: 100, costUSD: 1)
-            ]))
+            ])
+        )
         defaults.removeObject(forKey: "openusage.providerSnapshots.v10")
 
         app.store(retained, producedByIdentityKey: "account", markSessionFresh: false)
@@ -276,7 +286,9 @@ final class ProviderSnapshotCacheSharedWriteTests: XCTestCase {
         let preflight = ProviderSnapshotCache(userDefaults: defaults, storageDomainName: suite, persistsWrites: false)
         preflight.store(reading("codex", used: 80))
         XCTAssertEqual(
-            preflight.loadSnapshots(providerIDs: ["codex"])["codex"]?.lines, reading("codex", used: 80).lines)
+            preflight.loadSnapshots(providerIDs: ["codex"])["codex"]?.lines,
+            reading("codex", used: 80).lines
+        )
         let reloaded = ProviderSnapshotCache(userDefaults: defaults, storageDomainName: suite)
         XCTAssertEqual(reloaded.loadSnapshots(providerIDs: ["codex"])["codex"]?.lines, reading("codex", used: 10).lines)
     }
@@ -288,7 +300,10 @@ final class ProviderSnapshotCacheSharedWriteTests: XCTestCase {
                 let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
                 defer { defaults.removePersistentDomain(forName: suite) }
                 let app = ProviderSnapshotCache(
-                    userDefaults: defaults, storageDomainName: suite, now: { self.now.addingTimeInterval(1) })
+                    userDefaults: defaults,
+                    storageDomainName: suite,
+                    now: { self.now.addingTimeInterval(1) }
+                )
                 var old = reading("codex", used: 10)
                 old.refreshedAt = now.addingTimeInterval(0.1001)
                 app.store(old, producedByIdentityKey: "old-account")
@@ -297,12 +312,15 @@ final class ProviderSnapshotCacheSharedWriteTests: XCTestCase {
                 latest.liveQuotaObservedAt = latest.refreshedAt
                 let identity = changedIdentity ? "new-account" : "old-account"
                 ProviderSnapshotCache(
-                    userDefaults: defaults, storageDomainName: suite, now: { self.now.addingTimeInterval(1) }
+                    userDefaults: defaults,
+                    storageDomainName: suite,
+                    now: { self.now.addingTimeInterval(1) }
                 ).store(latest, producedByIdentityKey: identity)
                 old.usageHistory = ProviderUsageHistory(
                     series: DailyUsageSeries(daily: [
                         DailyUsageEntry(date: "2027-01-15", totalTokens: 100, costUSD: 1)
-                    ]))
+                    ])
+                )
 
                 app.store(old, producedByIdentityKey: "old-account", markSessionFresh: markFresh)
 
@@ -438,9 +456,13 @@ final class ProviderSnapshotCacheSharedWriteTests: XCTestCase {
             cache.store(reading("codex", used: 80), producedByIdentityKey: "new-account")
         case "reader":
             XCTAssertEqual(
-                cache.loadSnapshots(providerIDs: ["codex"])["codex"]?.lines, reading("codex", used: 80).lines)
+                cache.loadSnapshots(providerIDs: ["codex"])["codex"]?.lines,
+                reading("codex", used: 80).lines
+            )
             XCTAssertEqual(
-                cache.loadSnapshots(providerIDs: ["claude"])["claude"]?.lines, reading("claude", used: 35).lines)
+                cache.loadSnapshots(providerIDs: ["claude"])["claude"]?.lines,
+                reading("claude", used: 35).lines
+            )
             XCTAssertEqual(cache.producedByIdentityKey(providerID: "codex"), "new-account")
             XCTAssertEqual(cache.producedByIdentityKey(providerID: "claude"), "claude-account")
         case "hold-lock":
@@ -455,7 +477,8 @@ final class ProviderSnapshotCacheSharedWriteTests: XCTestCase {
             for _ in 0..<20 {
                 cache.store(
                     reading(isCodex ? "codex" : "claude", used: isCodex ? 80 : 35),
-                    producedByIdentityKey: isCodex ? "new-account" : "claude-account")
+                    producedByIdentityKey: isCodex ? "new-account" : "claude-account"
+                )
             }
         default:
             XCTFail("Unknown cache fixture action")
@@ -467,7 +490,7 @@ final class ProviderSnapshotCacheSharedWriteTests: XCTestCase {
         process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
         process.arguments = [
             "xctest", "-XCTest", "EgasuTests.ProviderSnapshotCacheSharedWriteTests/testChildProcessFixture",
-            Bundle(for: Self.self).bundleURL.path
+            Bundle(for: Self.self).bundleURL.path,
         ]
         var environment = ProcessInfo.processInfo.environment
         environment["EGASU_CACHE_FIXTURE_ACTION"] = action

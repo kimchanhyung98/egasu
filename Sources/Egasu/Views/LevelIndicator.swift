@@ -31,7 +31,11 @@ struct LevelIndicator: View {
                         .visualEffect { content, proxy in
                             content.offset(
                                 x: MeterMarkerGeometry.offset(
-                                    track: proxy.size.width, fraction: paceMark, markerWidth: 2))
+                                    track: proxy.size.width,
+                                    fraction: paceMark,
+                                    markerWidth: 2
+                                )
+                            )
                         }
                         .accessibilityHidden(true)
                 }
@@ -45,7 +49,11 @@ struct LevelIndicator: View {
                             .frame(width: 1)
                             .offset(
                                 x: MeterMarkerGeometry.offset(
-                                    track: proxy.size.width, fraction: softLimitMark, markerWidth: 1))
+                                    track: proxy.size.width,
+                                    fraction: softLimitMark,
+                                    markerWidth: 1
+                                )
+                            )
                     }
                     .mask {
                         if drawsAsShapes {

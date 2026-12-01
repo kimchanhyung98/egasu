@@ -1,12 +1,15 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
 final class GrokRefreshSafetyTests: XCTestCase {
     private nonisolated static let now = Date(timeIntervalSince1970: 1_800_000_000)
     private nonisolated static let entryKey = "https://auth.x.ai::client"
-    private nonisolated static let original = #"{"https://auth.x.ai::client":{"key":"token-A","refresh_token":"refresh-A","expires_at":"2020-01-01T00:00:00Z","custom":"keep"}}"#
-    private nonisolated static let replacement = #"{"https://auth.x.ai::client":{"key":"token-B","refresh_token":"refresh-B","expires_at":"2099-01-01T00:00:00Z"}}"#
+    private nonisolated static let original =
+        #"{"https://auth.x.ai::client":{"key":"token-A","refresh_token":"refresh-A","expires_at":"2020-01-01T00:00:00Z","custom":"keep"}}"#
+    private nonisolated static let replacement =
+        #"{"https://auth.x.ai::client":{"key":"token-B","refresh_token":"refresh-B","expires_at":"2099-01-01T00:00:00Z"}}"#
 
     func testQuitProtectsRotatedTokensUntilSavedAfterUsageCancellation() async throws {
         defer { TokenRotationShutdownGuard.cancelTermination() }
@@ -23,7 +26,10 @@ final class GrokRefreshSafetyTests: XCTestCase {
         }
         let provider = makeProvider(files: files, http: http)
         let refresh = Task { await provider.refresh() }
-        defer { refresh.cancel(); response.finish() }
+        defer {
+            refresh.cancel()
+            response.finish()
+        }
         await fulfillment(of: [requested], timeout: 5)
         TokenRotationShutdownGuard.beginTermination()
 
@@ -51,7 +57,9 @@ final class GrokRefreshSafetyTests: XCTestCase {
             _ = await makeProvider(files: files, http: http).refresh()
 
             XCTAssertEqual(
-                http.requests.map(\.url), Array(repeating: GrokUsageClient.creditsConfigURL, count: expectedRequests))
+                http.requests.map(\.url),
+                Array(repeating: GrokUsageClient.creditsConfigURL, count: expectedRequests)
+            )
             XCTAssertEqual(files.files[GrokAuthStore.authPath], original)
             XCTAssertTrue(TokenRotationShutdownGuard.isIdle)
         }
@@ -78,7 +86,7 @@ final class GrokRefreshSafetyTests: XCTestCase {
             nil,
             HTTPResponse(statusCode: 503, headers: [:], body: Data()),
             HTTPResponse(statusCode: 200, headers: [:], body: Data("malformed".utf8)),
-            Self.rotationResponse
+            Self.rotationResponse,
         ]
         for response in responses {
             let files = GrokReadFailingFiles([GrokAuthStore.authPath: Self.original])
@@ -106,7 +114,7 @@ final class GrokRefreshSafetyTests: XCTestCase {
     func testInitialCredentialReadSeparatesMissingMalformedAndInaccessibleFiles() async {
         let cases: [(String?, CocoaError?, ErrorCategory)] = [
             (nil, nil, .notLoggedIn), ("malformed", nil, .authInvalid),
-            (Self.original, CocoaError(.fileReadNoPermission), .credentialAccess)
+            (Self.original, CocoaError(.fileReadNoPermission), .credentialAccess),
         ]
         for (contents, error, expected) in cases {
             let files = GrokReadFailingFiles(contents.map { [GrokAuthStore.authPath: $0] } ?? [:])
@@ -128,7 +136,7 @@ final class GrokRefreshSafetyTests: XCTestCase {
             (nil, "", .network), (401, "", .authExpired), (403, "", .authExpired),
             (400, #"{"error":"invalid_grant"}"#, .authExpired), (400, "unknown", .http4xx),
             (429, "", .rateLimited), (503, "", .http5xx), (200, "malformed", .decoding),
-            (200, #"{"access_token":" "}"#, .decoding)
+            (200, #"{"access_token":" "}"#, .decoding),
         ]
         for expiryYear in ["2020", "2099"] {
             for (status, body, category) in cases {
@@ -149,7 +157,8 @@ final class GrokRefreshSafetyTests: XCTestCase {
                 XCTAssertEqual(files.files[GrokAuthStore.authPath], original)
                 XCTAssertEqual(
                     events.events.filter { $0.operation == .credentialRefresh },
-                    [DiagnosticEvent(.credentialRefresh, result: .failure, category: category, providerID: "grok")])
+                    [DiagnosticEvent(.credentialRefresh, result: .failure, category: category, providerID: "grok")]
+                )
                 XCTAssertFalse(events.events.contains { $0.operation == .credentialSave })
             }
         }
@@ -172,16 +181,21 @@ final class GrokRefreshSafetyTests: XCTestCase {
         XCTAssertNotNil(snapshot.line(label: "Weekly limit"))
         XCTAssertEqual(
             http.requests.filter { $0.url == GrokUsageClient.creditsConfigURL }.first?.headers["Authorization"],
-            "Bearer token-A")
+            "Bearer token-A"
+        )
         XCTAssertTrue(
             events.events.contains(
-                DiagnosticEvent(.credentialRefresh, result: .failure, category: .network, providerID: "grok")))
+                DiagnosticEvent(.credentialRefresh, result: .failure, category: .network, providerID: "grok")
+            )
+        )
     }
 
     func testDelayedRefreshPreservesReloginAndLogout() async {
-        for replacement in [Self.replacement, nil, "{}",
-                            Self.original.replacingOccurrences(of: "refresh-A", with: "externally-rotated"),
-                            Self.original.replacingOccurrences(of: "keep", with: "changed")] as [String?] {
+        for replacement in [
+            Self.replacement, nil, "{}",
+            Self.original.replacingOccurrences(of: "refresh-A", with: "externally-rotated"),
+            Self.original.replacingOccurrences(of: "keep", with: "changed"),
+        ] as [String?] {
             let files = FakeFiles([GrokAuthStore.authPath: Self.original])
             let http = GrokSafetyHTTP { request in
                 if request.url == GrokUsageClient.refreshURL {
@@ -222,7 +236,8 @@ final class GrokRefreshSafetyTests: XCTestCase {
                 events.events.filter { $0.operation == .credentialSave },
                 [
                     DiagnosticEvent(.credentialSave, result: .degraded, category: .permission, providerID: "grok")
-                ])
+                ]
+            )
 
             XCTAssertNil(snapshot.errorCategory, expiryYear)
             XCTAssertNil(snapshot.authenticationIssue, expiryYear)
@@ -239,7 +254,8 @@ final class GrokRefreshSafetyTests: XCTestCase {
             )
             XCTAssertEqual(
                 http.requests.first { $0.url == GrokUsageClient.settingsURL }?.headers["Authorization"],
-                "Bearer rotated-A", expiryYear
+                "Bearer rotated-A",
+                expiryYear
             )
         }
     }
@@ -263,8 +279,11 @@ final class GrokRefreshSafetyTests: XCTestCase {
                 XCTAssertNil(snapshot.authenticationIssue)
                 XCTAssertEqual(files.backing.files[GrokAuthStore.authPath], original)
                 XCTAssertEqual(files.writeAttempts, 0)
-                XCTAssertEqual(http.requests.map(\.url), expiryYear == "2020"
-                    ? [GrokUsageClient.refreshURL] : [GrokUsageClient.creditsConfigURL, GrokUsageClient.refreshURL])
+                XCTAssertEqual(
+                    http.requests.map(\.url),
+                    expiryYear == "2020"
+                        ? [GrokUsageClient.refreshURL] : [GrokUsageClient.creditsConfigURL, GrokUsageClient.refreshURL]
+                )
                 XCTAssertTrue(TokenRotationShutdownGuard.isIdle)
             }
         }
@@ -285,7 +304,9 @@ final class GrokRefreshSafetyTests: XCTestCase {
             try? FileManager.default.removeItem(at: directory)
         }
         files.readError = CocoaError(
-            .fileReadNoPermission, userInfo: [NSLocalizedDescriptionKey: "PRIVATE-file-contents"])
+            .fileReadNoPermission,
+            userInfo: [NSLocalizedDescriptionKey: "PRIVATE-file-contents"]
+        )
 
         XCTAssertThrowsError(try store.save(state)) { error in
             XCTAssertEqual(error as? GrokAuthError, .credentialReadFailed)
@@ -309,7 +330,10 @@ final class GrokRefreshSafetyTests: XCTestCase {
             if request.url == GrokUsageClient.refreshURL {
                 var object = try XCTUnwrap(GrokAuthStore.parseJSONObject(Self.original))
                 object["sibling"] = ["key": "sibling-new-login", "nested": ["keep": true]] as [String: Any]
-                files.files[GrokAuthStore.authPath] = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+                files.files[GrokAuthStore.authPath] = String(
+                    decoding: try JSONSerialization.data(withJSONObject: object),
+                    as: UTF8.self
+                )
                 return Self.rotationResponse
             }
             return Self.usageResponse
@@ -320,7 +344,8 @@ final class GrokRefreshSafetyTests: XCTestCase {
             events.events.filter { $0.operation == .credentialSave },
             [
                 DiagnosticEvent(.credentialSave, result: .success, providerID: "grok")
-            ])
+            ]
+        )
 
         XCTAssertNil(snapshot.errorCategory)
         let object = try XCTUnwrap(GrokAuthStore.parseJSONObject(try XCTUnwrap(files.files[GrokAuthStore.authPath])))
@@ -337,14 +362,20 @@ final class GrokRefreshSafetyTests: XCTestCase {
         let http = GrokSafetyHTTP { request in
             if request.url == GrokUsageClient.refreshURL {
                 if String(decoding: request.body ?? Data(), as: UTF8.self).contains("rotated-refresh-A") {
-                    return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                        #"{"access_token":"second-rotation","refresh_token":"second-refresh","expires_in":3600}"#.utf8
-                    ))
+                    return HTTPResponse(
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data(
+                            #"{"access_token":"second-rotation","refresh_token":"second-refresh","expires_in":3600}"#
+                                .utf8
+                        )
+                    )
                 }
                 return Self.rotationResponse
             }
             if request.url == GrokUsageClient.creditsConfigURL,
-               request.headers["Authorization"] == "Bearer rotated-A" {
+                request.headers["Authorization"] == "Bearer rotated-A"
+            {
                 return HTTPResponse(statusCode: 401, headers: [:], body: Data())
             }
             return Self.usageResponse
@@ -354,25 +385,35 @@ final class GrokRefreshSafetyTests: XCTestCase {
 
         XCTAssertNil(snapshot.errorCategory)
         XCTAssertEqual(http.requests.filter { $0.url == GrokUsageClient.refreshURL }.count, 2)
-        XCTAssertEqual(GrokAuthStore.parseAuth(try XCTUnwrap(files.files[GrokAuthStore.authPath]))?[Self.entryKey]?.key,
-                       "second-rotation")
+        XCTAssertEqual(
+            GrokAuthStore.parseAuth(try XCTUnwrap(files.files[GrokAuthStore.authPath]))?[Self.entryKey]?.key,
+            "second-rotation"
+        )
     }
 
     private func makeProvider(files: TextFileAccessing, http: HTTPClient) -> GrokProvider {
         GrokProvider(
             authStore: GrokAuthStore(files: files, environment: FakeEnvironment(), now: { Self.now }),
             usageClient: GrokUsageClient(httpClient: http),
-            logUsageScanner: GrokLogUsageScanner(files: FakeFiles(), environment: FakeEnvironment(),
-                                                homeDirectory: { URL(fileURLWithPath: "/fixture") }),
+            logUsageScanner: GrokLogUsageScanner(
+                files: FakeFiles(),
+                environment: FakeEnvironment(),
+                homeDirectory: { URL(fileURLWithPath: "/fixture") }
+            ),
             sharedUsage: .init(collectors: []),
-            now: { Self.now }, pricing: { .empty }
+            now: { Self.now },
+            pricing: { .empty }
         )
     }
 
     private nonisolated static var rotationResponse: HTTPResponse {
-        HTTPResponse(statusCode: 200, headers: [:], body: Data(
-            #"{"access_token":"rotated-A","refresh_token":"rotated-refresh-A","expires_in":3600}"#.utf8
-        ))
+        HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"access_token":"rotated-A","refresh_token":"rotated-refresh-A","expires_in":3600}"#.utf8
+            )
+        )
     }
 
     private nonisolated static var usageResponse: HTTPResponse {

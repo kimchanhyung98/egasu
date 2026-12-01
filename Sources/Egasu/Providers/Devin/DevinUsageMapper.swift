@@ -11,7 +11,7 @@ enum DevinUsageMapper {
 
     static func mapUserStatusResponse(_ response: HTTPResponse) throws -> DevinMappedUsage {
         guard let body = ProviderParse.jsonObject(response.body),
-              let userStatus = body["userStatus"] as? [String: Any]
+            let userStatus = body["userStatus"] as? [String: Any]
         else {
             throw DevinUsageError.invalidResponse
         }
@@ -33,37 +33,48 @@ enum DevinUsageMapper {
 
         var lines: [MetricLine] = []
         if !hideDailyQuota,
-           let dailyRemaining {
-            lines.append(quotaLine(
-                label: "Daily quota",
-                remaining: dailyRemaining,
-                resetsAt: dailyReset,
-                periodDurationMs: dayPeriodMs
-            ))
+            let dailyRemaining
+        {
+            lines.append(
+                quotaLine(
+                    label: "Daily quota",
+                    remaining: dailyRemaining,
+                    resetsAt: dailyReset,
+                    periodDurationMs: dayPeriodMs
+                )
+            )
         }
 
         if !hideWeeklyQuota,
-           let weeklyRemaining {
-            lines.append(quotaLine(
-                label: "Weekly quota",
-                remaining: weeklyRemaining,
-                resetsAt: weeklyReset,
-                periodDurationMs: weekPeriodMs
-            ))
+            let weeklyRemaining
+        {
+            lines.append(
+                quotaLine(
+                    label: "Weekly quota",
+                    remaining: weeklyRemaining,
+                    resetsAt: weeklyReset,
+                    periodDurationMs: weekPeriodMs
+                )
+            )
         } else if !hideWeeklyQuota, hideDailyQuota,
-                  let dailyRemaining {
+            let dailyRemaining
+        {
             // 호환용 주간 행에는 일간 잔여 비율만 있으므로 주간 속도·소프트 한도 계산에서 제외.
-            lines.append(quotaLine(
-                label: "Weekly quota",
-                remaining: dailyRemaining,
-                resetsAt: weeklyReset,
+            lines.append(
+                quotaLine(
+                    label: "Weekly quota",
+                    remaining: dailyRemaining,
+                    resetsAt: weeklyReset,
                     periodDurationMs: nil
-            ))
+                )
+            )
         }
 
         if let extraUsageBalance {
             // 숫자는 원값으로 전달. 축약 표시는 `MetricFormatter` 담당.
-            lines.append(.values(label: "Extra usage balance", values: [MetricValue(number: extraUsageBalance, kind: .dollars)]))
+            lines.append(
+                .values(label: "Extra usage balance", values: [MetricValue(number: extraUsageBalance, kind: .dollars)])
+            )
         }
 
         guard !lines.isEmpty else {
@@ -74,7 +85,12 @@ enum DevinUsageMapper {
     }
 
     /// 잔여 비율을 `100 - remaining`으로 사용 비율로 바꾸고 0…100 범위로 제한.
-    private static func quotaLine(label: String, remaining: Double, resetsAt: Date?, periodDurationMs: Int?)
+    private static func quotaLine(
+        label: String,
+        remaining: Double,
+        resetsAt: Date?,
+        periodDurationMs: Int?
+    )
         -> MetricLine
     {
         .progress(

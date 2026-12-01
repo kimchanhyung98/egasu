@@ -156,7 +156,8 @@ enum LocalUsageAPI {
         }
 
         enum CodingKeys: String, CodingKey {
-            case type, label, value, used, limit, format, resetsAt, periodDurationMs, color, subtitle, text, points, note
+            case type, label, value, used, limit, format, resetsAt, periodDurationMs, color, subtitle, text, points,
+                note
         }
 
         func encode(to encoder: Encoder) throws {
@@ -166,7 +167,7 @@ enum LocalUsageAPI {
                 try container.encode("text", forKey: .type)
                 try container.encode(label, forKey: .label)
                 try container.encode(value, forKey: .value)
-                try container.encode(color, forKey: .color)        // 원본과 동일한 explicit null.
+                try container.encode(color, forKey: .color)  // 원본과 동일한 explicit null.
                 try container.encode(subtitle, forKey: .subtitle)
             case .values(let label, let values, let color, let expiriesAt, _, _):
                 // 기존 local-API 통합 호환용 원본 `text` shape(결합 `value` 문자열)로 직렬화 — dollars는 full, counts는 compact.
@@ -183,7 +184,7 @@ enum LocalUsageAPI {
                 try container.encode(label, forKey: .label)
                 try container.encode(used, forKey: .used)
                 try container.encode(limit, forKey: .limit)
-                try container.encode(format, forKey: .format)      // {"kind": ...} (+ counts는 "suffix")
+                try container.encode(format, forKey: .format)  // {"kind": ...} (+ counts는 "suffix")
                 try container.encodeIfPresent(resetsAt.map(EgasuISO8601.string(from:)), forKey: .resetsAt)
                 try container.encodeIfPresent(periodDurationMs, forKey: .periodDurationMs)
                 try container.encode(color, forKey: .color)

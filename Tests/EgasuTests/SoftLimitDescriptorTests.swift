@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -43,22 +44,24 @@ final class SoftLimitDescriptorTests: XCTestCase {
             "qwencloud.monthly": [.monthly],
             "zai.weekly": [.weekly],
             "zai.monthly": [.monthly],
-            "zai.webSearches": [.weekly, .monthly]
+            "zai.webSearches": [.weekly, .monthly],
         ]
         XCTAssertEqual(windows(descriptors), expected)
         let dstWeek = MetricPeriod.weekMs - 3_600_000
         XCTAssertEqual(
             Set(descriptors.filter { $0.supportsSoftLimit(.weekly, periodDurationMs: dstWeek) }.map(\.id)),
-            ["cursor.usage", "cursor.auto", "cursor.api", "cursor.requests", "grok.weekly"])
+            ["cursor.usage", "cursor.auto", "cursor.api", "cursor.requests", "grok.weekly"]
+        )
         XCTAssertEqual(
             descriptors.filter { $0.supportsSoftLimit(.all, periodDurationMs: nil) }.map(\.id),
-            ["kimi.total", "qwencloud.monthly"])
+            ["kimi.total", "qwencloud.monthly"]
+        )
     }
 
     func testSnapshotAccountCardsDeclareTheSameQuotaWindowsAsTheirOwnProvider() {
         let cards = [
             AccountUsageSnapshotCard(id: "claude@profile-work", profileID: "work", family: "claude"),
-            AccountUsageSnapshotCard(id: "codex@profile-work", profileID: "work", family: "codex")
+            AccountUsageSnapshotCard(id: "codex@profile-work", profileID: "work", family: "codex"),
         ]
         let registry = WidgetRegistry.from(ProviderCatalog.make(snapshotCards: cards))
         for card in cards {
@@ -66,7 +69,8 @@ final class SoftLimitDescriptorTests: XCTestCase {
             let expected = Dictionary(
                 uniqueKeysWithValues: primary.map { id, windows in
                     (card.id + id.dropFirst(card.family.count), windows)
-                })
+                }
+            )
             XCTAssertEqual(windows(registry.descriptors(for: card.id)), expected)
         }
     }

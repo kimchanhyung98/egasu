@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class IncrementalJSONLScannerTests: XCTestCase {
@@ -8,14 +9,19 @@ final class IncrementalJSONLScannerTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: base) }
         let file = try makeFile(named: "usage.jsonl", contents: "7", in: base, mtime: Date())
         let persistence = JSONLScanCachePersistence(
-            namespace: "test", schemaVersion: 1,
-            directory: base.appendingPathComponent("cache"), writeDebounce: .milliseconds(1)
+            namespace: "test",
+            schemaVersion: 1,
+            directory: base.appendingPathComponent("cache"),
+            writeDebounce: .milliseconds(1)
         )
 
         let firstCounter = ParseCounter()
         let first = IncrementalJSONLScanner<Int>(persistence: persistence)
         let firstItems = await first.items(
-            from: [file], since: .distantPast, cacheIdentity: "home-a", parse: firstCounter.parse
+            from: [file],
+            since: .distantPast,
+            cacheIdentity: "home-a",
+            parse: firstCounter.parse
         )
         XCTAssertEqual(firstItems, [7])
         XCTAssertEqual(firstCounter.count, 1)
@@ -24,7 +30,10 @@ final class IncrementalJSONLScannerTests: XCTestCase {
         let relaunchedCounter = ParseCounter()
         let relaunched = IncrementalJSONLScanner<Int>(persistence: persistence)
         let relaunchedItems = await relaunched.items(
-            from: [file], since: .distantPast, cacheIdentity: "home-a", parse: relaunchedCounter.parse
+            from: [file],
+            since: .distantPast,
+            cacheIdentity: "home-a",
+            parse: relaunchedCounter.parse
         )
         XCTAssertEqual(relaunchedItems, [7])
         XCTAssertEqual(relaunchedCounter.count, 0, "an unchanged file should decode from the persisted cache")
@@ -32,7 +41,10 @@ final class IncrementalJSONLScannerTests: XCTestCase {
         let otherHomeCounter = ParseCounter()
         let otherHome = IncrementalJSONLScanner<Int>(persistence: persistence)
         _ = await otherHome.items(
-            from: [file], since: .distantPast, cacheIdentity: "home-b", parse: otherHomeCounter.parse
+            from: [file],
+            since: .distantPast,
+            cacheIdentity: "home-b",
+            parse: otherHomeCounter.parse
         )
         XCTAssertEqual(otherHomeCounter.count, 1, "a different home identity must not inherit another home's cache")
         await otherHome.waitForPendingWritesForTesting()
@@ -46,8 +58,12 @@ final class IncrementalJSONLScannerTests: XCTestCase {
         let changed = try makeFile(named: "changed.jsonl", contents: "2", in: base, mtime: now)
         let deferred = try makeFile(named: "deferred.jsonl", contents: "9", in: base, mtime: now)
         let old = try makeFile(named: "old.jsonl", contents: "4", in: base, mtime: now.addingTimeInterval(-20))
-        let persistence = JSONLScanCachePersistence(namespace: "test", schemaVersion: 1,
-            directory: base.appendingPathComponent("cache"), writeDebounce: .milliseconds(1))
+        let persistence = JSONLScanCachePersistence(
+            namespace: "test",
+            schemaVersion: 1,
+            directory: base.appendingPathComponent("cache"),
+            writeDebounce: .milliseconds(1)
+        )
         let seed = IncrementalJSONLScanner<Int>(persistence: persistence)
         _ = await seed.items(from: [first, changed, deferred, old], since: .distantPast, parse: ParseCounter().parse)
         await seed.waitForPendingWritesForTesting()
@@ -57,13 +73,22 @@ final class IncrementalJSONLScannerTests: XCTestCase {
         let scanner = IncrementalJSONLScanner<Int>(persistence: persistence)
         let observe: @Sendable ([Int]) -> Void = { restored.record($0.first ?? -1) }
         for _ in 0..<2 {
-            let values = await scanner.items(from: [first, updated, old], since: now.addingTimeInterval(-5),
-                                             onDiskCacheHit: observe, parse: parser.parse)
+            let values = await scanner.items(
+                from: [first, updated, old],
+                since: now.addingTimeInterval(-5),
+                onDiskCacheHit: observe,
+                parse: parser.parse
+            )
             XCTAssertEqual(values, [7, 11])
         }
         XCTAssertEqual(restored.counts, [7])
         XCTAssertEqual(parser.count, 1)
-        _ = await scanner.items(from: [deferred], since: now.addingTimeInterval(-5), onDiskCacheHit: observe, parse: parser.parse)
+        _ = await scanner.items(
+            from: [deferred],
+            since: now.addingTimeInterval(-5),
+            onDiskCacheHit: observe,
+            parse: parser.parse
+        )
         XCTAssertEqual(restored.counts, [7, 9])
         await scanner.waitForPendingWritesForTesting()
     }
@@ -75,13 +100,18 @@ final class IncrementalJSONLScannerTests: XCTestCase {
         let firstFile = try makeFile(named: "a.jsonl", contents: "1", in: base, mtime: now)
         let secondFile = try makeFile(named: "b.jsonl", contents: "2", in: base, mtime: now)
         let persistence = JSONLScanCachePersistence(
-            namespace: "test", schemaVersion: 1,
-            directory: base.appendingPathComponent("cache"), writeDebounce: .milliseconds(1)
+            namespace: "test",
+            schemaVersion: 1,
+            directory: base.appendingPathComponent("cache"),
+            writeDebounce: .milliseconds(1)
         )
 
         let seed = IncrementalJSONLScanner<Int>(persistence: persistence)
         _ = await seed.items(
-            from: [firstFile, secondFile], since: .distantPast, cacheIdentity: "home", parse: ParseCounter().parse
+            from: [firstFile, secondFile],
+            since: .distantPast,
+            cacheIdentity: "home",
+            parse: ParseCounter().parse
         )
         await seed.waitForPendingWritesForTesting()
 
@@ -95,7 +125,10 @@ final class IncrementalJSONLScannerTests: XCTestCase {
         let sizeCounter = ParseCounter()
         let afterSizeChange = IncrementalJSONLScanner<Int>(persistence: persistence)
         let resizedItems = await afterSizeChange.items(
-            from: [resized, secondFile], since: .distantPast, cacheIdentity: "home", parse: sizeCounter.parse
+            from: [resized, secondFile],
+            since: .distantPast,
+            cacheIdentity: "home",
+            parse: sizeCounter.parse
         )
         XCTAssertEqual(resizedItems, [11, 2])
         XCTAssertEqual(sizeCounter.count, 1)
@@ -110,12 +143,17 @@ final class IncrementalJSONLScannerTests: XCTestCase {
             secondURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         )
         let touched = JSONLScanning.DiscoveredFile(
-            path: secondFile.path, size: secondFile.size, mtime: touchedMtime
+            path: secondFile.path,
+            size: secondFile.size,
+            mtime: touchedMtime
         )
         let mtimeCounter = ParseCounter()
         let afterMtimeChange = IncrementalJSONLScanner<Int>(persistence: persistence)
         let touchedItems = await afterMtimeChange.items(
-            from: [resized, touched], since: .distantPast, cacheIdentity: "home", parse: mtimeCounter.parse
+            from: [resized, touched],
+            since: .distantPast,
+            cacheIdentity: "home",
+            parse: mtimeCounter.parse
         )
         XCTAssertEqual(touchedItems, [11, 2])
         XCTAssertEqual(mtimeCounter.count, 1)
@@ -128,19 +166,28 @@ final class IncrementalJSONLScannerTests: XCTestCase {
         let file = try makeFile(named: "usage.jsonl", contents: "7", in: base, mtime: Date())
         let cacheDirectory = base.appendingPathComponent("cache")
         let versionOne = JSONLScanCachePersistence(
-            namespace: "test", schemaVersion: 1, directory: cacheDirectory, writeDebounce: .milliseconds(1)
+            namespace: "test",
+            schemaVersion: 1,
+            directory: cacheDirectory,
+            writeDebounce: .milliseconds(1)
         )
         let seed = IncrementalJSONLScanner<Int>(persistence: versionOne)
         _ = await seed.items(from: [file], since: .distantPast, cacheIdentity: "home", parse: ParseCounter().parse)
         await seed.waitForPendingWritesForTesting()
 
         let versionTwo = JSONLScanCachePersistence(
-            namespace: "test", schemaVersion: 2, directory: cacheDirectory, writeDebounce: .milliseconds(1)
+            namespace: "test",
+            schemaVersion: 2,
+            directory: cacheDirectory,
+            writeDebounce: .milliseconds(1)
         )
         let counter = ParseCounter()
         let rebuilt = IncrementalJSONLScanner<Int>(persistence: versionTwo)
         let rebuiltItems = await rebuilt.items(
-            from: [file], since: .distantPast, cacheIdentity: "home", parse: counter.parse
+            from: [file],
+            since: .distantPast,
+            cacheIdentity: "home",
+            parse: counter.parse
         )
         XCTAssertEqual(rebuiltItems, [7])
         XCTAssertEqual(counter.count, 1)
@@ -152,21 +199,32 @@ final class IncrementalJSONLScannerTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: base) }
         let now = Date()
         let firstFile = try makeFile(
-            named: "a.jsonl", contents: "1", in: base, mtime: now.addingTimeInterval(-10)
+            named: "a.jsonl",
+            contents: "1",
+            in: base,
+            mtime: now.addingTimeInterval(-10)
         )
         let secondFile = try makeFile(named: "b.jsonl", contents: "2", in: base, mtime: now)
         let persistence = JSONLScanCachePersistence(
-            namespace: "test", schemaVersion: 1,
-            directory: base.appendingPathComponent("cache"), writeDebounce: .milliseconds(1)
+            namespace: "test",
+            schemaVersion: 1,
+            directory: base.appendingPathComponent("cache"),
+            writeDebounce: .milliseconds(1)
         )
         let scanner = IncrementalJSONLScanner<Int>(persistence: persistence)
         let parser = ParseCounter()
 
         _ = await scanner.items(
-            from: [firstFile, secondFile], since: .distantPast, cacheIdentity: "home", parse: parser.parse
+            from: [firstFile, secondFile],
+            since: .distantPast,
+            cacheIdentity: "home",
+            parse: parser.parse
         )
         _ = await scanner.items(
-            from: [secondFile], since: now.addingTimeInterval(-1), cacheIdentity: "home", parse: parser.parse
+            from: [secondFile],
+            since: now.addingTimeInterval(-1),
+            cacheIdentity: "home",
+            parse: parser.parse
         )
         await scanner.waitForPendingWritesForTesting()
 
@@ -190,12 +248,17 @@ final class IncrementalJSONLScannerTests: XCTestCase {
         let firstFile = try makeFile(named: "a.jsonl", contents: "1", in: base, mtime: now)
         let secondFile = try makeFile(named: "b.jsonl", contents: "2", in: base, mtime: now)
         let persistence = JSONLScanCachePersistence(
-            namespace: "test", schemaVersion: 1,
-            directory: base.appendingPathComponent("cache"), writeDebounce: .milliseconds(1)
+            namespace: "test",
+            schemaVersion: 1,
+            directory: base.appendingPathComponent("cache"),
+            writeDebounce: .milliseconds(1)
         )
         let scanner = IncrementalJSONLScanner<Int>(persistence: persistence)
         _ = await scanner.items(
-            from: [firstFile, secondFile], since: .distantPast, cacheIdentity: "home", parse: ParseCounter().parse
+            from: [firstFile, secondFile],
+            since: .distantPast,
+            cacheIdentity: "home",
+            parse: ParseCounter().parse
         )
         await scanner.waitForPendingWritesForTesting()
 
@@ -217,10 +280,15 @@ final class IncrementalJSONLScannerTests: XCTestCase {
             changedURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         )
         let changed = JSONLScanning.DiscoveredFile(
-            path: firstFile.path, size: 2, mtime: changedMtime
+            path: firstFile.path,
+            size: 2,
+            mtime: changedMtime
         )
         _ = await scanner.items(
-            from: [changed, secondFile], since: .distantPast, cacheIdentity: "home", parse: ParseCounter().parse
+            from: [changed, secondFile],
+            since: .distantPast,
+            cacheIdentity: "home",
+            parse: ParseCounter().parse
         )
         await scanner.waitForPendingWritesForTesting()
 
@@ -237,20 +305,31 @@ final class IncrementalJSONLScannerTests: XCTestCase {
         let firstFile = try makeFile(named: "a.jsonl", contents: "1", in: base, mtime: now)
         let secondFile = try makeFile(named: "b.jsonl", contents: "2", in: base, mtime: now)
         let persistence = JSONLScanCachePersistence(
-            namespace: "test", schemaVersion: 1,
-            directory: base.appendingPathComponent("cache"), writeDebounce: .milliseconds(1)
+            namespace: "test",
+            schemaVersion: 1,
+            directory: base.appendingPathComponent("cache"),
+            writeDebounce: .milliseconds(1)
         )
         let parser = ParseCounter()
         let scanner = IncrementalJSONLScanner<Int>(persistence: persistence)
 
         let firstItems = await scanner.items(
-            from: [firstFile], since: .distantPast, cacheIdentity: "home", parse: parser.parse
+            from: [firstFile],
+            since: .distantPast,
+            cacheIdentity: "home",
+            parse: parser.parse
         )
         let secondItems = await scanner.items(
-            from: [secondFile], since: .distantPast, cacheIdentity: "home", parse: parser.parse
+            from: [secondFile],
+            since: .distantPast,
+            cacheIdentity: "home",
+            parse: parser.parse
         )
         let firstItemsAgain = await scanner.items(
-            from: [firstFile], since: .distantPast, cacheIdentity: "home", parse: parser.parse
+            from: [firstFile],
+            since: .distantPast,
+            cacheIdentity: "home",
+            parse: parser.parse
         )
         XCTAssertEqual(firstItems, [1])
         XCTAssertEqual(secondItems, [2])
@@ -274,12 +353,19 @@ final class IncrementalJSONLScannerTests: XCTestCase {
         let base = try makeDirectory("IdentityPruning")
         defer { try? FileManager.default.removeItem(at: base) }
         let persistence = JSONLScanCachePersistence(
-            namespace: "test", schemaVersion: 1,
-            directory: base.appendingPathComponent("cache"), writeDebounce: .milliseconds(1)
+            namespace: "test",
+            schemaVersion: 1,
+            directory: base.appendingPathComponent("cache"),
+            writeDebounce: .milliseconds(1)
         )
         let file = try makeFile(named: "usage.jsonl", contents: "7", in: base, mtime: Date())
         let scanner = IncrementalJSONLScanner<Int>(persistence: persistence)
-        _ = await scanner.items(from: [file], since: .distantPast, cacheIdentity: "old-home", parse: ParseCounter().parse)
+        _ = await scanner.items(
+            from: [file],
+            since: .distantPast,
+            cacheIdentity: "old-home",
+            parse: ParseCounter().parse
+        )
         await scanner.waitForPendingWritesForTesting()
 
         let identityDirectory = JSONLScanCachePaths.identityDirectory(
@@ -304,10 +390,16 @@ final class IncrementalJSONLScannerTests: XCTestCase {
         let scanner = IncrementalJSONLScanner<Int>()
 
         async let first = scanner.items(
-            from: [file], since: .distantPast, cacheIdentity: "shared-home", parse: parser.parse
+            from: [file],
+            since: .distantPast,
+            cacheIdentity: "shared-home",
+            parse: parser.parse
         )
         async let second = scanner.items(
-            from: [file], since: .distantPast, cacheIdentity: "shared-home", parse: parser.parse
+            from: [file],
+            since: .distantPast,
+            cacheIdentity: "shared-home",
+            parse: parser.parse
         )
 
         let results = await [first, second]
@@ -387,11 +479,14 @@ final class IncrementalJSONLScannerTests: XCTestCase {
         )
         _ = await scanner.items(from: [failedAgainFile], since: .distantPast, parse: parse)
         XCTAssertEqual(warnings.counts, [1, 1])
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex"),
-            DiagnosticEvent(.historyScan, result: .success, providerID: "codex"),
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex"),
+                DiagnosticEvent(.historyScan, result: .success, providerID: "codex"),
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex"),
+            ]
+        )
     }
 
     func testSuccessfulReadRecoversWhenParserReturnsNilOrNoItems() async throws {
@@ -416,10 +511,13 @@ final class IncrementalJSONLScannerTests: XCTestCase {
 
             XCTAssertEqual(items, [])
             XCTAssertEqual(warnings.counts, [1])
-            XCTAssertEqual(diagnostics.events, [
-                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex"),
-                DiagnosticEvent(.historyScan, result: .success, providerID: "codex")
-            ])
+            XCTAssertEqual(
+                diagnostics.events,
+                [
+                    DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex"),
+                    DiagnosticEvent(.historyScan, result: .success, providerID: "codex"),
+                ]
+            )
         }
     }
 
@@ -489,7 +587,12 @@ final class IncrementalJSONLScannerTests: XCTestCase {
         return directory
     }
 
-    private func makeFile(named name: String, contents: String, in directory: URL, mtime: Date) throws
+    private func makeFile(
+        named name: String,
+        contents: String,
+        in directory: URL,
+        mtime: Date
+    ) throws
         -> JSONLScanning.DiscoveredFile
     {
         let url = directory.appendingPathComponent(name)

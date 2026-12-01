@@ -38,7 +38,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         AppLog.bootstrap()
         // SIGTERM도 정상 종료 경로로 처리 — 개발 스크립트·`kill` 종료에서도 회전 저장 대기.
         terminationSignalSource = TerminationSignalHandler.install { NSApp.terminate(nil) }
-        // 커널 수준 single-instance lock (#874) — workspace guard snapshot이 놓치는 근접 동시 런치도 차단.
+        // 실행 중인 앱 목록 확인만으로 놓칠 수 있는 동시 실행을 커널 잠금으로 차단.
         var holdsLock = false
         if let bundleID = Bundle.main.bundleIdentifier {
             switch SingleInstanceLock.acquire(bundleIdentifier: bundleID) {
@@ -54,19 +54,25 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 AppLog.error(.lifecycle, "single-instance lock unavailable: \(message)")
             }
         }
-        // lock 승자는 workspace guard 미참조 필수 — snapshot의 mid-exit 패자에 양보하면 zero instance (#874);
-        // guard는 unbundled 런치·lock 실패의 fallback 전용. `terminate(_:)`는 비동기 unwind — 여기서 return 필수.
+        // 잠금 소유자는 종료 중인 다른 사본에 실행을 양보하지 않음 — 두 사본이 모두 종료되는 상황 방지.
+        // 잠금을 얻지 못한 경로만 실행 목록으로 확인. 종료 요청은 비동기이므로 즉시 반환 필요.
         if !holdsLock, SingleInstanceGuard.deferToExistingInstance() {
             AppLog.info(.lifecycle, "duplicate launch detected; handing off to the running instance and terminating")
             NSApp.terminate(nil)
             return
         }
         // 이동 후에는 기존 bundle 경로에서 번역 리소스를 읽을 수 없으므로 필요한 문구를 먼저 로드.
-        let renameRelaunchFailure = L10n.errors("egasu was renamed but could not reopen. Open egasu.app to finish the update.")
+        let renameRelaunchFailure = L10n.errors(
+            "egasu was renamed but could not reopen. Open egasu.app to finish the update."
+        )
         let renameFailureTitle = L10n.errors("Couldn't Rename the App")
-        let renameFailureMessage = L10n.errors("The update was installed, but OpenUsage.app could not be renamed to egasu.app. Check the folder permissions and any existing egasu.app. Your accounts and settings are unchanged.")
+        let renameFailureMessage = L10n.errors(
+            "The update was installed, but OpenUsage.app could not be renamed to egasu.app. Check the folder permissions and any existing egasu.app. Your accounts and settings are unchanged."
+        )
         let recoveryFailureTitle = L10n.errors("Couldn't Finish the App Update")
-        let recoveryFailureMessage = L10n.errors("Open egasu.app again to finish the update and repair the terminal commands. Your accounts and settings are unchanged.")
+        let recoveryFailureMessage = L10n.errors(
+            "Open egasu.app again to finish the update and repair the terminal commands. Your accounts and settings are unchanged."
+        )
         let confirmationTitle = L10n.dashboard("OK")
         do {
             if try AppBundleMigration.migrateIfNeeded(scheduleRelaunch: { destination in
@@ -117,7 +123,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // 시작은 `SMAppService` login item 단독 담당 — AppKit reopen-on-login opt-out으로 재부팅 시 이중 런치 예방.
         NSApp.disableRelaunchOnLogin()
-        // 레거시 Tauri autostart agent 정리 — 로그인 이중 실행 원인 (#607/#874). guard 이후 실행 필수 — 생존 copy만 파일 접근.
+        // 중복 실행 확인 후 남은 사본만 예전 자동 시작 항목 정리 — 로그인 시 이중 실행 방지.
         LegacyLaunchAgentCleanup.removeLeftoverAgent()
         // 앱 전역 theme override는 AppKit 수준 적용 — popover가 SwiftUI `preferredColorScheme` 미준수.
         AppearanceSetting.applyCurrent()
@@ -130,6 +136,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         openPendingWidgetDestination()
     }
 
+    /// 시작 도중 받은 위젯 목적지는 패널 제어기가 준비될 때까지 보관.
     private func openPendingWidgetDestination() {
         guard let statusItemController, let destination = widgetNavigation.take() else { return }
         statusItemController.openFromWidget(destination)
@@ -146,12 +153,16 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         let container = AppContainer(
             isFreshInstall: isFreshInstall,
             labsAvailable: updater.betaChannelEnabled,
-            claudeShellMigrationIssue: migrationError.map(ClaudeLegacyShellMigration.message(for:)))
+            claudeShellMigrationIssue: migrationError.map(ClaudeLegacyShellMigration.message(for:))
+        )
         if let migrationError {
             let reason = (migrationError as? ClaudeShellLoginMigrationError)?.rawValue ?? "system"
             AppDiagnostics.failure(
-                .storageMigration, error: migrationError, providerID: "claude",
-                localContext: "legacy shell login " + reason)
+                .storageMigration,
+                error: migrationError,
+                providerID: "claude",
+                localContext: "legacy shell login " + reason
+            )
         }
         updater.onBetaChannelChange = { [weak container] enabled in
             container?.softLimitSettings.setLabsAvailable(enabled)
@@ -168,6 +179,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 계정 추가·재로그인 정리와 토큰 회전 저장, Runner 소유 프로세스 종료까지 대기.
     public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // 반복 종료 요청도 기존 정리 작업 하나가 끝난 뒤 같은 승인 응답을 사용.
         guard !isAwaitingProcessShutdown else { return .terminateLater }
         let signIns = container?.popover.beginSignInShutdown() ?? []
         TokenRotationShutdownGuard.beginTermination()
@@ -193,7 +205,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
-    /// 종료 시 대기 telemetry flush — SDK lifecycle autocapture off라 자동 flush 부재, 저빈도 이벤트 유실 방지.
+    /// 앱 종료 전 대기 중인 익명 통계 전송을 요청하고 위젯 최종 상태 저장.
     public func applicationWillTerminate(_ notification: Notification) {
         desktopWidgets?.finish()
         container?.telemetry.flush()

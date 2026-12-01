@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -29,10 +30,12 @@ final class CopilotSharedUsageTests: XCTestCase {
     }
 
     func testBothHistorySourcesFailWithoutPublishingEmptyHistory() async throws {
-        let collector = CopilotSharedUsageCollector(collection: UsageCollection(
-            records: [],
-            sources: [UsageSourceState(sourceID: "pi", failedStores: 1)]
-        ))
+        let collector = CopilotSharedUsageCollector(
+            collection: UsageCollection(
+                records: [],
+                sources: [UsageSourceState(sourceID: "pi", failedStores: 1)]
+            )
+        )
         let provider = try makeProvider(sqlite: .init(payload: nil), collector: collector)
 
         let snapshot = await provider.refresh()
@@ -91,7 +94,8 @@ final class CopilotSharedUsageTests: XCTestCase {
             collection.records[0].recordedCostUSD = 9
             collection.records[0].costOrigin = origin
             let provider = try makeProvider(
-                sqlite: .init(payload: "[]"), collector: CopilotSharedUsageCollector(collection: collection)
+                sqlite: .init(payload: "[]"),
+                collector: CopilotSharedUsageCollector(collection: collection)
             )
             let snapshot = await provider.refresh()
             let history = try XCTUnwrap(snapshot.usageHistory)
@@ -134,39 +138,62 @@ final class CopilotSharedUsageTests: XCTestCase {
             usageClient: CopilotUsageClient(http: http),
             usageScanner: CopilotUsageScanner(sqlite: CopilotSharedUsageSQLite(payload: nil), databasePath: { nil }),
             sharedUsage: .init(collectors: [CopilotSharedUsageCollector(collection: collection)]),
-            defaults: defaults, now: { now }
+            defaults: defaults,
+            now: { now }
         )
     }
 
     private func sharedCollection() -> UsageCollection {
-        UsageCollection(records: [UsageRecord(
-            sourceID: "pi", formatID: "fixture", id: "shared-request", kind: "message",
-            timestamp: now.addingTimeInterval(-60), providerID: "github-copilot", model: "fixture-shared",
-            totalTokens: 120, recordedCostUSD: 0.02
-        )], sources: [UsageSourceState(sourceID: "pi", completedStores: 1)])
+        UsageCollection(
+            records: [
+                UsageRecord(
+                    sourceID: "pi",
+                    formatID: "fixture",
+                    id: "shared-request",
+                    kind: "message",
+                    timestamp: now.addingTimeInterval(-60),
+                    providerID: "github-copilot",
+                    model: "fixture-shared",
+                    totalTokens: 120,
+                    recordedCostUSD: 0.02
+                )
+            ],
+            sources: [UsageSourceState(sourceID: "pi", completedStores: 1)]
+        )
     }
 
     private func makeProvider(
-        sqlite: CopilotSharedUsageSQLite, collector: CopilotSharedUsageCollector, quotaStatus: Int = 200
+        sqlite: CopilotSharedUsageSQLite,
+        collector: CopilotSharedUsageCollector,
+        quotaStatus: Int = 200
     ) throws -> CopilotProvider {
         let suite = "CopilotSharedUsageTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         let body: [String: Any] = [
             "copilot_plan": "pro",
-            "quota_snapshots": ["premium_interactions": ["entitlement": 100, "remaining": 75]]
+            "quota_snapshots": ["premium_interactions": ["entitlement": 100, "remaining": 75]],
         ]
-        let http = FakeHTTPClient(response: HTTPResponse(
-            statusCode: quotaStatus, headers: [:], body: try JSONSerialization.data(withJSONObject: body)
-        ))
+        let http = FakeHTTPClient(
+            response: HTTPResponse(
+                statusCode: quotaStatus,
+                headers: [:],
+                body: try JSONSerialization.data(withJSONObject: body)
+            )
+        )
         let now = now
         return CopilotProvider(
-            authStore: CopilotAuthStore(files: FakeFiles([
-                CopilotAuthStore.editorAppsPath: #"{"github.com":{"oauth_token":"fixture-token"}}"#
-            ]), keychain: FakeKeychain()),
+            authStore: CopilotAuthStore(
+                files: FakeFiles([
+                    CopilotAuthStore.editorAppsPath: #"{"github.com":{"oauth_token":"fixture-token"}}"#
+                ]),
+                keychain: FakeKeychain()
+            ),
             usageClient: CopilotUsageClient(http: http),
             usageScanner: CopilotUsageScanner(sqlite: sqlite, databasePath: { "/fixture/copilot/session-store.db" }),
-            sharedUsage: .init(collectors: [collector]), defaults: defaults, now: { now }
+            sharedUsage: .init(collectors: [collector]),
+            defaults: defaults,
+            now: { now }
         )
     }
 }

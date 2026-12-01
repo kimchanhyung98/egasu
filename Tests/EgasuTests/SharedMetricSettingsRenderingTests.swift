@@ -1,6 +1,7 @@
 import SwiftUI
 import Vision
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -13,7 +14,8 @@ final class SharedMetricSettingsRenderingTests: XCTestCase {
         let primary = CodexProvider(logUsageScanner: scanner)
         let accountID = "codex@fixture"
         let additional = CodexProvider(
-            provider: CodexProvider.makeProvider(id: accountID), logUsageScanner: scanner
+            provider: CodexProvider.makeProvider(id: accountID),
+            logUsageScanner: scanner
         )
         let layout = LayoutStore(registry: .from([primary, additional]), defaults: defaults)
         let accountMetrics = layout.accountSettingsMetrics(for: accountID)
@@ -21,13 +23,16 @@ final class SharedMetricSettingsRenderingTests: XCTestCase {
         XCTAssertEqual(
             accountMetrics.map(\.id),
             [
-                "session", "weekly", "monthly", "individualCredits", "rateLimitResets", "spark", "sparkWeekly", "sparkMonthly", "credits"
-            ].map { "\(accountID).\($0)" })
+                "session", "weekly", "monthly", "individualCredits", "rateLimitResets", "spark", "sparkWeekly",
+                "sparkMonthly", "credits",
+            ].map { "\(accountID).\($0)" }
+        )
         XCTAssertEqual(
             sharedMetrics.map(\.id),
             [
-                "codex.trend", "codex.resetWatch", "codex.today", "codex.yesterday", "codex.last30"
-            ])
+                "codex.trend", "codex.resetWatch", "codex.today", "codex.yesterday", "codex.last30",
+            ]
+        )
 
         for language in LanguageSetting.allCases {
             for appearance in [ColorScheme.light, .dark] {
@@ -37,13 +42,19 @@ final class SharedMetricSettingsRenderingTests: XCTestCase {
                     let space = "shared-metric-settings"
                     let view = VStack(spacing: PanelMetrics.sectionSpacing) {
                         AccountMetricSettingsCard(
-                            title: titles[0], metrics: accountMetrics, reorderSpaceName: space,
-                            reorderLift: .constant(nil), rowFrames: [:]
+                            title: titles[0],
+                            metrics: accountMetrics,
+                            reorderSpaceName: space,
+                            reorderLift: .constant(nil),
+                            rowFrames: [:]
                         )
                         .reorderFrame(id: "account-card", in: .named(space))
                         AccountMetricSettingsCard(
-                            title: titles[1], metrics: sharedMetrics, reorderSpaceName: space,
-                            reorderLift: .constant(nil), rowFrames: [:]
+                            title: titles[1],
+                            metrics: sharedMetrics,
+                            reorderSpaceName: space,
+                            reorderLift: .constant(nil),
+                            rowFrames: [:]
                         )
                         .reorderFrame(id: "shared-card", in: .named(space))
                     }
@@ -58,7 +69,9 @@ final class SharedMetricSettingsRenderingTests: XCTestCase {
                     let host = NSHostingView(rootView: view)
                     let window = NSWindow(
                         contentRect: NSRect(x: 0, y: 0, width: PanelMetrics.width, height: 700),
-                        styleMask: .borderless, backing: .buffered, defer: false
+                        styleMask: .borderless,
+                        backing: .buffered,
+                        defer: false
                     )
                     window.isReleasedWhenClosed = false
                     window.appearance = NSAppearance(named: appearance == .dark ? .darkAqua : .aqua)
@@ -71,8 +84,15 @@ final class SharedMetricSettingsRenderingTests: XCTestCase {
                             bitmapDataPlanes: nil,
                             pixelsWide: Int(ceil(host.bounds.width * 2)),
                             pixelsHigh: Int(ceil(host.bounds.height * 2)),
-                            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+                            bitsPerSample: 8,
+                            samplesPerPixel: 4,
+                            hasAlpha: true,
+                            isPlanar: false,
+                            colorSpaceName: .deviceRGB,
+                            bytesPerRow: 0,
+                            bitsPerPixel: 0
+                        )
+                    )
                     bitmap.size = host.bounds.size
                     host.cacheDisplay(in: host.bounds, to: bitmap)
                     XCTAssertEqual(host.bounds.width, 340)
@@ -89,8 +109,10 @@ final class SharedMetricSettingsRenderingTests: XCTestCase {
                 let titleRegions = try zip(cards, [accountMetrics, sharedMetrics]).map { card, metrics in
                     let firstRow = try XCTUnwrap(frames.values[try XCTUnwrap(metrics.first).id])
                     return CGRect(
-                        x: card.minX / size.width, y: 1 - firstRow.minY / size.height,
-                        width: card.width / size.width, height: (firstRow.minY - card.minY) / size.height
+                        x: card.minX / size.width,
+                        y: 1 - firstRow.minY / size.height,
+                        width: card.width / size.width,
+                        height: (firstRow.minY - card.minY) / size.height
                     )
                 }
                 let labels = try await Task.detached {
@@ -113,7 +135,8 @@ final class SharedMetricSettingsRenderingTests: XCTestCase {
                     let title = titles[index].filter { !$0.isWhitespace }
                     XCTAssertTrue(
                         labels[index].contains(title),
-                        "\(context): \(titles[index]); recognized in this card: \(labels[index])")
+                        "\(context): \(titles[index]); recognized in this card: \(labels[index])"
+                    )
                     var previousBottom = cards[index].minY
                     for metric in metrics {
                         let row = try XCTUnwrap(frames.values[metric.id], "\(context): \(metric.id)")

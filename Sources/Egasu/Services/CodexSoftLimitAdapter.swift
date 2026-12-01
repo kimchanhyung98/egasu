@@ -3,12 +3,16 @@ import Foundation
 @MainActor
 final class CodexSoftLimitAdapter: SoftLimitCancelling {
     let providerID = "codex"
-    let coverageNotice = "Only tasks on the connected local Codex App Server are protected. Other Codex sessions may still run."
+    let coverageNotice =
+        "Only tasks on the connected local Codex App Server are protected. Other Codex sessions may still run."
     private let makeConnection: @MainActor () async throws -> any CodexControlRequesting
     private var connection: (any CodexControlRequesting)?
     private var generation = 0
 
-    init(makeConnection: @escaping @MainActor () async throws -> any CodexControlRequesting = CodexSoftLimitAdapter.localConnection) {
+    init(
+        makeConnection: @escaping @MainActor () async throws -> any CodexControlRequesting = CodexSoftLimitAdapter
+            .localConnection
+    ) {
         self.makeConnection = makeConnection
     }
 
@@ -25,11 +29,14 @@ final class CodexSoftLimitAdapter: SoftLimitCancelling {
             for value in ids {
                 try Task.checkCancellation()
                 guard let id = value.string else { throw SoftLimitControlError.invalidResponse }
-                let metadata = try await client.request("thread/read", params: .object([
-                    "threadId": .string(id), "includeTurns": .bool(false)
-                ]))
+                let metadata = try await client.request(
+                    "thread/read",
+                    params: .object([
+                        "threadId": .string(id), "includeTurns": .bool(false),
+                    ])
+                )
                 guard let thread = metadata["thread"], let status = thread["status"]?["type"]?.string,
-                      let modelProvider = thread["modelProvider"]?.string
+                    let modelProvider = thread["modelProvider"]?.string
                 else { throw SoftLimitControlError.invalidResponse }
                 guard status == "active", modelProvider == "openai" else { continue }
                 // 제목 생성용 메모리 작업은 turn 조회를 지원하지 않으며 사용자 대화에 포함되지 않음.
@@ -45,18 +52,26 @@ final class CodexSoftLimitAdapter: SoftLimitCancelling {
         return tasks
     }
 
-    func cancel(_ task: SoftLimitTask, isAuthorized: @escaping @MainActor () -> Bool) async throws -> SoftLimitCancellationOutcome {
+    func cancel(
+        _ task: SoftLimitTask,
+        isAuthorized: @escaping @MainActor () -> Bool
+    ) async throws -> SoftLimitCancellationOutcome {
         guard task.providerID == providerID else { throw SoftLimitControlError.wrongProvider }
         guard isAuthorized() else { throw CancellationError() }
         let client = try await client()
         let before = try await turns(threadID: task.sessionID, client: client)
-        guard let turn = before.first(where: { $0.id == task.operationID }) else { throw SoftLimitControlError.invalidResponse }
+        guard let turn = before.first(where: { $0.id == task.operationID }) else {
+            throw SoftLimitControlError.invalidResponse
+        }
         guard turn.status == "inProgress" else { return .alreadyFinished }
         try Task.checkCancellation()
         guard isAuthorized() else { throw CancellationError() }
-        _ = try await client.request("turn/interrupt", params: .object([
-            "threadId": .string(task.sessionID), "turnId": .string(task.operationID)
-        ]))
+        _ = try await client.request(
+            "turn/interrupt",
+            params: .object([
+                "threadId": .string(task.sessionID), "turnId": .string(task.operationID),
+            ])
+        )
         for _ in 0..<25 {
             try Task.checkCancellation()
             let current = try await turns(threadID: task.sessionID, client: client)
@@ -79,20 +94,29 @@ final class CodexSoftLimitAdapter: SoftLimitCancelling {
         if let connection { return connection }
         let boundGeneration = generation
         let created = try await makeConnection()
-        guard generation == boundGeneration else { created.close(); throw CancellationError() }
+        guard generation == boundGeneration else {
+            created.close()
+            throw CancellationError()
+        }
         connection = created
         return created
     }
 
-    private func turns(threadID: String, client: any CodexControlRequesting) async throws -> [(id: String, status: String)] {
-        let response = try await client.request("thread/turns/list", params: .object([
-            "threadId": .string(threadID), "limit": .number(100), "sortDirection": .string("desc"),
-            "itemsView": .string("notLoaded")
-        ]))
+    private func turns(
+        threadID: String,
+        client: any CodexControlRequesting
+    ) async throws -> [(id: String, status: String)] {
+        let response = try await client.request(
+            "thread/turns/list",
+            params: .object([
+                "threadId": .string(threadID), "limit": .number(100), "sortDirection": .string("desc"),
+                "itemsView": .string("notLoaded"),
+            ])
+        )
         guard let turns = response["data"]?.array else { throw SoftLimitControlError.invalidResponse }
         return try turns.map { turn in
             guard let id = turn["id"]?.string, let status = turn["status"]?.string,
-                  ["inProgress", "interrupted", "completed", "failed"].contains(status)
+                ["inProgress", "interrupted", "completed", "failed"].contains(status)
             else { throw SoftLimitControlError.invalidResponse }
             return (id, status)
         }
@@ -100,10 +124,15 @@ final class CodexSoftLimitAdapter: SoftLimitCancelling {
 
     private static func localConnection() async throws -> any CodexControlRequesting {
         let override = await loadOffMainActor { ProcessEnvironmentReader().value(for: "CODEX_HOME") }
-        let path = controlSocketPath(codexHome: override, homeDirectory: FileManager.default.homeDirectoryForCurrentUser)
+        let path = controlSocketPath(
+            codexHome: override,
+            homeDirectory: FileManager.default.homeDirectoryForCurrentUser
+        )
         let connection = try CodexControlConnection(socketPath: path)
-        do { try await connection.initialize() }
-        catch { connection.close(); throw error }
+        do { try await connection.initialize() } catch {
+            connection.close()
+            throw error
+        }
         return connection
     }
 

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -20,7 +21,10 @@ final class OpenCodeProviderTests: XCTestCase {
 
     func testExplicitGoKeyWorksWithoutLocalLoginAndConsoleKeyIsExcluded() async throws {
         let files = FakeFiles()
-        let explicit = OpenCodeAuthStore(files: files, environment: FakeEnvironment(["OPENCODE_GO_API_KEY": " go-key "]))
+        let explicit = OpenCodeAuthStore(
+            files: files,
+            environment: FakeEnvironment(["OPENCODE_GO_API_KEY": " go-key "])
+        )
         XCTAssertEqual(try explicit.goAPIKey(), "go-key")
         let provider = OpenCodeProvider(authStore: explicit, sharedUsage: .init(collectors: []))
         let detected = await provider.hasLocalCredentials()
@@ -32,12 +36,16 @@ final class OpenCodeProviderTests: XCTestCase {
     }
 
     func testGoAuthContentReplacesFileBeforeApplyingEnvironmentKey() throws {
-        func resolved(_ content: String, file: String = #"{"opencode-go":{"type":"api","key":"file"}}"#) throws -> String? {
+        func resolved(
+            _ content: String,
+            file: String = #"{"opencode-go":{"type":"api","key":"file"}}"#
+        ) throws -> String? {
             let store = OpenCodeAuthStore(
                 files: FakeFiles(["/oc/auth.json": file]),
                 environment: FakeEnvironment([
-                    "OPENCODE_DATA_DIR": "/oc", "OPENCODE_GO_API_KEY": "environment", "OPENCODE_AUTH_CONTENT": content
-                ]))
+                    "OPENCODE_DATA_DIR": "/oc", "OPENCODE_GO_API_KEY": "environment", "OPENCODE_AUTH_CONTENT": content,
+                ])
+            )
             return try store.goAPIKey()
         }
         XCTAssertEqual(try resolved(#"{"opencode-go":{"type":"api","key":"content"}}"#, file: "{"), "content")
@@ -57,7 +65,7 @@ final class OpenCodeProviderTests: XCTestCase {
         try Data(authJSON.utf8).write(to: data.appendingPathComponent("auth.json"))
         try Data().write(to: data.appendingPathComponent("opencode.db"))
         var terminal = UsageReader.InheritedTerminalEnvironment(variables: [
-            "OPENCODE_GO_API_KEY": "terminal", "XDG_DATA_HOME": directory.path, "OPENCODE_DATA_DIR": "/wrong-user"
+            "OPENCODE_GO_API_KEY": "terminal", "XDG_DATA_HOME": directory.path, "OPENCODE_DATA_DIR": "/wrong-user",
         ])
         func runtime() throws -> OpenCodeProvider {
             let providers = ProviderCatalog.make(openCodeEnvironment: terminal.openCodeScope(preflight: true))
@@ -107,17 +115,20 @@ final class OpenCodeProviderTests: XCTestCase {
 
     func testRefreshProducesMetersTilesAndTrend() async {
         let now = d("2026-07-12T12:00:00.000Z")
-        let db = "[" + [
-            row("2026-07-12T11:00:00.000Z", "2.0", 1000, "glm-5.2", "opencode-go"),
-            row("2026-07-12T10:00:00.000Z", "1.0", 500, "gpt-5.5", "opencode")
-        ].joined(separator: ",") + "]"
+        let db =
+            "["
+            + [
+                row("2026-07-12T11:00:00.000Z", "2.0", 1000, "glm-5.2", "opencode-go"),
+                row("2026-07-12T10:00:00.000Z", "1.0", 500, "gpt-5.5", "opencode"),
+            ].joined(separator: ",") + "]"
         let provider = OpenCodeProvider(
             authStore: authStore(files: FakeFiles()),
             usageScanner: OpenCodeUsageScanner(
                 sqlite: StubSQLite(data: ["/oc/opencode.db": db]),
                 databasePaths: { ["/oc/opencode.db"] }
             ),
-            sharedUsage: .init(collectors: []), now: { now }
+            sharedUsage: .init(collectors: []),
+            now: { now }
         )
         let snapshot = await provider.refresh()
         XCTAssertEqual(snapshot.plan, "Go")
@@ -132,16 +143,19 @@ final class OpenCodeProviderTests: XCTestCase {
     func testExtremeFiniteCostsKeepMetersAndModelBreakdownEncodable() async throws {
         let now = d("2026-07-12T12:00:00.000Z")
         for costs in [["1e308"], ["1e308", "1e308"]] {
-            let db = "[" + costs.enumerated().map { index, cost in
-                row("2026-07-12T11:00:00.000Z", cost, 1, "model-\(index)", "opencode-go")
-            }.joined(separator: ",") + "]"
+            let db =
+                "["
+                + costs.enumerated().map { index, cost in
+                    row("2026-07-12T11:00:00.000Z", cost, 1, "model-\(index)", "opencode-go")
+                }.joined(separator: ",") + "]"
             let provider = OpenCodeProvider(
                 authStore: authStore(files: FakeFiles()),
                 usageScanner: OpenCodeUsageScanner(
                     sqlite: StubSQLite(data: ["/oc/opencode.db": db]),
                     databasePaths: { ["/oc/opencode.db"] }
                 ),
-                sharedUsage: .init(collectors: []), now: { now }
+                sharedUsage: .init(collectors: []),
+                now: { now }
             )
             let snapshot = await provider.refresh()
             XCTAssertNil(snapshot.errorCategory)
@@ -162,8 +176,10 @@ final class OpenCodeProviderTests: XCTestCase {
             XCTAssertNil(snapshot.warning)
             XCTAssertNoThrow(try JSONEncoder().encode(snapshot.lines))
             let state = LocalUsageAPI.State(
-                enabledOrderedIDs: ["opencode"], knownIDs: ["opencode"],
-                snapshots: ["opencode": snapshot], limitDescriptors: ["opencode": provider.widgetDescriptors],
+                enabledOrderedIDs: ["opencode"],
+                knownIDs: ["opencode"],
+                snapshots: ["opencode": snapshot],
+                limitDescriptors: ["opencode": provider.widgetDescriptors],
                 generatedAt: now
             )
             let usage = LocalUsageAPI.respond(method: "GET", path: "/v1/usage", state: state)
@@ -180,7 +196,8 @@ final class OpenCodeProviderTests: XCTestCase {
         let provider = OpenCodeProvider(
             authStore: authStore(files: FakeFiles()),
             usageScanner: OpenCodeUsageScanner(sqlite: StubSQLite(), databasePaths: { [] }),
-            sharedUsage: .init(collectors: []), now: { now }
+            sharedUsage: .init(collectors: []),
+            now: { now }
         )
         let snapshot = await provider.refresh()
         XCTAssertEqual(snapshot.errorCategory, .notLoggedIn)
@@ -188,16 +205,25 @@ final class OpenCodeProviderTests: XCTestCase {
 
     func testRefreshKeepsValidUsageWithoutCardWarningWhenFiniteCostsOverflow() async throws {
         let now = d("2026-07-12T12:00:00.000Z")
-        let db = "[" + [
-            row("2026-07-12T10:00:00.000Z", "1e308", 100, "gpt-5.5", "opencode"),
-            row("2026-07-12T11:00:00.000Z", "1e308", 200, "gpt-5.5", "opencode")
-        ].joined(separator: ",") + "]"
-        let scanner = OpenCodeUsageScanner(sqlite: StubSQLite(data: ["/oc/opencode.db": db]), databasePaths: { ["/oc/opencode.db"] })
+        let db =
+            "["
+            + [
+                row("2026-07-12T10:00:00.000Z", "1e308", 100, "gpt-5.5", "opencode"),
+                row("2026-07-12T11:00:00.000Z", "1e308", 200, "gpt-5.5", "opencode"),
+            ].joined(separator: ",") + "]"
+        let scanner = OpenCodeUsageScanner(
+            sqlite: StubSQLite(data: ["/oc/opencode.db": db]),
+            databasePaths: { ["/oc/opencode.db"] }
+        )
         let scanned = try await scanner.scan(now: now)
         let scan = try XCTUnwrap(scanned)
         XCTAssertEqual(scan.logScan.rejectedNumericRows, 1)
-        let provider = OpenCodeProvider(authStore: authStore(files: FakeFiles()), usageScanner: scanner,
-                                        sharedUsage: .init(collectors: []), now: { now })
+        let provider = OpenCodeProvider(
+            authStore: authStore(files: FakeFiles()),
+            usageScanner: scanner,
+            sharedUsage: .init(collectors: []),
+            now: { now }
+        )
         let snapshot = await provider.refresh()
         XCTAssertNil(snapshot.warning)
         XCTAssertNil(snapshot.warningPresentation)
@@ -211,23 +237,37 @@ final class OpenCodeProviderTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             XCTAssertEqual(request.url.absoluteString, "https://opencode.ai/zen/go/v1/usage")
             XCTAssertEqual(request.headers["Authorization"], "Bearer sk-test")
-            let json = #"{"usage":{"rolling":{"percent":0,"resetsAt":"2026-07-12T17:00:00Z"},"weekly":{"percent":94,"resetsAt":"2026-07-15T00:00:00Z"}}}"#
-            return HTTPResponse(statusCode: 200, headers: ["date": "Sun, 12 Jul 2026 12:00:00 GMT"], body: Data(json.utf8))
+            let json =
+                #"{"usage":{"rolling":{"percent":0,"resetsAt":"2026-07-12T17:00:00Z"},"weekly":{"percent":94,"resetsAt":"2026-07-15T00:00:00Z"}}}"#
+            return HTTPResponse(
+                statusCode: 200,
+                headers: ["date": "Sun, 12 Jul 2026 12:00:00 GMT"],
+                body: Data(json.utf8)
+            )
         }
         let provider = OpenCodeProvider(
-            http: http, authStore: authStore(files: FakeFiles(["/oc/auth.json": authJSON])),
+            http: http,
+            authStore: authStore(files: FakeFiles(["/oc/auth.json": authJSON])),
             usageScanner: OpenCodeUsageScanner(sqlite: StubSQLite(), databasePaths: { [] }),
-            sharedUsage: .init(collectors: []), now: { now })
+            sharedUsage: .init(collectors: []),
+            now: { now }
+        )
         let snapshot = await provider.refresh()
         XCTAssertEqual(snapshot.liveQuotaObservedAt, now)
         XCTAssertEqual(snapshot.incompleteQuotaWindows, [.monthly])
         XCTAssertNil(snapshot.line(label: "Monthly"))
         guard case .progress(_, 0, 100, .percent, nil, _, _) = snapshot.line(label: "Session"),
-              case .progress(_, 94, 100, .percent, _, _, _) = snapshot.line(label: "Weekly") else {
+            case .progress(_, 94, 100, .percent, _, _, _) = snapshot.line(label: "Weekly")
+        else {
             return XCTFail("Missing server usage")
         }
 
-        let estimate = SoftLimitObservation.project(snapshot: snapshot, descriptors: provider.widgetDescriptors, window: .all, now: now)
+        let estimate = SoftLimitObservation.project(
+            snapshot: snapshot,
+            descriptors: provider.widgetDescriptors,
+            window: .all,
+            now: now
+        )
         XCTAssertEqual(estimate?.quotaState(thresholdPercent: 90, at: now), .reached)
         XCTAssertEqual(estimate?.quotaState(thresholdPercent: 95, at: now), .unknown)
     }
@@ -240,9 +280,11 @@ final class OpenCodeProviderTests: XCTestCase {
             return .init(statusCode: 200, headers: [:], body: Data(body.utf8))
         }
         let provider = OpenCodeProvider(
-            http: http, authStore: authStore(files: files),
+            http: http,
+            authStore: authStore(files: files),
             usageScanner: OpenCodeUsageScanner(sqlite: StubSQLite(), databasePaths: { [] }),
-            sharedUsage: .init(collectors: []))
+            sharedUsage: .init(collectors: [])
+        )
         let snapshot = await provider.refresh()
         XCTAssertNil(snapshot.liveQuotaObservedAt)
         XCTAssertNil(snapshot.line(label: "Weekly"))
@@ -255,7 +297,8 @@ final class OpenCodeProviderTests: XCTestCase {
                 http: RoutingHTTPClient { _ in .init(statusCode: status, headers: [:], body: Data()) },
                 authStore: authStore(files: FakeFiles(["/oc/auth.json": authJSON])),
                 usageScanner: OpenCodeUsageScanner(sqlite: StubSQLite(), databasePaths: { [] }),
-                sharedUsage: .init(collectors: []))
+                sharedUsage: .init(collectors: [])
+            )
             let snapshot = await provider.refresh()
             XCTAssertEqual(snapshot.errorCategory, ErrorCategory.http(status))
             XCTAssertNil(snapshot.liveQuotaObservedAt)
@@ -273,7 +316,8 @@ final class OpenCodeProviderTests: XCTestCase {
                 sqlite: StubSQLite(failing: ["/oc/opencode.db"]),
                 databasePaths: { ["/oc/opencode.db"] }
             ),
-            sharedUsage: .init(collectors: []), now: { now }
+            sharedUsage: .init(collectors: []),
+            now: { now }
         )
         let snapshot = await provider.refresh()
         XCTAssertEqual(snapshot.errorCategory, .storage)
@@ -286,7 +330,8 @@ final class OpenCodeProviderTests: XCTestCase {
         let provider = OpenCodeProvider(
             authStore: authStore(files: UnreadableFiles(present: ["/oc/auth.json"])),
             usageScanner: OpenCodeUsageScanner(sqlite: StubSQLite(), databasePaths: { [] }),
-            sharedUsage: .init(collectors: []), now: { now }
+            sharedUsage: .init(collectors: []),
+            now: { now }
         )
         let snapshot = await provider.refresh()
         XCTAssertEqual(snapshot.errorCategory, .credentialAccess)
@@ -294,25 +339,41 @@ final class OpenCodeProviderTests: XCTestCase {
 
     func testUnreadableAuthWarnsWhenSharedHistoryBecomesEmptyAndClearsSavedTotals() async throws {
         let now = d("2026-07-12T12:00:00.000Z")
-        let collector = OpenCodeAuthSharedRecords(records: [UsageRecord(
-            sourceID: "pi", formatID: "fixture", kind: "message", timestamp: now.addingTimeInterval(-60),
-            providerID: "opencode", model: "fixture", totalTokens: 200, recordedCostUSD: 2
-        )])
+        let collector = OpenCodeAuthSharedRecords(records: [
+            UsageRecord(
+                sourceID: "pi",
+                formatID: "fixture",
+                kind: "message",
+                timestamp: now.addingTimeInterval(-60),
+                providerID: "opencode",
+                model: "fixture",
+                totalTokens: 200,
+                recordedCostUSD: 2
+            )
+        ])
         let provider = OpenCodeProvider(
             authStore: authStore(files: UnreadableFiles(present: ["/oc/auth.json"])),
             usageScanner: OpenCodeUsageScanner(sqlite: StubSQLite(), databasePaths: { [] }),
-            sharedUsage: .init(collectors: [collector]), now: { now }
+            sharedUsage: .init(collectors: [collector]),
+            now: { now }
         )
         let suite = "OpenCodeProviderTests.auth-empty.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", now: { now })
-        let store = WidgetDataStore(registry: .from([provider]), providers: [provider], cache: cache,
-                                    defaults: defaults, now: { now })
+        let store = WidgetDataStore(
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults,
+            now: { now }
+        )
         await store.refreshAll(force: true)
         XCTAssertEqual(store.localSnapshots["opencode"]?.usageHistory?.series.daily.first?.totalTokens, 200)
-        XCTAssertEqual(store.localSnapshots["opencode"]?.warning,
-                       OpenCodeUsageError.credentialsUnreadable(detail: "fixture").localizedDescription)
+        XCTAssertEqual(
+            store.localSnapshots["opencode"]?.warning,
+            OpenCodeUsageError.credentialsUnreadable(detail: "fixture").localizedDescription
+        )
 
         await collector.removeRecords()
         await store.refreshAll(force: true)
@@ -323,7 +384,10 @@ final class OpenCodeProviderTests: XCTestCase {
         XCTAssertEqual(cache.loadSnapshots(providerIDs: ["opencode"])["opencode"]?.usageHistory?.series.daily, [])
         XCTAssertEqual(snapshot.warning, expected.localizedDescription)
         XCTAssertEqual(snapshot.warningPresentation, [UserFacingErrors.presentation(expected)])
-        XCTAssertEqual(L10n.withLanguage(.english) { store.headerNotice(for: "opencode") }, expected.localizedDescription)
+        XCTAssertEqual(
+            L10n.withLanguage(.english) { store.headerNotice(for: "opencode") },
+            expected.localizedDescription
+        )
         XCTAssertEqual(snapshot.isDegraded, true)
         XCTAssertNil(snapshot.errorCategory)
         XCTAssertNil(store.providerErrors["opencode"])
@@ -335,9 +399,11 @@ final class OpenCodeProviderTests: XCTestCase {
         let provider = OpenCodeProvider(
             authStore: authStore(files: UnreadableFiles(present: ["/oc/auth.json"])),
             usageScanner: OpenCodeUsageScanner(
-                sqlite: StubSQLite(failing: ["/oc/opencode.db"]), databasePaths: { ["/oc/opencode.db"] }
+                sqlite: StubSQLite(failing: ["/oc/opencode.db"]),
+                databasePaths: { ["/oc/opencode.db"] }
             ),
-            sharedUsage: .init(collectors: [OpenCodeAuthSharedRecords(records: [])]), now: { now }
+            sharedUsage: .init(collectors: [OpenCodeAuthSharedRecords(records: [])]),
+            now: { now }
         )
 
         let snapshot = await provider.refresh()
@@ -367,7 +433,8 @@ final class OpenCodeProviderTests: XCTestCase {
                 sqlite: StubSQLite(data: ["/oc/healthy.db": db], failing: ["/oc/locked.db"]),
                 databasePaths: { ["/oc/healthy.db", "/oc/locked.db"] }
             ),
-            sharedUsage: .init(collectors: []), now: { now }
+            sharedUsage: .init(collectors: []),
+            now: { now }
         )
         let snapshot = await provider.refresh()
         XCTAssertNil(snapshot.errorCategory)
@@ -381,9 +448,14 @@ final class OpenCodeProviderTests: XCTestCase {
         let provider = OpenCodeProvider(
             authStore: authStore(files: UnreadableFiles(present: ["/oc/auth.json"])),
             usageScanner: OpenCodeUsageScanner(sqlite: StubSQLite(data: ["/oc/db": db]), databasePaths: { ["/oc/db"] }),
-            sharedUsage: .init(collectors: []), now: { now })
+            sharedUsage: .init(collectors: []),
+            now: { now }
+        )
         let snapshot = await provider.refresh()
-        XCTAssertEqual(snapshot.warning, OpenCodeUsageError.credentialsUnreadable(detail: "fixture").localizedDescription)
+        XCTAssertEqual(
+            snapshot.warning,
+            OpenCodeUsageError.credentialsUnreadable(detail: "fixture").localizedDescription
+        )
         XCTAssertEqual(snapshot.isDegraded, true)
         XCTAssertEqual(snapshot.usageHistory?.series.daily.first?.totalTokens, 500)
         XCTAssertNil(snapshot.liveQuotaObservedAt)
@@ -398,7 +470,8 @@ final class OpenCodeProviderTests: XCTestCase {
                 sqlite: StubSQLite(data: ["/oc/opencode.db": db]),
                 databasePaths: { ["/oc/opencode.db"] }
             ),
-            sharedUsage: .init(collectors: []), now: { now }
+            sharedUsage: .init(collectors: []),
+            now: { now }
         )
         let snapshot = await provider.refresh()
         guard case .values(_, let values, _, _, _, _)? = snapshot.line(label: "Today") else {
@@ -419,7 +492,8 @@ final class OpenCodeProviderTests: XCTestCase {
                 sqlite: StubSQLite(data: ["/oc/opencode.db": db], anchor: "1700000000000"),
                 databasePaths: { ["/oc/opencode.db"] }
             ),
-            sharedUsage: .init(collectors: []), now: { now }
+            sharedUsage: .init(collectors: []),
+            now: { now }
         )
         let snapshot = await provider.refresh()
         XCTAssertNil(snapshot.plan)

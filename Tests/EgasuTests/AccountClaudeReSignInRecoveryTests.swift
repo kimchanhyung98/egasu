@@ -1,5 +1,6 @@
 import XCTest
 import os
+
 @testable import Egasu
 
 @MainActor
@@ -33,7 +34,8 @@ final class AccountClaudeReSignInRecoveryTests: XCTestCase {
             diagnostic.events,
             [
                 DiagnosticEvent(.accountRollback, result: .failure, category: .credentialAccess, providerID: "claude")
-            ])
+            ]
+        )
         XCTAssertFalse(DiagnosticOperation.accountRollback.tracksRecovery)
         let log = try String(contentsOf: fixture.root.appendingPathComponent("rollback.log"), encoding: .utf8)
         let failures = log.components(separatedBy: .newlines).filter { $0.contains("operation=account_rollback") }
@@ -83,7 +85,10 @@ final class AccountClaudeReSignInRecoveryTests: XCTestCase {
 
         XCTAssertThrowsError(
             try fixture.switcher.mergeClaudeOAuthAccount(
-                fixture.entryA.claudeOAuthAccount, at: state, expecting: fixture.entryB.claudeOAuthAccount)
+                fixture.entryA.claudeOAuthAccount,
+                at: state,
+                expecting: fixture.entryB.claudeOAuthAccount
+            )
         ) { XCTAssertEqual($0 as? ClaudeAuthError, .credentialsChanged) }
         XCTAssertEqual(try Data(contentsOf: state), profile)
     }
@@ -140,7 +145,8 @@ final class AccountClaudeReSignInRecoveryTests: XCTestCase {
         let journal = AccountSwitchJournal(
             path: fixture.root.appendingPathComponent(
                 "Library/Application Support/\(namespace.name)/AccountSignIn/claude-switch.json"
-            ).path)
+            ).path
+        )
         try journal.save(record, replacing: nil)
         try fixture.switcher.writeWorkspaceAuthentication(AccountSwitchRecoveryFixture.entry("c"), for: fixture.a)
         let writes = fixture.keychain.writeCount
@@ -177,7 +183,8 @@ final class AccountClaudeReSignInRecoveryTests: XCTestCase {
         try AccountCredentialMutationLock.beginClaudeRotation {}
         defer { AccountCredentialMutationLock.endClaudeRotation() }
         let unchanged = try await fixture.importer.reconcileSelectedClaudeSharedAuthenticationAfterStartup(
-            in: fixture.store)
+            in: fixture.store
+        )
         XCTAssertEqual(unchanged, .unchanged)
         let rotated = AccountSwitchRecoveryFixture.entry("a", token: "rotated-access-a")
         fixture.keychain.currentUserValues[fixture.baseService] = rotated.credential
@@ -201,8 +208,11 @@ final class AccountClaudeReSignInRecoveryTests: XCTestCase {
         let profile = fixture.a
         fixture.http.beforeResponse = { try switcher.saveSnapshot(newer, for: profile) }
         let importer = AccountCredentialImporter(
-            keychain: fixture.keychain, environment: FakeEnvironment(), homeDirectory: fixture.root,
-            workspace: fixture.workspace, httpClient: fixture.http
+            keychain: fixture.keychain,
+            environment: FakeEnvironment(),
+            homeDirectory: fixture.root,
+            workspace: fixture.workspace,
+            httpClient: fixture.http
         )
         do {
             _ = try await importer.reconcileSelectedClaudeSharedAuthenticationAfterStartup(in: fixture.store)
@@ -220,7 +230,10 @@ final class AccountClaudeReSignInRecoveryTests: XCTestCase {
         let replacement = AccountSwitchRecoveryFixture.entry("c")
         let rotated = AccountSwitchRecoveryFixture.entry("c", token: "rotated")
         _ = try fixture.store.beginIdentityReplacement(
-            profileID: fixture.a.id, with: "acct-c|org-c", replacesSharedAuthentication: false)
+            profileID: fixture.a.id,
+            with: "acct-c|org-c",
+            replacesSharedAuthentication: false
+        )
         try fixture.switcher.saveSnapshot(replacement, for: fixture.a)
         let service = AccountCredentialVault.service(family: "claude", profileID: fixture.a.id)
         let keychain = fixture.keychain
@@ -250,10 +263,13 @@ final class AccountClaudeReSignInRecoveryTests: XCTestCase {
                 try fixture.switcher.saveSnapshot(replacement, for: fixture.a)
             }
             XCTAssertEqual(
-                try fixture.importer.recoverInterruptedIdentityReplacement(in: fixture.store), savedReplacement)
+                try fixture.importer.recoverInterruptedIdentityReplacement(in: fixture.store),
+                savedReplacement
+            )
             XCTAssertEqual(
                 try fixture.switcher.readSharedAuthentication(family: "claude"),
-                savedReplacement ? replacement : fixture.entryA)
+                savedReplacement ? replacement : fixture.entryA
+            )
             XCTAssertNil(try fixture.store.pendingIdentityReplacement())
         }
     }
@@ -262,10 +278,16 @@ final class AccountClaudeReSignInRecoveryTests: XCTestCase {
         let fixture = try AccountSwitchRecoveryFixture(test: self)
         let rotated = try fixture.rotateDefaultCredentials()
         let generation = try AccountIdentityReplacement.ExternalClaudeGeneration(
-            state: fixture.switcher.readClaudeSwitchState(), previous: fixture.entryA, replacement: rotated)
+            state: fixture.switcher.readClaudeSwitchState(),
+            previous: fixture.entryA,
+            replacement: rotated
+        )
         _ = try fixture.store.beginIdentityReplacement(
-            profileID: fixture.a.id, with: fixture.a.identityKey, replacesSharedAuthentication: false,
-            externalClaudeGeneration: generation)
+            profileID: fixture.a.id,
+            with: fixture.a.identityKey,
+            replacesSharedAuthentication: false,
+            externalClaudeGeneration: generation
+        )
         let writes = fixture.keychain.writeCount
 
         XCTAssertFalse(try fixture.importer.recoverInterruptedIdentityReplacement(in: fixture.store))
@@ -280,10 +302,16 @@ final class AccountClaudeReSignInRecoveryTests: XCTestCase {
         let replacement = AccountSwitchRecoveryFixture.entry("c")
         try fixture.switcher.applySharedAuthentication(replacement, family: "claude")
         let generation = try AccountIdentityReplacement.ExternalClaudeGeneration(
-            state: fixture.switcher.readClaudeSwitchState(), previous: fixture.entryA, replacement: replacement)
+            state: fixture.switcher.readClaudeSwitchState(),
+            previous: fixture.entryA,
+            replacement: replacement
+        )
         _ = try fixture.store.beginIdentityReplacement(
-            profileID: fixture.a.id, with: "acct-c|org-c", replacesSharedAuthentication: false,
-            externalClaudeGeneration: generation)
+            profileID: fixture.a.id,
+            with: "acct-c|org-c",
+            replacesSharedAuthentication: false,
+            externalClaudeGeneration: generation
+        )
         try fixture.switcher.saveSnapshot(replacement, for: fixture.a)
         try fixture.switcher.applySharedAuthentication(fixture.entryB, family: "claude")
 
@@ -354,7 +382,8 @@ final class AccountClaudeReSignInRecoveryTests: XCTestCase {
                 let directory = fixture.root.appendingPathComponent(".claude")
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                 try Data(fixture.entryA.credential.utf8).write(
-                    to: directory.appendingPathComponent(".credentials.json"))
+                    to: directory.appendingPathComponent(".credentials.json")
+                )
                 fixture.keychain.currentUserValues.removeValue(forKey: fixture.baseService)
             } else {
                 fixture.keychain.currentUserValues[fixture.baseService] =
@@ -375,7 +404,10 @@ final class AccountClaudeReSignInRecoveryTests: XCTestCase {
         let fixture = try AccountSwitchRecoveryFixture(test: self)
         let replacement = AccountSwitchRecoveryFixture.entry("c")
         let journal = try fixture.store.beginIdentityReplacement(
-            profileID: fixture.a.id, with: "acct-c|org-c", replacesSharedAuthentication: true)
+            profileID: fixture.a.id,
+            with: "acct-c|org-c",
+            replacesSharedAuthentication: true
+        )
         try fixture.switcher.saveSnapshot(replacement, for: fixture.a)
         let writes = fixture.keychain.writeCount
         XCTAssertThrowsError(try fixture.importer.recoverInterruptedIdentityReplacement(in: fixture.store)) {
@@ -389,13 +421,20 @@ final class AccountClaudeReSignInRecoveryTests: XCTestCase {
     }
 
     private func beginReplacement(
-        in fixture: AccountSwitchRecoveryFixture, replacement: AccountCredentialVault.Entry, identity: String
+        in fixture: AccountSwitchRecoveryFixture,
+        replacement: AccountCredentialVault.Entry,
+        identity: String
     ) throws -> AccountIdentityReplacement {
         let change = try AccountIdentityReplacement.ClaudeGeneration(
-            state: fixture.switcher.readClaudeSwitchState(), previousSnapshot: fixture.entryA, replacement: replacement
+            state: fixture.switcher.readClaudeSwitchState(),
+            previousSnapshot: fixture.entryA,
+            replacement: replacement
         )
         return try fixture.store.beginIdentityReplacement(
-            profileID: fixture.a.id, with: identity, replacesSharedAuthentication: true, claudeGeneration: change
+            profileID: fixture.a.id,
+            with: identity,
+            replacesSharedAuthentication: true,
+            claudeGeneration: change
         )
     }
 }

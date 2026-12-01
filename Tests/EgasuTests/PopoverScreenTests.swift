@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -159,7 +160,9 @@ final class PopoverScreenTests: XCTestCase {
                 let state = PopoverState()
                 state.openAccounts(openedID)
                 state.reconcileAccountDetail(
-                    in: nextRegistry, previousProfileIDsByCard: previous, nextProfileIDsByCard: next
+                    in: nextRegistry,
+                    previousProfileIDsByCard: previous,
+                    nextProfileIDsByCard: next
                 )
 
                 XCTAssertEqual(state.accountDetailID, expectedID, "\(family): \(openedID)")
@@ -168,7 +171,9 @@ final class PopoverScreenTests: XCTestCase {
                 XCTAssertEqual(state.screen, .accounts)
 
                 state.reconcileAccountDetail(
-                    in: nextRegistry, previousProfileIDsByCard: next, nextProfileIDsByCard: next
+                    in: nextRegistry,
+                    previousProfileIDsByCard: next,
+                    nextProfileIDsByCard: next
                 )
                 XCTAssertEqual(state.accountDetailID, expectedID, "같은 카탈로그 재적용은 상세 유지")
             }
@@ -197,19 +202,22 @@ final class PopoverScreenTests: XCTestCase {
 
         state.reconcileAccountDetail(
             in: registry(cardIDs: ["codex", snapshotID]),
-            previousProfileIDsByCard: mapping, nextProfileIDsByCard: mapping
+            previousProfileIDsByCard: mapping,
+            nextProfileIDsByCard: mapping
         )
         XCTAssertEqual(state.accountDetailID, snapshotID, "같은 계정의 기존 카드가 있으면 불필요한 이동 없음")
 
         state.reconcileAccountDetail(
             in: registry(cardIDs: ["codex"]),
-            previousProfileIDsByCard: mapping, nextProfileIDsByCard: mapping
+            previousProfileIDsByCard: mapping,
+            nextProfileIDsByCard: mapping
         )
         XCTAssertEqual(state.accountDetailID, "codex", "매핑만 남은 snapshot 대신 실제 카드 선택")
 
         state.reconcileAccountDetail(
             in: registry(cardIDs: []),
-            previousProfileIDsByCard: mapping, nextProfileIDsByCard: mapping
+            previousProfileIDsByCard: mapping,
+            nextProfileIDsByCard: mapping
         )
         XCTAssertNil(state.accountDetailID)
         XCTAssertEqual(state.screen, .accounts)
@@ -219,12 +227,16 @@ final class PopoverScreenTests: XCTestCase {
         let state = PopoverState()
         state.openAccounts("cursor")
         state.reconcileAccountDetail(
-            in: registry(cardIDs: ["cursor"]), previousProfileIDsByCard: [:], nextProfileIDsByCard: [:]
+            in: registry(cardIDs: ["cursor"]),
+            previousProfileIDsByCard: [:],
+            nextProfileIDsByCard: [:]
         )
         XCTAssertEqual(state.accountDetailID, "cursor")
 
         state.reconcileAccountDetail(
-            in: registry(cardIDs: []), previousProfileIDsByCard: [:], nextProfileIDsByCard: [:]
+            in: registry(cardIDs: []),
+            previousProfileIDsByCard: [:],
+            nextProfileIDsByCard: [:]
         )
         XCTAssertNil(state.accountDetailID)
         XCTAssertEqual(state.screen, .accounts)

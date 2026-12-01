@@ -8,7 +8,7 @@ final class OpenRouterProvider: ProviderRuntime {
         icon: .providerMark("openrouter"),
         links: [
             ProviderLink(label: "Activity", url: "https://openrouter.ai/activity"),
-            ProviderLink(label: "Credits", url: "https://openrouter.ai/settings/credits")
+            ProviderLink(label: "Credits", url: "https://openrouter.ai/settings/credits"),
         ],
         usesDedicatedSpendLines: true
     )
@@ -32,21 +32,56 @@ final class OpenRouterProvider: ProviderRuntime {
 
     var widgetDescriptors: [WidgetDescriptor] {
         [
-            .boundedDollars(id: "openrouter.credits", provider: provider, title: "Credits",
-                            metricLabel: "Credits", limit: 100, limitNoun: "purchased")
-                .exportingLimit("credits", unit: "usd"),
-            .dollarBalance(id: "openrouter.balance", provider: provider, title: "Balance",
-                           metricLabel: "Balance", valueWord: "left")
-                .exportingLimit("balance", kind: .balance, unit: "usd", source: .value(kind: .dollars)),
-            .values(id: "openrouter.today", provider: provider, title: "Today",
-                    metricLabel: "Today", selection: .kind(.dollars), isUsagePeriod: true),
-            .values(id: "openrouter.week", provider: provider, title: "This Week",
-                    metricLabel: "This Week", selection: .kind(.dollars), isUsagePeriod: true),
-            .values(id: "openrouter.month", provider: provider, title: "This Month",
-                    metricLabel: "This Month", selection: .kind(.dollars), isUsagePeriod: true),
-            .boundedDollars(id: "openrouter.keyLimit", provider: provider, title: "Key Limit",
-                            metricLabel: "Key Limit", limit: 100, valueWord: "spent")
-                .exportingLimit("keyLimit", unit: "usd")
+            .boundedDollars(
+                id: "openrouter.credits",
+                provider: provider,
+                title: "Credits",
+                metricLabel: "Credits",
+                limit: 100,
+                limitNoun: "purchased"
+            )
+            .exportingLimit("credits", unit: "usd"),
+            .dollarBalance(
+                id: "openrouter.balance",
+                provider: provider,
+                title: "Balance",
+                metricLabel: "Balance",
+                valueWord: "left"
+            )
+            .exportingLimit("balance", kind: .balance, unit: "usd", source: .value(kind: .dollars)),
+            .values(
+                id: "openrouter.today",
+                provider: provider,
+                title: "Today",
+                metricLabel: "Today",
+                selection: .kind(.dollars),
+                isUsagePeriod: true
+            ),
+            .values(
+                id: "openrouter.week",
+                provider: provider,
+                title: "This Week",
+                metricLabel: "This Week",
+                selection: .kind(.dollars),
+                isUsagePeriod: true
+            ),
+            .values(
+                id: "openrouter.month",
+                provider: provider,
+                title: "This Month",
+                metricLabel: "This Month",
+                selection: .kind(.dollars),
+                isUsagePeriod: true
+            ),
+            .boundedDollars(
+                id: "openrouter.keyLimit",
+                provider: provider,
+                title: "Key Limit",
+                metricLabel: "Key Limit",
+                limit: 100,
+                valueWord: "spent"
+            )
+            .exportingLimit("keyLimit", unit: "usd"),
         ]
     }
 
@@ -81,30 +116,38 @@ final class OpenRouterProvider: ProviderRuntime {
             if mapped.isEmpty { credits = .failed(.invalidResponse) }
         }
         if case .success(let data) = key {
-            isManagementKey = ProviderParse.bool(data["is_management_key"]) == true
+            isManagementKey =
+                ProviderParse.bool(data["is_management_key"]) == true
                 || ProviderParse.bool(data["is_provisioning_key"]) == true
             let mapped = OpenRouterUsageMapper.keyMetrics(from: data, includePeriodUsage: !isManagementKey)
             plan = mapped.plan
             lines += mapped.lines
             hasInvalidKeyLimit = mapped.hasInvalidKeyLimit
             if hasInvalidKeyLimit {
-                AppLog.warn(LogTag.plugin("openrouter"), "key limit remaining is missing or invalid; omitting key limit")
+                AppLog.warn(
+                    LogTag.plugin("openrouter"),
+                    "key limit remaining is missing or invalid; omitting key limit"
+                )
             }
         } else if !Task.isCancelled {
             hasUnavailableStatistics = true
             AppDiagnostics.record(
-                .historyScan, result: .degraded,
+                .historyScan,
+                result: .degraded,
                 category: key.isAuthFailure ? .http4xx : nil,
-                providerID: provider.id, error: key.failureError,
+                providerID: provider.id,
+                error: key.failureError,
                 localContext: "key metadata unavailable; period statistics omitted"
             )
         }
         if !Task.isCancelled, credits.failureError != nil || (credits.isAuthFailure && isManagementKey) {
             hasUnavailableStatistics = true
             AppDiagnostics.record(
-                .historyScan, result: .degraded,
+                .historyScan,
+                result: .degraded,
                 category: credits.isAuthFailure ? .http4xx : nil,
-                providerID: provider.id, error: credits.failureError,
+                providerID: provider.id,
+                error: credits.failureError,
                 localContext: "credit balance unavailable"
             )
         }
@@ -142,7 +185,10 @@ final class OpenRouterProvider: ProviderRuntime {
         }
         if !lines.isEmpty || !totalSpendLines.isEmpty {
             return ProviderSnapshot.make(
-                provider: provider, plan: plan, lines: lines, totalSpendLines: totalSpendLines,
+                provider: provider,
+                plan: plan,
+                lines: lines,
+                totalSpendLines: totalSpendLines,
                 refreshedAt: refreshedAt,
                 warning: warnings.isEmpty ? nil : warnings.joined(separator: " "),
                 warningPresentation: warnings.isEmpty ? nil : warnings.map { LocalizedMessage($0) },
@@ -163,7 +209,9 @@ final class OpenRouterProvider: ProviderRuntime {
     }
 
     private func analyticsResults(
-        apiKey: String, at date: Date, calendar: Calendar
+        apiKey: String,
+        at date: Date,
+        calendar: Calendar
     ) async -> [DateInterval: Result<OpenRouterAnalytics.Parsed, OpenRouterUsageError>] {
         let intervals = Set(OpenRouterAnalyticsPeriod.allCases.map { $0.interval(now: date, calendar: calendar) })
             .sorted { $0.start < $1.start }
@@ -176,12 +224,18 @@ final class OpenRouterProvider: ProviderRuntime {
             switch result {
             case .success(let parsed) where parsed.isPartial:
                 AppDiagnostics.record(
-                    .historyScan, result: .degraded, category: .decoding, providerID: provider.id,
+                    .historyScan,
+                    result: .degraded,
+                    category: .decoding,
+                    providerID: provider.id,
                     localContext: "analytics totals contain incomplete cost or token values"
                 )
             case .failure(let error):
                 AppDiagnostics.record(
-                    .historyScan, result: .degraded, providerID: provider.id, error: error,
+                    .historyScan,
+                    result: .degraded,
+                    providerID: provider.id,
+                    error: error,
                     localContext: "analytics period query failed"
                 )
             case .success:
@@ -192,7 +246,9 @@ final class OpenRouterProvider: ProviderRuntime {
     }
 
     private nonisolated static func loadAnalytics(
-        client: OpenRouterUsageClient, apiKey: String, interval: DateInterval
+        client: OpenRouterUsageClient,
+        apiKey: String,
+        interval: DateInterval
     ) async -> Result<OpenRouterAnalytics.Parsed, OpenRouterUsageError> {
         do {
             try Task.checkCancellation()

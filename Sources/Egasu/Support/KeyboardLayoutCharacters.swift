@@ -14,7 +14,7 @@ struct CommandShortcutKeys: Equatable, Sendable {
 enum KeyboardLayoutCharacters {
     /// 숫자 키패드 — 일부 배열의 키패드 쉼표가 본 쉼표 키와 중복되지 않도록 제외.
     private static let keypadKeyCodes: Set<UInt16> = [
-        65, 67, 69, 71, 75, 76, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92, 95
+        65, 67, 69, 71, 75, 76, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92, 95,
     ]
 
     /// 키 배열 데이터에서 ⌘와 함께 누른 키의 문자. 배열에 ⌘ 전용 대응이 있으면 그 문자 사용.
@@ -25,8 +25,17 @@ enum KeyboardLayoutCharacters {
             var characters = [UniChar](repeating: 0, count: 4)
             var length = 0
             let status = UCKeyTranslate(
-                layout, keyCode, UInt16(kUCKeyActionDown), UInt32((cmdKey >> 8) & 0xFF), keyboardType,
-                OptionBits(kUCKeyTranslateNoDeadKeysMask), &deadKeyState, characters.count, &length, &characters)
+                layout,
+                keyCode,
+                UInt16(kUCKeyActionDown),
+                UInt32((cmdKey >> 8) & 0xFF),
+                keyboardType,
+                OptionBits(kUCKeyTranslateNoDeadKeysMask),
+                &deadKeyState,
+                characters.count,
+                &length,
+                &characters
+            )
             guard status == noErr, length > 0 else { return nil }
             return String(utf16CodeUnits: characters, count: length).lowercased()
         }
@@ -58,7 +67,7 @@ enum KeyboardLayoutCharacters {
     @MainActor
     static func currentShortcutKeys() -> CommandShortcutKeys {
         let sources: [() -> Unmanaged<TISInputSource>?] = [
-            TISCopyCurrentKeyboardLayoutInputSource, TISCopyCurrentASCIICapableKeyboardLayoutInputSource
+            TISCopyCurrentKeyboardLayoutInputSource, TISCopyCurrentASCIICapableKeyboardLayoutInputSource,
         ]
         for copySource in sources {
             guard let source = copySource()?.takeRetainedValue(),

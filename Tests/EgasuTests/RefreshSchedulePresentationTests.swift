@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class RefreshSchedulePresentationTests: XCTestCase {
@@ -14,23 +15,38 @@ final class RefreshSchedulePresentationTests: XCTestCase {
             (0.1, "Next update in 1s"),
             (-1.0, "Next update in 0s"),
         ] {
-            XCTAssertEqual(RefreshSchedulePresentation.statusText(
-                isUpdating: false, nextRefreshAt: now.addingTimeInterval(interval), now: now
-            ), expected)
+            XCTAssertEqual(
+                RefreshSchedulePresentation.statusText(
+                    isUpdating: false,
+                    nextRefreshAt: now.addingTimeInterval(interval),
+                    now: now
+                ),
+                expected
+            )
         }
     }
 
     func testUpdatingReplacesCountdownAndManualRefreshLabel() {
         for date: Date? in [now.addingTimeInterval(300), nil] {
-            XCTAssertEqual(RefreshSchedulePresentation.statusText(
-                isUpdating: true, nextRefreshAt: date, now: now
-            ), "Updating…")
+            XCTAssertEqual(
+                RefreshSchedulePresentation.statusText(
+                    isUpdating: true,
+                    nextRefreshAt: date,
+                    now: now
+                ),
+                "Updating…"
+            )
         }
     }
 
     func testUnscheduledRefreshKeepsManualRefreshAvailable() {
-        XCTAssertEqual(RefreshSchedulePresentation.statusText(
-            isUpdating: false, nextRefreshAt: nil, now: now
-        ), "Refresh Now")
+        XCTAssertEqual(
+            RefreshSchedulePresentation.statusText(
+                isUpdating: false,
+                nextRefreshAt: nil,
+                now: now
+            ),
+            "Refresh Now"
+        )
     }
 }

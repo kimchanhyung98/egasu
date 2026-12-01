@@ -73,6 +73,7 @@ final class ProcessExitSignal: @unchecked Sendable {
         }
     }
 
+    /// 호출자 취소와 무관하게 프로세스 종료 관측·회수 결과가 확정될 때까지 대기.
     func wait() async -> ProcessExit {
         await withCheckedContinuation { continuation in
             lock.lock()

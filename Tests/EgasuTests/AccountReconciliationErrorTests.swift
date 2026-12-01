@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -11,17 +12,28 @@ final class AccountReconciliationErrorTests: XCTestCase {
         fixture.defaults.set(bytes, forKey: AccountProfilesStore.identityReplacementKey)
         let claudeFailure = ProviderRefreshFailure(message: "Earlier Claude issue")
         AppContainer.applyExternalClaudeReconciliationError(
-            claudeFailure, to: fixture.store, accountSwitch: fixture.coordinator,
-            startedAt: fixture.coordinator.generation)
+            claudeFailure,
+            to: fixture.store,
+            accountSwitch: fixture.coordinator,
+            startedAt: fixture.coordinator.generation
+        )
         let previousCodexFailure = ProviderRefreshFailure(message: "Earlier Codex issue")
         AppContainer.applyExternalClaudeReconciliationError(
-            previousCodexFailure, to: fixture.store, accountSwitch: fixture.coordinator,
-            startedAt: fixture.coordinator.generation, family: "codex")
+            previousCodexFailure,
+            to: fixture.store,
+            accountSwitch: fixture.coordinator,
+            startedAt: fixture.coordinator.generation,
+            family: "codex"
+        )
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(fixture.suite)
         let http = FakeHTTPClient(response: HTTPResponse(statusCode: 503, headers: [:], body: Data()))
         let importer = AccountCredentialImporter(
-            keychain: FakeKeychain(), environment: FakeEnvironment(), homeDirectory: home,
-            workspace: AccountSignInWorkspace(baseDirectory: home), httpClient: http)
+            keychain: FakeKeychain(),
+            environment: FakeEnvironment(),
+            homeDirectory: home,
+            workspace: AccountSignInWorkspace(baseDirectory: home),
+            httpClient: http
+        )
         do {
             _ = try await importer.reconcileCodexIdentityReplacementAfterStartup(in: profiles)
             XCTFail("Expected unreadable recovery journal")
@@ -30,17 +42,31 @@ final class AccountReconciliationErrorTests: XCTestCase {
             let journal = Result { try profiles.pendingIdentityReplacement() }
             let family = try XCTUnwrap(
                 AppContainer.reconciliationFamily(
-                    for: error, codexRecoveryOnly: true, in: profiles, journal: journal))
+                    for: error,
+                    codexRecoveryOnly: true,
+                    in: profiles,
+                    journal: journal
+                )
+            )
             let failure = AppContainer.externalClaudeReconciliationFailure(for: error, family: family)
             AppContainer.applyExternalClaudeReconciliationError(
-                failure, to: fixture.store, accountSwitch: fixture.coordinator,
-                startedAt: fixture.coordinator.generation, family: family)
+                failure,
+                to: fixture.store,
+                accountSwitch: fixture.coordinator,
+                startedAt: fixture.coordinator.generation,
+                family: family
+            )
             XCTAssertEqual(family, "codex")
             XCTAssertEqual(fixture.store.refreshResults["codex"]?.failure, failure)
             XCTAssertEqual(fixture.store.refreshResults["claude"]?.failure, claudeFailure)
             XCTAssertNil(
                 AppContainer.reconciliationFamily(
-                    for: error, codexRecoveryOnly: false, in: profiles, journal: journal))
+                    for: error,
+                    codexRecoveryOnly: false,
+                    in: profiles,
+                    journal: journal
+                )
+            )
         }
         XCTAssertEqual(fixture.defaults.data(forKey: AccountProfilesStore.identityReplacementKey), bytes)
         XCTAssertTrue(http.requests.isEmpty)
@@ -57,21 +83,34 @@ final class AccountReconciliationErrorTests: XCTestCase {
         let generation = fixture.coordinator.generation
         for (family, failure) in [("claude", claude), ("codex", codex)] {
             AppContainer.applyExternalClaudeReconciliationError(
-                failure, to: fixture.store, accountSwitch: fixture.coordinator,
-                startedAt: generation, family: family)
+                failure,
+                to: fixture.store,
+                accountSwitch: fixture.coordinator,
+                startedAt: generation,
+                family: family
+            )
         }
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(fixture.suite)
         let http = FakeHTTPClient(response: HTTPResponse(statusCode: 503, headers: [:], body: Data()))
         let importer = AccountCredentialImporter(
-            keychain: FakeKeychain(), environment: FakeEnvironment(), homeDirectory: home,
-            workspace: AccountSignInWorkspace(baseDirectory: home), httpClient: http)
+            keychain: FakeKeychain(),
+            environment: FakeEnvironment(),
+            homeDirectory: home,
+            workspace: AccountSignInWorkspace(baseDirectory: home),
+            httpClient: http
+        )
         do {
             _ = try await importer.reconcileSelectedClaudeSharedAuthenticationAfterStartup(in: profiles)
             XCTFail("Expected unreadable recovery journal")
         } catch AccountIdentityReplacementError.invalidTransaction {
             AppContainer.publishAccountReconciliation(
-                .failure(AccountIdentityReplacementError.invalidTransaction), codexRecoveryOnly: false,
-                in: profiles, to: fixture.store, accountSwitch: fixture.coordinator, startedAt: generation)
+                .failure(AccountIdentityReplacementError.invalidTransaction),
+                codexRecoveryOnly: false,
+                in: profiles,
+                to: fixture.store,
+                accountSwitch: fixture.coordinator,
+                startedAt: generation
+            )
         }
         XCTAssertEqual(fixture.store.refreshResults["codex"]?.failure, codex)
         XCTAssertEqual(fixture.store.refreshResults["claude"]?.failure, claude)
@@ -80,12 +119,22 @@ final class AccountReconciliationErrorTests: XCTestCase {
         XCTAssertEqual(fixture.store.accountReconciliationNotice, notice)
         fixture.defaults.removeObject(forKey: AccountProfilesStore.identityReplacementKey)
         AppContainer.publishAccountReconciliation(
-            .success(false), codexRecoveryOnly: false,
-            in: profiles, to: fixture.store, accountSwitch: fixture.coordinator, startedAt: generation - 1)
+            .success(false),
+            codexRecoveryOnly: false,
+            in: profiles,
+            to: fixture.store,
+            accountSwitch: fixture.coordinator,
+            startedAt: generation - 1
+        )
         XCTAssertEqual(fixture.store.accountReconciliationNotice, notice)
         AppContainer.publishAccountReconciliation(
-            .success(false), codexRecoveryOnly: false,
-            in: profiles, to: fixture.store, accountSwitch: fixture.coordinator, startedAt: generation)
+            .success(false),
+            codexRecoveryOnly: false,
+            in: profiles,
+            to: fixture.store,
+            accountSwitch: fixture.coordinator,
+            startedAt: generation
+        )
         XCTAssertNil(fixture.store.accountReconciliationNotice)
         XCTAssertNil(fixture.store.refreshResults["codex"]?.failure)
         XCTAssertNil(fixture.store.refreshResults["claude"]?.failure)
@@ -116,7 +165,8 @@ final class AccountReconciliationErrorTests: XCTestCase {
                     return try await recovery.importer.reconcileCodexIdentityReplacementAfterStartup(in: recovery.store)
                 }
                 return try await recovery.importer.reconcileSelectedClaudeSharedAuthenticationAfterStartup(
-                    in: recovery.store)
+                    in: recovery.store
+                )
             }
             await fulfillment(of: [reading], timeout: 3)
             do {
@@ -128,8 +178,13 @@ final class AccountReconciliationErrorTests: XCTestCase {
             XCTAssertEqual(try recovery.store.pendingIdentityReplacement(), journal)
             func publish() {
                 AppContainer.publishAccountReconciliation(
-                    .success(false), codexRecoveryOnly: codexOnly, in: recovery.store, to: fixture.store,
-                    accountSwitch: fixture.coordinator, startedAt: fixture.coordinator.generation)
+                    .success(false),
+                    codexRecoveryOnly: codexOnly,
+                    in: recovery.store,
+                    to: fixture.store,
+                    accountSwitch: fixture.coordinator,
+                    startedAt: fixture.coordinator.generation
+                )
             }
             publish()
             XCTAssertEqual(fixture.store.codexReconciliationFailure, failure)
@@ -137,7 +192,10 @@ final class AccountReconciliationErrorTests: XCTestCase {
             try recovery.store.cancelIdentityReplacement(journal)
             let claude = try recovery.store.add(family: "claude", label: "Claude", identityKey: "claude|org")
             let next = try recovery.store.beginIdentityReplacement(
-                profileID: claude.id, with: claude.identityKey, replacesSharedAuthentication: false)
+                profileID: claude.id,
+                with: claude.identityKey,
+                replacesSharedAuthentication: false
+            )
             if codexOnly {
                 publish()
                 XCTAssertNil(fixture.store.codexReconciliationFailure)
@@ -177,13 +235,15 @@ final class AccountReconciliationErrorTests: XCTestCase {
                         do {
                             let value = try await fixture.importer
                                 .reconcileSelectedClaudeSharedAuthenticationAfterStartup(
-                                    in: fixture.store)
+                                    in: fixture.store
+                                )
                             return .success(value == .updated(profileID: fixture.profile.id))
                         } catch {
                             return .failure(error)
                         }
                     },
-                    refreshCatalog: { if updated { damageJournal() } })
+                    refreshCatalog: { if updated { damageJournal() } }
+                )
             }
             await fulfillment(of: [started], timeout: 3)
             if !updated {
@@ -196,8 +256,13 @@ final class AccountReconciliationErrorTests: XCTestCase {
             let recovered = try XCTUnwrap(result)
             func publish() {
                 AppContainer.publishAccountReconciliation(
-                    recovered, codexRecoveryOnly: false, in: fixture.store, to: dataStore,
-                    accountSwitch: coordinator, startedAt: coordinator.generation)
+                    recovered,
+                    codexRecoveryOnly: false,
+                    in: fixture.store,
+                    to: dataStore,
+                    accountSwitch: coordinator,
+                    startedAt: coordinator.generation
+                )
             }
             publish()
             XCTAssertEqual(fixture.defaults.data(forKey: AccountProfilesStore.identityReplacementKey), bytes)
@@ -205,7 +270,8 @@ final class AccountReconciliationErrorTests: XCTestCase {
             XCTAssertNil(dataStore.claudeReconciliationFailure)
             XCTAssertEqual(
                 dataStore.accountReconciliationNotice,
-                UserFacingErrors.message(AccountIdentityReplacementError.invalidTransaction))
+                UserFacingErrors.message(AccountIdentityReplacementError.invalidTransaction)
+            )
             let priorFailure = ProviderRefreshFailure(message: "Previous failure")
             dataStore.setAccountReconciliationFailure(priorFailure, for: "claude")
             dataStore.setAccountReconciliationFailure(priorFailure, for: "codex")
@@ -227,12 +293,19 @@ final class AccountReconciliationErrorTests: XCTestCase {
         defer { fixture.cleanUp() }
         let claude = ProviderRefreshFailure(message: "Claude recovery is pending.")
         AppContainer.applyExternalClaudeReconciliationError(
-            claude, to: fixture.store, accountSwitch: fixture.coordinator,
-            startedAt: fixture.coordinator.generation)
+            claude,
+            to: fixture.store,
+            accountSwitch: fixture.coordinator,
+            startedAt: fixture.coordinator.generation
+        )
         let failure = AppContainer.externalClaudeReconciliationFailure(for: CodexAuthError.credentialsChanged)
         AppContainer.applyExternalClaudeReconciliationError(
-            failure, to: fixture.store, accountSwitch: fixture.coordinator,
-            startedAt: fixture.coordinator.generation, family: "codex")
+            failure,
+            to: fixture.store,
+            accountSwitch: fixture.coordinator,
+            startedAt: fixture.coordinator.generation,
+            family: "codex"
+        )
         var observedQuota = false
         fixture.store.onFreshSnapshot = { _, _, _ in observedQuota = true }
 
@@ -244,8 +317,12 @@ final class AccountReconciliationErrorTests: XCTestCase {
         XCTAssertNotNil(fixture.store.localSnapshots["codex"])
 
         AppContainer.applyExternalClaudeReconciliationError(
-            nil, to: fixture.store, accountSwitch: fixture.coordinator,
-            startedAt: fixture.coordinator.generation, family: "codex")
+            nil,
+            to: fixture.store,
+            accountSwitch: fixture.coordinator,
+            startedAt: fixture.coordinator.generation,
+            family: "codex"
+        )
 
         XCTAssertNil(fixture.store.errorMessage(for: "codex"))
         XCTAssertEqual(fixture.store.refreshResults["claude"]?.failure, claude)
@@ -255,10 +332,16 @@ final class AccountReconciliationErrorTests: XCTestCase {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let failure = AppContainer.externalClaudeReconciliationFailure(
-            for: KeychainError.readFailed("Fixture rejection"), family: "codex")
+            for: KeychainError.readFailed("Fixture rejection"),
+            family: "codex"
+        )
         AppContainer.applyExternalClaudeReconciliationError(
-            failure, to: fixture.store, accountSwitch: fixture.coordinator,
-            startedAt: fixture.coordinator.generation, family: "codex")
+            failure,
+            to: fixture.store,
+            accountSwitch: fixture.coordinator,
+            startedAt: fixture.coordinator.generation,
+            family: "codex"
+        )
 
         XCTAssertTrue(fixture.store.needsKeychainApproval("codex"))
         XCTAssertFalse(fixture.store.needsKeychainApproval("claude"))
@@ -271,7 +354,8 @@ final class AccountReconciliationErrorTests: XCTestCase {
         let error = KeychainError.readFailed("Fixture Keychain rejection")
         AppContainer.applyExternalClaudeReconciliationError(
             AppContainer.externalClaudeReconciliationFailure(for: error),
-            to: fixture.store, accountSwitch: fixture.coordinator,
+            to: fixture.store,
+            accountSwitch: fixture.coordinator,
             startedAt: fixture.coordinator.generation
         )
         var observedQuota = false
@@ -297,7 +381,8 @@ final class AccountReconciliationErrorTests: XCTestCase {
         fixture.store.onQuotaInvalidated = { invalidations.append($0 ?? []) }
 
         AppContainer.applyExternalClaudeReconciliationError(
-            ProviderRefreshFailure(message: "Sign-in update failed."), to: fixture.store,
+            ProviderRefreshFailure(message: "Sign-in update failed."),
+            to: fixture.store,
             accountSwitch: fixture.coordinator,
             startedAt: fixture.coordinator.generation
         )
@@ -305,11 +390,14 @@ final class AccountReconciliationErrorTests: XCTestCase {
         XCTAssertEqual(fixture.store.errorMessage(for: "claude"), "Sign-in update failed.")
         XCTAssertEqual(
             fixture.store.refreshResults["claude"],
-            .failed(ProviderRefreshFailure(message: "Sign-in update failed.")))
+            .failed(ProviderRefreshFailure(message: "Sign-in update failed."))
+        )
         XCTAssertEqual(invalidations, [Set(["claude"])])
 
         AppContainer.applyExternalClaudeReconciliationError(
-            nil, to: fixture.store, accountSwitch: fixture.coordinator,
+            nil,
+            to: fixture.store,
+            accountSwitch: fixture.coordinator,
             startedAt: fixture.coordinator.generation
         )
 
@@ -323,17 +411,21 @@ final class AccountReconciliationErrorTests: XCTestCase {
         let raw =
             "egasu couldn't update the selected Claude sign-in. The saved account was left unchanged. Check the app log and try again."
         let failure = AppContainer.externalClaudeReconciliationFailure(
-            for: AccountIdentityReplacementError.invalidTransaction)
+            for: AccountIdentityReplacementError.invalidTransaction
+        )
         XCTAssertEqual(failure.message, raw)
         AppContainer.applyExternalClaudeReconciliationError(
-            failure, to: fixture.store, accountSwitch: fixture.coordinator,
+            failure,
+            to: fixture.store,
+            accountSwitch: fixture.coordinator,
             startedAt: fixture.coordinator.generation
         )
 
         XCTAssertEqual(fixture.store.refreshResults["claude"]?.failure?.message, raw)
         XCTAssertEqual(
             L10n.withLanguage(.korean) { fixture.store.headerNotice(for: "claude") },
-            "선택한 Claude 계정의 로그인을 업데이트하지 못했습니다. 저장된 계정은 변경하지 않았습니다. 앱 로그를 확인한 후 다시 시도하세요.")
+            "선택한 Claude 계정의 로그인을 업데이트하지 못했습니다. 저장된 계정은 변경하지 않았습니다. 앱 로그를 확인한 후 다시 시도하세요."
+        )
     }
 
     func testConcurrentCLILoginChangeAsksForRefreshInsteadOfSigningInAgain() {
@@ -342,7 +434,9 @@ final class AccountReconciliationErrorTests: XCTestCase {
         for language in [LanguageSetting.english, .korean, .japanese] {
             L10n.withLanguage(language) {
                 XCTAssertEqual(
-                    failure.localizedMessage, UserFacingErrors.message(ClaudeAuthError.credentialsChanged))
+                    failure.localizedMessage,
+                    UserFacingErrors.message(ClaudeAuthError.credentialsChanged)
+                )
             }
         }
     }
@@ -354,12 +448,14 @@ final class AccountReconciliationErrorTests: XCTestCase {
             ClaudeAuthError.rotationInProgress,
             AccountCredentialSwitcher.Error.switchRecoveryRequired,
             AccountCredentialSwitcher.Error.selectionSaveFailed,
-            AccountCredentialSwitcher.Error.conflictingClaudeAuthentication
+            AccountCredentialSwitcher.Error.conflictingClaudeAuthentication,
         ]
         for error in errors {
             let failure = AppContainer.externalClaudeReconciliationFailure(for: error)
             AppContainer.applyExternalClaudeReconciliationError(
-                failure, to: fixture.store, accountSwitch: fixture.coordinator,
+                failure,
+                to: fixture.store,
+                accountSwitch: fixture.coordinator,
                 startedAt: fixture.coordinator.generation
             )
 
@@ -381,14 +477,18 @@ final class AccountReconciliationErrorTests: XCTestCase {
         let previousGeneration = fixture.coordinator.generation
         let task = try XCTUnwrap(
             fixture.coordinator.start(
-                profileID: "target", waitForRefreshes: {}, operation: {},
+                profileID: "target",
+                waitForRefreshes: {},
+                operation: {},
                 onFailure: { XCTFail("Unexpected switch failure: \($0)") }
-            ))
+            )
+        )
         XCTAssertTrue(fixture.coordinator.isSwitching)
 
         for generation in [previousGeneration, fixture.coordinator.generation] {
             AppContainer.applyExternalClaudeReconciliationError(
-                ProviderRefreshFailure(message: "Pre-switch failure."), to: fixture.store,
+                ProviderRefreshFailure(message: "Pre-switch failure."),
+                to: fixture.store,
                 accountSwitch: fixture.coordinator,
                 startedAt: generation
             )
@@ -405,10 +505,12 @@ final class AccountReconciliationErrorTests: XCTestCase {
         let previousGeneration = fixture.coordinator.generation
         let task = try XCTUnwrap(
             fixture.coordinator.start(
-                profileID: "target", waitForRefreshes: {},
+                profileID: "target",
+                waitForRefreshes: {},
                 operation: { _ = await fixture.store.refresh(providerID: "claude", force: true) },
                 onFailure: { XCTFail("Unexpected switch failure: \($0)") }
-            ))
+            )
+        )
         await task.value
         XCTAssertFalse(fixture.coordinator.isSwitching)
         XCTAssertEqual(fixture.store.refreshResults["claude"], .succeeded)
@@ -417,7 +519,8 @@ final class AccountReconciliationErrorTests: XCTestCase {
         fixture.store.onQuotaInvalidated = { invalidations.append($0 ?? []) }
 
         AppContainer.applyExternalClaudeReconciliationError(
-            ProviderRefreshFailure(message: "Pre-switch failure."), to: fixture.store,
+            ProviderRefreshFailure(message: "Pre-switch failure."),
+            to: fixture.store,
             accountSwitch: fixture.coordinator,
             startedAt: previousGeneration
         )
@@ -428,7 +531,8 @@ final class AccountReconciliationErrorTests: XCTestCase {
         XCTAssertTrue(invalidations.isEmpty)
 
         AppContainer.applyExternalClaudeReconciliationError(
-            ProviderRefreshFailure(message: "New sign-in failure."), to: fixture.store,
+            ProviderRefreshFailure(message: "New sign-in failure."),
+            to: fixture.store,
             accountSwitch: fixture.coordinator,
             startedAt: fixture.coordinator.generation
         )
@@ -450,8 +554,10 @@ final class AccountReconciliationErrorTests: XCTestCase {
             let runtime = Runtime()
             let codex = Runtime(id: "codex")
             store = WidgetDataStore(
-                registry: .from([runtime, codex]), providers: [runtime, codex],
-                cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults,
+                registry: .from([runtime, codex]),
+                providers: [runtime, codex],
+                cache: ProviderSnapshotCache(userDefaults: defaults),
+                defaults: defaults,
                 providerIdentityKeys: ["claude": "account", "codex": "codex-account"]
             )
         }

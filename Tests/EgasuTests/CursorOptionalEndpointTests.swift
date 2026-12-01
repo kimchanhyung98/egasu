@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -20,8 +21,12 @@ final class CursorOptionalEndpointTests: XCTestCase {
         let now = try XCTUnwrap(snapshot.liveQuotaObservedAt)
         let observed = try XCTUnwrap(
             SoftLimitObservation.project(
-                snapshot: snapshot, descriptors: provider.widgetDescriptors, window: .weekly, now: now
-            ))
+                snapshot: snapshot,
+                descriptors: provider.widgetDescriptors,
+                window: .weekly,
+                now: now
+            )
+        )
         XCTAssertEqual(observed.quotaState(thresholdPercent: 90, at: now), .unknown)
         XCTAssertEqual(observed.quotaState(thresholdPercent: 10, at: now), .reached)
     }
@@ -50,7 +55,11 @@ final class CursorOptionalEndpointTests: XCTestCase {
         XCTAssertNil(snapshot.errorCategory)
         XCTAssertEqual(snapshot.isDegraded, true)
         XCTAssertNil(snapshot.incompleteQuotaWindows)
-        XCTAssertTrue(diagnostics.events.contains(DiagnosticEvent(.cursorCredits, result: .degraded, category: .http5xx, providerID: "cursor")))
+        XCTAssertTrue(
+            diagnostics.events.contains(
+                DiagnosticEvent(.cursorCredits, result: .degraded, category: .http5xx, providerID: "cursor")
+            )
+        )
         XCTAssertTrue(logs.contains("optional plan response contained invalid plan metadata"), logs)
         XCTAssertTrue(logs.contains("optional credit-grants request returned HTTP 503"), logs)
         XCTAssertTrue(logs.contains("optional prepaid-balance response was invalid"), logs)
@@ -84,7 +93,10 @@ final class CursorOptionalEndpointTests: XCTestCase {
         XCTAssertNil(snapshot.errorCategory)
         XCTAssertTrue(logs.contains("optional plan request failed"), logs)
         XCTAssertTrue(logs.contains("optional credit-grants request failed"), logs)
-        XCTAssertTrue(logs.contains("optional prepaid-balance request could not be prepared from the current session"), logs)
+        XCTAssertTrue(
+            logs.contains("optional prepaid-balance request could not be prepared from the current session"),
+            logs
+        )
     }
 
     func testInvalidPlanMetadataStillEnablesRequestBasedFallback() async throws {
@@ -140,7 +152,12 @@ final class CursorOptionalEndpointTests: XCTestCase {
         let observed = try XCTUnwrap(snapshot.liveQuotaObservedAt)
         XCTAssertNil(
             SoftLimitObservation.project(
-                snapshot: snapshot, descriptors: provider.widgetDescriptors, window: .all, now: observed))
+                snapshot: snapshot,
+                descriptors: provider.widgetDescriptors,
+                window: .all,
+                now: observed
+            )
+        )
     }
 
     func testMissingPrepaidBalanceMetadataIsLoggedWithoutDiscardingPrimaryUsage() async throws {
@@ -208,13 +225,18 @@ final class CursorOptionalEndpointTests: XCTestCase {
         let yesterday = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: -1, to: now))
         let body = try CursorEventFixture.page([
             CursorEventFixture.event(date: now, tokens: 1_000_000, cents: 1_000),
-            CursorEventFixture.event(date: yesterday, tokens: 500_000, cents: 500)
+            CursorEventFixture.event(date: yesterday, tokens: 500_000, cents: 500),
         ])
         let pricing = ModelPricing(
             supplement: PricingSupplement(),
-            primary: PricingCatalog(entries: ["test-model": ModelRates(
-                inputPerMillion: 1, outputPerMillion: 10, cacheWritePerMillion: 1, cacheReadPerMillion: 0.1
-            )]),
+            primary: PricingCatalog(entries: [
+                "test-model": ModelRates(
+                    inputPerMillion: 1,
+                    outputPerMillion: 10,
+                    cacheWritePerMillion: 1,
+                    cacheReadPerMillion: 0.1
+                )
+            ]),
             secondary: PricingCatalog()
         )
         let provider = makeProvider(pricing: pricing) { request in
@@ -245,26 +267,40 @@ final class CursorOptionalEndpointTests: XCTestCase {
         XCTAssertEqual(snapshot.liveQuotaObservedAt, now)
         XCTAssertEqual(progress(snapshot.lines, "Requests")?.used, 100)
         XCTAssertEqual(progress(snapshot.lines, "Requests")?.limit, 500)
-        XCTAssertEqual(diagnostics.events.filter { $0.operation == .cursorFallback }, [
-            DiagnosticEvent(.cursorFallback, result: .success, providerID: "cursor")
-        ])
-        XCTAssertEqual(diagnostics.events.filter { $0.operation == .historyScan }, [
-            DiagnosticEvent(.historyScan, result: .success, providerID: "cursor")
-        ])
-        for (label, dollars, tokens) in [("Today", 10.0, 1_000_000.0), ("Yesterday", 5.0, 500_000.0), ("Last 30 Days", 15.0, 1_500_000.0)] {
+        XCTAssertEqual(
+            diagnostics.events.filter { $0.operation == .cursorFallback },
+            [
+                DiagnosticEvent(.cursorFallback, result: .success, providerID: "cursor")
+            ]
+        )
+        XCTAssertEqual(
+            diagnostics.events.filter { $0.operation == .historyScan },
+            [
+                DiagnosticEvent(.historyScan, result: .success, providerID: "cursor")
+            ]
+        )
+        for (label, dollars, tokens) in [
+            ("Today", 10.0, 1_000_000.0), ("Yesterday", 5.0, 500_000.0), ("Last 30 Days", 15.0, 1_500_000.0),
+        ] {
             guard case .values(_, let values, _, _, _, _) = snapshot.lines.first(where: { $0.label == label }) else {
                 XCTFail("Missing \(label) spend line")
                 continue
             }
-            XCTAssertEqual(values, [
-                MetricValue(number: dollars, kind: .dollars, estimated: false),
-                MetricValue(number: tokens, kind: .count, label: "tokens")
-            ])
+            XCTAssertEqual(
+                values,
+                [
+                    MetricValue(number: dollars, kind: .dollars, estimated: false),
+                    MetricValue(number: tokens, kind: .count, label: "tokens"),
+                ]
+            )
         }
-        XCTAssertEqual(snapshot.usageHistory?.series.daily, [
-            DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: now), totalTokens: 1_000_000, costUSD: 10),
-            DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: yesterday), totalTokens: 500_000, costUSD: 5)
-        ])
+        XCTAssertEqual(
+            snapshot.usageHistory?.series.daily,
+            [
+                DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: now), totalTokens: 1_000_000, costUSD: 10),
+                DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: yesterday), totalTokens: 500_000, costUSD: 5),
+            ]
+        )
         guard case .chart(_, let points, _) = snapshot.lines.first(where: { $0.label == "Usage Trend" }) else {
             return XCTFail("Missing usage trend")
         }
@@ -275,7 +311,7 @@ final class CursorOptionalEndpointTests: XCTestCase {
         let failures: [(HTTPResponse?, ErrorCategory)] = [
             (nil, .network),
             (HTTPResponse(statusCode: 503, headers: [:], body: Data()), .http5xx),
-            (HTTPResponse(statusCode: 200, headers: [:], body: Data("not-json".utf8)), .decoding)
+            (HTTPResponse(statusCode: 200, headers: [:], body: Data("not-json".utf8)), .decoding),
         ]
         for (response, category) in failures {
             let diagnostics = DiagnosticEventRecorder()
@@ -285,15 +321,27 @@ final class CursorOptionalEndpointTests: XCTestCase {
                     return response
                 }
                 if request.url.absoluteString.hasPrefix(CursorUsageClient.restUsageURL.absoluteString) {
-                    return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                        #"{"gpt-4":{"maxRequestUsage":500,"numRequests":100}}"#.utf8
-                    ))
+                    return HTTPResponse(
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data(
+                            #"{"gpt-4":{"maxRequestUsage":500,"numRequests":100}}"#.utf8
+                        )
+                    )
                 }
                 switch request.url {
                 case CursorUsageClient.usageURL:
-                    return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"enabled":true,"planUsage":{}}"#.utf8))
+                    return HTTPResponse(
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data(#"{"enabled":true,"planUsage":{}}"#.utf8)
+                    )
                 case CursorUsageClient.planURL:
-                    return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"planInfo":{"planName":"pro"}}"#.utf8))
+                    return HTTPResponse(
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data(#"{"planInfo":{"planName":"pro"}}"#.utf8)
+                    )
                 default:
                     XCTFail("Unexpected request: \(request.url)")
                     return HTTPResponse(statusCode: 404, headers: [:], body: Data())
@@ -307,13 +355,21 @@ final class CursorOptionalEndpointTests: XCTestCase {
             XCTAssertEqual(progress(snapshot.lines, "Requests")?.used, 100)
             XCTAssertEqual(progress(snapshot.lines, "Requests")?.limit, 500)
             XCTAssertNil(snapshot.usageHistory)
-            XCTAssertFalse(snapshot.lines.contains { ["Today", "Yesterday", "Last 30 Days", "Usage Trend"].contains($0.label) })
-            XCTAssertEqual(diagnostics.events.filter { $0.operation == .cursorFallback }, [
-                DiagnosticEvent(.cursorFallback, result: .success, providerID: "cursor")
-            ])
-            XCTAssertEqual(diagnostics.events.filter { $0.operation == .historyScan }, [
-                DiagnosticEvent(.historyScan, result: .degraded, category: category, providerID: "cursor")
-            ])
+            XCTAssertFalse(
+                snapshot.lines.contains { ["Today", "Yesterday", "Last 30 Days", "Usage Trend"].contains($0.label) }
+            )
+            XCTAssertEqual(
+                diagnostics.events.filter { $0.operation == .cursorFallback },
+                [
+                    DiagnosticEvent(.cursorFallback, result: .success, providerID: "cursor")
+                ]
+            )
+            XCTAssertEqual(
+                diagnostics.events.filter { $0.operation == .historyScan },
+                [
+                    DiagnosticEvent(.historyScan, result: .degraded, category: category, providerID: "cursor")
+                ]
+            )
             XCTAssertTrue(logs.contains("usage events"), logs)
             XCTAssertFalse(logs.contains(makeCursorJWT(includeSubject: true)), logs)
         }
@@ -357,7 +413,7 @@ final class CursorOptionalEndpointTests: XCTestCase {
     func testGenericRequestFallbackPreservesTransportAndDecodingDiagnosticsBeforePrimaryMappingFailure() async throws {
         let responses: [(HTTPResponse?, ErrorCategory)] = [
             (nil, .network),
-            (HTTPResponse(statusCode: 200, headers: [:], body: Data("not-json".utf8)), .decoding)
+            (HTTPResponse(statusCode: 200, headers: [:], body: Data("not-json".utf8)), .decoding),
         ]
         for (response, category) in responses {
             let diagnostics = DiagnosticEventRecorder()
@@ -368,9 +424,17 @@ final class CursorOptionalEndpointTests: XCTestCase {
                 }
                 switch request.url {
                 case CursorUsageClient.usageURL:
-                    return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"enabled":true,"planUsage":{}}"#.utf8))
+                    return HTTPResponse(
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data(#"{"enabled":true,"planUsage":{}}"#.utf8)
+                    )
                 case CursorUsageClient.planURL:
-                    return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"planInfo":{"planName":"pro"}}"#.utf8))
+                    return HTTPResponse(
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data(#"{"planInfo":{"planName":"pro"}}"#.utf8)
+                    )
                 default:
                     return HTTPResponse(statusCode: 404, headers: [:], body: Data())
                 }
@@ -378,11 +442,20 @@ final class CursorOptionalEndpointTests: XCTestCase {
 
             let (snapshot, logs) = try await captureLogs { await provider.refresh() }
 
-            XCTAssertEqual(snapshot.errorCategory, .decoding, "The empty primary plan fails mapping after the optional fallback")
+            XCTAssertEqual(
+                snapshot.errorCategory,
+                .decoding,
+                "The empty primary plan fails mapping after the optional fallback"
+            )
             XCTAssertFalse(logs.contains("[http]"), logs)
-            XCTAssertEqual(logs.split(separator: "\n").filter {
-                $0.contains("operation=cursor_fallback") || $0.contains("optional request-based usage fallback failed")
-            }.count, 1, logs)
+            XCTAssertEqual(
+                logs.split(separator: "\n").filter {
+                    $0.contains("operation=cursor_fallback")
+                        || $0.contains("optional request-based usage fallback failed")
+                }.count,
+                1,
+                logs
+            )
             XCTAssertEqual(
                 diagnostics.events.filter { $0.operation == .cursorFallback },
                 [DiagnosticEvent(.cursorFallback, result: .degraded, category: category, providerID: "cursor")]
@@ -395,13 +468,15 @@ final class CursorOptionalEndpointTests: XCTestCase {
             let json: String
             switch request.url.lastPathComponent {
             case "GetCurrentPeriodUsage":
-                json = #"{"enabled":true,"billingCycleStart":"1794728276119","billingCycleEnd":"1795333076119","planUsage":{"totalPercentUsed":23,"autoPercentUsed":23}}"#
+                json =
+                    #"{"enabled":true,"billingCycleStart":"1794728276119","billingCycleEnd":"1795333076119","planUsage":{"totalPercentUsed":23,"autoPercentUsed":23}}"#
             case "GetPlanInfo": json = #"{"isMerged":true,"planInfo":{"planName":"ultra"}}"#
             case "GetComplatCreditBalance": json = #"{"usdRemainingCents":"581149"}"#
             case "usage-status":
                 XCTAssertEqual(request.url.query, "scope=user")
                 XCTAssertNotNil(request.headers["Cookie"])
-                json = #"{"availability":"available","monthlyUsage":{"usedCents":2500,"limitCents":10000,"periodStart":"2026-11-01T00:00:00Z","resetsAt":"2026-12-01T00:00:00Z"}}"#
+                json =
+                    #"{"availability":"available","monthlyUsage":{"usedCents":2500,"limitCents":10000,"periodStart":"2026-11-01T00:00:00Z","resetsAt":"2026-12-01T00:00:00Z"}}"#
             case "get-filtered-usage-events": json = #"{"totalUsageEventsCount":0}"#
             default:
                 XCTFail("Unexpected endpoint \(request.url.path)")
@@ -425,7 +500,8 @@ final class CursorOptionalEndpointTests: XCTestCase {
             let json: String
             switch request.url {
             case CursorUsageClient.usageURL:
-                json = #"{"enabled":true,"billingCycleStart":"1794728276119","billingCycleEnd":"1795333076119","planUsage":{"totalPercentUsed":23,"autoPercentUsed":23}}"#
+                json =
+                    #"{"enabled":true,"billingCycleStart":"1794728276119","billingCycleEnd":"1795333076119","planUsage":{"totalPercentUsed":23,"autoPercentUsed":23}}"#
             case CursorUsageClient.planURL:
                 return HTTPResponse(statusCode: 503, headers: [:], body: Data())
             case CursorUsageClient.creditsURL:
@@ -462,8 +538,10 @@ final class CursorOptionalEndpointTests: XCTestCase {
         XCTAssertNil(try CursorProvider.additionalUsage(["availability": "unavailable"]))
         XCTAssertNil(try CursorProvider.additionalUsage(["monthlyUsage": ["additionalUsageOff": true]]))
         XCTAssertNil(try CursorProvider.additionalUsage(["monthlyUsage": ["limitCents": 0, "usedCents": 250]]))
-        guard case .values(_, let values, _, _, _, _) = try CursorProvider.additionalUsage(
-            ["monthlyUsage": ["usedCents": 250, "limitCents": NSNull()]]) else { return XCTFail("Missing spend") }
+        guard
+            case .values(_, let values, _, _, _, _) = try CursorProvider.additionalUsage(
+                ["monthlyUsage": ["usedCents": 250, "limitCents": NSNull()]])
+        else { return XCTFail("Missing spend") }
         XCTAssertEqual(values.first?.number, 2.5)
         for monthly: [String: Any] in [["usedCents": -1], ["usedCents": 10, "limitCents": "invalid"]] {
             XCTAssertThrowsError(try CursorProvider.additionalUsage(["monthlyUsage": monthly]))
@@ -475,7 +553,8 @@ final class CursorOptionalEndpointTests: XCTestCase {
             statusCode: 200,
             headers: [:],
             body: Data(
-                #"{"enabled":true,"billingCycleEnd":1772592000000,"planUsage":{"limit":40000,"remaining":32000,"totalPercentUsed":20}}"#.utf8
+                #"{"enabled":true,"billingCycleEnd":1772592000000,"planUsage":{"limit":40000,"remaining":32000,"totalPercentUsed":20}}"#
+                    .utf8
             )
         )
     }
@@ -529,7 +608,8 @@ final class CursorOptionalEndpointTests: XCTestCase {
 }
 
 private func makeCursorJWT(includeSubject: Bool) -> String {
-    let payload = includeSubject
+    let payload =
+        includeSubject
         ? #"{"exp":9999999999,"sub":"google-oauth2|user"}"#
         : #"{"exp":9999999999}"#
     let encoded = Data(payload.utf8).base64EncodedString()

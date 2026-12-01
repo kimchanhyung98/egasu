@@ -4,8 +4,8 @@ import Foundation
 import Observation
 import Sparkle
 
-private extension UserDefaults {
-    @objc dynamic var betaUpdatesEnabled: Bool { bool(forKey: #keyPath(UserDefaults.betaUpdatesEnabled)) }
+extension UserDefaults {
+    @objc fileprivate dynamic var betaUpdatesEnabled: Bool { bool(forKey: #keyPath(UserDefaults.betaUpdatesEnabled)) }
 }
 
 /// Sparkle 표준 업데이터 연결 — 앱의 다른 영역은 Sparkle에 의존하지 않음.
@@ -124,8 +124,10 @@ final class UpdaterController {
             return userDriver.isPendingScheduledUpdate(itemID)
         }
         let updater = SPUUpdater(
-            hostBundle: .main, applicationBundle: .main,
-            userDriver: userDriver, delegate: channelDelegate
+            hostBundle: .main,
+            applicationBundle: .main,
+            userDriver: userDriver,
+            delegate: channelDelegate
         )
         self.userDriverDelegate = userDriverDelegate
         do {
@@ -174,7 +176,8 @@ final class UpdaterController {
     }
 
     static func recordUpdateCycle(error: Error?) {
-        let channel = UserDefaults.standard.bool(forKey: UpdaterController.betaChannelDefaultsKey) ? "early access" : "stable"
+        let channel =
+            UserDefaults.standard.bool(forKey: UpdaterController.betaChannelDefaultsKey) ? "early access" : "stable"
         guard let error else {
             AppDiagnostics.record(.updateCheck, result: .success)
             AppLog.info(.updates, "check finished (channel=\(channel), no error)")
@@ -190,8 +193,13 @@ final class UpdaterController {
             AppLog.info(.updates, "check finished (channel=\(channel), user canceled)")
         } else {
             let category: ErrorCategory = downloadError == nil ? ErrorCategory.classify(error) : .network
-            AppDiagnostics.record(.updateCheck, result: .failure, category: category, error: error,
-                                  localContext: "Update check or download failed")
+            AppDiagnostics.record(
+                .updateCheck,
+                result: .failure,
+                category: category,
+                error: error,
+                localContext: "Update check or download failed"
+            )
         }
     }
 
@@ -200,8 +208,9 @@ final class UpdaterController {
         // 다운로드·appcast의 연속 포장 두 단계에서 URL 오류 원인과 취소 코드만 복원.
         for _ in 0..<2 {
             guard current.domain == SUSparkleErrorDomain,
-                  current.code == Int(SUError.downloadError.rawValue),
-                  let underlying = current.userInfo[NSUnderlyingErrorKey] as? Error else { break }
+                current.code == Int(SUError.downloadError.rawValue),
+                let underlying = current.userInfo[NSUnderlyingErrorKey] as? Error
+            else { break }
             if let urlError = underlying as? URLError { return urlError }
             current = underlying as NSError
         }
@@ -254,8 +263,8 @@ final class UpdaterPresentationController {
         activate(true)
         AppLog.info(
             .updates,
-            "foreground updater (reason=\(reason), policy=\(beforePolicy.rawValue)->\(activationPolicy().rawValue), " +
-                "active=\(beforeActive)->\(isActive()), policyChanged=\(policyChanged))"
+            "foreground updater (reason=\(reason), policy=\(beforePolicy.rawValue)->\(activationPolicy().rawValue), "
+                + "active=\(beforeActive)->\(isActive()), policyChanged=\(policyChanged))"
         )
     }
 
@@ -264,8 +273,8 @@ final class UpdaterPresentationController {
         let policyChanged = setActivationPolicy(.accessory)
         AppLog.info(
             .updates,
-            "finish updater presentation (policy=\(beforePolicy.rawValue)->\(activationPolicy().rawValue), " +
-                "active=\(isActive()), policyChanged=\(policyChanged))"
+            "finish updater presentation (policy=\(beforePolicy.rawValue)->\(activationPolicy().rawValue), "
+                + "active=\(isActive()), policyChanged=\(policyChanged))"
         )
     }
 }
@@ -291,7 +300,8 @@ final class UpdaterChannelDelegate: NSObject, SPUUpdaterDelegate {
     func updater(_ updater: SPUUpdater, mayPerform updateCheck: SPUUpdateCheck) throws {
         guard isCurrentUpdater(updater) else {
             throw NSError(
-                domain: SUSparkleErrorDomain, code: Int(SUError.installationCanceledError.rawValue),
+                domain: SUSparkleErrorDomain,
+                code: Int(SUError.installationCanceledError.rawValue),
                 userInfo: [NSLocalizedDescriptionKey: "The update session was replaced."]
             )
         }

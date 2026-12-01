@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -15,23 +16,35 @@ final class LayoutMigrationReviewTests: XCTestCase {
         ])
         let mapping = ["claude": "current"]
         let store = LayoutStore(
-            registry: registry(), defaults: fixture.defaults, storageKey: "layout", profileIDsByCardID: mapping)
+            registry: registry(),
+            defaults: fixture.defaults,
+            storageKey: "layout",
+            profileIDsByCardID: mapping
+        )
 
         XCTAssertTrue(store.reorderMetric(dragged: "claude.today", target: "claude.yesterday", in: "claude"))
         let reloaded = LayoutStore(
-            registry: registry(), defaults: fixture.defaults, storageKey: "layout", profileIDsByCardID: mapping)
+            registry: registry(),
+            defaults: fixture.defaults,
+            storageKey: "layout",
+            profileIDsByCardID: mapping
+        )
 
         XCTAssertEqual(
             reloaded.metricOrder(for: "claude").filter(ProviderAccountID.isSharedMetric),
-            ["claude.yesterday", "claude.today"])
+            ["claude.yesterday", "claude.today"]
+        )
         let saved = try XCTUnwrap(persistence.loadMetricOrder()?["claude"])
         XCTAssertEqual(saved.filter { !ProviderAccountID.isSharedMetric($0) }, personal)
         XCTAssertTrue(store.undo())
         XCTAssertEqual(
             persistence.loadMetricOrder()?["claude"]?.filter(ProviderAccountID.isSharedMetric),
-            ["claude.today", "claude.yesterday"])
+            ["claude.today", "claude.yesterday"]
+        )
         XCTAssertEqual(
-            persistence.loadMetricOrder()?["claude"]?.filter { !ProviderAccountID.isSharedMetric($0) }, personal)
+            persistence.loadMetricOrder()?["claude"]?.filter { !ProviderAccountID.isSharedMetric($0) },
+            personal
+        )
     }
 
     func testFirstLocalEditWhileImportIsPendingKeepsTheLatestProfileBinding() throws {
@@ -40,14 +53,20 @@ final class LayoutMigrationReviewTests: XCTestCase {
             fixture.defaults.setPersistentDomain(["openusage.layout.v2": Data("bad".utf8)], forName: fixture.source)
             XCTAssertFalse(
                 SettingsMigrator.importUpstreamLayoutIfNeeded(
-                    defaults: fixture.defaults, domainName: fixture.name, sourceDomainName: fixture.source))
+                    defaults: fixture.defaults,
+                    domainName: fixture.name,
+                    sourceDomainName: fixture.source
+                )
+            )
             let a = AccountUsageCardPlanner.cardID(family: "claude", profileID: "a")
             let b = AccountUsageCardPlanner.cardID(family: "claude", profileID: "b")
             let mappingA = ["claude": "a", b: "b"]
             let mappingB = ["claude": "b", a: "a"]
             let store = LayoutStore(
-                registry: registry(cards: ["claude", b]), defaults: fixture.defaults,
-                profileIDsByCardID: mappingA)
+                registry: registry(cards: ["claude", b]),
+                defaults: fixture.defaults,
+                profileIDsByCardID: mappingA
+            )
             if switchBeforeEdit {
                 store.replaceRegistry(registry(cards: ["claude", a]), profileIDsByCardID: mappingB)
             }
@@ -60,8 +79,10 @@ final class LayoutMigrationReviewTests: XCTestCase {
             XCTAssertTrue(store.isMetricEnabled("claude.weekly"))
             XCTAssertFalse(store.isMetricEnabled(nextCard + ".weekly"))
             let reloaded = LayoutStore(
-                registry: registry(cards: ["claude", nextCard]), defaults: fixture.defaults,
-                profileIDsByCardID: nextMapping)
+                registry: registry(cards: ["claude", nextCard]),
+                defaults: fixture.defaults,
+                profileIDsByCardID: nextMapping
+            )
             XCTAssertTrue(reloaded.isMetricEnabled("claude.weekly"))
             XCTAssertFalse(reloaded.isMetricEnabled(nextCard + ".weekly"))
         }
@@ -104,8 +125,12 @@ final class LayoutMigrationReviewTests: XCTestCase {
         persistence.saveDisabledMetrics([])
         let mapping = ["claude": "current"]
         let store = LayoutStore(
-            registry: registry(), defaults: fixture.defaults, storageKey: "layout",
-            defaultPinnedMetricIDs: [], profileIDsByCardID: mapping)
+            registry: registry(),
+            defaults: fixture.defaults,
+            storageKey: "layout",
+            defaultPinnedMetricIDs: [],
+            profileIDsByCardID: mapping
+        )
         XCTAssertNil(store.migrateMenuBarStars())
         XCTAssertNil(fixture.defaults.object(forKey: "layout.priorityPins"))
         store.setMetric("cursor.session", pinned: true)
@@ -113,8 +138,12 @@ final class LayoutMigrationReviewTests: XCTestCase {
         fixture.defaults.set(try JSONEncoder().encode(mapping), forKey: "layout.accountProfilesByCard")
 
         let repaired = LayoutStore(
-            registry: registry(), defaults: fixture.defaults, storageKey: "layout",
-            defaultPinnedMetricIDs: [], profileIDsByCardID: mapping)
+            registry: registry(),
+            defaults: fixture.defaults,
+            storageKey: "layout",
+            defaultPinnedMetricIDs: [],
+            profileIDsByCardID: mapping
+        )
         XCTAssertEqual(repaired.migrateMenuBarStars(), 1)
         XCTAssertTrue(repaired.isMetricPinned("claude.session"))
         XCTAssertTrue(repaired.isMetricPinned("cursor.session"))
@@ -133,14 +162,22 @@ final class LayoutMigrationReviewTests: XCTestCase {
                 fixture.defaults.set([String](), forKey: "layout.priorityPins")
             }
             let store = LayoutStore(
-                registry: registry(), defaults: fixture.defaults, storageKey: "layout",
-                defaultPinnedMetricIDs: [], profileIDsByCardID: mapping)
+                registry: registry(),
+                defaults: fixture.defaults,
+                storageKey: "layout",
+                defaultPinnedMetricIDs: [],
+                profileIDsByCardID: mapping
+            )
             XCTAssertNil(store.migrateMenuBarStars())
             if reset { store.resetToDefault() }
             fixture.defaults.set(try JSONEncoder().encode(mapping), forKey: "layout.accountProfilesByCard")
             let repaired = LayoutStore(
-                registry: registry(), defaults: fixture.defaults, storageKey: "layout",
-                defaultPinnedMetricIDs: [], profileIDsByCardID: mapping)
+                registry: registry(),
+                defaults: fixture.defaults,
+                storageKey: "layout",
+                defaultPinnedMetricIDs: [],
+                profileIDsByCardID: mapping
+            )
 
             XCTAssertNil(repaired.migrateMenuBarStars())
             XCTAssertFalse(repaired.isMetricPinned("claude.session"))
@@ -156,19 +193,28 @@ final class LayoutMigrationReviewTests: XCTestCase {
         defaults.set(["claude.session", "cursor.session"], forKey: "layout.menuBarPins")
         let mapping = ["claude": "current"]
         let store = LayoutStore(
-            registry: registry(), defaults: defaults, storageKey: "layout",
-            defaultPinnedMetricIDs: [], profileIDsByCardID: mapping)
+            registry: registry(),
+            defaults: defaults,
+            storageKey: "layout",
+            defaultPinnedMetricIDs: [],
+            profileIDsByCardID: mapping
+        )
         XCTAssertEqual(store.migrateMenuBarStars(), 1)
         let firstPinWrite = try XCTUnwrap(defaults.writes.first { $0.key == "layout.priorityPins" })
         XCTAssertEqual(Set(firstPinWrite.deferred ?? []), ["claude.session", "cursor.session"])
         defaults.set(try JSONEncoder().encode(mapping), forKey: "layout.accountProfilesByCard")
         let repaired = LayoutStore(
-            registry: registry(), defaults: defaults, storageKey: "layout",
-            defaultPinnedMetricIDs: [], profileIDsByCardID: mapping)
+            registry: registry(),
+            defaults: defaults,
+            storageKey: "layout",
+            defaultPinnedMetricIDs: [],
+            profileIDsByCardID: mapping
+        )
         XCTAssertEqual(repaired.migrateMenuBarStars(), 1)
 
         let cleared = try XCTUnwrap(
-            defaults.writes.last { $0.key == "layout.deferredMenuBarStars" && $0.deferred == nil })
+            defaults.writes.last { $0.key == "layout.deferredMenuBarStars" && $0.deferred == nil }
+        )
         XCTAssertEqual(Set(cleared.pins ?? []), ["claude.session", "cursor.session"])
         for state in defaults.writes {
             let resumedFixture = makeDefaults()
@@ -179,8 +225,12 @@ final class LayoutMigrationReviewTests: XCTestCase {
             if let deferred = state.deferred { resumedDefaults.set(deferred, forKey: "layout.deferredMenuBarStars") }
             if let pins = state.pins { resumedDefaults.set(pins, forKey: "layout.priorityPins") }
             let resumed = LayoutStore(
-                registry: registry(), defaults: resumedDefaults, storageKey: "layout",
-                defaultPinnedMetricIDs: [], profileIDsByCardID: mapping)
+                registry: registry(),
+                defaults: resumedDefaults,
+                storageKey: "layout",
+                defaultPinnedMetricIDs: [],
+                profileIDsByCardID: mapping
+            )
             _ = resumed.migrateMenuBarStars()
             XCTAssertTrue(resumed.isMetricPinned("claude.session"), "저장 경계: \(state.key)")
             XCTAssertTrue(resumed.isMetricPinned("cursor.session"), "저장 경계: \(state.key)")
@@ -199,8 +249,12 @@ final class LayoutMigrationReviewTests: XCTestCase {
                 var catalog = registry(cards: ["claude", other, "cursor"])
                 var mapping = ["claude": "current", other: "other"]
                 let store = LayoutStore(
-                    registry: catalog, defaults: fixture.defaults, storageKey: "layout",
-                    defaultPinnedMetricIDs: [], profileIDsByCardID: mapping)
+                    registry: catalog,
+                    defaults: fixture.defaults,
+                    storageKey: "layout",
+                    defaultPinnedMetricIDs: [],
+                    profileIDsByCardID: mapping
+                )
                 XCTAssertNil(store.migrateMenuBarStars())
                 store.setMetric("claude.session", pinned: true)
                 store.setMetric("claude.session", pinned: false)
@@ -218,8 +272,12 @@ final class LayoutMigrationReviewTests: XCTestCase {
                 LayoutPersistence(defaults: fixture.defaults, storageKey: "layout").saveMetricOrder([:])
 
                 let repaired = LayoutStore(
-                    registry: catalog, defaults: fixture.defaults, storageKey: "layout",
-                    defaultPinnedMetricIDs: [], profileIDsByCardID: mapping)
+                    registry: catalog,
+                    defaults: fixture.defaults,
+                    storageKey: "layout",
+                    defaultPinnedMetricIDs: [],
+                    profileIDsByCardID: mapping
+                )
                 _ = repaired.migrateMenuBarStars()
 
                 XCTAssertEqual(repaired.isMetricPinned(editedCard + ".session"), undo)
@@ -236,16 +294,24 @@ final class LayoutMigrationReviewTests: XCTestCase {
             fixture.defaults.set(["claude.session"], forKey: "layout.menuBarPins")
             let mapping = ["claude": "current"]
             let store = LayoutStore(
-                registry: registry(), defaults: fixture.defaults, storageKey: "layout",
-                defaultPinnedMetricIDs: [], profileIDsByCardID: mapping)
+                registry: registry(),
+                defaults: fixture.defaults,
+                storageKey: "layout",
+                defaultPinnedMetricIDs: [],
+                profileIDsByCardID: mapping
+            )
             XCTAssertNil(store.migrateMenuBarStars())
             store.setMetric(editedCard + ".session", pinned: true)
             store.setMetric(editedCard + ".session", pinned: false)
             fixture.defaults.set(try JSONEncoder().encode(mapping), forKey: "layout.accountProfilesByCard")
 
             let repaired = LayoutStore(
-                registry: registry(), defaults: fixture.defaults, storageKey: "layout",
-                defaultPinnedMetricIDs: [], profileIDsByCardID: mapping)
+                registry: registry(),
+                defaults: fixture.defaults,
+                storageKey: "layout",
+                defaultPinnedMetricIDs: [],
+                profileIDsByCardID: mapping
+            )
             _ = repaired.migrateMenuBarStars()
 
             XCTAssertTrue(repaired.isMetricPinned("claude.session"))
@@ -260,10 +326,14 @@ final class LayoutMigrationReviewTests: XCTestCase {
             descriptors: providers.flatMap { provider in
                 ["session", "weekly", "today", "yesterday"].map { suffix in
                     WidgetDescriptor(
-                        id: provider.id + "." + suffix, providerID: provider.id, metricLabel: suffix,
-                        sample: WidgetData(title: suffix, icon: provider.icon, kind: .percent, used: 0, limit: 100))
+                        id: provider.id + "." + suffix,
+                        providerID: provider.id,
+                        metricLabel: suffix,
+                        sample: WidgetData(title: suffix, icon: provider.icon, kind: .percent, used: 0, limit: 100)
+                    )
                 }
-            })
+            }
+        )
     }
 
     private func makeDefaults() -> (defaults: UserDefaults, name: String, source: String) {
@@ -296,7 +366,8 @@ final class RecordingLayoutMigrationDefaults: UserDefaults {
 
     private func record(_ key: String) {
         if ["layout.metricOrderByProvider", "layout.disabledMetrics"].contains(key),
-            let suite = migrationSnapshotDomain, migrationSnapshots[key] == nil {
+            let suite = migrationSnapshotDomain, migrationSnapshots[key] == nil
+        {
             migrationSnapshots[key] = persistentDomain(forName: suite)
         }
         if key == "openusage.layout.v1.priorityPins", stringArray(forKey: key)?.contains("claude.session") == true {
@@ -304,7 +375,8 @@ final class RecordingLayoutMigrationDefaults: UserDefaults {
         }
         if ["layout.priorityPins", "layout.deferredMenuBarStars"].contains(key) {
             writes.append(
-                (key, stringArray(forKey: "layout.deferredMenuBarStars"), stringArray(forKey: "layout.priorityPins")))
+                (key, stringArray(forKey: "layout.deferredMenuBarStars"), stringArray(forKey: "layout.priorityPins"))
+            )
         }
     }
 }

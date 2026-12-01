@@ -54,9 +54,13 @@ struct TotalSpendCard: View {
         card
             .contextMenu {
                 Button {
-                    guard ShareCardRenderer.shareTotalSpend(
-                        total: total, metric: metric, appearance: colorScheme
-                    ) else { return }
+                    guard
+                        ShareCardRenderer.shareTotalSpend(
+                            total: total,
+                            metric: metric,
+                            appearance: colorScheme
+                        )
+                    else { return }
                     popover.shareNotice.present(true)
                 } label: {
                     Label(L10n.dashboard("Share Screenshot"), systemImage: "square.and.arrow.up")
@@ -329,7 +333,7 @@ enum TotalSpendPalette {
         "claude": hex(0xDE7356),
         "codex": hex(0x10A37F),
         "cursor": dynamic(light: 0x13120A, dark: 0xF5F5F7),  // 브랜드 블랙 (#13120A), 다크 모드에서 near-white 반전
-        "grok": dynamic(light: 0x8E8E93, dark: 0x98989D),    // 브랜드 블랙, Cursor와 구분 위해 gray 오프셋
+        "grok": dynamic(light: 0x8E8E93, dark: 0x98989D),  // 브랜드 블랙, Cursor와 구분 위해 gray 오프셋
         "opencode": dynamic(light: 0x6E6E73, dark: 0xAEAEB2),  // OpenCode — grayscale 브랜드, medium gray
         "openrouter": hex(0x6467F2),
         "antigravity": hex(0x4285F4),
@@ -338,12 +342,12 @@ enum TotalSpendPalette {
         "factory": dynamic(light: 0x48484A, dark: 0xC7C7CC),
         "kimi": hex(0x0A66FF),
         "minimax": hex(0xF5433C),
-        "zai": dynamic(light: 0x2D2D2D, dark: 0xD1D1D6)
+        "zai": dynamic(light: 0x2D2D2D, dark: 0xD1D1D6),
     ]
 
     /// 미등록 프로바이더의 대체 색상 — ID 기준으로 기간·재실행과 무관한 색 유지.
     private static let fallback: [Color] = [
-        hex(0x34C759), hex(0x5856D6), hex(0xFF2D55), hex(0xA2845E)
+        hex(0x34C759), hex(0x5856D6), hex(0xFF2D55), hex(0xA2845E),
     ]
 
     static func color(for providerID: String) -> Color {
@@ -362,14 +366,16 @@ enum TotalSpendPalette {
 
     /// 검정 브랜드의 밝은·어두운 모드별 색상 — 어두운 카드에서도 식별 가능.
     private static func dynamic(light: UInt32, dark: UInt32) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            let value = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-            return NSColor(
-                red: CGFloat((value >> 16) & 0xFF) / 255,
-                green: CGFloat((value >> 8) & 0xFF) / 255,
-                blue: CGFloat(value & 0xFF) / 255,
-                alpha: 1
-            )
-        })
+        Color(
+            nsColor: NSColor(name: nil) { appearance in
+                let value = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+                return NSColor(
+                    red: CGFloat((value >> 16) & 0xFF) / 255,
+                    green: CGFloat((value >> 8) & 0xFF) / 255,
+                    blue: CGFloat(value & 0xFF) / 255,
+                    alpha: 1
+                )
+            }
+        )
     }
 }

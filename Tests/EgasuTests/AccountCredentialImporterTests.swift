@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -51,7 +52,7 @@ final class AccountCredentialImporterTests: XCTestCase {
         for (current, legacy, expected) in [
             ("{}", claudeCredential(token: "legacy"), "legacy"),
             (#"{"claudeAiOauth":{}}"#, "{}", "file"),
-            (#"{"mcpOAuth":{"fixture":{}}}"#, #"{"claudeAiOauth":{"accessToken":""}}"#, "file")
+            (#"{"mcpOAuth":{"fixture":{}}}"#, #"{"claudeAiOauth":{"accessToken":""}}"#, "file"),
         ] {
             let fixture = try makeFixture()
             try seedClaudeDefaultFiles(fixture, token: "file")
@@ -64,7 +65,8 @@ final class AccountCredentialImporterTests: XCTestCase {
             XCTAssertEqual(snapshot.credential, claudeCredential(token: expected))
             let home = fixture.home
             let probe = AccountSignInProbe(
-                environment: FakeEnvironment([:]), keychain: fixture.keychain,
+                environment: FakeEnvironment([:]),
+                keychain: fixture.keychain,
                 homeDirectory: { home }
             )
             XCTAssertTrue(probe.state(for: profile, isSelected: true).isReady)
@@ -94,7 +96,10 @@ final class AccountCredentialImporterTests: XCTestCase {
 
     func testCodexSharedHomeAuthImports() async throws {
         let fixture = try makeFixture()
-        try write(codexAuth(accountID: "acct-c", token: "token-c"), to: fixture.home.appendingPathComponent(".codex/auth.json"))
+        try write(
+            codexAuth(accountID: "acct-c", token: "token-c"),
+            to: fixture.home.appendingPathComponent(".codex/auth.json")
+        )
 
         let imported = try await fixture.importer.importDefaultAccount(family: "codex", into: fixture.store)
         let profile = try XCTUnwrap(imported)
@@ -132,7 +137,9 @@ final class AccountCredentialImporterTests: XCTestCase {
         let keychain = SwitchRecoveryKeychain()
         keychain.beforeRead = { _ in throw KeychainError.readFailed("PRIVATE_KEYCHAIN_REASON") }
         let importer = AccountCredentialImporter(
-            keychain: keychain, environment: FakeEnvironment([:]), homeDirectory: fixture.home,
+            keychain: keychain,
+            environment: FakeEnvironment([:]),
+            homeDirectory: fixture.home,
             workspace: fixture.workspace
         )
 
@@ -141,7 +148,8 @@ final class AccountCredentialImporterTests: XCTestCase {
         }
         try write(
             codexAuth(accountID: "file-account", token: "file-token"),
-            to: fixture.home.appendingPathComponent(".codex/auth.json"))
+            to: fixture.home.appendingPathComponent(".codex/auth.json")
+        )
         XCTAssertEqual(try importer.readDefaultCredential(family: "codex")?.identityKey, "file-account")
     }
 
@@ -231,7 +239,13 @@ final class AccountCredentialImporterTests: XCTestCase {
         )
 
         XCTAssertThrowsError(
-            try fixture.importer.register(credential, family: "codex", label: "Over", id: "fixed-id", into: fixture.store)
+            try fixture.importer.register(
+                credential,
+                family: "codex",
+                label: "Over",
+                id: "fixed-id",
+                into: fixture.store
+            )
         ) { error in
             XCTAssertEqual(
                 error as? AccountProfileError,
@@ -276,22 +290,38 @@ final class AccountCredentialImporterTests: XCTestCase {
         let credential = AccountCredentialImporter.ImportedCredential(
             entry: .init(
                 credential: claudeCredential(token: "workspace"),
-                claudeOAuthAccount: #"{"accountUuid":"acct-w","organizationUuid":"org-w"}"#),
-            identityKey: "acct-w|org-w", label: "Workspace")
+                claudeOAuthAccount: #"{"accountUuid":"acct-w","organizationUuid":"org-w"}"#
+            ),
+            identityKey: "acct-w|org-w",
+            label: "Workspace"
+        )
         let abandoned = try fixture.workspace.prepare(family: "claude", profileID: "abandoned")
         let abandonedService = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: abandoned.path, environment: FakeEnvironment([:]))
+            forConfigDirLiteral: abandoned.path,
+            environment: FakeEnvironment([:])
+        )
         fixture.keychain.currentUserValues[abandonedService] = claudeCredential(token: "abandoned")
 
         try AccountCredentialMutationLock.beginClaudeRotation {}
         defer { AccountCredentialMutationLock.endClaudeRotation() }
 
         let profile = try fixture.importer.register(
-            credential, family: "claude", label: "Workspace", id: "profile-w", into: fixture.store)
+            credential,
+            family: "claude",
+            label: "Workspace",
+            id: "profile-w",
+            into: fixture.store
+        )
         try fixture.importer.discardUnregisteredSignInWorkspace(
-            family: "claude", profileID: profile.id, in: fixture.store)
+            family: "claude",
+            profileID: profile.id,
+            in: fixture.store
+        )
         try fixture.importer.discardUnregisteredSignInWorkspace(
-            family: "claude", profileID: "abandoned", in: fixture.store)
+            family: "claude",
+            profileID: "abandoned",
+            in: fixture.store
+        )
 
         XCTAssertEqual(try fixture.vault.load(profile: profile), credential.entry)
         XCTAssertNotNil(try fixture.importer.readWorkspaceCredential(family: "claude", profileID: profile.id))
@@ -300,7 +330,8 @@ final class AccountCredentialImporterTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: abandoned.path))
         XCTAssertEqual(
             try String(contentsOf: fixture.home.appendingPathComponent(".claude/.credentials.json"), encoding: .utf8),
-            claudeCredential(token: "shared"))
+            claudeCredential(token: "shared")
+        )
         XCTAssertThrowsError(
             try fixture.importer.register(credential, family: "claude", label: "Default", into: fixture.store)
         ) { error in
@@ -312,7 +343,8 @@ final class AccountCredentialImporterTests: XCTestCase {
         let fixture = try makeFixture()
         let workspaceHome = try fixture.workspace.prepare(family: "claude", profileID: "profile-w")
         let service = ClaudeAuthStore.scopedKeychainServiceName(
-            forConfigDirLiteral: workspaceHome.path, environment: FakeEnvironment([:])
+            forConfigDirLiteral: workspaceHome.path,
+            environment: FakeEnvironment([:])
         )
         fixture.keychain.currentUserValues[service] = claudeCredential(token: "workspace-token")
         fixture.keychain.currentUserValues["unrelated-service"] = "keep"
@@ -322,7 +354,8 @@ final class AccountCredentialImporterTests: XCTestCase {
         try FileManager.default.removeItem(at: workspaceHome)
         try FileManager.default.createSymbolicLink(at: workspaceHome, withDestinationURL: outside)
 
-        XCTAssertThrowsError(try fixture.importer.removeSignInWorkspace(family: "claude", profileID: "profile-w")) { error in
+        XCTAssertThrowsError(try fixture.importer.removeSignInWorkspace(family: "claude", profileID: "profile-w")) {
+            error in
             guard case AccountSignInWorkspace.WorkspaceError.symlinkedComponent = error else {
                 return XCTFail("expected symlinkedComponent, got \(error)")
             }
@@ -394,7 +427,7 @@ final class AccountCredentialImporterTests: XCTestCase {
         let http = ClaudeReconciliationHTTPClient()
         http.identities = [
             "token-a": "acct-a|org-a", "token-kc": "acct-a|org-a",
-            "legacy": "acct-a|org-a", "file": "acct-a|org-a"
+            "legacy": "acct-a|org-a", "file": "acct-a|org-a",
         ]
         let importer = AccountCredentialImporter(
             keychain: keychain,

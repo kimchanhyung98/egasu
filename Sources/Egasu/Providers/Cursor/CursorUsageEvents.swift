@@ -51,8 +51,10 @@ enum CursorUsageEvents {
                 return count
             }
             let tokens = try TokenBreakdown(
-                input: count("inputTokens"), cacheWrite5m: count("cacheWriteTokens"),
-                cacheRead: count("cacheReadTokens"), output: count("outputTokens")
+                input: count("inputTokens"),
+                cacheWrite5m: count("cacheWriteTokens"),
+                cacheRead: count("cacheReadTokens"),
+                output: count("outputTokens")
             )
             var totalTokens = 0
             for count in [tokens.input, tokens.cacheRead, tokens.cacheWrite5m, tokens.output] {
@@ -63,7 +65,8 @@ enum CursorUsageEvents {
             return CursorUsageEvent(
                 date: Date(timeIntervalSince1970: milliseconds / 1000),
                 model: (event["model"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
-                tokens: tokens, costUSD: dollars
+                tokens: tokens,
+                costUSD: dollars
             )
         }
         // 다중 페이지에서만 원본 필드 전체를 비교. 사용량이 같은 개별 이벤트는 그대로 합산.

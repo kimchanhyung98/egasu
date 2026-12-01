@@ -38,7 +38,7 @@ struct TerminalOutputSanitizer: Sendable {
                     state = .stringControl
                 case 0x09, 0x0A:
                     result.unicodeScalars.append(scalar)
-                case 0x00 ... 0x1F, 0x7F ... 0x9F:
+                case 0x00...0x1F, 0x7F...0x9F:
                     break
                 default:
                     result.unicodeScalars.append(scalar)
@@ -53,7 +53,7 @@ struct TerminalOutputSanitizer: Sendable {
                     state = .operatingSystemCommand
                 case 0x50, 0x58, 0x5E, 0x5F:
                     state = .stringControl
-                case 0x20 ... 0x2F:
+                case 0x20...0x2F:
                     state = .escapeIntermediate
                 default:
                     state = .text
@@ -61,13 +61,13 @@ struct TerminalOutputSanitizer: Sendable {
             case .escapeIntermediate:
                 if value == 0x1B {
                     state = .escape
-                } else if (0x30 ... 0x7E).contains(value) {
+                } else if (0x30...0x7E).contains(value) {
                     state = .text
                 }
             case .controlSequence:
                 if value == 0x1B {
                     state = .escape
-                } else if value == 0x18 || value == 0x1A || (0x40 ... 0x7E).contains(value) {
+                } else if value == 0x18 || value == 0x1A || (0x40...0x7E).contains(value) {
                     state = .text
                 }
             case .operatingSystemCommand:
@@ -253,13 +253,14 @@ private struct IncrementalUTF8Decoder: Sendable {
             if continuations > 0, byte & 0xC0 == 0x80 {
                 continuations -= 1
             } else {
-                continuations = switch byte {
-                case 0xC2 ... 0xDF: 1
-                case 0xE0 ... 0xEF: 2
-                case 0xF0 ... 0xF4: 3
-                default: 0
-                }
-                if (0x80 ... 0x9F).contains(byte) { normalized.append(0xC2) }
+                continuations =
+                    switch byte {
+                    case 0xC2...0xDF: 1
+                    case 0xE0...0xEF: 2
+                    case 0xF0...0xF4: 3
+                    default: 0
+                    }
+                if (0x80...0x9F).contains(byte) { normalized.append(0xC2) }
             }
             normalized.append(byte)
         }
@@ -280,11 +281,11 @@ private struct IncrementalUTF8Decoder: Sendable {
 
         let expectedLength: Int
         switch data[index] {
-        case 0xC2 ... 0xDF:
+        case 0xC2...0xDF:
             expectedLength = 2
-        case 0xE0 ... 0xEF:
+        case 0xE0...0xEF:
             expectedLength = 3
-        case 0xF0 ... 0xF4:
+        case 0xF0...0xF4:
             expectedLength = 4
         default:
             return 0

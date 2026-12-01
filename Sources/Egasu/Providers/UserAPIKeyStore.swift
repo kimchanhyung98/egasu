@@ -6,7 +6,8 @@ struct UserAPIKeyStore: Sendable {
     enum Failure { case missingKey, saveFailed, deleteFailed }
 
     static let unreadableKeyMessage = LocalizedMessage(
-        "Couldn't read the saved API key. Check the configuration file permissions.")
+        "Couldn't read the saved API key. Check the configuration file permissions."
+    )
     private static let keyFields = ["apiKey", "api_key", "key"]
 
     private struct UnreadableKey: LocalizedError, UserPresentableError, CategorizedError {
@@ -17,7 +18,8 @@ struct UserAPIKeyStore: Sendable {
 
     private struct UnsupportedConfigFormat: UserPresentableError, CategorizedError {
         let presentationMessage = LocalizedMessage(
-            "Couldn't save the API key. Check the existing configuration file format.")
+            "Couldn't save the API key. Check the existing configuration file format."
+        )
         let errorCategory = ErrorCategory.decoding
     }
 
@@ -34,8 +36,13 @@ struct UserAPIKeyStore: Sendable {
         if let key = config.key ?? keyFromEnvironment() { return key }
         if let readError = config.readError {
             AppDiagnostics.record(
-                .credentialRead, result: .failure, category: .credentialAccess, providerID: providerID,
-                error: readError, localContext: "API key config read")
+                .credentialRead,
+                result: .failure,
+                category: .credentialAccess,
+                providerID: providerID,
+                error: readError,
+                localContext: "API key config read"
+            )
             throw UnreadableKey()
         }
         return nil
@@ -128,14 +135,20 @@ struct UserAPIKeyStore: Sendable {
             category = ErrorCategory.classify(error)
         }
         AppDiagnostics.record(
-            operation, result: .failure, category: category, providerID: providerID, error: error, localContext: context
+            operation,
+            result: .failure,
+            category: category,
+            providerID: providerID,
+            error: error,
+            localContext: context
         )
     }
 
     private func keyFromEnvironment() -> String? {
         for name in environmentNames {
             if let value = environment.value(for: name)?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !value.isEmpty {
+                !value.isEmpty
+            {
                 return value
             }
         }

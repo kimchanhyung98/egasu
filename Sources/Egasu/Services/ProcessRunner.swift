@@ -1,5 +1,5 @@
-import Foundation
 import Darwin
+import Foundation
 
 struct ProcessResult: Sendable, Equatable {
     var exitCode: Int32
@@ -27,8 +27,11 @@ protocol ProcessRunning: Sendable {
 
 extension ProcessRunning {
     func run(
-        executable: String, arguments: [String], environment: [String: String],
-        timeout: TimeInterval, standardInput: Data
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval,
+        standardInput: Data
     ) throws -> ProcessResult {
         throw ProcessRunnerError.standardInputUnsupported
     }
@@ -42,26 +45,40 @@ struct SystemProcessRunner: ProcessRunning {
         timeout: TimeInterval
     ) throws -> ProcessResult {
         try execute(
-            executable: executable, arguments: arguments, environment: environment,
-            timeout: timeout, standardInput: nil)
+            executable: executable,
+            arguments: arguments,
+            environment: environment,
+            timeout: timeout,
+            standardInput: nil
+        )
     }
 
     /// 표준 입력은 최대 4,096바이트. 초과 입력은 프로세스 실행 전 거부.
     func run(
-        executable: String, arguments: [String], environment: [String: String],
-        timeout: TimeInterval, standardInput: Data
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval,
+        standardInput: Data
     ) throws -> ProcessResult {
         guard standardInput.count <= 4_096 else {
             throw ProcessRunnerError.standardInputTooLarge
         }
         return try execute(
-            executable: executable, arguments: arguments, environment: environment,
-            timeout: timeout, standardInput: standardInput)
+            executable: executable,
+            arguments: arguments,
+            environment: environment,
+            timeout: timeout,
+            standardInput: standardInput
+        )
     }
 
     private func execute(
-        executable: String, arguments: [String], environment: [String: String],
-        timeout: TimeInterval, standardInput: Data?
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval,
+        standardInput: Data?
     ) throws -> ProcessResult {
         let process = Process()
         if executable.hasPrefix("/") {
@@ -107,10 +124,22 @@ struct SystemProcessRunner: ProcessRunning {
             try? stderrPipe.fileHandleForWriting.close()
             drained.wait()
         }
-        drain(stdoutPipe.fileHandleForReading, into: output, isStdout: true, group: drained,
-              deadline: deadline, timeoutError: timeoutError)
-        drain(stderrPipe.fileHandleForReading, into: output, isStdout: false, group: drained,
-              deadline: deadline, timeoutError: timeoutError)
+        drain(
+            stdoutPipe.fileHandleForReading,
+            into: output,
+            isStdout: true,
+            group: drained,
+            deadline: deadline,
+            timeoutError: timeoutError
+        )
+        drain(
+            stderrPipe.fileHandleForReading,
+            into: output,
+            isStdout: false,
+            group: drained,
+            deadline: deadline,
+            timeoutError: timeoutError
+        )
 
         // 즉시 종료를 놓치지 않도록 `run()` 전에 종료 처리기를 등록. 실행 후 종료 또는 기한까지 대기.
         let exited = DispatchGroup()
@@ -141,13 +170,21 @@ struct SystemProcessRunner: ProcessRunning {
         drained.wait()
         if let error = output.error { throw error }
         AppLog.debug(.subprocess, "exit \(process.terminationStatus)")
-        return ProcessResult(exitCode: process.terminationStatus, stdout: output.stdoutString, stderr: output.stderrString)
+        return ProcessResult(
+            exitCode: process.terminationStatus,
+            stdout: output.stdoutString,
+            stderr: output.stderrString
+        )
     }
 
     /// 프로세스와 같은 기한까지 원문 출력 수집 — 부모 종료 뒤 자손이 pipe를 보유해도 reader 종료.
     private func drain(
-        _ handle: FileHandle, into output: SubprocessOutput, isStdout: Bool, group: DispatchGroup,
-        deadline: DispatchTime, timeoutError: ProcessRunnerError
+        _ handle: FileHandle,
+        into output: SubprocessOutput,
+        isStdout: Bool,
+        group: DispatchGroup,
+        deadline: DispatchTime,
+        timeoutError: ProcessRunnerError
     ) {
         let box = FileHandleBox(handle)
         group.enter()
@@ -157,7 +194,11 @@ struct SystemProcessRunner: ProcessRunning {
                 group.leave()
             }
             do {
-                let data = try Self.readOutput(box.handle.fileDescriptor, deadline: deadline, timeoutError: timeoutError)
+                let data = try Self.readOutput(
+                    box.handle.fileDescriptor,
+                    deadline: deadline,
+                    timeoutError: timeoutError
+                )
                 if isStdout { output.setStdout(data) } else { output.setStderr(data) }
             } catch {
                 output.setError(error)
@@ -166,7 +207,9 @@ struct SystemProcessRunner: ProcessRunning {
     }
 
     private static func readOutput(
-        _ fileDescriptor: Int32, deadline: DispatchTime, timeoutError: ProcessRunnerError
+        _ fileDescriptor: Int32,
+        deadline: DispatchTime,
+        timeoutError: ProcessRunnerError
     ) throws -> Data {
         let flags = fcntl(fileDescriptor, F_GETFL)
         guard flags >= 0, fcntl(fileDescriptor, F_SETFL, flags | O_NONBLOCK) == 0 else {
@@ -225,7 +268,8 @@ struct SystemProcessRunner: ProcessRunning {
         }
 
         let text = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-        return text
+        return
+            text
             .split(whereSeparator: \.isNewline)
             .compactMap { Int32($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
     }
@@ -267,11 +311,35 @@ private final class SubprocessOutput: @unchecked Sendable {
     private var stderr = Data()
     private var readError: (any Error)?
 
-    func setStdout(_ data: Data) { lock.lock(); stdout = data; lock.unlock() }
-    func setStderr(_ data: Data) { lock.lock(); stderr = data; lock.unlock() }
-    func setError(_ error: any Error) { lock.lock(); if readError == nil { readError = error }; lock.unlock() }
+    func setStdout(_ data: Data) {
+        lock.lock()
+        stdout = data
+        lock.unlock()
+    }
+    func setStderr(_ data: Data) {
+        lock.lock()
+        stderr = data
+        lock.unlock()
+    }
+    func setError(_ error: any Error) {
+        lock.lock()
+        if readError == nil { readError = error }
+        lock.unlock()
+    }
 
-    var error: (any Error)? { lock.lock(); defer { lock.unlock() }; return readError }
-    var stdoutString: String { lock.lock(); defer { lock.unlock() }; return String(data: stdout, encoding: .utf8) ?? "" }
-    var stderrString: String { lock.lock(); defer { lock.unlock() }; return String(data: stderr, encoding: .utf8) ?? "" }
+    var error: (any Error)? {
+        lock.lock()
+        defer { lock.unlock() }
+        return readError
+    }
+    var stdoutString: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return String(data: stdout, encoding: .utf8) ?? ""
+    }
+    var stderrString: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return String(data: stderr, encoding: .utf8) ?? ""
+    }
 }

@@ -1,5 +1,6 @@
 import Network
 import XCTest
+
 @testable import Egasu
 
 final class AppDiagnosticsTests: XCTestCase {
@@ -7,7 +8,9 @@ final class AppDiagnosticsTests: XCTestCase {
     private var originalSink: LogFile!
 
     override func setUpWithError() throws {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent("AppDiagnosticsTests." + UUID().uuidString)
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "AppDiagnosticsTests." + UUID().uuidString
+        )
         originalSink = AppLog.sink
         AppLog.sink = LogFile(directory: directory, fileName: "diagnostics.log")
         AppLog.sink.open()
@@ -28,8 +31,10 @@ final class AppDiagnosticsTests: XCTestCase {
     func testFailureKeepsLocalCodeAndDropsUntrustedDomainAndDescription() throws {
         let diagnostics = DiagnosticEventRecorder()
         let error = NSError(
-            domain: "private-account@example.invalid", code: 17,
-            userInfo: [NSLocalizedDescriptionKey: "PRIVATE_ERROR_TOKEN_AND_ACCOUNT"])
+            domain: "private-account@example.invalid",
+            code: 17,
+            userInfo: [NSLocalizedDescriptionKey: "PRIVATE_ERROR_TOKEN_AND_ACCOUNT"]
+        )
         AppDiagnostics.failure(.resetVoteFetch, error: error, providerID: "codex@profile-private")
 
         let recorded = try lines()
@@ -42,10 +47,11 @@ final class AppDiagnosticsTests: XCTestCase {
         XCTAssertFalse(line.contains("PRIVATE_ERROR_TOKEN_AND_ACCOUNT"))
         XCTAssertEqual(
             diagnostics.events,
-            [DiagnosticEvent(.resetVoteFetch, result: .failure, category: .other, providerID: "codex")])
+            [DiagnosticEvent(.resetVoteFetch, result: .failure, category: .other, providerID: "codex")]
+        )
         let eventJSON = String(decoding: try JSONEncoder().encode(diagnostics.events), as: UTF8.self)
         for value in [
-            "private-account@example.invalid", "error_code", "PRIVATE_ERROR_TOKEN_AND_ACCOUNT", "profile-private"
+            "private-account@example.invalid", "error_code", "PRIVATE_ERROR_TOKEN_AND_ACCOUNT", "profile-private",
         ] {
             XCTAssertFalse(eventJSON.contains(value), eventJSON)
         }
@@ -80,10 +86,13 @@ final class AppDiagnosticsTests: XCTestCase {
         AppDiagnostics.failure(.localAPIListen, error: NWError.posix(.EADDRINUSE))
         AppDiagnostics.failure(.localAPIRequest, error: NWError.posix(.ENETDOWN))
 
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.localAPIListen, result: .failure, category: .network),
-            DiagnosticEvent(.localAPIRequest, result: .failure, category: .network)
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.localAPIListen, result: .failure, category: .network),
+                DiagnosticEvent(.localAPIRequest, result: .failure, category: .network),
+            ]
+        )
         let recorded = try lines()
         XCTAssertEqual(recorded.count, 2)
         XCTAssertTrue(recorded.allSatisfy { $0.contains("[ERROR]") && $0.contains("category=network") })
@@ -93,8 +102,11 @@ final class AppDiagnosticsTests: XCTestCase {
         let diagnostics = DiagnosticEventRecorder()
         let errors: [Error] = [
             CocoaError(.userCancelled),
-            NSError(domain: NSCocoaErrorDomain, code: CocoaError.Code.userCancelled.rawValue,
-                    userInfo: [NSLocalizedDescriptionKey: "PRIVATE_CANCELLED_OPERATION"])
+            NSError(
+                domain: NSCocoaErrorDomain,
+                code: CocoaError.Code.userCancelled.rawValue,
+                userInfo: [NSLocalizedDescriptionKey: "PRIVATE_CANCELLED_OPERATION"]
+            ),
         ]
         for error in errors { AppDiagnostics.failure(.iCloudRead, error: error) }
 
@@ -108,11 +120,14 @@ final class AppDiagnosticsTests: XCTestCase {
         LocalUsageServer.recordTransportFailure(.posix(.EPIPE))
         LocalUsageServer.recordTransportFailure(.posix(.ETIMEDOUT))
 
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.localAPIRequest, result: .cancelled),
-            DiagnosticEvent(.localAPIRequest, result: .cancelled),
-            DiagnosticEvent(.localAPIRequest, result: .failure, category: .network)
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.localAPIRequest, result: .cancelled),
+                DiagnosticEvent(.localAPIRequest, result: .cancelled),
+                DiagnosticEvent(.localAPIRequest, result: .failure, category: .network),
+            ]
+        )
         let recorded = try lines()
         XCTAssertEqual(recorded.count, 1)
         XCTAssertTrue(recorded.allSatisfy { $0.contains("[ERROR]") && $0.contains("category=network") })
@@ -133,7 +148,10 @@ final class AppDiagnosticsTests: XCTestCase {
         XCTAssertEqual(recorded.count, 1, recorded.joined(separator: "\n"))
         XCTAssertTrue(recorded.allSatisfy { $0.contains("[ERROR]") && $0.contains("operation=reset_vote_fetch") })
         XCTAssertFalse(recorded.joined().contains("PRIVATE_"))
-        XCTAssertEqual(diagnostics.events, [DiagnosticEvent(.resetVoteFetch, result: .failure, category: .network, providerID: "codex")])
+        XCTAssertEqual(
+            diagnostics.events,
+            [DiagnosticEvent(.resetVoteFetch, result: .failure, category: .network, providerID: "codex")]
+        )
     }
 
     @MainActor
@@ -142,7 +160,8 @@ final class AppDiagnosticsTests: XCTestCase {
         let http = RoutingHTTPClient { _ in
             throw URLError(.cannotConnectToHost, userInfo: [NSLocalizedDescriptionKey: "PRIVATE_TRANSPORT_ERROR"])
         }
-        let token = #"{"token":{"access_token":"PRIVATE_ACCESS","refresh_token":"PRIVATE_REFRESH","expiry":"2099-01-01T00:00:00Z"}}"#
+        let token =
+            #"{"token":{"access_token":"PRIVATE_ACCESS","refresh_token":"PRIVATE_REFRESH","expiry":"2099-01-01T00:00:00Z"}}"#
         let provider = AntigravityProvider(
             authStore: AntigravityAuthStore(keychain: FakeKeychain(token), files: FakeFiles()),
             usageClient: AntigravityUsageClient(lsHTTP: http, http: http),
@@ -182,18 +201,27 @@ final class AppDiagnosticsTests: XCTestCase {
     @MainActor
     func testRefreshResultUsesOnlyFamilyAndTypedFailureDetails() async throws {
         let provider = Provider(
-            id: "codex@profile-PRIVATE_ACCOUNT", displayName: "PRIVATE_NAME", icon: .providerMark("codex"))
+            id: "codex@profile-PRIVATE_ACCOUNT",
+            displayName: "PRIVATE_NAME",
+            icon: .providerMark("codex")
+        )
         let error = URLError(.timedOut, userInfo: [NSLocalizedDescriptionKey: "PRIVATE_RESPONSE"])
         let runtime = TestProviderRuntime(
-            provider: provider, descriptors: [], snapshot: .error(provider: provider, error: error))
+            provider: provider,
+            descriptors: [],
+            snapshot: .error(provider: provider, error: error)
+        )
         let suite = "AppDiagnosticsTests.Refresh." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let cache = ProviderSnapshotCache(userDefaults: defaults)
         cache.store(.make(provider: provider, plan: nil, lines: [], refreshedAt: Date()))
         let store = WidgetDataStore(
-            registry: .from([runtime]), providers: [runtime], cache: cache,
-            defaults: defaults)
+            registry: .from([runtime]),
+            providers: [runtime],
+            cache: cache,
+            defaults: defaults
+        )
 
         let outcome = await store.refresh(providerID: provider.id, force: true, trigger: .manual)
 
@@ -205,7 +233,8 @@ final class AppDiagnosticsTests: XCTestCase {
             results.contains {
                 $0.contains("result=failure provider=codex trigger=manual duration_ms=")
                     && $0.contains("category=network")
-            })
+            }
+        )
         XCTAssertTrue(results.contains { $0.contains("[cache] write codex") })
         XCTAssertFalse(results.joined().contains("PRIVATE_"))
     }
@@ -213,15 +242,17 @@ final class AppDiagnosticsTests: XCTestCase {
     func testGrokOptionalPlanLogsHTTPAndDecodeFailuresButAcceptsAnAbsentTier() throws {
         for (status, body) in [(200, "{}"), (200, #"{"subscription_tier_display":null}"#)] {
             XCTAssertNil(
-                GrokUsageMapper.planName(from: HTTPResponse(statusCode: status, headers: [:], body: Data(body.utf8))))
+                GrokUsageMapper.planName(from: HTTPResponse(statusCode: status, headers: [:], body: Data(body.utf8)))
+            )
         }
         XCTAssertTrue(try lines().isEmpty)
         for (status, body) in [
             (503, "PRIVATE_PLAN_ERROR"), (200, "PRIVATE_PLAN_JSON"),
-            (200, #"{"subscription_tier_display":["PRIVATE_TIER"]}"#)
+            (200, #"{"subscription_tier_display":["PRIVATE_TIER"]}"#),
         ] {
             XCTAssertNil(
-                GrokUsageMapper.planName(from: HTTPResponse(statusCode: status, headers: [:], body: Data(body.utf8))))
+                GrokUsageMapper.planName(from: HTTPResponse(statusCode: status, headers: [:], body: Data(body.utf8)))
+            )
         }
         let recorded = try lines()
         let planWarnings = recorded.filter { $0.contains("[plugin:grok]") }
@@ -243,13 +274,15 @@ final class AppDiagnosticsTests: XCTestCase {
             return HTTPResponse(statusCode: 200, headers: [:], body: GrokCreditsFixtures.capturedResponseBody)
         }
         let files = FakeFiles([
-            GrokAuthStore.authPath: #"{"https://auth.x.ai::client":{"key":"PRIVATE_TOKEN","expires_at":"2099-01-01T00:00:00.000Z"}}"#
+            GrokAuthStore.authPath:
+                #"{"https://auth.x.ai::client":{"key":"PRIVATE_TOKEN","expires_at":"2099-01-01T00:00:00.000Z"}}"#
         ])
         let provider = GrokProvider(
             authStore: GrokAuthStore(files: files, environment: FakeEnvironment()),
             usageClient: GrokUsageClient(httpClient: http),
             logUsageScanner: GrokLogUsageScanner(
-                files: FakeFiles(), environment: FakeEnvironment(),
+                files: FakeFiles(),
+                environment: FakeEnvironment(),
                 homeDirectory: { URL(fileURLWithPath: "/home/none") }
             ),
             sharedUsage: .init(collectors: []),
@@ -283,7 +316,10 @@ final class AppDiagnosticsTests: XCTestCase {
         let recorded = try lines()
         XCTAssertEqual(recorded.count, 1)
         XCTAssertTrue(recorded[0].contains("[WARN] [plugin:cursor]"), recorded[0])
-        XCTAssertEqual(diagnostics.events, [DiagnosticEvent(.cursorPlan, result: .degraded, category: .network, providerID: "cursor")])
+        XCTAssertEqual(
+            diagnostics.events,
+            [DiagnosticEvent(.cursorPlan, result: .degraded, category: .network, providerID: "cursor")]
+        )
     }
 
     func testExpectedFailureStaysInformationalAndCancellationDoesNotLogAnError() throws {
@@ -299,7 +335,12 @@ final class AppDiagnosticsTests: XCTestCase {
 }
 
 private struct DiagnosticEmptyProcessRunner: ProcessRunning {
-    func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) throws -> ProcessResult {
+    func run(
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
+    ) throws -> ProcessResult {
         ProcessResult(exitCode: 0, stdout: "", stderr: "")
     }
 }

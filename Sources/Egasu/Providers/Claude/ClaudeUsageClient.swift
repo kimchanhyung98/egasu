@@ -26,7 +26,8 @@ struct ClaudeProfileResponse: Decodable, Sendable {
         let accountID = account.uuid.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let organizationID = organization.uuid.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !accountID.isEmpty, !organizationID.isEmpty,
-              !accountID.contains("|"), !organizationID.contains("|") else {
+            !accountID.contains("|"), !organizationID.contains("|")
+        else {
             throw ClaudeUsageError.invalidResponse
         }
         return "\(accountID)|\(organizationID)"
@@ -60,12 +61,14 @@ struct ClaudeUsageClient: Sendable {
     }
 
     func refreshToken(
-        _ refreshToken: String, scopes: [String]? = nil, config: ClaudeOAuthConfig
+        _ refreshToken: String,
+        scopes: [String]? = nil,
+        config: ClaudeOAuthConfig
     ) async throws -> HTTPResponse {
         var body: [String: Any] = [
             "grant_type": "refresh_token",
             "refresh_token": refreshToken,
-            "client_id": config.clientID
+            "client_id": config.clientID,
         ]
         // 저장된 권한만 요청. 범위가 없는 기존 로그인은 최초 승인 범위를 서버에서 유지.
         if let scopes, !scopes.isEmpty { body["scope"] = scopes.joined(separator: " ") }
@@ -92,7 +95,7 @@ struct ClaudeUsageClient: Sendable {
                     "Accept": "application/json",
                     "Content-Type": "application/json",
                     "anthropic-beta": "oauth-2025-04-20",
-                    "User-Agent": "claude-code/2.1.69"
+                    "User-Agent": "claude-code/2.1.69",
                 ],
                 timeout: 10,
                 logEndpoint: "claude.usage"
@@ -101,7 +104,9 @@ struct ClaudeUsageClient: Sendable {
     }
 
     func fetchProfile(
-        accessToken: String, config: ClaudeOAuthConfig, timeout: TimeInterval = Self.profileTimeout
+        accessToken: String,
+        config: ClaudeOAuthConfig,
+        timeout: TimeInterval = Self.profileTimeout
     ) async throws -> HTTPResponse {
         try await httpClient.send(
             HTTPRequest(
@@ -111,7 +116,7 @@ struct ClaudeUsageClient: Sendable {
                     "Authorization": "Bearer \(accessToken.trimmingCharacters(in: .whitespacesAndNewlines))",
                     "Content-Type": "application/json",
                     "Cache-Control": "no-cache",
-                    "User-Agent": "claude-code/2.1.69"
+                    "User-Agent": "claude-code/2.1.69",
                 ],
                 timeout: timeout,
                 logEndpoint: "claude.profile"
@@ -119,4 +124,3 @@ struct ClaudeUsageClient: Sendable {
         )
     }
 }
-

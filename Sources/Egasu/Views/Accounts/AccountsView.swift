@@ -29,7 +29,8 @@ struct AccountsView: View {
                     ProblemCard(
                         message: L10n.accounts(
                             "Moving layout settings between accounts is paused because the saved recovery record could not be read. The original data is preserved. For help, choose Report an Issue… in Options."
-                        ))
+                        )
+                    )
                 }
                 if isClaudeAccountContext, accountDetailID != "claude",
                     let failure = container.dataStore.claudeReconciliationFailure

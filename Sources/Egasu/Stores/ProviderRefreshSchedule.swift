@@ -35,7 +35,8 @@ final class ProviderRefreshSchedule {
     func reusedCache(_ snapshot: ProviderSnapshot, trigger: RefreshTrigger) {
         guard trigger == .scheduled else { return }
         dates[snapshot.providerID] = snapshot.freshnessDate.addingTimeInterval(
-            RefreshSetting.interval(for: snapshot.providerID))
+            RefreshSetting.interval(for: snapshot.providerID)
+        )
     }
 
     func attempted(_ providerID: String, trigger: RefreshTrigger) {
@@ -51,8 +52,11 @@ final class ProviderRefreshSchedule {
     func succeeded(_ snapshot: ProviderSnapshot, trigger: RefreshTrigger, unresolvedIdentity: Bool) {
         let providerID = snapshot.providerID
         retryAfter[providerID] = nil
-        if trigger == .weeklyTimerCheck || trigger == .weeklyTimer { needsScheduledRefresh.insert(providerID) }
-        else { needsScheduledRefresh.remove(providerID) }
+        if trigger == .weeklyTimerCheck || trigger == .weeklyTimer {
+            needsScheduledRefresh.insert(providerID)
+        } else {
+            needsScheduledRefresh.remove(providerID)
+        }
         if unresolvedIdentity {
             let deadline = snapshot.freshnessDate.addingTimeInterval(RefreshSetting.interval(for: providerID))
             if (dates[providerID] ?? .distantPast) < deadline {

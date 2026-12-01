@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -25,13 +26,25 @@ final class MenuBarStripTrimTests: XCTestCase {
     func testTextImageHasNoTransparentMargins() throws {
         let content = MenuBarContent(items: [
             .init(
-                id: "claude.session", icon: .providerMark("claude"), providerName: "Claude", badge: nil,
-                label: "Session", shortLabel: "Session", value: "99%", fraction: 0.01
+                id: "claude.session",
+                icon: .providerMark("claude"),
+                providerName: "Claude",
+                badge: nil,
+                label: "Session",
+                shortLabel: "Session",
+                value: "99%",
+                fraction: 0.01
             ),
             .init(
-                id: "claude.weekly", icon: .providerMark("claude"), providerName: "Claude", badge: nil,
-                label: "Weekly", shortLabel: "Weekly", value: "87%", fraction: 0.13
-            )
+                id: "claude.weekly",
+                icon: .providerMark("claude"),
+                providerName: "Claude",
+                badge: nil,
+                label: "Weekly",
+                shortLabel: "Weekly",
+                value: "87%",
+                fraction: 0.13
+            ),
         ])
 
         let image = try XCTUnwrap(MenuBarStripRenderer.textImage(for: content))
@@ -46,11 +59,17 @@ final class MenuBarStripTrimTests: XCTestCase {
 
     /// top-left origin 좌표로 받은 불투명 rect를 투명 canvas에 그림 (내부에서 bottom-left user space로 변환)
     private func makeImage(width: Int, height: Int, opaqueRect: CGRect?) throws -> CGImage {
-        let context = try XCTUnwrap(CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8,
-            bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ))
+        let context = try XCTUnwrap(
+            CGContext(
+                data: nil,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        )
         if let rect = opaqueRect {
             context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
             context.fill(CGRect(x: rect.minX, y: CGFloat(height) - rect.maxY, width: rect.width, height: rect.height))

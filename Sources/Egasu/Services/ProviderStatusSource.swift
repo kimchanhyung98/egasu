@@ -43,7 +43,7 @@ struct ProviderStatusSource: Equatable, Sendable {
             )
         }
         guard let contentType = response.header("content-type"),
-              contentType.split(separator: ";", maxSplits: 1).first?
+            contentType.split(separator: ";", maxSplits: 1).first?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
                 .lowercased() == "application/json"
         else {
@@ -67,9 +67,9 @@ struct ProviderStatusSource: Equatable, Sendable {
         for selector in components {
             let matches = envelope.components.filter { $0.id == selector.id }
             guard matches.count == 1,
-                  matches[0].name == selector.exactName,
-                  let rawStatus = matches[0].status,
-                  let componentStatus = vocabulary.decode(rawStatus)
+                matches[0].name == selector.exactName,
+                let rawStatus = matches[0].status,
+                let componentStatus = vocabulary.decode(rawStatus)
             else {
                 hasUnresolvedSelector = true
                 continue
@@ -88,11 +88,13 @@ struct ProviderStatusSource: Equatable, Sendable {
         }
 
         if let bestIssue {
-            return .disrupted(ProviderServiceIssue(
-                severity: bestIssue.severity,
-                componentName: bestIssue.componentName,
-                checkedAt: checkedAt
-            ))
+            return .disrupted(
+                ProviderServiceIssue(
+                    severity: bestIssue.severity,
+                    componentName: bestIssue.componentName,
+                    checkedAt: checkedAt
+                )
+            )
         }
         if hasUnresolvedSelector {
             throw ProviderStatusSourceError.scopeMismatch
@@ -115,7 +117,7 @@ enum ProviderStatusSourceCatalog {
                     id: "k8w3r06qmzrp",
                     exactName: "Claude API (api.anthropic.com)"
                 ),
-                ProviderStatusComponentSelector(id: "yyzkbfz2thpt", exactName: "Claude Code")
+                ProviderStatusComponentSelector(id: "yyzkbfz2thpt", exactName: "Claude Code"),
             ]
         ),
         "codex": ProviderStatusSource(
@@ -130,7 +132,7 @@ enum ProviderStatusSourceCatalog {
                 ProviderStatusComponentSelector(
                     id: "01KMKFAMWKNQ84Z1766MV08ZDE",
                     exactName: "CLI"
-                )
+                ),
             ]
         ),
         "cursor": ProviderStatusSource(
@@ -139,7 +141,7 @@ enum ProviderStatusSourceCatalog {
             vocabulary: .atlassian,
             components: [
                 ProviderStatusComponentSelector(id: "rflc60xp5jp2", exactName: "IDE"),
-                ProviderStatusComponentSelector(id: "jh0714rgjgt4", exactName: "cursor.com")
+                ProviderStatusComponentSelector(id: "jh0714rgjgt4", exactName: "cursor.com"),
             ]
         ),
         "copilot": ProviderStatusSource(
@@ -149,7 +151,7 @@ enum ProviderStatusSourceCatalog {
             components: [
                 ProviderStatusComponentSelector(id: "pjmpxvq2cmr2", exactName: "Copilot")
             ]
-        )
+        ),
     ]
 
     static func source(for providerID: String) -> ProviderStatusSource? {

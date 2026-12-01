@@ -1,12 +1,18 @@
-import XCTest
 import Security
+import XCTest
+
 @testable import Egasu
 
 final class KeychainAccessorTests: XCTestCase {
     /// 모든 호출에 고정 `ProcessResult` 반환 — 실제 `security` subprocess 없이 exit-code 처리 검증
     private struct StubRunner: ProcessRunning {
         let result: ProcessResult
-        func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) throws -> ProcessResult {
+        func run(
+            executable: String,
+            arguments: [String],
+            environment: [String: String],
+            timeout: TimeInterval
+        ) throws -> ProcessResult {
             result
         }
     }
@@ -47,9 +53,15 @@ final class KeychainAccessorTests: XCTestCase {
 
     func testItemNotFoundExitReturnsNil() throws {
         // exit 44(errSecItemNotFound)는 정상적인 "credential 없음" → nil
-        let accessor = SecurityKeychainAccessor(processRunner: StubRunner(
-            result: ProcessResult(exitCode: 44, stdout: "", stderr: "The specified item could not be found in the keychain.")
-        ))
+        let accessor = SecurityKeychainAccessor(
+            processRunner: StubRunner(
+                result: ProcessResult(
+                    exitCode: 44,
+                    stdout: "",
+                    stderr: "The specified item could not be found in the keychain."
+                )
+            )
+        )
         XCTAssertNil(try accessor.readGenericPassword(service: "Test"))
     }
 
@@ -79,9 +91,11 @@ final class KeychainAccessorTests: XCTestCase {
     }
 
     func testFoundValueIsReturnedTrimmed() throws {
-        let accessor = SecurityKeychainAccessor(processRunner: StubRunner(
-            result: ProcessResult(exitCode: 0, stdout: "secret-token\n", stderr: "")
-        ))
+        let accessor = SecurityKeychainAccessor(
+            processRunner: StubRunner(
+                result: ProcessResult(exitCode: 0, stdout: "secret-token\n", stderr: "")
+            )
+        )
         XCTAssertEqual(try accessor.readGenericPassword(service: "Test"), "secret-token")
     }
 
@@ -89,7 +103,8 @@ final class KeychainAccessorTests: XCTestCase {
         let missing = ProcessResult(exitCode: 44, stdout: "", stderr: "")
         let empty = ProcessResult(exitCode: 0, stdout: " \n", stderr: "")
         let accessor: any KeychainAccessing = SecurityKeychainAccessor(
-            processRunner: SequenceRunner(results: [missing, empty, empty]))
+            processRunner: SequenceRunner(results: [missing, empty, empty])
+        )
 
         XCTAssertNil(try accessor.readCLISharedPassword(service: "Shared", forCurrentUser: false))
         XCTAssertThrowsError(try accessor.readCLISharedPassword(service: "Shared", forCurrentUser: false)) {
@@ -110,11 +125,16 @@ final class KeychainAccessorTests: XCTestCase {
             .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty ?? NSUserName()
         let expected = RecordingRunner.Call(
             executable: "/usr/bin/security",
-            arguments: ["find-generic-password", "-a", account, "-s", service, "-w"])
+            arguments: ["find-generic-password", "-a", account, "-s", service, "-w"]
+        )
 
         XCTAssertThrowsError(
             try ClaudeSharedLoginRoute.plain.readCredential(
-                keychain: accessor, files: files, filePath: path, environment: environment, allowInteraction: false
+                keychain: accessor,
+                files: files,
+                filePath: path,
+                environment: environment,
+                allowInteraction: false
             )
         ) {
             guard case KeychainError.invalidData = $0 else { return XCTFail("Expected invalidData") }
@@ -144,7 +164,8 @@ final class KeychainAccessorTests: XCTestCase {
         XCTAssertTrue(runner.calls.isEmpty)
         XCTAssertEqual(writer.calls.count, 2)
         XCTAssertEqual(writer.calls[0], .init(service: "Legacy", account: nil, value: Data(payload.utf8)))
-        let expectedAccount = ProcessInfo.processInfo.environment["USER"]?
+        let expectedAccount =
+            ProcessInfo.processInfo.environment["USER"]?
             .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty ?? NSUserName()
         XCTAssertEqual(writer.calls[1], .init(service: "Current", account: expectedAccount, value: Data(payload.utf8)))
     }
@@ -152,14 +173,18 @@ final class KeychainAccessorTests: XCTestCase {
     func testNativeWriteErrorsPreserveTypedCauseAndLocalizedPresentation() {
         let canary = "SECRET_CANARY"
         let cases: [(cause: GenericPasswordWriteError, english: String, korean: String, japanese: String)] = [
-            (.securityStatus(errSecAuthFailed),
-             "Keychain write failed (status \(errSecAuthFailed)).",
-             "키체인 쓰기에 실패했습니다(상태 코드 \(errSecAuthFailed)).",
-             "キーチェーンへの書き込みに失敗しました（ステータス \(errSecAuthFailed)）。"),
-            (.ambiguousService,
-             "Multiple Keychain items matched the service; no credential was changed.",
-             "서비스에 해당하는 키체인 항목이 여러 개 있어 인증 정보를 변경하지 않았습니다.",
-             "サービスに一致するキーチェーン項目が複数あったため、認証情報は変更されませんでした。")
+            (
+                .securityStatus(errSecAuthFailed),
+                "Keychain write failed (status \(errSecAuthFailed)).",
+                "키체인 쓰기에 실패했습니다(상태 코드 \(errSecAuthFailed)).",
+                "キーチェーンへの書き込みに失敗しました（ステータス \(errSecAuthFailed)）。"
+            ),
+            (
+                .ambiguousService,
+                "Multiple Keychain items matched the service; no credential was changed.",
+                "서비스에 해당하는 키체인 항목이 여러 개 있어 인증 정보를 변경하지 않았습니다.",
+                "サービスに一致するキーチェーン項目が複数あったため、認証情報は変更されませんでした。"
+            ),
         ]
 
         for scenario in cases {
@@ -188,18 +213,24 @@ final class KeychainAccessorTests: XCTestCase {
     func testSharedToolWriteErrorsPreserveDiagnosticsAndLocalizedPresentation() {
         let canary = "SECRET_CANARY"
         let cases: [(cause: KeychainError, english: String, korean: String, japanese: String)] = [
-            (.toolInputLimitExceeded,
-             "The credential exceeds the Keychain tool's input limit; the stored credential was not changed.",
-             "인증 정보가 키체인 도구의 입력 한도를 초과했습니다. 저장된 인증 정보는 변경하지 않았습니다.",
-             "認証情報がキーチェーンツールの入力上限を超えています。保存済みの認証情報は変更していません。"),
-            (.toolWriteFailed(exitCode: 51),
-             "Keychain write failed (exit 51).",
-             "키체인 쓰기에 실패했습니다(종료 코드 51).",
-             "キーチェーンへの書き込みに失敗しました（終了コード 51）。"),
-            (.invalidItemName,
-             "Keychain item names contain unsupported control characters.",
-             "키체인 항목 이름에 지원하지 않는 제어 문자가 포함되어 있습니다.",
-             "キーチェーンの項目名に、対応していない制御文字が含まれています。")
+            (
+                .toolInputLimitExceeded,
+                "The credential exceeds the Keychain tool's input limit; the stored credential was not changed.",
+                "인증 정보가 키체인 도구의 입력 한도를 초과했습니다. 저장된 인증 정보는 변경하지 않았습니다.",
+                "認証情報がキーチェーンツールの入力上限を超えています。保存済みの認証情報は変更していません。"
+            ),
+            (
+                .toolWriteFailed(exitCode: 51),
+                "Keychain write failed (exit 51).",
+                "키체인 쓰기에 실패했습니다(종료 코드 51).",
+                "キーチェーンへの書き込みに失敗しました（終了コード 51）。"
+            ),
+            (
+                .invalidItemName,
+                "Keychain item names contain unsupported control characters.",
+                "키체인 항목 이름에 지원하지 않는 제어 문자가 포함되어 있습니다.",
+                "キーチェーンの項目名に、対応していない制御文字が含まれています。"
+            ),
         ]
 
         for scenario in cases {
@@ -209,9 +240,13 @@ final class KeychainAccessorTests: XCTestCase {
                 sharedPasswordWriter: RecordingPasswordWriter(error: scenario.cause)
             )
 
-            XCTAssertThrowsError(try accessor.writeCLISharedPassword(
-                service: canary, value: canary, forCurrentUser: true
-            )) { error in
+            XCTAssertThrowsError(
+                try accessor.writeCLISharedPassword(
+                    service: canary,
+                    value: canary,
+                    forCurrentUser: true
+                )
+            ) { error in
                 XCTAssertNotNil(error as? KeychainError)
                 XCTAssertEqual(error.localizedDescription, scenario.english)
                 XCTAssertFalse(error.localizedDescription.contains(canary))
@@ -245,11 +280,13 @@ final class KeychainAccessorTests: XCTestCase {
         try keychain.add(service: "Shared Service", account: "First", value: "first")
         try keychain.add(service: "Shared Service", account: "Second", value: "second")
 
-        XCTAssertThrowsError(try SecurityFrameworkGenericPasswordWriter(keychainPath: keychain.path).write(
-            service: "Shared Service",
-            account: nil,
-            value: Data("replacement".utf8)
-        )) { error in
+        XCTAssertThrowsError(
+            try SecurityFrameworkGenericPasswordWriter(keychainPath: keychain.path).write(
+                service: "Shared Service",
+                account: nil,
+                value: Data("replacement".utf8)
+            )
+        ) { error in
             XCTAssertEqual(error as? GenericPasswordWriteError, .ambiguousService)
         }
         XCTAssertEqual(try keychain.read(service: "Shared Service", account: "First"), "first")
@@ -295,10 +332,12 @@ final class KeychainAccessorTests: XCTestCase {
             try primary.add(service: "Shared Service", account: "First", value: "first")
             try secondary.add(service: "Shared Service", account: secondAccount, value: "second")
 
-            XCTAssertThrowsError(try SecurityFrameworkGenericPasswordWriter(
-                keychainPath: primary.path,
-                searchListPaths: [secondary.path, primary.path]
-            ).write(service: "Shared Service", account: nil, value: Data("new".utf8))) { error in
+            XCTAssertThrowsError(
+                try SecurityFrameworkGenericPasswordWriter(
+                    keychainPath: primary.path,
+                    searchListPaths: [secondary.path, primary.path]
+                ).write(service: "Shared Service", account: nil, value: Data("new".utf8))
+            ) { error in
                 XCTAssertEqual(error as? GenericPasswordWriteError, .ambiguousService)
             }
 
@@ -327,9 +366,12 @@ final class KeychainAccessorTests: XCTestCase {
         let runner = SystemProcessRunner()
         let created = try runner.run(
             executable: "/usr/bin/security",
-            arguments: ["add-generic-password", "-U", "-s", "Legacy Service", "-a", "Legacy Account",
-                        "-w", "fixture-old", keychain.path],
-            environment: [:], timeout: 5
+            arguments: [
+                "add-generic-password", "-U", "-s", "Legacy Service", "-a", "Legacy Account",
+                "-w", "fixture-old", keychain.path,
+            ],
+            environment: [:],
+            timeout: 5
         )
         XCTAssertTrue(created.succeeded)
         var interactionAllowed: DarwinBoolean = false
@@ -338,13 +380,16 @@ final class KeychainAccessorTests: XCTestCase {
         defer { XCTAssertEqual(SecKeychainSetUserInteractionAllowed(interactionAllowed.boolValue), errSecSuccess) }
 
         try SecurityFrameworkGenericPasswordWriter(keychainPath: keychain.path).write(
-            service: "Legacy Service", account: nil, value: Data("fixture-new".utf8)
+            service: "Legacy Service",
+            account: nil,
+            value: Data("fixture-new".utf8)
         )
 
         let updated = try runner.run(
             executable: "/usr/bin/security",
             arguments: ["find-generic-password", "-s", "Legacy Service", "-a", "Legacy Account", "-w", keychain.path],
-            environment: [:], timeout: 5
+            environment: [:],
+            timeout: 5
         )
         XCTAssertTrue(updated.succeeded)
         XCTAssertEqual(updated.stdout.trimmingCharacters(in: .whitespacesAndNewlines), "fixture-new")
@@ -360,7 +405,12 @@ final class KeychainAccessorTests: XCTestCase {
             self.results = results
         }
 
-        func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) throws -> ProcessResult {
+        func run(
+            executable: String,
+            arguments: [String],
+            environment: [String: String],
+            timeout: TimeInterval
+        ) throws -> ProcessResult {
             callCount += 1
             lastArguments = arguments
             return results.isEmpty ? ProcessResult(exitCode: 44, stdout: "", stderr: "") : results.removeFirst()
@@ -368,9 +418,15 @@ final class KeychainAccessorTests: XCTestCase {
     }
 
     func testDeletingAMissingItemSucceeds() throws {
-        let accessor = SecurityKeychainAccessor(processRunner: StubRunner(
-            result: ProcessResult(exitCode: 44, stdout: "", stderr: "The specified item could not be found in the keychain.")
-        ))
+        let accessor = SecurityKeychainAccessor(
+            processRunner: StubRunner(
+                result: ProcessResult(
+                    exitCode: 44,
+                    stdout: "",
+                    stderr: "The specified item could not be found in the keychain."
+                )
+            )
+        )
 
         XCTAssertNoThrow(try accessor.deleteGenericPassword(service: "Test"))
     }
@@ -398,14 +454,17 @@ final class KeychainAccessorTests: XCTestCase {
             [
                 "delete-generic-password", "-s", "\(StorageNamespace.current.name) OpenAI Organization Admin API Key",
                 "-a",
-                account?.nilIfEmpty ?? NSUserName()
-            ])
+                account?.nilIfEmpty ?? NSUserName(),
+            ]
+        )
     }
 
     func testDeleteFailureIsReported() {
-        let accessor = SecurityKeychainAccessor(processRunner: StubRunner(
-            result: ProcessResult(exitCode: 51, stdout: "", stderr: "User interaction is not allowed.")
-        ))
+        let accessor = SecurityKeychainAccessor(
+            processRunner: StubRunner(
+                result: ProcessResult(exitCode: 51, stdout: "", stderr: "User interaction is not allowed.")
+            )
+        )
 
         XCTAssertThrowsError(try accessor.deleteGenericPassword(service: "Test")) { error in
             guard case KeychainError.deleteFailed = error else {
@@ -435,8 +494,11 @@ private final class RecordingRunner: ProcessRunning, @unchecked Sendable {
     }
 
     func run(
-        executable: String, arguments: [String], environment: [String: String],
-        timeout: TimeInterval, standardInput: Data
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval,
+        standardInput: Data
     ) throws -> ProcessResult {
         self.standardInput = standardInput
         return try run(executable: executable, arguments: arguments, environment: environment, timeout: timeout)
@@ -468,7 +530,8 @@ private final class TemporaryKeychain {
     let reference: SecKeychain
 
     init() throws {
-        path = FileManager.default.temporaryDirectory
+        path =
+            FileManager.default.temporaryDirectory
             .appendingPathComponent("EgasuTests.Keychain.\(UUID().uuidString).keychain-db")
             .path
         let password = Data(UUID().uuidString.utf8)

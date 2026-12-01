@@ -20,7 +20,8 @@ extension AppContainer {
                         provider: group.provider,
                         displayName: account.providerName,
                         accounts: [account]
-                    ))
+                    )
+                )
             }
         }
         return families.filter { $0.isVisible(headerNotice: dataStore.headerNotice(for:)) }
@@ -111,9 +112,12 @@ extension AppContainer {
         let mapping = Dictionary(
             uniqueKeysWithValues: providers.compactMap { provider in
                 accountProfileID(for: provider.id).map { (provider.id, $0) }
-            })
+            }
+        )
         return AccountCardPresentationPlanner.managementProviders(
-            providers, profiles: accountProfiles.profiles, profileIDsByCardID: mapping
+            providers,
+            profiles: accountProfiles.profiles,
+            profileIDsByCardID: mapping
         )
     }
 
@@ -148,7 +152,8 @@ extension AppContainer {
     }
 
     private func dashboardAccount(
-        for group: ProviderGroup, retainingResetClaims: [String: CodexResetClaimBinding]
+        for group: ProviderGroup,
+        retainingResetClaims: [String: CodexResetClaimBinding]
     ) -> DashboardAccount {
         let cardID = group.provider.id
         let descriptors = Self.dashboardMetricDescriptors(for: cardID, in: layout)

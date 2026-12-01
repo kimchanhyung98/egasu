@@ -60,7 +60,8 @@ final class UsageTimerAttemptStore {
             version = try container.decode(Int.self, forKey: .version)
             attempts = try container.decode([String: UsageTimerAttempt].self, forKey: .attempts)
             observations = try container.decodeIfPresent([String: FreshObservation].self, forKey: .observations) ?? [:]
-            sendHistory = version >= 3
+            sendHistory =
+                version >= 3
                 ? try container.decode([String: [Date]].self, forKey: .sendHistory) : [:]
         }
     }
@@ -71,8 +72,10 @@ final class UsageTimerAttemptStore {
 
     let fileURL: URL
 
-    init(fileURL: URL = StorageNamespace.current.applicationSupportDirectory()
-        .appendingPathComponent("codex-weekly-timer-attempts.json")) {
+    init(
+        fileURL: URL = StorageNamespace.current.applicationSupportDirectory()
+            .appendingPathComponent("codex-weekly-timer-attempts.json")
+    ) {
         self.fileURL = fileURL
     }
 
@@ -90,57 +93,75 @@ final class UsageTimerAttemptStore {
         }
     }
 
-    func sendLimitResetsAt(accountKey: String, now: Date, budgetWindow: TimeInterval = sendLimitWindow) throws -> Date? {
+    func sendLimitResetsAt(accountKey: String, now: Date, budgetWindow: TimeInterval = sendLimitWindow) throws -> Date?
+    {
         try withLock { Self.limitResetsAt(try read(), key: Self.key(accountKey), now: now, budgetWindow: budgetWindow) }
     }
 
     /// 정기 재확인의 비교 기준 캡처 — 기존 주간 보류를 유지하고 재시도 간격·전송 상한 확인.
-    func revalidationState(accountKey: String, now: Date, budgetWindow: TimeInterval = sendLimitWindow) throws -> RevalidationState? {
+    func revalidationState(
+        accountKey: String,
+        now: Date,
+        budgetWindow: TimeInterval = sendLimitWindow
+    ) throws -> RevalidationState? {
         try withLock {
             let document = try read()
             let key = Self.key(accountKey)
             guard Self.limitResetsAt(document, key: key, now: now, budgetWindow: budgetWindow) == nil,
-                  document.attempts[key].map({ $0.notBefore <= now }) ?? true else { return nil }
+                document.attempts[key].map({ $0.notBefore <= now }) ?? true
+            else { return nil }
             return RevalidationState(
-                confirmedReset: Self.confirmedReset(in: document.observations[key]), key: key,
-                observation: document.observations[key], attempt: document.attempts[key]
+                confirmedReset: Self.confirmedReset(in: document.observations[key]),
+                key: key,
+                observation: document.observations[key],
+                attempt: document.attempts[key]
             )
         }
     }
 
     /// 첫 조회 이후 변경이 없고 두 조회가 미시작 상태를 증명할 때만 기존 보류 해제와 전송 예약을 함께 저장.
     func beginAfterRevalidation(
-        first: UsageTimerObservation, second: UsageTimerObservation,
-        expectedState: RevalidationState, now: Date
+        first: UsageTimerObservation,
+        second: UsageTimerObservation,
+        expectedState: RevalidationState,
+        now: Date
     ) throws -> UsageTimerAttempt? {
         try withLock {
             var document = try read()
             let key = Self.key(first.storageKey)
             let budgetWindow = first.budgetWindow
             guard first.storageKey == second.storageKey, expectedState.key == key,
-                  document.observations[key] == expectedState.observation,
-                  document.attempts[key] == expectedState.attempt,
-                  let latest = document.observations[key],
-                  (latest.lastObservedAt ?? latest.observedAt) == first.observedAt,
-                  (latest.usedPercent ?? 0) == 0,
-                  Self.limitResetsAt(document, key: key, now: now, budgetWindow: budgetWindow) == nil,
-                  document.attempts[key].map({ $0.notBefore <= now }) ?? true,
-                  first.usedPercent == 0, second.usedPercent == 0,
-                  let firstReset = first.rawResetAt, let secondReset = second.rawResetAt,
-                  firstReset > first.observedAt, secondReset > second.observedAt, secondReset > now,
-                  second.observedAt.timeIntervalSince(first.observedAt)
+                document.observations[key] == expectedState.observation,
+                document.attempts[key] == expectedState.attempt,
+                let latest = document.observations[key],
+                (latest.lastObservedAt ?? latest.observedAt) == first.observedAt,
+                (latest.usedPercent ?? 0) == 0,
+                Self.limitResetsAt(document, key: key, now: now, budgetWindow: budgetWindow) == nil,
+                document.attempts[key].map({ $0.notBefore <= now }) ?? true,
+                first.usedPercent == 0, second.usedPercent == 0,
+                let firstReset = first.rawResetAt, let secondReset = second.rawResetAt,
+                firstReset > first.observedAt, secondReset > second.observedAt, secondReset > now,
+                second.observedAt.timeIntervalSince(first.observedAt)
                     >= UsageTimerObservation.verificationInterval,
-                  !UsageTimerObservation.resetTimesMatch(firstReset, secondReset)
+                !UsageTimerObservation.resetTimesMatch(firstReset, secondReset)
             else { return nil }
             let attempt = UsageTimerAttempt(
-                id: UUID(), attemptedAt: now, resetBefore: secondReset, resetAfter: nil,
-                execution: .pending, notBefore: now.addingTimeInterval(Self.retryCooldown),
+                id: UUID(),
+                attemptedAt: now,
+                resetBefore: secondReset,
+                resetAfter: nil,
+                execution: .pending,
+                notBefore: now.addingTimeInterval(Self.retryCooldown),
                 lastVerifiedAt: nil
             )
             document.observations[key] = FreshObservation(
-                rawResetAt: secondReset, observedAt: second.observedAt,
-                stableSince: second.observedAt, stableResetAt: secondReset,
-                lastObservedAt: second.observedAt, usedPercent: 0, confirmedResetAt: nil
+                rawResetAt: secondReset,
+                observedAt: second.observedAt,
+                stableSince: second.observedAt,
+                stableResetAt: secondReset,
+                lastObservedAt: second.observedAt,
+                usedPercent: 0,
+                confirmedResetAt: nil
             )
             document.attempts[key] = attempt
             Self.reserveSend(in: &document, key: key, now: now, budgetWindow: budgetWindow)
@@ -151,19 +172,29 @@ final class UsageTimerAttemptStore {
 
     /// 계정·기본 주간 버킷의 예약과 기존 보류 확인을 같은 파일 잠금 안에서 수행.
     func begin(
-        accountKey: String, resetBefore: Date?, now: Date, expectedObservedAt: Date? = nil,
+        accountKey: String,
+        resetBefore: Date?,
+        now: Date,
+        expectedObservedAt: Date? = nil,
         budgetWindow: TimeInterval = sendLimitWindow
     ) throws -> UsageTimerAttempt? {
         try withLock {
             var document = try read()
             let key = Self.key(accountKey)
             guard Self.limitResetsAt(document, key: key, now: now, budgetWindow: budgetWindow) == nil,
-                  document.attempts[key].map({ $0.notBefore <= now }) ?? true else { return nil }
+                document.attempts[key].map({ $0.notBefore <= now }) ?? true
+            else { return nil }
             guard Self.confirmedReset(in: document.observations[key]).map({ $0 <= now }) ?? true else { return nil }
             if let expectedObservedAt,
-               document.observations[key]?.observedAt != expectedObservedAt { return nil }
+                document.observations[key]?.observedAt != expectedObservedAt
+            {
+                return nil
+            }
             let attempt = UsageTimerAttempt(
-                id: UUID(), attemptedAt: now, resetBefore: resetBefore, resetAfter: nil,
+                id: UUID(),
+                attemptedAt: now,
+                resetBefore: resetBefore,
+                resetAfter: nil,
                 execution: .pending,
                 notBefore: now.addingTimeInterval(Self.retryCooldown),
                 lastVerifiedAt: nil
@@ -190,7 +221,10 @@ final class UsageTimerAttemptStore {
 
     /// 절대 reset_at만 비교하고 이전 정상 조회를 교체 — 실행 보류 시각은 변경하지 않음.
     func observe(
-        accountKey: String, rawResetAt: Date?, observedAt: Date, usedPercent: Double = 0,
+        accountKey: String,
+        rawResetAt: Date?,
+        observedAt: Date,
+        usedPercent: Double = 0,
         confirmsReset: Bool = false
     ) throws -> UsageTimerObservationChange {
         try withLock {
@@ -204,12 +238,16 @@ final class UsageTimerAttemptStore {
             let stableSince = sameReset ? (previous?.stableSince ?? previous?.observedAt) : observedAt
             var confirmedReset = Self.confirmedReset(in: previous).flatMap { $0 > observedAt ? $0 : nil }
             if confirmedReset == nil, let reset = rawResetAt, reset > observedAt,
-               confirmsReset || usedPercent > 0 || (sameReset && observedAt.timeIntervalSince(stableSince ?? observedAt)
-                   >= UsageTimerObservation.verificationInterval) {
+                confirmsReset || usedPercent > 0
+                    || (sameReset
+                        && observedAt.timeIntervalSince(stableSince ?? observedAt)
+                            >= UsageTimerObservation.verificationInterval)
+            {
                 confirmedReset = reset
             }
             if var previous, sameReset, usedPercent == 0, (previous.usedPercent ?? 0) == 0,
-               observedAt.timeIntervalSince(stableSince ?? observedAt) <= UsageTimerObservation.resetTimeTolerance {
+                observedAt.timeIntervalSince(stableSince ?? observedAt) <= UsageTimerObservation.resetTimeTolerance
+            {
                 previous.lastObservedAt = observedAt
                 previous.confirmedResetAt = confirmedReset
                 document.observations[key] = previous
@@ -217,9 +255,13 @@ final class UsageTimerAttemptStore {
                 return .incomparable
             }
             document.observations[key] = FreshObservation(
-                rawResetAt: rawResetAt, observedAt: observedAt, stableSince: rawResetAt == nil ? nil : stableSince,
+                rawResetAt: rawResetAt,
+                observedAt: observedAt,
+                stableSince: rawResetAt == nil ? nil : stableSince,
                 stableResetAt: sameReset ? previousReset : rawResetAt,
-                lastObservedAt: observedAt, usedPercent: usedPercent, confirmedResetAt: confirmedReset
+                lastObservedAt: observedAt,
+                usedPercent: usedPercent,
+                confirmedResetAt: confirmedReset
             )
             try write(document)
             guard let previous else { return .baseline }
@@ -254,9 +296,10 @@ final class UsageTimerAttemptStore {
             var document = try read()
             var changed = false
             for (key, observation) in document.observations
-                where (observation.lastObservedAt ?? observation.observedAt) > now {
+            where (observation.lastObservedAt ?? observation.observedAt) > now {
                 document.observations[key] = FreshObservation(
-                    rawResetAt: nil, observedAt: .distantPast,
+                    rawResetAt: nil,
+                    observedAt: .distantPast,
                     confirmedResetAt: Self.confirmedReset(in: observation)
                 )
                 changed = true
@@ -272,9 +315,10 @@ final class UsageTimerAttemptStore {
         if let confirmed = observation.confirmedResetAt { return confirmed }
         let observedAt = observation.lastObservedAt ?? observation.observedAt
         guard let reset = observation.stableResetAt ?? observation.rawResetAt, reset > observedAt,
-              (observation.usedPercent ?? 0) > 0
+            (observation.usedPercent ?? 0) > 0
                 || observedAt.timeIntervalSince(observation.stableSince ?? observedAt)
-                    >= UsageTimerObservation.verificationInterval else { return nil }
+                    >= UsageTimerObservation.verificationInterval
+        else { return nil }
         return reset
     }
 
@@ -283,7 +327,8 @@ final class UsageTimerAttemptStore {
             .map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func limitResetsAt(_ document: Document, key: String, now: Date, budgetWindow: TimeInterval) -> Date? {
+    private static func limitResetsAt(_ document: Document, key: String, now: Date, budgetWindow: TimeInterval) -> Date?
+    {
         let recent = (document.sendHistory[key] ?? []).filter { now.timeIntervalSince($0) < budgetWindow }
         guard recent.count >= sendLimit, let first = recent.first else { return nil }
         return first.addingTimeInterval(budgetWindow)
@@ -291,7 +336,8 @@ final class UsageTimerAttemptStore {
 
     /// 실행 전에 횟수 예약. 메시지 실행 전 실패가 확인된 경우만 반환.
     private static func reserveSend(in document: inout Document, key: String, now: Date, budgetWindow: TimeInterval) {
-        document.sendHistory[key] = (document.sendHistory[key] ?? [])
+        document.sendHistory[key] =
+            (document.sendHistory[key] ?? [])
             .filter { now.timeIntervalSince($0) < budgetWindow } + [now]
     }
 
@@ -299,15 +345,19 @@ final class UsageTimerAttemptStore {
         let data: Data
         do {
             data = try Data(contentsOf: fileURL)
-        } catch let error as NSError where error.domain == NSCocoaErrorDomain
-            && error.code == NSFileReadNoSuchFileError {
+        } catch let error as NSError
+            where error.domain == NSCocoaErrorDomain
+            && error.code == NSFileReadNoSuchFileError
+        {
             return Document()
         }
         var document = try JSONDecoder().decode(Document.self, from: data)
-        guard [1, 2, 3].contains(document.version), document.attempts.allSatisfy({ key, attempt in
-            Self.isValidKey(key)
-                && attempt.notBefore >= attempt.attemptedAt
-        }), document.observations.keys.allSatisfy(Self.isValidKey) else { throw StoreError.invalidDocument }
+        guard [1, 2, 3].contains(document.version),
+            document.attempts.allSatisfy({ key, attempt in
+                Self.isValidKey(key)
+                    && attempt.notBefore >= attempt.attemptedAt
+            }), document.observations.keys.allSatisfy(Self.isValidKey)
+        else { throw StoreError.invalidDocument }
         if document.version == 1 {
             for key in document.attempts.keys {
                 guard var attempt = document.attempts[key] else { continue }
@@ -322,15 +372,18 @@ final class UsageTimerAttemptStore {
             }
             document.version = 3
         }
-        guard document.sendHistory.allSatisfy({ key, dates in
-            Self.isValidKey(key) && dates.count <= Self.sendLimit && dates == dates.sorted()
-                && dates.allSatisfy { $0.timeIntervalSince1970.isFinite }
-        }), document.attempts.allSatisfy({ key, attempt in
-            guard let dates = document.sendHistory[key] else { return false }
-            return attempt.messageLaunched == false
-                ? !dates.contains(attempt.attemptedAt)
-                : dates.last == attempt.attemptedAt
-        }) else { throw StoreError.invalidDocument }
+        guard
+            document.sendHistory.allSatisfy({ key, dates in
+                Self.isValidKey(key) && dates.count <= Self.sendLimit && dates == dates.sorted()
+                    && dates.allSatisfy { $0.timeIntervalSince1970.isFinite }
+            }),
+            document.attempts.allSatisfy({ key, attempt in
+                guard let dates = document.sendHistory[key] else { return false }
+                return attempt.messageLaunched == false
+                    ? !dates.contains(attempt.attemptedAt)
+                    : dates.last == attempt.attemptedAt
+            })
+        else { throw StoreError.invalidDocument }
         return document
     }
 

@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class KimiCredentialLockTests: XCTestCase {
@@ -113,12 +114,14 @@ final class KimiCredentialLockTests: XCTestCase {
         let fixture = try makeFixture()
         defer { try? FileManager.default.removeItem(at: fixture.root) }
         let ownerLock = KimiCredentialLock(configuration: configuration(heartbeatInterval: 0.01))
-        let contenderLock = KimiCredentialLock(configuration: configuration(
-            staleInterval: 1,
-            heartbeatInterval: 0.01,
-            acquisitionBudget: 0.04,
-            retryDelay: 0.005
-        ))
+        let contenderLock = KimiCredentialLock(
+            configuration: configuration(
+                staleInterval: 1,
+                heartbeatInterval: 0.01,
+                acquisitionBudget: 0.04,
+                retryDelay: 0.005
+            )
+        )
         let owner = try await ownerLock.acquire(target: fixture.target)
 
         do {

@@ -96,7 +96,7 @@ struct CopilotUsageScanner: Sendable {
     /// SQL이 만든 행 배열만 해석. NULL 비용은 미지원 기록이며 0달러로 대체하지 않음.
     static func aggregate(json: String, now: Date, calendar: Calendar = .current) throws -> LogUsageScan {
         guard let data = json.data(using: .utf8),
-              let rows = try? JSONSerialization.jsonObject(with: data) as? [[Any]]
+            let rows = try? JSONSerialization.jsonObject(with: data) as? [[Any]]
         else { throw CopilotHistoryError.malformedData }
 
         let days = UsageHistoryWindow.dayKeys(through: now, calendar: calendar)
@@ -107,7 +107,7 @@ struct CopilotUsageScanner: Sendable {
             try Task.checkCancellation()
             guard row.count == 5 else { throw CopilotHistoryError.malformedData }
             guard let rawDate = row[0] as? String,
-                  let timestamp = EgasuISO8601.date(from: rawDate)
+                let timestamp = EgasuISO8601.date(from: rawDate)
             else {
                 rejectedMetadataRows += 1
                 continue
@@ -119,8 +119,8 @@ struct CopilotUsageScanner: Sendable {
                 continue
             }
             guard let input = UsageLogNumbers.count(row[2]),
-                  let output = UsageLogNumbers.count(row[3]),
-                  let tokens = UsageLogNumbers.sum(input, output)
+                let output = UsageLogNumbers.count(row[3]),
+                let tokens = UsageLogNumbers.sum(input, output)
             else {
                 accumulator.rejectNumericRow()
                 continue
@@ -139,24 +139,33 @@ struct CopilotUsageScanner: Sendable {
             }
             let name = model.trimmingCharacters(in: .whitespacesAndNewlines)
             accumulator.add(
-                day: day, tokens: tokens, cost: cost,
+                day: day,
+                tokens: tokens,
+                cost: cost,
                 model: name.isEmpty ? ModelUsageEntry.unattributedModelName : name
             )
         }
         if unsupportedPricingRows > 0 {
             AppDiagnostics.record(
-                .historyScan, result: .degraded, category: .decoding, providerID: "copilot",
+                .historyScan,
+                result: .degraded,
+                category: .decoding,
+                providerID: "copilot",
                 localContext: "source=copilot; unsupported_pricing_rows=\(unsupportedPricingRows)"
             )
         }
         if rejectedMetadataRows > 0 {
             AppDiagnostics.record(
-                .historyScan, result: .degraded, category: .decoding, providerID: "copilot",
+                .historyScan,
+                result: .degraded,
+                category: .decoding,
+                providerID: "copilot",
                 localContext: "source=copilot; invalid_metadata_rows=\(rejectedMetadataRows)"
             )
         }
         return accumulator.build(
-            source: "copilot", unsupportedPricingRows: unsupportedPricingRows,
+            source: "copilot",
+            unsupportedPricingRows: unsupportedPricingRows,
             rejectedMetadataRows: rejectedMetadataRows
         )
     }

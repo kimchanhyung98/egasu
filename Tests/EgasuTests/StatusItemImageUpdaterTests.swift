@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import XCTest
+
 @testable import Egasu
 
 /// conceal 전환 즉시 적용, 일반 렌더 병합·재무장, 예측 deadline 1회 재렌더 검증.
@@ -41,7 +42,7 @@ final class StatusItemImageUpdaterTests: XCTestCase {
         func releaseAll() {
             let pending = continuations
             continuations.removeAll()
-            pending.forEach { $0.resume() }
+            for continuation in pending { continuation.resume() }
         }
     }
 
@@ -161,15 +162,26 @@ final class StatusItemImageUpdaterTests: XCTestCase {
         let display = DisplaySettingsStore(defaults: defaults)
         let privacy = makePrivacyStore("styleSwitch", capture: CaptureFlag(isOn: false))
         let gate = DelayGate()
-        let content = MenuBarContent(items: [.init(
-            id: "codex.weekly", icon: .providerMark("codex"), providerName: "Codex", badge: nil,
-            label: "Weekly", shortLabel: "Weekly", value: "42%", fraction: 0.42
-        )])
+        let content = MenuBarContent(items: [
+            .init(
+                id: "codex.weekly",
+                icon: .providerMark("codex"),
+                providerName: "Codex",
+                badge: nil,
+                label: "Weekly",
+                shortLabel: "Weekly",
+                value: "42%",
+                fraction: 0.42
+            )
+        ])
         var images: [NSImage] = []
         let updater = StatusItemImageUpdater(
             privacy: privacy,
             renderButtonImage: { _ in
-                .init(image: MenuBarStripRenderer.image(for: content, style: display.menuBarStyle)!, nextInvalidation: nil)
+                .init(
+                    image: MenuBarStripRenderer.image(for: content, style: display.menuBarStyle)!,
+                    nextInvalidation: nil
+                )
             },
             delay: { await gate.wait() },
             apply: { images.append($0) }
@@ -194,10 +206,21 @@ final class StatusItemImageUpdaterTests: XCTestCase {
         let display = DisplaySettingsStore(defaults: defaults)
         let privacy = makePrivacyStore("extrasSwitch", capture: CaptureFlag(isOn: false))
         let gate = DelayGate()
-        var content = MenuBarContent(items: [.init(
-            id: "codex.weekly", icon: .providerMark("codex"), providerName: "Codex", badge: nil,
-            label: "Weekly", shortLabel: "Weekly", value: "42%", fraction: 0.42
-        )], overflow: 2)
+        var content = MenuBarContent(
+            items: [
+                .init(
+                    id: "codex.weekly",
+                    icon: .providerMark("codex"),
+                    providerName: "Codex",
+                    badge: nil,
+                    label: "Weekly",
+                    shortLabel: "Weekly",
+                    value: "42%",
+                    fraction: 0.42
+                )
+            ],
+            overflow: 2
+        )
         content.updateAvailable = true
         let original = content
         var images: [NSImage] = []
@@ -304,8 +327,13 @@ final class StatusItemImageUpdaterTests: XCTestCase {
         let recorder = Recorder()
         let gate = DelayGate()
         let deadlineGate = DelayGate()
-        let updater = makeUpdater(privacy: privacy, state: state, recorder: recorder, gate: gate,
-                                  deadlineGate: deadlineGate) { renderCount in
+        let updater = makeUpdater(
+            privacy: privacy,
+            state: state,
+            recorder: recorder,
+            gate: gate,
+            deadlineGate: deadlineGate
+        ) { renderCount in
             renderCount == 1 ? Date().addingTimeInterval(60) : nil
         }
 
@@ -325,8 +353,13 @@ final class StatusItemImageUpdaterTests: XCTestCase {
         let recorder = Recorder()
         let gate = DelayGate()
         let deadlineGate = DelayGate()
-        let updater = makeUpdater(privacy: privacy, state: state, recorder: recorder, gate: gate,
-                                  deadlineGate: deadlineGate) { renderCount in
+        let updater = makeUpdater(
+            privacy: privacy,
+            state: state,
+            recorder: recorder,
+            gate: gate,
+            deadlineGate: deadlineGate
+        ) { renderCount in
             renderCount == 1 ? Date().addingTimeInterval(60) : nil
         }
 
@@ -346,8 +379,13 @@ final class StatusItemImageUpdaterTests: XCTestCase {
         let recorder = Recorder()
         let gate = DelayGate()
         let deadlineGate = DelayGate()
-        let updater = makeUpdater(privacy: privacy, state: state, recorder: recorder, gate: gate,
-                                  deadlineGate: deadlineGate) { renderCount in
+        let updater = makeUpdater(
+            privacy: privacy,
+            state: state,
+            recorder: recorder,
+            gate: gate,
+            deadlineGate: deadlineGate
+        ) { renderCount in
             renderCount == 1 ? Date().addingTimeInterval(60) : nil
         }
 
@@ -371,8 +409,13 @@ final class StatusItemImageUpdaterTests: XCTestCase {
         let recorder = Recorder()
         let gate = DelayGate()
         let deadlineGate = DelayGate()
-        let updater = makeUpdater(privacy: privacy, state: state, recorder: recorder, gate: gate,
-                                  deadlineGate: deadlineGate) { _ in
+        let updater = makeUpdater(
+            privacy: privacy,
+            state: state,
+            recorder: recorder,
+            gate: gate,
+            deadlineGate: deadlineGate
+        ) { _ in
             Date().addingTimeInterval(60)
         }
 

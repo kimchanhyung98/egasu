@@ -59,7 +59,12 @@ struct DailyUsageAccumulator {
             }
             let represented = Set(modelDays.map(\.date))
             for day in scan.series.daily where !represented.contains(day.date) {
-                accumulator.add(day: day.date, tokens: day.totalTokens, cost: day.costUSD, model: ModelUsageEntry.unattributedModelName)
+                accumulator.add(
+                    day: day.date,
+                    tokens: day.totalTokens,
+                    cost: day.costUSD,
+                    model: ModelUsageEntry.unattributedModelName
+                )
             }
             for (day, models) in scan.unknownModelsByDay {
                 for model in models {
@@ -68,8 +73,10 @@ struct DailyUsageAccumulator {
             }
         }
         return accumulator.build(
-            rejectedNumericRows: rejectedNumericRows, unsupportedPricingRows: unsupportedPricingRows,
-            rejectedMetadataRows: rejectedMetadataRows, readFailureCount: readFailureCount
+            rejectedNumericRows: rejectedNumericRows,
+            unsupportedPricingRows: unsupportedPricingRows,
+            rejectedMetadataRows: rejectedMetadataRows,
+            readFailureCount: readFailureCount
         )
     }
 
@@ -80,27 +87,33 @@ struct DailyUsageAccumulator {
 
     /// scan 조립: 일별 tokens/cost(최신순), 모델별 breakdown, unknown-model 집합.
     func build(
-        rejectedNumericRows previouslyRejected: Int = 0, source: String = "local-usage",
-        reportNumericFailures: Bool = true, unsupportedPricingRows: Int = 0,
-        rejectedMetadataRows: Int = 0, readFailureCount: Int = 0
+        rejectedNumericRows previouslyRejected: Int = 0,
+        source: String = "local-usage",
+        reportNumericFailures: Bool = true,
+        unsupportedPricingRows: Int = 0,
+        rejectedMetadataRows: Int = 0,
+        readFailureCount: Int = 0
     ) -> LogUsageScan {
         if reportNumericFailures { UsageLogNumbers.reportRejectedRows(rejectedNumericRows, source: source) }
         let days = tokensByDay.keys.sorted(by: >).map { day in
             DailyUsageEntry(date: day, totalTokens: tokensByDay[day] ?? 0, costUSD: costByDay[day]?.value)
         }
-        let modelUsage = ModelUsageSeries(daily: modelsByDay.keys.sorted(by: >).map { day in
-            DailyModelUsageEntry(
-                date: day,
-                models: modelsByDay[day, default: [:]].map { model, accumulator in accumulator.entry(model: model) }
-            )
-        })
+        let modelUsage = ModelUsageSeries(
+            daily: modelsByDay.keys.sorted(by: >).map { day in
+                DailyModelUsageEntry(
+                    date: day,
+                    models: modelsByDay[day, default: [:]].map { model, accumulator in accumulator.entry(model: model) }
+                )
+            }
+        )
         return LogUsageScan(
             series: DailyUsageSeries(daily: days),
             modelUsage: modelUsage,
             unknownModelsByDay: unknownModelsByDay,
             rejectedNumericRows: previouslyRejected + rejectedNumericRows,
             unsupportedPricingRows: unsupportedPricingRows,
-            rejectedMetadataRows: rejectedMetadataRows, readFailureCount: readFailureCount
+            rejectedMetadataRows: rejectedMetadataRows,
+            readFailureCount: readFailureCount
         )
     }
 

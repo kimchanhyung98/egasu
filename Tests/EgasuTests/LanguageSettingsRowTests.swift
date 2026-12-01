@@ -1,6 +1,7 @@
 import SwiftUI
 import Vision
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -64,7 +65,8 @@ final class LanguageSettingsRowTests: XCTestCase {
     }
 
     private func recognizedText(
-        selection: LanguageSetting, activeLanguage: LanguageSetting,
+        selection: LanguageSetting,
+        activeLanguage: LanguageSetting,
         relauncher: AppRelauncher = AppRelauncher(scheduleRelaunch: {}, terminate: {})
     ) async throws -> String {
         let suite = "LanguageSettingsRowTests.\(UUID().uuidString)"
@@ -72,7 +74,9 @@ final class LanguageSettingsRowTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let image = try L10n.withLanguage(activeLanguage) {
             let view = LanguageSettingsRow(
-                selection: .constant(selection), activeLanguage: activeLanguage, relauncher: relauncher
+                selection: .constant(selection),
+                activeLanguage: activeLanguage,
+                relauncher: relauncher
             )
             .frame(width: 292)
             .padding(14)
@@ -82,7 +86,9 @@ final class LanguageSettingsRowTests: XCTestCase {
             let hosting = NSHostingView(rootView: view)
             let window = NSWindow(
                 contentRect: .init(x: 0, y: 0, width: 320, height: 300),
-                styleMask: .borderless, backing: .buffered, defer: false
+                styleMask: .borderless,
+                backing: .buffered,
+                defer: false
             )
             window.isReleasedWhenClosed = false
             defer { window.close() }
@@ -91,9 +97,18 @@ final class LanguageSettingsRowTests: XCTestCase {
             hosting.layoutSubtreeIfNeeded()
             let bitmap = try XCTUnwrap(
                 NSBitmapImageRep(
-                    bitmapDataPlanes: nil, pixelsWide: Int(ceil(hosting.bounds.width * 2)),
-                    pixelsHigh: Int(ceil(hosting.bounds.height * 2)), bitsPerSample: 8, samplesPerPixel: 4,
-                    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+                    bitmapDataPlanes: nil,
+                    pixelsWide: Int(ceil(hosting.bounds.width * 2)),
+                    pixelsHigh: Int(ceil(hosting.bounds.height * 2)),
+                    bitsPerSample: 8,
+                    samplesPerPixel: 4,
+                    hasAlpha: true,
+                    isPlanar: false,
+                    colorSpaceName: .deviceRGB,
+                    bytesPerRow: 0,
+                    bitsPerPixel: 0
+                )
+            )
             bitmap.size = hosting.bounds.size
             hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
             if relauncher.errorMessage == nil,

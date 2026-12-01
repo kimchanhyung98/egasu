@@ -17,6 +17,7 @@ actor UsageCollectionCoordinator: UsageCollecting {
         self.home = home
     }
 
+    /// 수집이 취소되거나 완료되지 않으면 nil 반환. 일부 수집기 결과만으로 전체 이력을 교체하지 않음.
     func collect(since: Date) async -> UsageCollection? {
         if collectors == nil { collectors = UsageSourceCollectors.make(environment: environment, home: home) }
         let collectors = collectors ?? []
@@ -33,14 +34,23 @@ actor UsageCollectionCoordinator: UsageCollecting {
     }
 
     func scan(
-        providerID: String, daysBack: Int = 30, now: Date = Date(), pricing: ModelPricing,
-        costEstimator: UsageHistoryBuilder.CostEstimator? = nil, allowEstimates: Bool = true
+        providerID: String,
+        daysBack: Int = 30,
+        now: Date = Date(),
+        pricing: ModelPricing,
+        costEstimator: UsageHistoryBuilder.CostEstimator? = nil,
+        allowEstimates: Bool = true
     ) async -> LogUsageScan? {
         let since = JSONLScanning.sinceDate(daysBack: daysBack, now: now)
         guard let collection = await collect(since: since), !Task.isCancelled else { return nil }
         return UsageHistoryBuilder.scan(
-            collection, providerID: providerID, since: since, until: now, pricing: pricing,
-            costEstimator: costEstimator, allowEstimates: allowEstimates
+            collection,
+            providerID: providerID,
+            since: since,
+            until: now,
+            pricing: pricing,
+            costEstimator: costEstimator,
+            allowEstimates: allowEstimates
         )
     }
 

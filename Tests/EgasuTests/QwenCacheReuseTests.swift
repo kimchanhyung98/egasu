@@ -1,5 +1,6 @@
-import os
 import XCTest
+import os
+
 @testable import Egasu
 
 final class QwenCacheReuseTests: XCTestCase {
@@ -13,11 +14,15 @@ final class QwenCacheReuseTests: XCTestCase {
             let journal = qwen.appendingPathComponent("projects/-workspace/chats/managed-1.jsonl")
             let resources = qwen.appendingPathComponent("resources")
             let persistence = JSONLScanCachePersistence(
-                namespace: "qwen-test", schemaVersion: 1, directory: directory.appendingPathComponent("cache")
+                namespace: "qwen-test",
+                schemaVersion: 1,
+                directory: directory.appendingPathComponent("cache")
             )
             let makeCollector = {
                 UsageFileCollector(
-                    sourceID: "qwen", roots: [journal], scanner: IncrementalJSONLScanner(persistence: persistence),
+                    sourceID: "qwen",
+                    roots: [journal],
+                    scanner: IncrementalJSONLScanner(persistence: persistence),
                     canReuseCachedFile: QwenSessionParser.canReuseCachedFile,
                     includeFile: { _ in true },
                     parse: { try QwenSessionParser.parse($0, path: $1, resources: resources) }
@@ -55,12 +60,16 @@ final class QwenCacheReuseTests: XCTestCase {
         let directory = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let journal = directory.appendingPathComponent("session.jsonl")
-        let row = #"{"type":"assistant","uuid":"r","sessionId":"s","timestamp":"2026-11-01T00:00:01Z","usageMetadata":{"totalTokenCount":100}}"#
+        let row =
+            #"{"type":"assistant","uuid":"r","sessionId":"s","timestamp":"2026-11-01T00:00:01Z","usageMetadata":{"totalTokenCount":100}}"#
         try UsageRecordFixture.write(row, to: journal)
         let parses = OSAllocatedUnfairLock(initialState: 0)
         let collector = UsageFileCollector(
-            sourceID: "qwen", roots: [journal], scanner: IncrementalJSONLScanner(),
-            canReuseCachedFile: QwenSessionParser.canReuseCachedFile, includeFile: { _ in true },
+            sourceID: "qwen",
+            roots: [journal],
+            scanner: IncrementalJSONLScanner(),
+            canReuseCachedFile: QwenSessionParser.canReuseCachedFile,
+            includeFile: { _ in true },
             parse: { data, path in
                 parses.withLock { $0 += 1 }
                 return try QwenSessionParser.parse(data, path: path, resources: directory)
@@ -81,7 +90,9 @@ final class QwenCacheReuseTests: XCTestCase {
         try FileManager.default.copyItem(at: fixture, to: qwen)
         let collector = UsageSourceCollectors.qwenCollector(root: qwen, scanner: IncrementalJSONLScanner())
         let journal = qwen.appendingPathComponent("projects/-workspace/chats/managed-1.jsonl")
-        let prefix = #"{"type":"system","subtype":"session_execution_engine","systemPayload":{"version":1,"engine":"managed"}}"# + "\n"
+        let prefix =
+            #"{"type":"system","subtype":"session_execution_engine","systemPayload":{"version":1,"engine":"managed"}}"#
+            + "\n"
         let bytes = Data(prefix.utf8) + (try Data(contentsOf: journal))
         try bytes.write(to: journal)
         XCTAssertEqual(collector.canReuseCachedFile?(journal.path), false)

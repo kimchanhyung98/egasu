@@ -24,9 +24,10 @@ private struct Shimmer: ViewModifier {
                             stops: [
                                 .init(color: .black, location: 0.35),
                                 .init(color: .black.opacity(0.4), location: 0.5),
-                                .init(color: .black, location: 0.65)
+                                .init(color: .black, location: 0.65),
                             ],
-                            startPoint: .leading, endPoint: .trailing
+                            startPoint: .leading,
+                            endPoint: .trailing
                         )
                         .frame(width: proxy.size.width * 3, height: proxy.size.height)
                         .offset(x: proxy.size.width * (2 * progress - 2))

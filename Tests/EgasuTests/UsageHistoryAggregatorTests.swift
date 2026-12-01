@@ -1,21 +1,29 @@
 import XCTest
+
 @testable import Egasu
 
 final class UsageHistoryAggregatorTests: XCTestCase {
     func testMixedCaseUUIDCopiesContributeOnlyTheirNewestHistory() throws {
         let deviceID = "a1234567-b123-c123-d123-e123456789ab"
         let old = document(
-            deviceID: deviceID, updatedAt: 100,
-            providers: ["claude": history(tokens: 100, cost: 1, model: "Opus")])
+            deviceID: deviceID,
+            updatedAt: 100,
+            providers: ["claude": history(tokens: 100, cost: 1, model: "Opus")]
+        )
         let newest = document(
-            deviceID: deviceID.uppercased(), updatedAt: 200,
-            providers: ["claude": history(tokens: 150, cost: 1.5, model: "Opus")])
+            deviceID: deviceID.uppercased(),
+            updatedAt: 200,
+            providers: ["claude": history(tokens: 150, cost: 1.5, model: "Opus")]
+        )
 
         let merged = UsageHistoryAggregator.merged(
-            localSnapshots: [:], peerDocuments: [old, newest],
+            localSnapshots: [:],
+            peerDocuments: [old, newest],
             descriptors: [
                 "claude": UsageHistoryDescriptor(scope: .machineLocal, estimatedCost: true, sourceNote: "logs")
-            ], now: localDay(2026, 7, 13))
+            ],
+            now: localDay(2026, 7, 13)
+        )
 
         let result = try XCTUnwrap(merged["claude"])
         XCTAssertEqual(result.series.daily, [DailyUsageEntry(date: "2026-07-13", totalTokens: 150, costUSD: 1.5)])
@@ -46,7 +54,7 @@ final class UsageHistoryAggregatorTests: XCTestCase {
             updatedAt: 200,
             providers: [
                 "claude": history(tokens: 200, cost: 2, model: "opus", unknown: ["unknown-b"]),
-                "cursor": history(tokens: 9_000, cost: 90, model: "Cursor Model")
+                "cursor": history(tokens: 9_000, cost: 90, model: "Cursor Model"),
             ]
         )
         let secondPeer = document(
@@ -60,15 +68,18 @@ final class UsageHistoryAggregatorTests: XCTestCase {
             peerDocuments: [oldDuplicate, newestDuplicate, secondPeer],
             descriptors: [
                 "claude": UsageHistoryDescriptor(scope: .machineLocal, estimatedCost: true, sourceNote: "logs"),
-                "cursor": UsageHistoryDescriptor(scope: .accountWide, estimatedCost: true, sourceNote: "export")
+                "cursor": UsageHistoryDescriptor(scope: .accountWide, estimatedCost: true, sourceNote: "export"),
             ],
             now: localDay(2026, 7, 13)
         )
 
         let claude = try XCTUnwrap(merged["claude"])
-        XCTAssertEqual(claude.series.daily, [
-            DailyUsageEntry(date: "2026-07-13", totalTokens: 350, costUSD: nil)
-        ])
+        XCTAssertEqual(
+            claude.series.daily,
+            [
+                DailyUsageEntry(date: "2026-07-13", totalTokens: 350, costUSD: nil)
+            ]
+        )
         XCTAssertEqual(claude.modelUsage?.daily[0].models.map(\.model), ["Opus", "Sonnet"])
         XCTAssertEqual(claude.modelUsage?.daily[0].models.first?.totalTokens, 300)
         XCTAssertEqual(claude.modelUsage?.daily[0].models.first?.costUSD, 3)
@@ -83,19 +94,30 @@ final class UsageHistoryAggregatorTests: XCTestCase {
                     DailyUsageEntry(date: "2026-07-13", totalTokens: tokens, costUSD: cost)
                 ]),
                 modelUsage: ModelUsageSeries(daily: [
-                    DailyModelUsageEntry(date: "2026-07-13", models: [
-                        ModelUsageEntry(model: "Opus", totalTokens: tokens, costUSD: cost, variants: [
-                            ModelUsageVariant(model: "Opus Thinking", totalTokens: tokens, costUSD: cost)
-                        ])
-                    ])
+                    DailyModelUsageEntry(
+                        date: "2026-07-13",
+                        models: [
+                            ModelUsageEntry(
+                                model: "Opus",
+                                totalTokens: tokens,
+                                costUSD: cost,
+                                variants: [
+                                    ModelUsageVariant(model: "Opus Thinking", totalTokens: tokens, costUSD: cost)
+                                ]
+                            )
+                        ]
+                    )
                 ])
             )
         }
 
-        let merged = UsageHistoryAggregator.mergeHistories([
-            history(tokens: 100, cost: 1), history(tokens: 0, cost: nil),
-            history(tokens: 0, cost: 0), history(tokens: 0, cost: 0.25)
-        ], now: localDay(2026, 7, 13))
+        let merged = UsageHistoryAggregator.mergeHistories(
+            [
+                history(tokens: 100, cost: 1), history(tokens: 0, cost: nil),
+                history(tokens: 0, cost: 0), history(tokens: 0, cost: 0.25),
+            ],
+            now: localDay(2026, 7, 13)
+        )
 
         XCTAssertEqual(merged.series.daily, [DailyUsageEntry(date: "2026-07-13", totalTokens: 100, costUSD: 1.25)])
         let model = try XCTUnwrap(merged.modelUsage?.daily.first?.models.first)
@@ -110,19 +132,25 @@ final class UsageHistoryAggregatorTests: XCTestCase {
             series: DailyUsageSeries(daily: [
                 DailyUsageEntry(date: "2026-07-13", totalTokens: 10, costUSD: 1),
                 DailyUsageEntry(date: "2026-06-13", totalTokens: 20, costUSD: 2),
-                DailyUsageEntry(date: "2026-06-12", totalTokens: 9_000, costUSD: 90)
+                DailyUsageEntry(date: "2026-06-12", totalTokens: 9_000, costUSD: 90),
             ]),
             modelUsage: ModelUsageSeries(daily: [
-                DailyModelUsageEntry(date: "2026-07-13", models: [
-                    ModelUsageEntry(model: "Current", totalTokens: 10, costUSD: 1)
-                ]),
-                DailyModelUsageEntry(date: "2026-06-12", models: [
-                    ModelUsageEntry(model: "Stale", totalTokens: 9_000, costUSD: 90)
-                ])
+                DailyModelUsageEntry(
+                    date: "2026-07-13",
+                    models: [
+                        ModelUsageEntry(model: "Current", totalTokens: 10, costUSD: 1)
+                    ]
+                ),
+                DailyModelUsageEntry(
+                    date: "2026-06-12",
+                    models: [
+                        ModelUsageEntry(model: "Stale", totalTokens: 9_000, costUSD: 90)
+                    ]
+                ),
             ]),
             unknownModelsByDay: [
                 "2026-07-13": ["current-unknown"],
-                "2026-06-12": ["stale-unknown"]
+                "2026-06-12": ["stale-unknown"],
             ]
         )
 
@@ -150,7 +178,7 @@ final class UsageHistoryAggregatorTests: XCTestCase {
             lines: [
                 .progress(label: "Session", used: 40, limit: 100, format: .percent),
                 .values(label: "Today", values: [MetricValue(number: 1, kind: .dollars)]),
-                .badge(label: "Local notice", text: "Keep me", colorHex: "#123456")
+                .badge(label: "Local notice", text: "Keep me", colorHex: "#123456"),
             ],
             refreshedAt: Date(timeIntervalSince1970: 500),
             warning: "Local warning"
@@ -180,7 +208,8 @@ final class UsageHistoryAggregatorTests: XCTestCase {
         L10n.withLanguage(.english) {
             XCTAssertEqual(detail.displayTitle(at: localDay(2026, 7, 13)), "Today")
             XCTAssertEqual(
-                detail.displayTitle(at: localDay(2026, 7, 14)), "Jul 13, 2026",
+                detail.displayTitle(at: localDay(2026, 7, 14)),
+                "Jul 13, 2026",
                 "iCloud 재집계 날짜 사용, 오래된 한도 갱신 시각 제외"
             )
         }
@@ -197,9 +226,12 @@ final class UsageHistoryAggregatorTests: XCTestCase {
                 DailyUsageEntry(date: "2026-07-13", totalTokens: tokens, costUSD: cost)
             ]),
             modelUsage: ModelUsageSeries(daily: [
-                DailyModelUsageEntry(date: "2026-07-13", models: [
-                    ModelUsageEntry(model: model, totalTokens: tokens, costUSD: cost)
-                ])
+                DailyModelUsageEntry(
+                    date: "2026-07-13",
+                    models: [
+                        ModelUsageEntry(model: model, totalTokens: tokens, costUSD: cost)
+                    ]
+                )
             ]),
             unknownModelsByDay: unknown.isEmpty ? [:] : ["2026-07-13": unknown]
         )

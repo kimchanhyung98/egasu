@@ -96,8 +96,7 @@ final class PostHogTelemetrySink: TelemetrySink {
             AppLog.info(.config, "telemetry inert: no PostHog project token configured")
             return
         }
-        if enabled { setEnabled(true) }
-        else { discardPendingEvents() }
+        if enabled { setEnabled(true) } else { discardPendingEvents() }
     }
 
     private var isConfigured: Bool {
@@ -133,8 +132,7 @@ final class PostHogTelemetrySink: TelemetrySink {
             if mustDiscardPending { try storage.discardQueues() }
             try storage.prepare()
             mustDiscardPending = false
-        }
-        catch {
+        } catch {
             AppLog.error(.config, "telemetry disabled: pending queue privacy migration failed")
             return
         }
@@ -155,7 +153,14 @@ final class PostHogTelemetrySink: TelemetrySink {
         let consentID = consentID()
         config.setBeforeSend { event in
             guard transport.isEnabled,
-                  event.event != "$exception" || Self.crashBelongsToConsent(properties: event.properties, timestamp: event.timestamp, consentID: consentID, since: consentStart) else { return nil }
+                event.event != "$exception"
+                    || Self.crashBelongsToConsent(
+                        properties: event.properties,
+                        timestamp: event.timestamp,
+                        consentID: consentID,
+                        since: consentStart
+                    )
+            else { return nil }
             var source = event.properties
             if event.event == "$exception" {
                 for key in ["app_version", "os_version", "build_channel"] {
@@ -181,11 +186,17 @@ final class PostHogTelemetrySink: TelemetrySink {
             "openusage_crash_build_channel": TelemetryConfig.buildChannel,
         ])
         self.sdk = sdk
-        AppLog.info(.config, "telemetry initialized; crash autocapture requested (remote configuration and debugger dependent)")
+        AppLog.info(
+            .config,
+            "telemetry initialized; crash autocapture requested (remote configuration and debugger dependent)"
+        )
     }
 
     nonisolated static func crashBelongsToConsent(
-        properties: [String: Any], timestamp: Date, consentID: String, since: Date
+        properties: [String: Any],
+        timestamp: Date,
+        consentID: String,
+        since: Date
     ) -> Bool {
         // PLCrashReporter의 정수 초 크래시 시각에 맞춰 동의 시작도 같은 정밀도로 비교.
         let consentStart = Date(timeIntervalSince1970: since.timeIntervalSince1970.rounded(.down))

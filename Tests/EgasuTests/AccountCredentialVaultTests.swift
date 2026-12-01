@@ -1,6 +1,7 @@
 import Foundation
 import Security
 import XCTest
+
 @testable import Egasu
 
 final class AccountCredentialVaultTests: XCTestCase {
@@ -14,7 +15,7 @@ final class AccountCredentialVaultTests: XCTestCase {
             (AccountCredentialImporter.RemovalError.snapshot, .credentialAccess),
             (AccountIdentityReplacementError.invalidTransaction, .storage),
             (AccountProfileError.registryUnreadable, .storage),
-            (AccountSignInWorkspace.WorkspaceError.symlinkedComponent("/private/account"), .storage)
+            (AccountSignInWorkspace.WorkspaceError.symlinkedComponent("/private/account"), .storage),
         ]
         for (error, expected) in cases {
             XCTAssertEqual(ErrorCategory.classify(error), expected)
@@ -24,11 +25,13 @@ final class AccountCredentialVaultTests: XCTestCase {
     func testTokenRotationsDoNotRequireSecurityToolApproval() throws {
         try withFixture { fixture in
             let runner = RejectingVaultProcessRunner()
-            let vault = AccountCredentialVault(keychain: SecurityKeychainAccessor(
-                processRunner: runner,
-                passwordWriter: SecurityFrameworkGenericPasswordWriter(keychainPath: fixture.path),
-                appPasswordReader: SecurityFrameworkGenericPasswordReader(keychainPath: fixture.path)
-            ))
+            let vault = AccountCredentialVault(
+                keychain: SecurityKeychainAccessor(
+                    processRunner: runner,
+                    passwordWriter: SecurityFrameworkGenericPasswordWriter(keychainPath: fixture.path),
+                    appPasswordReader: SecurityFrameworkGenericPasswordReader(keychainPath: fixture.path)
+                )
+            )
             var expected = AccountCredentialVault.Entry(
                 credential: String(repeating: "한글-token-\n", count: 600),
                 claudeOAuthAccount: "account metadata"
@@ -41,7 +44,11 @@ final class AccountCredentialVaultTests: XCTestCase {
                 XCTAssertFalse(partitions.contains("apple-tool:"))
                 XCTAssertEqual(try vault.load(profile: fixture.profile), expected)
                 expected.credential = "rotation-\(rotation)-" + expected.credential
-                try vault.replaceCredential(expected.credential, family: fixture.profile.family, profileID: fixture.profile.id)
+                try vault.replaceCredential(
+                    expected.credential,
+                    family: fixture.profile.family,
+                    profileID: fixture.profile.id
+                )
                 XCTAssertEqual(try vault.load(profile: fixture.profile), expected)
             }
             XCTAssertEqual(runner.callCount, 0)
@@ -52,13 +59,17 @@ final class AccountCredentialVaultTests: XCTestCase {
         try withFixture { fixture in
             let expected = AccountCredentialVault.Entry(credential: "legacy", claudeOAuthAccount: nil)
             try SecurityFrameworkGenericPasswordWriter(keychainPath: fixture.path).write(
-                service: fixture.service, account: "Legacy Account", value: try JSONEncoder().encode(expected)
+                service: fixture.service,
+                account: "Legacy Account",
+                value: try JSONEncoder().encode(expected)
             )
             let runner = RejectingVaultProcessRunner()
-            let vault = AccountCredentialVault(keychain: SecurityKeychainAccessor(
-                processRunner: runner,
-                appPasswordReader: SecurityFrameworkGenericPasswordReader(keychainPath: fixture.path)
-            ))
+            let vault = AccountCredentialVault(
+                keychain: SecurityKeychainAccessor(
+                    processRunner: runner,
+                    appPasswordReader: SecurityFrameworkGenericPasswordReader(keychainPath: fixture.path)
+                )
+            )
 
             XCTAssertEqual(try vault.load(profile: fixture.profile), expected)
             XCTAssertEqual(runner.callCount, 0)
@@ -70,7 +81,9 @@ final class AccountCredentialVaultTests: XCTestCase {
             let reader = SecurityFrameworkGenericPasswordReader(keychainPath: fixture.path)
             XCTAssertNil(try reader.read(service: fixture.service, account: nil))
             try SecurityFrameworkGenericPasswordWriter(keychainPath: fixture.path).write(
-                service: fixture.service, account: "Fixture", value: Data([0xFF, 0xFE])
+                service: fixture.service,
+                account: "Fixture",
+                value: Data([0xFF, 0xFE])
             )
             XCTAssertThrowsError(try reader.read(service: fixture.service, account: nil)) { error in
                 guard case KeychainError.invalidData = error else {
@@ -78,7 +91,8 @@ final class AccountCredentialVaultTests: XCTestCase {
                 }
             }
             let keychain = SecurityKeychainAccessor(appPasswordReader: reader)
-            XCTAssertThrowsError(try AccountCredentialVault(keychain: keychain).load(profile: fixture.profile)) { error in
+            XCTAssertThrowsError(try AccountCredentialVault(keychain: keychain).load(profile: fixture.profile)) {
+                error in
                 XCTAssertTrue(error is AccountCredentialVaultError)
                 XCTAssertEqual(ErrorCategory.classify(error), .authInvalid)
                 XCTAssertTrue(error.localizedDescription.contains("Sign in again"))
@@ -102,7 +116,10 @@ private final class RejectingVaultProcessRunner: ProcessRunning, @unchecked Send
     private(set) var callCount = 0
 
     func run(
-        executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
     ) throws -> ProcessResult {
         callCount += 1
         throw AccountVaultFixtureError.interactiveToolLaunched
@@ -113,14 +130,19 @@ private final class AccountVaultKeychainFixture {
     let path: String
     let reference: SecKeychain
     let profile = AccountProfile(
-        id: UUID().uuidString, family: "codex", label: "Fixture", identityKey: "fixture", createdAt: Date()
+        id: UUID().uuidString,
+        family: "codex",
+        label: "Fixture",
+        identityKey: "fixture",
+        createdAt: Date()
     )
 
     var service: String { AccountCredentialVault.service(family: profile.family, profileID: profile.id) }
 
     init() throws {
         // 운영 login Keychain과 같은 partition ACL 형식에서 토큰 갱신 후 접근 검증.
-        path = FileManager.default.homeDirectoryForCurrentUser
+        path =
+            FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Keychains/EgasuTests.Vault.\(UUID().uuidString).keychain").path
         let fixturePath = path
         let password = UUID().uuidString
@@ -144,7 +166,8 @@ private final class AccountVaultKeychainFixture {
         try checkVaultStatus(SecItemCopyMatching(query as CFDictionary, &item))
         var access: SecAccess?
         try checkVaultStatus(SecKeychainItemCopyAccess(item as! SecKeychainItem, &access))
-        let acls = SecAccessCopyMatchingACLList(try XCTUnwrap(access), kSecACLAuthorizationPartitionID)
+        let acls =
+            SecAccessCopyMatchingACLList(try XCTUnwrap(access), kSecACLAuthorizationPartitionID)
             as? [SecACL] ?? []
         return try acls.flatMap { acl in
             var apps: CFArray?

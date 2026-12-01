@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -11,7 +12,10 @@ final class SplitRefreshCadenceTests: XCTestCase {
         let secondGeneral = expectation(description: "Second general refresh")
         var continuation: CheckedContinuation<Void, Never>?
         fixture.claude.beforeRefresh = {
-            await withCheckedContinuation { continuation = $0; claudeStarted.fulfill() }
+            await withCheckedContinuation {
+                continuation = $0
+                claudeStarted.fulfill()
+            }
         }
         fixture.store.onFreshSnapshot = { snapshot, _, _ in
             if snapshot.providerID == "codex" {
@@ -19,14 +23,23 @@ final class SplitRefreshCadenceTests: XCTestCase {
             }
         }
         let center = NotificationCenter()
-        let telemetry = TelemetryRecorder(sink: Sink(), store: TelemetryStore(defaults: fixture.defaults), snapshot: {
-            TelemetryConfigSnapshot(enabledProviders: [], enabledMetricIDs: [], pinnedMetricIDs: [])
-        })
+        let telemetry = TelemetryRecorder(
+            sink: Sink(),
+            store: TelemetryStore(defaults: fixture.defaults),
+            snapshot: {
+                TelemetryConfigSnapshot(enabledProviders: [], enabledMetricIDs: [], pinnedMetricIDs: [])
+            }
+        )
         let http = FakeHTTPClient(response: HTTPResponse(statusCode: 503, headers: [:], body: Data()))
         let loop = AppRefreshLoop.start(
-            dataStore: fixture.store, providerStatus: ProviderStatusStore(http: http), telemetry: telemetry,
-            enabledProviderIDs: { [] }, reconcileAccounts: {}, wakeSignal: RefreshWakeSignal(center: center),
-            claudeWakeSignal: RefreshWakeSignal(center: center), now: { fixture.time }
+            dataStore: fixture.store,
+            providerStatus: ProviderStatusStore(http: http),
+            telemetry: telemetry,
+            enabledProviderIDs: { [] },
+            reconcileAccounts: {},
+            wakeSignal: RefreshWakeSignal(center: center),
+            claudeWakeSignal: RefreshWakeSignal(center: center),
+            now: { fixture.time }
         )
         await fulfillment(of: [claudeStarted], timeout: 2)
         XCTAssertNil(fixture.store.nextScheduledRefresh(for: .claude, at: fixture.time))
@@ -58,18 +71,30 @@ final class SplitRefreshCadenceTests: XCTestCase {
             (snapshot.providerID == "codex" ? regular : claude).fulfill()
         }
         let center = NotificationCenter()
-        let telemetry = TelemetryRecorder(sink: Sink(), store: TelemetryStore(defaults: fixture.defaults), snapshot: {
-            TelemetryConfigSnapshot(enabledProviders: [], enabledMetricIDs: [], pinnedMetricIDs: [])
-        })
+        let telemetry = TelemetryRecorder(
+            sink: Sink(),
+            store: TelemetryStore(defaults: fixture.defaults),
+            snapshot: {
+                TelemetryConfigSnapshot(enabledProviders: [], enabledMetricIDs: [], pinnedMetricIDs: [])
+            }
+        )
         var passes = 0
         let loop = AppRefreshLoop.start(
             dataStore: fixture.store,
-            providerStatus: ProviderStatusStore(http: FakeHTTPClient(
-                response: HTTPResponse(statusCode: 503, headers: [:], body: Data())
-            )), telemetry: telemetry, enabledProviderIDs: { [] },
-            reconcileAccounts: { passes += 1; if passes == 1 { entered.fulfill() } },
+            providerStatus: ProviderStatusStore(
+                http: FakeHTTPClient(
+                    response: HTTPResponse(statusCode: 503, headers: [:], body: Data())
+                )
+            ),
+            telemetry: telemetry,
+            enabledProviderIDs: { [] },
+            reconcileAccounts: {
+                passes += 1
+                if passes == 1 { entered.fulfill() }
+            },
             wakeSignal: RefreshWakeSignal(center: center),
-            claudeWakeSignal: RefreshWakeSignal(center: center), now: { fixture.time }
+            claudeWakeSignal: RefreshWakeSignal(center: center),
+            now: { fixture.time }
         )
         await fulfillment(of: [entered], timeout: 2)
         fixture.time = fixture.start.addingTimeInterval(-3600)
@@ -80,7 +105,10 @@ final class SplitRefreshCadenceTests: XCTestCase {
         XCTAssertEqual(fixture.counts, [2, 2])
         XCTAssertEqual(fixture.store.scheduledRefreshDate(for: "codex"), fixture.time.addingTimeInterval(300))
         XCTAssertEqual(fixture.store.scheduledRefreshDate(for: "claude@work"), fixture.time.addingTimeInterval(900))
-        XCTAssertLessThanOrEqual(fixture.store.nextGeneralRefreshAt ?? .distantFuture, fixture.time.addingTimeInterval(300))
+        XCTAssertLessThanOrEqual(
+            fixture.store.nextGeneralRefreshAt ?? .distantFuture,
+            fixture.time.addingTimeInterval(300)
+        )
     }
 
     func testInvalidatedRequestWakesCadenceAfterReenable() async throws {
@@ -88,7 +116,12 @@ final class SplitRefreshCadenceTests: XCTestCase {
         defer { fixture.cleanUp() }
         let started = expectation(description: "Old Claude request started")
         var continuation: CheckedContinuation<Void, Never>?
-        fixture.claude.beforeRefresh = { await withCheckedContinuation { continuation = $0; started.fulfill() } }
+        fixture.claude.beforeRefresh = {
+            await withCheckedContinuation {
+                continuation = $0
+                started.fulfill()
+            }
+        }
         let task = Task { await fixture.store.refreshAll(cadence: .claude) }
         await fulfillment(of: [started], timeout: 2)
         fixture.disabled.insert("claude@work")
@@ -130,7 +163,10 @@ final class SplitRefreshCadenceTests: XCTestCase {
                     startCount += 1
                     (startCount == 1 ? started : nextStarted).fulfill()
                 }
-            } else if !reportedRepeat { reportedRepeat = true; repeated.fulfill() }
+            } else if !reportedRepeat {
+                reportedRepeat = true
+                repeated.fulfill()
+            }
         }
         fixture.claude.beforeRefresh = {
             if fixture.claude.refreshCount == 1 {
@@ -139,22 +175,35 @@ final class SplitRefreshCadenceTests: XCTestCase {
                     startCount += 1
                     (startCount == 1 ? started : nextStarted).fulfill()
                 }
-            } else if !reportedRepeat { reportedRepeat = true; repeated.fulfill() }
+            } else if !reportedRepeat {
+                reportedRepeat = true
+                repeated.fulfill()
+            }
         }
         fixture.store.onFreshSnapshot = { _, _, _ in
             if fixture.counts.reduce(0, +) <= 2 { completed.fulfill() }
         }
         let center = NotificationCenter()
-        let telemetry = TelemetryRecorder(sink: Sink(), store: TelemetryStore(defaults: fixture.defaults), snapshot: {
-            TelemetryConfigSnapshot(enabledProviders: [], enabledMetricIDs: [], pinnedMetricIDs: [])
-        })
+        let telemetry = TelemetryRecorder(
+            sink: Sink(),
+            store: TelemetryStore(defaults: fixture.defaults),
+            snapshot: {
+                TelemetryConfigSnapshot(enabledProviders: [], enabledMetricIDs: [], pinnedMetricIDs: [])
+            }
+        )
         let loop = AppRefreshLoop.start(
             dataStore: fixture.store,
-            providerStatus: ProviderStatusStore(http: FakeHTTPClient(
-                response: HTTPResponse(statusCode: 503, headers: [:], body: Data())
-            )), telemetry: telemetry, enabledProviderIDs: { [] }, reconcileAccounts: {},
+            providerStatus: ProviderStatusStore(
+                http: FakeHTTPClient(
+                    response: HTTPResponse(statusCode: 503, headers: [:], body: Data())
+                )
+            ),
+            telemetry: telemetry,
+            enabledProviderIDs: { [] },
+            reconcileAccounts: {},
             wakeSignal: RefreshWakeSignal(center: center),
-            claudeWakeSignal: RefreshWakeSignal(center: center), now: { fixture.time }
+            claudeWakeSignal: RefreshWakeSignal(center: center),
+            now: { fixture.time }
         )
         await fulfillment(of: [started], timeout: 2)
         fixture.time = fixture.start.addingTimeInterval(-3600)
@@ -180,7 +229,12 @@ final class SplitRefreshCadenceTests: XCTestCase {
         defer { fixture.cleanUp() }
         let started = expectation(description: "Old regular request started")
         var continuation: CheckedContinuation<Void, Never>?
-        fixture.codex.beforeRefresh = { await withCheckedContinuation { continuation = $0; started.fulfill() } }
+        fixture.codex.beforeRefresh = {
+            await withCheckedContinuation {
+                continuation = $0
+                started.fulfill()
+            }
+        }
         let task = Task { await fixture.store.refreshAll(cadence: .regular) }
         await fulfillment(of: [started], timeout: 2)
         fixture.disabled.insert("codex")
@@ -233,7 +287,10 @@ final class SplitRefreshCadenceTests: XCTestCase {
             let started = expectation(description: "Manual Claude request started: \(outcome)")
             var continuation: CheckedContinuation<Void, Never>?
             fixture.claude.beforeRefresh = {
-                await withCheckedContinuation { continuation = $0; started.fulfill() }
+                await withCheckedContinuation {
+                    continuation = $0
+                    started.fulfill()
+                }
             }
             fixture.time = fixture.start.addingTimeInterval(899)
             let manual = Task {
@@ -253,7 +310,9 @@ final class SplitRefreshCadenceTests: XCTestCase {
             fixture.claude.beforeRefresh = {}
             let resumed = expectation(description: "Manual completion wakes the cadence: \(outcome)")
             let observer = NotificationCenter.default.addObserver(
-                forName: WidgetDataStore.refreshScheduleDidChange, object: nil, queue: nil
+                forName: WidgetDataStore.refreshScheduleDidChange,
+                object: nil,
+                queue: nil
             ) { _ in resumed.fulfill() }
             continuation?.resume()
             let result = await manual.value
@@ -291,7 +350,12 @@ final class SplitRefreshCadenceTests: XCTestCase {
         defer { fixture.cleanUp() }
         let started = expectation(description: "Claude started")
         var continuation: CheckedContinuation<Void, Never>?
-        fixture.claude.beforeRefresh = { await withCheckedContinuation { continuation = $0; started.fulfill() } }
+        fixture.claude.beforeRefresh = {
+            await withCheckedContinuation {
+                continuation = $0
+                started.fulfill()
+            }
+        }
         let task = Task { await fixture.store.refreshAll(cadence: .claude) }
         await fulfillment(of: [started], timeout: 2)
         fixture.disabled.insert("claude@work")
@@ -363,8 +427,10 @@ final class SplitRefreshCadenceTests: XCTestCase {
         lazy var store = WidgetDataStore(
             registry: WidgetRegistry(providers: [codex.provider, claude.provider], descriptors: []),
             providers: [codex, claude],
-            cache: ProviderSnapshotCache(userDefaults: defaults, now: { self.time }), defaults: defaults,
-            isProviderEnabled: { !self.disabled.contains($0) }, now: { self.time }
+            cache: ProviderSnapshotCache(userDefaults: defaults, now: { self.time }),
+            defaults: defaults,
+            isProviderEnabled: { !self.disabled.contains($0) },
+            now: { self.time }
         )
         var counts: [Int] { [codex.refreshCount, claude.refreshCount] }
         init() throws {
@@ -391,8 +457,14 @@ final class SplitRefreshCadenceTests: XCTestCase {
             refreshCount += 1
             await beforeRefresh()
             if fails { return .error(provider: provider, message: "Request failed", category: .network) }
-            return ProviderSnapshot(providerID: provider.id, displayName: provider.displayName, lines: [],
-                                    refreshedAt: now(), quotaObservedAt: quotaObservedAt, usageRetryAfter: retryAfter)
+            return ProviderSnapshot(
+                providerID: provider.id,
+                displayName: provider.displayName,
+                lines: [],
+                refreshedAt: now(),
+                quotaObservedAt: quotaObservedAt,
+                usageRetryAfter: retryAfter
+            )
         }
     }
 }

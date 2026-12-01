@@ -42,7 +42,7 @@ struct ZAIAuthStore: Sendable {
     /// 순서대로 확인하는 config 파일 — 처음 읽히는 key 사용. JSON(`apiKey`/`api_key`/`key`) 또는 key만 담긴 plain text.
     static let configPaths = [
         StorageNamespace.current.configPath("zai.json"),
-        "~/.config/zai/key.json"
+        "~/.config/zai/key.json",
     ]
     /// 순서대로 확인하는 환경 변수 — `ZAI_API_KEY`가 현행, `GLM_API_KEY`는 아직 쓰이는 구 Zhipu 이름.
     static let environmentNames = ["ZAI_API_KEY", "GLM_API_KEY"]

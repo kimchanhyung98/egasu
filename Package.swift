@@ -9,7 +9,7 @@ let package = Package(
     ],
     products: [
         .executable(name: "egasu", targets: ["EgasuApp"]),
-        .executable(name: "egasu-cli", targets: ["EgasuCLI"])
+        .executable(name: "egasu-cli", targets: ["EgasuCLI"]),
     ],
     dependencies: [
         .package(url: "https://github.com/sindresorhus/KeyboardShortcuts", from: "3.0.1"),
@@ -17,7 +17,7 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.9.4"),
         .package(url: "https://github.com/PostHog/posthog-ios.git", exact: "4.1.1"),
         .package(url: "https://github.com/facebook/zstd.git", exact: "1.6.0"),
-        .package(url: "https://github.com/dduan/TOMLDecoder", exact: "0.4.5")
+        .package(url: "https://github.com/dduan/TOMLDecoder", exact: "0.4.5"),
     ],
     targets: [
         .target(name: "DesktopWidgetSupport"),
@@ -29,7 +29,7 @@ let package = Package(
                 .product(name: "Sparkle", package: "Sparkle"),
                 .product(name: "PostHog", package: "posthog-ios"),
                 .product(name: "libzstd", package: "zstd"),
-                .product(name: "TOMLDecoder", package: "TOMLDecoder")
+                .product(name: "TOMLDecoder", package: "TOMLDecoder"),
             ],
             path: "Sources/Egasu",
             resources: [
@@ -38,7 +38,7 @@ let package = Package(
                 .copy("Resources/ProviderIcons"),
                 .copy("Resources/pricing_supplement.json"),
                 .copy("Resources/pricing_litellm_snapshot.json"),
-                .copy("Resources/pricing_models_dev_snapshot.json")
+                .copy("Resources/pricing_models_dev_snapshot.json"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
@@ -76,6 +76,6 @@ let package = Package(
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
-        )
+        ),
     ]
 )

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 /// `MockData`에 Antigravity 픽스처가 없어 실제 provider registry 사용
@@ -8,21 +9,27 @@ final class AntigravityLayoutTests: XCTestCase {
     func testFreshDefaultsSeedFiveMetrics() {
         let store = makeStore("FreshDefaults")
 
-        XCTAssertEqual(store.placed.map(\.descriptorID), [
-            "antigravity.geminiPro", "antigravity.geminiWeekly",
-            "antigravity.claude", "antigravity.claudeWeekly", "antigravity.argonWeekly"
-        ])
+        XCTAssertEqual(
+            store.placed.map(\.descriptorID),
+            [
+                "antigravity.geminiPro", "antigravity.geminiWeekly",
+                "antigravity.claude", "antigravity.claudeWeekly", "antigravity.argonWeekly",
+            ]
+        )
 
         XCTAssertTrue(store.priorityPinIDs.isEmpty, "새 설치는 고정 없이 시작")
 
         let group = store.customizeGroups.first { $0.provider.id == "antigravity" }
-        XCTAssertEqual(group?.metrics.map(\.id), [
-            "antigravity.geminiPro",
-            "antigravity.geminiWeekly",
-            "antigravity.claude",
-            "antigravity.claudeWeekly",
-            "antigravity.argonWeekly"
-        ])
+        XCTAssertEqual(
+            group?.metrics.map(\.id),
+            [
+                "antigravity.geminiPro",
+                "antigravity.geminiWeekly",
+                "antigravity.claude",
+                "antigravity.claudeWeekly",
+                "antigravity.argonWeekly",
+            ]
+        )
     }
 
     func testHistoryOnlyProviderIsSpendCapableWhileEnabledWithoutChangingLayout() {
@@ -36,10 +43,13 @@ final class AntigravityLayoutTests: XCTestCase {
         let placed = store.placed
         let pins = store.priorityPinIDs
 
-        XCTAssertEqual(store.registry.descriptors.map(\.id), [
-            "antigravity.geminiPro", "antigravity.geminiWeekly",
-            "antigravity.claude", "antigravity.claudeWeekly", "antigravity.argonWeekly"
-        ])
+        XCTAssertEqual(
+            store.registry.descriptors.map(\.id),
+            [
+                "antigravity.geminiPro", "antigravity.geminiWeekly",
+                "antigravity.claude", "antigravity.claudeWeekly", "antigravity.argonWeekly",
+            ]
+        )
         XCTAssertTrue(store.hasSpendCapableProvider)
         XCTAssertEqual(store.spendCapableProviders.map(\.id), ["antigravity"])
 
@@ -76,7 +86,7 @@ final class AntigravityLayoutTests: XCTestCase {
     func testNewArgonMetricKeepsSavedOrderPinsAndExistingVisibility() {
         let defaults = makeDefaults("ArgonUpgrade")
         let priorOrder = [
-            "antigravity.claudeWeekly", "antigravity.claude", "antigravity.geminiPro", "antigravity.geminiWeekly"
+            "antigravity.claudeWeekly", "antigravity.claude", "antigravity.geminiPro", "antigravity.geminiWeekly",
         ]
         saveStored(priorOrder.map { PlacedWidget(descriptorID: $0) }, forKey: "layout", in: defaults)
         saveStored(["antigravity": priorOrder], forKey: "layout.metricOrderByProvider", in: defaults)
@@ -93,7 +103,9 @@ final class AntigravityLayoutTests: XCTestCase {
         let store = LayoutStore(registry: .antigravityOnly, defaults: defaults, storageKey: "layout")
 
         XCTAssertEqual(
-            store.orderedSupportedMetrics(for: "antigravity").map(\.id), priorOrder + ["antigravity.argonWeekly"])
+            store.orderedSupportedMetrics(for: "antigravity").map(\.id),
+            priorOrder + ["antigravity.argonWeekly"]
+        )
         XCTAssertTrue(store.isMetricEnabled("antigravity.argonWeekly"))
         XCTAssertEqual(store.priorityPinIDs, ["antigravity.claude"])
         XCTAssertNil(defaults.object(forKey: "layout.expandedMetrics"))
@@ -102,15 +114,20 @@ final class AntigravityLayoutTests: XCTestCase {
     func testSavedGeminiFlashStateStaysInvisibleWhileItsTombstonesAreRetained() {
         // `antigravity.geminiFlash`는 폐기 — UI에서 제외되나, 일시 부재 account card일 수도 있어 저장 상태는 tombstone으로 유지
         let defaults = makeDefaults("FlashFilter")
-        saveStored([
-            PlacedWidget(descriptorID: "antigravity.geminiPro"),
-            PlacedWidget(descriptorID: "antigravity.geminiFlash"),
-            PlacedWidget(descriptorID: "antigravity.claude")
-        ], forKey: "layout", in: defaults)
+        saveStored(
+            [
+                PlacedWidget(descriptorID: "antigravity.geminiPro"),
+                PlacedWidget(descriptorID: "antigravity.geminiFlash"),
+                PlacedWidget(descriptorID: "antigravity.claude"),
+            ],
+            forKey: "layout",
+            in: defaults
+        )
         defaults.set(["antigravity.geminiPro", "antigravity.geminiFlash"], forKey: "layout.priorityPins")
         saveStored(
             ["antigravity": ["antigravity.geminiFlash", "antigravity.geminiPro", "antigravity.claude"]],
-            forKey: "layout.metricOrderByProvider", in: defaults
+            forKey: "layout.metricOrderByProvider",
+            in: defaults
         )
 
         let store = LayoutStore(registry: .antigravityOnly, defaults: defaults, storageKey: "layout")
@@ -128,10 +145,14 @@ final class AntigravityLayoutTests: XCTestCase {
 
     func testAbsentPinsKeyStartsWithoutPriorityPins() {
         let defaults = makeDefaults("PinsAbsent")
-        saveStored([
-            PlacedWidget(descriptorID: "antigravity.geminiPro"),
-            PlacedWidget(descriptorID: "antigravity.claude")
-        ], forKey: "layout", in: defaults)
+        saveStored(
+            [
+                PlacedWidget(descriptorID: "antigravity.geminiPro"),
+                PlacedWidget(descriptorID: "antigravity.claude"),
+            ],
+            forKey: "layout",
+            in: defaults
+        )
 
         let store = LayoutStore(registry: .antigravityOnly, defaults: defaults, storageKey: "layout")
 
@@ -145,8 +166,11 @@ final class AntigravityLayoutTests: XCTestCase {
         defaults.set(["antigravity.claude"], forKey: "layout.priorityPins")
 
         let store = LayoutStore(registry: .antigravityOnly, defaults: defaults, storageKey: "layout")
-        XCTAssertEqual(store.priorityPinIDs, ["antigravity.claude"],
-                       "a user-saved pin set must not gain the new default pins")
+        XCTAssertEqual(
+            store.priorityPinIDs,
+            ["antigravity.claude"],
+            "a user-saved pin set must not gain the new default pins"
+        )
     }
 
     // MARK: - Fixtures
@@ -167,8 +191,8 @@ final class AntigravityLayoutTests: XCTestCase {
     }
 }
 
-private extension WidgetRegistry {
+extension WidgetRegistry {
     /// Antigravity provider만 담은 registry — `DefaultLayout` seed가 4개 metric으로 좁혀짐
     @MainActor
-    static var antigravityOnly: WidgetRegistry { .from([AntigravityProvider()]) }
+    fileprivate static var antigravityOnly: WidgetRegistry { .from([AntigravityProvider()]) }
 }

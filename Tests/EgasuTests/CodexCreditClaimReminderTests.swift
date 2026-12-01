@@ -1,25 +1,35 @@
 import Foundation
 import Synchronization
 import XCTest
+
 @testable import Egasu
 
 extension CodexCreditExpiryReminderTests {
     func claimStore(
-        _ providers: [SequenceProviderRuntime], defaults: UserDefaults, center: Center
+        _ providers: [SequenceProviderRuntime],
+        defaults: UserDefaults,
+        center: Center
     ) -> WidgetDataStore {
         let settings = NotificationSettingsStore(defaults: defaults)
         settings.codexCreditExpiry = true
         let store = WidgetDataStore(
-            registry: WidgetRegistry.from(providers), providers: providers,
+            registry: WidgetRegistry.from(providers),
+            providers: providers,
             cache: ProviderSnapshotCache(userDefaults: defaults, persistsWrites: false, now: { center.now }),
-            defaults: defaults, now: { center.now }, notificationSettings: { settings },
-            providerIdentityKeys: Dictionary(uniqueKeysWithValues: providers.map { ($0.provider.id, "workspace") }))
+            defaults: defaults,
+            now: { center.now },
+            notificationSettings: { settings },
+            providerIdentityKeys: Dictionary(uniqueKeysWithValues: providers.map { ($0.provider.id, "workspace") })
+        )
         store.configureCodexCreditReminders(scheduler: center.scheduler())
         return store
     }
 
     func checkPending(
-        _ expected: [Date], store: WidgetDataStore, center: Center, line: UInt = #line
+        _ expected: [Date],
+        store: WidgetDataStore,
+        center: Center,
+        line: UInt = #line
     ) async {
         let read = expectation(description: "만료 예약 대조")
         center.nextPendingRead = read
@@ -43,20 +53,28 @@ extension CodexCreditExpiryReminderTests {
         let aliasID = AccountUsageCardPlanner.cardID(family: "codex", profileID: UUID().uuidString)
         let primary = try verified(snapshot(count: 1, expiries: [firstExpiry], observed: now), using: alice)
         let alias = try verified(
-            snapshot(count: 1, expiries: [firstExpiry], observed: now, card: aliasID), using: alice)
+            snapshot(count: 1, expiries: [firstExpiry], observed: now, card: aliasID),
+            using: alice
+        )
         let replacement = try verified(snapshot(count: 1, expiries: [secondExpiry], observed: now), using: bob)
         let runtimes = [
             SequenceProviderRuntime(
-                provider: CodexProvider.makeProvider(), descriptors: [], snapshots: [primary, replacement]),
+                provider: CodexProvider.makeProvider(),
+                descriptors: [],
+                snapshots: [primary, replacement]
+            ),
             SequenceProviderRuntime(
-                provider: CodexProvider.makeProvider(id: aliasID), descriptors: [], snapshots: [alias])
+                provider: CodexProvider.makeProvider(id: aliasID),
+                descriptors: [],
+                snapshots: [alias]
+            ),
         ]
         let store = claimStore(runtimes, defaults: defaults, center: center)
         for runtime in runtimes { _ = await store.refresh(providerID: runtime.provider.id, force: true) }
         await checkPending(fireDates(firstExpiry), store: store, center: center)
 
         let list = try JSONSerialization.data(withJSONObject: [
-            "available_count": 1, "credits": [["id": "used", "expires_at": firstExpiry.timeIntervalSince1970]]
+            "available_count": 1, "credits": [["id": "used", "expires_at": firstExpiry.timeIntervalSince1970]],
         ])
         let http = RoutingHTTPClient { request in
             if request.method == "GET" { return HTTPResponse(statusCode: 200, headers: [:], body: list) }
@@ -65,11 +83,15 @@ extension CodexCreditExpiryReminderTests {
             return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"code":"reset"}"#.utf8))
         }
         let service = CodexResetClaimService(
-            usageClient: CodexUsageClient(http: http), credentialLoader: { _, _ in alice })
+            usageClient: CodexUsageClient(http: http),
+            credentialLoader: { _, _ in alice }
+        )
         service.onUnavailable = { store.codexCreditsUnavailable(cardID: "codex", credits: $0) }
         let outcome = await service.claim(
-            creditExpiringAt: firstExpiry, redeemRequestID: "first",
-            binding: try XCTUnwrap(primary.codexResetClaimBinding))
+            creditExpiringAt: firstExpiry,
+            redeemRequestID: "first",
+            binding: try XCTUnwrap(primary.codexResetClaimBinding)
+        )
         XCTAssertEqual(outcome, .success)
         await checkPending(fireDates(secondExpiry), store: store, center: center)
 
@@ -77,8 +99,9 @@ extension CodexCreditExpiryReminderTests {
         await restarted.reconcile(
             accounts: [
                 (try XCTUnwrap(alias.liveQuotaAccountKey), "Alice", alias),
-                (try XCTUnwrap(replacement.liveQuotaAccountKey), "Bob", replacement)
-            ], now: now
+                (try XCTUnwrap(replacement.liveQuotaAccountKey), "Bob", replacement),
+            ],
+            now: now
         ).value
         XCTAssertEqual(center.requests.values.map(\.date).sorted(), fireDates(secondExpiry))
         XCTAssertEqual(Set(center.requests.values.map(\.subtitle)), ["Bob"])
@@ -96,7 +119,7 @@ extension CodexCreditExpiryReminderTests {
                 (0, [], 200, [], .noCredit),
                 (1, [remainingCredit], 200, fireDates(other), .noCredit),
                 (2, [remainingCredit], 200, fireDates(selected) + fireDates(other), .failed),
-                (0, [], 503, fireDates(selected) + fireDates(other), .failed)
+                (0, [], 503, fireDates(selected) + fireDates(other), .failed),
             ]
         for input in cases {
             let defaults = defaults()
@@ -108,29 +131,36 @@ extension CodexCreditExpiryReminderTests {
             _ = await store.refresh(providerID: "codex", force: true)
             await checkPending(fireDates(selected) + fireDates(other), store: store, center: center)
             let response = HTTPResponse(
-                statusCode: input.status, headers: [:],
+                statusCode: input.status,
+                headers: [:],
                 body: try JSONSerialization.data(withJSONObject: [
-                    "available_count": input.count, "credits": input.credits
-                ]))
+                    "available_count": input.count, "credits": input.credits,
+                ])
+            )
             let http = RoutingHTTPClient { request in
                 XCTAssertEqual(request.method, "GET")
                 return response
             }
             let service = CodexResetClaimService(
-                usageClient: CodexUsageClient(http: http), credentialLoader: { _, _ in state },
+                usageClient: CodexUsageClient(http: http),
+                credentialLoader: { _, _ in state },
                 refreshAfterClaim: { _ in
                     let refresh = await store.refresh(providerID: "codex", force: true)
                     XCTAssertEqual(refresh, .failed)
-                })
+                }
+            )
             service.onUnavailable = { store.codexCreditsUnavailable(cardID: "codex", credits: $0) }
             let result = await service.claim(
-                creditExpiringAt: selected, redeemRequestID: "missing",
-                binding: try XCTUnwrap(reading.codexResetClaimBinding))
+                creditExpiringAt: selected,
+                redeemRequestID: "missing",
+                binding: try XCTUnwrap(reading.codexResetClaimBinding)
+            )
             XCTAssertEqual(result, input.result)
             await checkPending(input.dates, store: store, center: center)
             let restarted = CodexCreditExpiryReminders(scheduler: center.scheduler(), defaults: defaults)
             await restarted.reconcile(
-                accounts: [(try XCTUnwrap(reading.liveQuotaAccountKey), "Alice", reading)], now: now
+                accounts: [(try XCTUnwrap(reading.liveQuotaAccountKey), "Alice", reading)],
+                now: now
             ).value
             XCTAssertEqual(center.requests.values.map(\.date).sorted(), input.dates.sorted())
         }
@@ -180,7 +210,9 @@ extension CodexCreditExpiryReminderTests {
     }
 
     private func checkReplayedConsumption(
-        countOnlyAfterDatedRefresh: Bool, failures: Int = 1, startsOffline: Bool = false,
+        countOnlyAfterDatedRefresh: Bool,
+        failures: Int = 1,
+        startsOffline: Bool = false,
         verification: ReplayInventory = .complete
     ) async throws {
         let now = Date.now
@@ -192,7 +224,9 @@ extension CodexCreditExpiryReminderTests {
         let state = try auth(subject: "alice", source: .keychain)
         let replacementLogin = try auth(subject: "bob", source: .keychain)
         let reading = try verified(
-            snapshot(count: initialDates.count, expiries: initialDates, observed: now), using: state)
+            snapshot(count: initialDates.count, expiries: initialDates, observed: now),
+            using: state
+        )
         let provider = CodexProvider.makeProvider()
         let runtime = SequenceProviderRuntime(provider: provider, descriptors: [], snapshots: [reading])
         let store = claimStore([runtime], defaults: defaults, center: center)
@@ -204,7 +238,7 @@ extension CodexCreditExpiryReminderTests {
             "available_count": initialDates.count,
             "credits": beforeCredits.enumerated().map { index, date -> [String: Any] in
                 ["id": index == 0 ? "used" : "original-\(index)", "expires_at": date.timeIntervalSince1970]
-            }
+            },
         ])
         let finalCount = verification == .newGrants ? 3 : 1
         let finalDates = Array(repeating: expiry, count: finalCount) + otherDates
@@ -212,7 +246,7 @@ extension CodexCreditExpiryReminderTests {
             "available_count": finalDates.count + (verification == .incomplete ? 1 : 0),
             "credits": finalDates.enumerated().map { index, date -> [String: Any] in
                 ["id": "remaining-\(index)", "expires_at": date.timeIntervalSince1970]
-            }
+            },
         ])
         let server = Mutex((posts: 0, available: 2))
         let http = RoutingHTTPClient { request in
@@ -238,7 +272,8 @@ extension CodexCreditExpiryReminderTests {
             refreshAfterClaim: { _ in
                 let refresh = await store.refresh(providerID: "codex", force: true)
                 XCTAssertEqual(refresh, .failed)
-            })
+            }
+        )
         service.onUnavailable = { store.codexCreditsUnavailable(cardID: "codex", credits: $0) }
         let binding = try XCTUnwrap(reading.codexResetClaimBinding)
         let lost = await service.claim(creditExpiringAt: expiry, redeemRequestID: "replayed", binding: binding)
@@ -249,7 +284,9 @@ extension CodexCreditExpiryReminderTests {
         let interimCount = server.withLock { $0.available }
         let interimExpiries = Array(repeating: expiry, count: interimCount) + otherDates
         let remaining = try verified(
-            snapshot(count: interimExpiries.count, expiries: interimExpiries, observed: center.now), using: state)
+            snapshot(count: interimExpiries.count, expiries: interimExpiries, observed: center.now),
+            using: state
+        )
         let transient = ProviderSnapshot.error(provider: provider, message: "unavailable", category: .http5xx)
         var readings = [remaining]
         if countOnlyAfterDatedRefresh {
@@ -259,7 +296,10 @@ extension CodexCreditExpiryReminderTests {
         readings.append(transient)
         let updated = SequenceProviderRuntime(provider: provider, descriptors: [], snapshots: readings)
         store.replaceProviderCatalog(
-            registry: WidgetRegistry.from([updated]), providers: [updated], identityKeys: ["codex": "workspace"])
+            registry: WidgetRegistry.from([updated]),
+            providers: [updated],
+            identityKeys: ["codex": "workspace"]
+        )
         _ = await store.refresh(providerID: "codex", force: true)
         await checkPending(interimExpiries.flatMap { fireDates($0) }, store: store, center: center)
         if countOnlyAfterDatedRefresh {
@@ -279,7 +319,9 @@ extension CodexCreditExpiryReminderTests {
         let posts = http.requests.filter { $0.method == "POST" }
         let confirmationReads = verification == .changedLogin ? [] : ["GET"]
         XCTAssertEqual(
-            http.requests.map(\.method), ["GET"] + Array(repeating: "POST", count: failures + 1) + confirmationReads)
+            http.requests.map(\.method),
+            ["GET"] + Array(repeating: "POST", count: failures + 1) + confirmationReads
+        )
         for post in posts {
             let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(post.body)) as? [String: String])
             XCTAssertEqual(body["credit_id"], "used")
@@ -300,10 +342,14 @@ extension CodexCreditExpiryReminderTests {
         if verification.defersSelected {
             center.now = Date.now
             let recovery = try verified(
-                snapshot(count: finalDates.count, expiries: finalDates, observed: center.now), using: state)
+                snapshot(count: finalDates.count, expiries: finalDates, observed: center.now),
+                using: state
+            )
             let recovered = SequenceProviderRuntime(provider: provider, descriptors: [], snapshots: [recovery])
             store.replaceProviderCatalog(
-                registry: WidgetRegistry.from([recovered]), providers: [recovered], identityKeys: ["codex": "workspace"]
+                registry: WidgetRegistry.from([recovered]),
+                providers: [recovered],
+                identityKeys: ["codex": "workspace"]
             )
             let refreshed = await store.refresh(providerID: "codex", force: true)
             XCTAssertEqual(refreshed, .refreshed)

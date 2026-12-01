@@ -1,14 +1,20 @@
 import SQLite3
 import XCTest
+
 @testable import Egasu
 
 @MainActor
 final class KiloCollectionReviewTests: XCTestCase {
     func testRoutedModelKeepsBillingProviderSeparateFromUpstream() async throws {
         let database = try KiloReviewDatabase()
-        try database.step("auto", provider: "kilo", model: "auto", fields: [
-            "model": ["providerID": "anthropic", "modelID": "tiered-model"]
-        ])
+        try database.step(
+            "auto",
+            provider: "kilo",
+            model: "auto",
+            fields: [
+                "model": ["providerID": "anthropic", "modelID": "tiered-model"]
+            ]
+        )
 
         let result = try await collect(database)
         let record = try XCTUnwrap(result.records.first)
@@ -18,9 +24,14 @@ final class KiloCollectionReviewTests: XCTestCase {
         XCTAssertEqual(record.responseModel, "tiered-model")
         XCTAssertEqual(record.upstreamProvider, "anthropic")
         XCTAssertEqual(record.totalTokens, 120)
-        let claudeScan = try XCTUnwrap(UsageHistoryBuilder.scan(
-            result, providerID: "claude", since: .distantPast, pricing: pricing
-        ))
+        let claudeScan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(
+                result,
+                providerID: "claude",
+                since: .distantPast,
+                pricing: pricing
+            )
+        )
         XCTAssertTrue(claudeScan.series.daily.isEmpty)
     }
 
@@ -48,9 +59,12 @@ final class KiloCollectionReviewTests: XCTestCase {
 
         let result = try await collect(database)
         XCTAssertEqual(result.records.count, 4)
-        XCTAssertEqual(Set(result.records.compactMap(\.responseID)), [
-            "generation-1", "generation-2", "header-only", "kilo:vercel:header-only"
-        ])
+        XCTAssertEqual(
+            Set(result.records.compactMap(\.responseID)),
+            [
+                "generation-1", "generation-2", "header-only", "kilo:vercel:header-only",
+            ]
+        )
     }
 
     func testIndependentZeroCostCallsWithoutResponseIDsAreRetained() async throws {
@@ -74,7 +88,9 @@ final class KiloCollectionReviewTests: XCTestCase {
         XCTAssertEqual(record.recordedCostUSD, 0)
         XCTAssertTrue(record.zeroCostIsUnknown)
 
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: .empty))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: .empty)
+        )
         let day = try XCTUnwrap(scan.series.daily.first)
         XCTAssertEqual(day.totalTokens, 120)
         XCTAssertNil(day.costUSD)
@@ -88,7 +104,9 @@ final class KiloCollectionReviewTests: XCTestCase {
         try database.step("recorded", model: "requested-unpriced", cost: 0.3, fields: fields)
         let result = try await collect(database)
 
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: pricing))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: pricing)
+        )
         let day = try XCTUnwrap(scan.series.daily.first)
         XCTAssertEqual(day.totalTokens, 240)
         XCTAssertEqual(try XCTUnwrap(day.costUSD), 0.30002, accuracy: 1e-9)
@@ -103,7 +121,9 @@ final class KiloCollectionReviewTests: XCTestCase {
             let result = try await collect(database)
             XCTAssertEqual(result.records.first?.granularity, .request)
 
-            let scan = try XCTUnwrap(UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: pricing))
+            let scan = try XCTUnwrap(
+                UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: pricing)
+            )
             let day = try XCTUnwrap(scan.series.daily.first)
             XCTAssertEqual(day.totalTokens, 101_001)
             XCTAssertEqual(try XCTUnwrap(day.costUSD), 0.0525005, accuracy: 1e-9)
@@ -116,7 +136,9 @@ final class KiloCollectionReviewTests: XCTestCase {
         let result = try await collect(database)
         XCTAssertEqual(result.records.first?.granularity, .aggregate)
 
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: pricing))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: pricing)
+        )
         XCTAssertEqual(try XCTUnwrap(scan.series.daily.first?.costUSD), 0.0105001, accuracy: 1e-9)
     }
 
@@ -129,7 +151,9 @@ final class KiloCollectionReviewTests: XCTestCase {
         XCTAssertEqual(result.records.first?.granularity, .aggregate)
         XCTAssertTrue(result.records.first?.issues.contains(.unresolvedMirror) == true)
 
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: pricing))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: pricing)
+        )
         XCTAssertTrue(scan.series.daily.isEmpty)
         XCTAssertEqual(scan.rejectedMetadataRows, 1)
     }
@@ -151,7 +175,9 @@ final class KiloCollectionReviewTests: XCTestCase {
         XCTAssertEqual(unresolved.compactMap(\.recordedCostUSD).reduce(0, +), 0.7, accuracy: 1e-9)
         XCTAssertTrue(result.records.first { $0.id == "part-v1" }?.issues.isEmpty == true)
         XCTAssertTrue(result.records.first { $0.id == "independent-v2-session" }?.issues.isEmpty == true)
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: .empty))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: .empty)
+        )
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 240)
         XCTAssertEqual(try XCTUnwrap(scan.series.daily.first?.costUSD), 0.6, accuracy: 1e-9)
         XCTAssertEqual(scan.rejectedMetadataRows, 3)
@@ -164,7 +190,10 @@ final class KiloCollectionReviewTests: XCTestCase {
         try second.assistant("v2", seq: 1, cost: 0.2)
         try second.execute("UPDATE session_message SET session_id='same-session'")
         let collector = UsageSQLiteCollector(
-            sourceID: "kilo", roots: [first.file, second.file], includeFile: { _ in true }, parse: KiloUsageParser.database
+            sourceID: "kilo",
+            roots: [first.file, second.file],
+            includeFile: { _ in true },
+            parse: KiloUsageParser.database
         )
         let collected = await UsageCollectionCoordinator(collectors: [collector]).collect(since: .distantPast)
         let result = try XCTUnwrap(collected)
@@ -178,12 +207,14 @@ final class KiloCollectionReviewTests: XCTestCase {
     func testLegacyEstimatedZeroPreservesInclusiveTokenBuckets() throws {
         let usage: [String: Any] = [
             "tokensIn": 100, "tokensOut": 20, "cacheReads": 30, "cacheWrites": 10,
-            "cost": 0, "apiProtocol": "openai", "modelInfo": ["id": "tiered-model"]
+            "cost": 0, "apiProtocol": "openai", "modelInfo": ["id": "tiered-model"],
         ]
         let encodedUsage = String(decoding: try JSONSerialization.data(withJSONObject: usage), as: UTF8.self)
-        let messages: [[String: Any]] = [[
-            "type": "say", "say": "api_req_started", "ts": 1_793_494_800_000, "text": encodedUsage
-        ]]
+        let messages: [[String: Any]] = [
+            [
+                "type": "say", "say": "api_req_started", "ts": 1_793_494_800_000, "text": encodedUsage,
+            ]
+        ]
         let data = try JSONSerialization.data(withJSONObject: messages)
         let result = try KiloUsageParser.legacy(data, path: "/fixture/task/ui_messages.json")
         let record = try XCTUnwrap(result.first)
@@ -209,14 +240,17 @@ final class KiloCollectionReviewTests: XCTestCase {
             ("relative.sqlite", kilo.appendingPathComponent("relative.sqlite")),
             ("nested/ledger", kilo.appendingPathComponent("nested/ledger")),
             (root.appendingPathComponent("absolute.sqlite").path, root.appendingPathComponent("absolute.sqlite")),
-            (root.appendingPathComponent("absolute-ledger").path, root.appendingPathComponent("absolute-ledger"))
+            (root.appendingPathComponent("absolute-ledger").path, root.appendingPathComponent("absolute-ledger")),
         ]
 
         for (index, entry) in cases.enumerated() {
             let (configured, file) = entry
             let database = try KiloReviewDatabase(file: file)
             try database.step("selected-\(index)", input: 100 + index)
-            let result = try await registry(home: home, environment: ["XDG_DATA_HOME": data.path, "KILO_DB": configured])
+            let result = try await registry(
+                home: home,
+                environment: ["XDG_DATA_HOME": data.path, "KILO_DB": configured]
+            )
             XCTAssertEqual(result.records.count, 1, configured)
             XCTAssertEqual(result.records.first?.totalTokens, 120 + index, configured)
             XCTAssertEqual(result.records.first?.filePath, file.resolvingSymlinksInPath().path, configured)
@@ -236,7 +270,10 @@ final class KiloCollectionReviewTests: XCTestCase {
         try FileManager.default.createSymbolicLink(at: linkedDirectory, withDestinationURL: real)
 
         for configured in [linkedFile, linkedDirectory.appendingPathComponent("custom.sqlite")] {
-            let result = try await registry(home: root.appendingPathComponent("home"), environment: ["KILO_DB": configured.path])
+            let result = try await registry(
+                home: root.appendingPathComponent("home"),
+                environment: ["KILO_DB": configured.path]
+            )
             XCTAssertEqual(result.records.count, 1)
             XCTAssertEqual(result.records.first?.filePath, database.file.resolvingSymlinksInPath().path)
             XCTAssertEqual(result.sources.first { $0.sourceID == "kilo" }?.completedStores, 1)
@@ -250,7 +287,9 @@ final class KiloCollectionReviewTests: XCTestCase {
         let database = try KiloReviewDatabase(file: data.appendingPathComponent("kilo/kilo.db"))
         try database.step("disk")
         let result = try await registry(
-            home: root.appendingPathComponent("home"), environment: ["XDG_DATA_HOME": data.path, "KILO_DB": ":memory:"])
+            home: root.appendingPathComponent("home"),
+            environment: ["XDG_DATA_HOME": data.path, "KILO_DB": ":memory:"]
+        )
         XCTAssertTrue(result.records.isEmpty)
         XCTAssertEqual(result.sources.first { $0.sourceID == "kilo" }?.completedStores, 0)
         XCTAssertEqual(result.readFailureCount, 0)
@@ -261,13 +300,22 @@ final class KiloCollectionReviewTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let data = root.appendingPathComponent("xdg")
         let kilo = data.appendingPathComponent("kilo")
-        for (name, input) in [("kilo.db", 100), ("kilo-dev.db", 200), ("opencode-old.db", 300), ("opencode-dev.db", 900), ("unrelated.db", 999)] {
+        for (name, input) in [
+            ("kilo.db", 100), ("kilo-dev.db", 200), ("opencode-old.db", 300), ("opencode-dev.db", 900),
+            ("unrelated.db", 999),
+        ] {
             let database = try KiloReviewDatabase(file: kilo.appendingPathComponent(name))
             try database.step(name, input: input, output: 0)
         }
-        try FileManager.default.createSymbolicLink(at: kilo.appendingPathComponent("kilo-copy.db"), withDestinationURL: kilo.appendingPathComponent("kilo.db"))
+        try FileManager.default.createSymbolicLink(
+            at: kilo.appendingPathComponent("kilo-copy.db"),
+            withDestinationURL: kilo.appendingPathComponent("kilo.db")
+        )
 
-        let result = try await registry(home: root.appendingPathComponent("home"), environment: ["XDG_DATA_HOME": data.path])
+        let result = try await registry(
+            home: root.appendingPathComponent("home"),
+            environment: ["XDG_DATA_HOME": data.path]
+        )
         XCTAssertEqual(result.records.count, 3)
         XCTAssertEqual(result.records.reduce(0) { $0 + $1.totalTokens }, 600)
         XCTAssertEqual(result.sources.first { $0.sourceID == "kilo" }?.completedStores, 3)
@@ -275,14 +323,28 @@ final class KiloCollectionReviewTests: XCTestCase {
 
     private var pricing: ModelPricing {
         let rates = ModelRates(
-            inputPerMillion: 0.1, outputPerMillion: 0.5, cacheWritePerMillion: 0.125, cacheReadPerMillion: 0.01,
-            inputAbove200kPerMillion: 0.5, outputAbove200kPerMillion: 2.5,
-            longContextThresholdTokens: 100_000)
-        return ModelPricing(supplement: PricingSupplement(), primary: PricingCatalog(entries: ["tiered-model": rates]), secondary: PricingCatalog())
+            inputPerMillion: 0.1,
+            outputPerMillion: 0.5,
+            cacheWritePerMillion: 0.125,
+            cacheReadPerMillion: 0.01,
+            inputAbove200kPerMillion: 0.5,
+            outputAbove200kPerMillion: 2.5,
+            longContextThresholdTokens: 100_000
+        )
+        return ModelPricing(
+            supplement: PricingSupplement(),
+            primary: PricingCatalog(entries: ["tiered-model": rates]),
+            secondary: PricingCatalog()
+        )
     }
 
     private func collect(_ database: KiloReviewDatabase) async throws -> UsageCollection {
-        let collector = UsageSQLiteCollector(sourceID: "kilo", roots: [database.file], includeFile: { _ in true }, parse: KiloUsageParser.database)
+        let collector = UsageSQLiteCollector(
+            sourceID: "kilo",
+            roots: [database.file],
+            includeFile: { _ in true },
+            parse: KiloUsageParser.database
+        )
         let collected = await UsageCollectionCoordinator(collectors: [collector]).collect(since: .distantPast)
         let result = try XCTUnwrap(collected)
         XCTAssertEqual(result.readFailureCount, 0)
@@ -315,13 +377,18 @@ final class KiloReviewDatabase {
             self.file = directory.appendingPathComponent("usage.db")
             ownedDirectory = directory
         }
-        try FileManager.default.createDirectory(at: self.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: self.file.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         guard sqlite3_open(self.file.path, &handle) == SQLITE_OK else { throw CocoaError(.fileWriteUnknown) }
-        try execute("""
-        CREATE TABLE message(id TEXT PRIMARY KEY,session_id TEXT,time_created INTEGER,data TEXT);
-        CREATE TABLE part(id TEXT PRIMARY KEY,message_id TEXT,session_id TEXT,time_created INTEGER,data TEXT);
-        CREATE TABLE session_message(id TEXT PRIMARY KEY,session_id TEXT,type TEXT,seq INTEGER,time_created INTEGER,data TEXT);
-        """)
+        try execute(
+            """
+            CREATE TABLE message(id TEXT PRIMARY KEY,session_id TEXT,time_created INTEGER,data TEXT);
+            CREATE TABLE part(id TEXT PRIMARY KEY,message_id TEXT,session_id TEXT,time_created INTEGER,data TEXT);
+            CREATE TABLE session_message(id TEXT PRIMARY KEY,session_id TEXT,type TEXT,seq INTEGER,time_created INTEGER,data TEXT);
+            """
+        )
     }
 
     func execute(_ sql: String) throws {
@@ -329,36 +396,52 @@ final class KiloReviewDatabase {
     }
 
     func message(
-        _ id: String, session: String? = nil, provider: String = "anthropic", model: String = "tiered-model",
-        input: Int = 100, output: Int = 20, cost: Double = 0.1
+        _ id: String,
+        session: String? = nil,
+        provider: String = "anthropic",
+        model: String = "tiered-model",
+        input: Int = 100,
+        output: Int = 20,
+        cost: Double = 0.1
     ) throws {
         let data: [String: Any] = [
             "role": "assistant", "providerID": provider, "modelID": model, "cost": cost,
-            "time": ["created": timestamp], "tokens": tokens(input: input, output: output)
+            "time": ["created": timestamp], "tokens": tokens(input: input, output: output),
         ]
         try execute("INSERT INTO message VALUES(\(text(id)),\(text(session ?? id)),\(timestamp),\(try json(data)))")
     }
 
     func step(
-        _ id: String, session: String? = nil, provider: String = "anthropic", model: String = "tiered-model",
-        input: Int = 100, output: Int = 20, cost: Double = 0.1, fields: [String: Any] = [:]
+        _ id: String,
+        session: String? = nil,
+        provider: String = "anthropic",
+        model: String = "tiered-model",
+        input: Int = 100,
+        output: Int = 20,
+        cost: Double = 0.1,
+        fields: [String: Any] = [:]
     ) throws {
         try message(id, session: session, provider: provider, model: model, input: input, output: output, cost: cost)
         var data: [String: Any] = [
             "type": "step-finish", "reason": "stop", "cost": cost,
-            "time": ["start": timestamp, "end": timestamp + 1000], "tokens": tokens(input: input, output: output)
+            "time": ["start": timestamp, "end": timestamp + 1000], "tokens": tokens(input: input, output: output),
         ]
         data.merge(fields) { _, new in new }
-        try execute("INSERT INTO part VALUES(\(text("part-" + id)),\(text(id)),\(text(session ?? id)),\(timestamp),\(try json(data)))")
+        try execute(
+            "INSERT INTO part VALUES(\(text("part-" + id)),\(text(id)),\(text(session ?? id)),\(timestamp),\(try json(data)))"
+        )
     }
 
     func assistant(_ id: String, seq: Int?, input: Int = 100, output: Int = 20, cost: Double?) throws {
         var data: [String: Any] = [
-            "model": ["providerID": "anthropic", "id": "tiered-model"], "time": ["created": timestamp, "completed": timestamp + 1000],
-            "tokens": tokens(input: input, output: output)
+            "model": ["providerID": "anthropic", "id": "tiered-model"],
+            "time": ["created": timestamp, "completed": timestamp + 1000],
+            "tokens": tokens(input: input, output: output),
         ]
         if let cost { data["cost"] = cost }
-        try execute("INSERT INTO session_message VALUES(\(text(id)),\(text(id)),'assistant',\(seq.map(String.init) ?? "NULL"),\(timestamp),\(try json(data)))")
+        try execute(
+            "INSERT INTO session_message VALUES(\(text(id)),\(text(id)),'assistant',\(seq.map(String.init) ?? "NULL"),\(timestamp),\(try json(data)))"
+        )
     }
 
     private func tokens(input: Int, output: Int) -> [String: Any] {

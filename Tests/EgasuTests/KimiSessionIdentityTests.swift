@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -16,20 +17,32 @@ final class KimiSessionIdentityTests: XCTestCase {
             }
             try files.writeText(path, #"{"access_token":"test-kimi-after"}"#)
             return .init(
-                statusCode: 200, headers: [:],
+                statusCode: 200,
+                headers: [:],
                 body: Data(
-                    #"{"usages":{"limit_5h":{"used_ratio":0.25}}}"#.utf8))
+                    #"{"usages":{"limit_5h":{"used_ratio":0.25}}}"#.utf8
+                )
+            )
         }
         let provider = KimiProvider(
             authStore: KimiAuthStore(
-                files: files, environment: FakeEnvironment(["KIMI_CODE_HOME": home.path]), homeDirectory: { home }),
-            usageClient: KimiUsageClient(http: client), pricing: { .empty })
+                files: files,
+                environment: FakeEnvironment(["KIMI_CODE_HOME": home.path]),
+                homeDirectory: { home }
+            ),
+            usageClient: KimiUsageClient(http: client),
+            pricing: { .empty }
+        )
         let suite = "EgasuTests.KimiSessionIdentity." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let cache = ProviderSnapshotCache(userDefaults: defaults)
         let store = WidgetDataStore(
-            registry: .from([provider]), providers: [provider], cache: cache, defaults: defaults)
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults
+        )
 
         let outcome = await store.refresh(providerID: "kimi", force: true, trigger: .manual)
 

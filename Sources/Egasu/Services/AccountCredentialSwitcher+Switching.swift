@@ -109,8 +109,11 @@ extension AccountCredentialSwitcher {
                 if current.family == "codex",
                     let snapshot = try checksCodexDeparture
                         ? expectedCodexSnapshot : loadSnapshot(for: current, allowInteraction: true),
-                   snapshot.codexStaleSharedCredentialFingerprints?.contains(CodexAuthStore.credentialFingerprint(active.credential)) == true,
-                   identity(of: snapshot, family: current.family)?.identityKey == current.identityKey {
+                    snapshot.codexStaleSharedCredentialFingerprints?.contains(
+                        CodexAuthStore.credentialFingerprint(active.credential)
+                    ) == true,
+                    identity(of: snapshot, family: current.family)?.identityKey == current.identityKey
+                {
                     preserved = snapshot
                 }
             }
@@ -140,7 +143,8 @@ extension AccountCredentialSwitcher {
             try applySharedAuthentication(target, family: selected.family, expectedClaudeState: initialClaudeState)
             let applied = try readSharedAuthentication(family: selected.family)
             guard let applied,
-                  identity(of: applied, family: selected.family)?.identityKey == selected.identityKey else {
+                identity(of: applied, family: selected.family)?.identityKey == selected.identityKey
+            else {
                 throw Error.switchVerificationFailed(selected.label)
             }
             if selected.family == "codex", target.codexStaleSharedCredentialFingerprints != nil {
@@ -160,8 +164,11 @@ extension AccountCredentialSwitcher {
                     }
                 } catch {
                     AppDiagnostics.failure(
-                        .accountRollback, error: error, providerID: selected.family,
-                        localContext: "restore shared login")
+                        .accountRollback,
+                        error: error,
+                        providerID: selected.family,
+                        localContext: "restore shared login"
+                    )
                 }
             }
             throw error

@@ -27,9 +27,13 @@ enum OpenClawSessionParser {
             default: return nil
             }
             guard var message = object["message"] as? [String: Any], message["role"] as? String == "assistant",
-                  message["api"] as? String != "openclaw-transcript" else { return nil }
+                message["api"] as? String != "openclaw-transcript"
+            else { return nil }
             if message["provider"] as? String == "openclaw",
-               ["delivery-mirror", "gateway-injected"].contains(message["model"] as? String ?? "") { return nil }
+                ["delivery-mirror", "gateway-injected"].contains(message["model"] as? String ?? "")
+            {
+                return nil
+            }
             if let value = UsageJSON.string(message["provider"]) { provider = value }
             if let value = UsageJSON.string(message["model"]) { model = value }
             message["provider"] = provider
@@ -64,7 +68,10 @@ enum OpenClawSessionParser {
     }
 
     private static func parseTranscript(
-        _ data: Data, path: String, session: String? = nil, allowIncompleteTail: Bool = false
+        _ data: Data,
+        path: String,
+        session: String? = nil,
+        allowIncompleteTail: Bool = false
     ) throws -> [UsageRecord] {
         try Task.checkCancellation()
         var transcript = data
@@ -92,11 +99,17 @@ enum OpenClawSessionParser {
         }
         guard headerRead else { throw CocoaError(.coderReadCorrupt) }
         if incompleteTail {
-            records.append(UsageRecord(
-                sourceID: "openclaw", formatID: "openclaw-session", filePath: path,
-                sessionID: state.session, parentSession: state.parent, kind: "incomplete-tail",
-                issues: [.invalidMetadata]
-            ))
+            records.append(
+                UsageRecord(
+                    sourceID: "openclaw",
+                    formatID: "openclaw-session",
+                    filePath: path,
+                    sessionID: state.session,
+                    parentSession: state.parent,
+                    kind: "incomplete-tail",
+                    issues: [.invalidMetadata]
+                )
+            )
         }
         return records
     }
@@ -109,7 +122,9 @@ enum OpenClawSessionParser {
         let cold = OpenClawColdArchiveReader(database: database, path: path, tables: tables)
         var states: [String: State] = [:]
         var records: [UsageRecord] = []
-        try database.rows("SELECT session_id, seq, event_json\(optional) FROM transcript_events ORDER BY session_id, seq") { row in
+        try database.rows(
+            "SELECT session_id, seq, event_json\(optional) FROM transcript_events ORDER BY session_id, seq"
+        ) { row in
             guard let session = UsageJSON.string(row["session_id"]) else { throw CocoaError(.coderReadCorrupt) }
             let data: Data
             if let text = row["event_json"] as? String {
@@ -117,19 +132,29 @@ enum OpenClawSessionParser {
             } else if let compressed = row["event_zstd"] as? Data {
                 guard compressed.count <= 4 * 1024 * 1024 else { throw CocoaError(.coderReadCorrupt) }
                 data = try UsageZstandard.decode(compressed, maximumBytes: 4 * 1024 * 1024)
-                guard UsageLogNumbers.count(row["event_utf8_bytes"]) == data.count else { throw CocoaError(.coderReadCorrupt) }
+                guard UsageLogNumbers.count(row["event_utf8_bytes"]) == data.count else {
+                    throw CocoaError(.coderReadCorrupt)
+                }
             } else if let sequence = UsageLogNumbers.count(row["seq"]),
-                      let restored = try cold.payload(session: session, sequence: sequence) {
+                let restored = try cold.payload(session: session, sequence: sequence)
+            {
                 guard UsageLogNumbers.count(row["event_utf8_bytes"]) == restored.count else {
                     throw CocoaError(.coderReadCorrupt)
                 }
                 data = restored
             } else {
-                records.append(UsageRecord(
-                    sourceID: "openclaw", formatID: "openclaw-session", filePath: path, sessionID: session,
-                    id: UsageLogNumbers.count(row["seq"]).map { "seq:\($0)" }, kind: "missing-payload",
-                    providerID: states[session]?.provider, issues: [.invalidMetadata]
-                ))
+                records.append(
+                    UsageRecord(
+                        sourceID: "openclaw",
+                        formatID: "openclaw-session",
+                        filePath: path,
+                        sessionID: session,
+                        id: UsageLogNumbers.count(row["seq"]).map { "seq:\($0)" },
+                        kind: "missing-payload",
+                        providerID: states[session]?.provider,
+                        issues: [.invalidMetadata]
+                    )
+                )
                 states[session]?.provider = nil
                 states[session]?.model = nil
                 return
@@ -143,10 +168,13 @@ enum OpenClawSessionParser {
             states[session] = state
         }
         if tables.contains("session_transcript_archives") {
-            try database.rows("SELECT session_id, encoding, archive_blob, archive_sha256 FROM session_transcript_archives") { row in
+            try database.rows(
+                "SELECT session_id, encoding, archive_blob, archive_sha256 FROM session_transcript_archives"
+            ) { row in
                 guard let session = UsageJSON.string(row["session_id"]), let bytes = row["archive_blob"] as? Data,
-                      let hash = row["archive_sha256"] as? String, OpenClawColdArchiveReader.sha256(bytes) == hash,
-                      let encoding = row["encoding"] as? String, ["identity", "zstd"].contains(encoding) else {
+                    let hash = row["archive_sha256"] as? String, OpenClawColdArchiveReader.sha256(bytes) == hash,
+                    let encoding = row["encoding"] as? String, ["identity", "zstd"].contains(encoding)
+                else {
                     throw CocoaError(.coderReadCorrupt)
                 }
                 let data = encoding == "zstd" ? try UsageZstandard.decode(bytes) : bytes

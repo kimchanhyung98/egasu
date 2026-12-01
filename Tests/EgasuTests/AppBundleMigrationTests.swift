@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -8,28 +9,39 @@ final class AppBundleMigrationTests: XCTestCase {
         let legacy = fixture.commands.appendingPathComponent("openusage")
         let current = fixture.commands.appendingPathComponent("egasu")
         try FileManager.default.createSymbolicLink(
-            atPath: legacy.path, withDestinationPath: fixture.source.appendingPathComponent("Contents/Helpers/openusage").path
+            atPath: legacy.path,
+            withDestinationPath: fixture.source.appendingPathComponent("Contents/Helpers/openusage").path
         )
         try FileManager.default.createSymbolicLink(
-            atPath: current.path, withDestinationPath: fixture.source.appendingPathComponent("Contents/Helpers/egasu").path
+            atPath: current.path,
+            withDestinationPath: fixture.source.appendingPathComponent("Contents/Helpers/egasu").path
         )
         var relaunched: URL?
 
-        XCTAssertTrue(try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { url in
-            XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.source.path))
-            XCTAssertEqual(try Data(contentsOf: url.appendingPathComponent("Contents/Helpers/egasu")), Data("helper".utf8))
-            for command in [legacy, current] {
-                XCTAssertEqual(command.resolvingSymlinksInPath().path,
-                               fixture.destination.appendingPathComponent("Contents/Helpers/egasu").path)
+        XCTAssertTrue(
+            try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { url in
+                XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.source.path))
+                XCTAssertEqual(
+                    try Data(contentsOf: url.appendingPathComponent("Contents/Helpers/egasu")),
+                    Data("helper".utf8)
+                )
+                for command in [legacy, current] {
+                    XCTAssertEqual(
+                        command.resolvingSymlinksInPath().path,
+                        fixture.destination.appendingPathComponent("Contents/Helpers/egasu").path
+                    )
+                }
+                relaunched = url
             }
-            relaunched = url
-        })
+        )
         XCTAssertEqual(relaunched, fixture.destination)
         let installed = try XCTUnwrap(Bundle(url: fixture.destination))
         XCTAssertEqual(installed.bundleIdentifier, "com.kimchanhyung98.openusage")
-        XCTAssertFalse(try AppBundleMigration.migrateIfNeeded(bundle: installed, commandDirectory: fixture.commands) { _ in
-            XCTFail("A completed migration must not restart again")
-        })
+        XCTAssertFalse(
+            try AppBundleMigration.migrateIfNeeded(bundle: installed, commandDirectory: fixture.commands) { _ in
+                XCTFail("A completed migration must not restart again")
+            }
+        )
     }
 
     func testFailedRelaunchSchedulingRestoresAppAndOwnedCommands() throws {
@@ -38,9 +50,11 @@ final class AppBundleMigrationTests: XCTestCase {
         let originalTarget = fixture.source.appendingPathComponent("Contents/Helpers/openusage").path
         try FileManager.default.createSymbolicLink(atPath: command.path, withDestinationPath: originalTarget)
 
-        XCTAssertThrowsError(try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { _ in
-            throw CocoaError(.executableNotLoadable)
-        })
+        XCTAssertThrowsError(
+            try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { _ in
+                throw CocoaError(.executableNotLoadable)
+            }
+        )
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.source.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.destination.path))
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: command.path), originalTarget)
@@ -53,21 +67,31 @@ final class AppBundleMigrationTests: XCTestCase {
         let marker = fixture.destination.appendingPathComponent("keep")
         try Data("other installation".utf8).write(to: marker)
 
-        XCTAssertThrowsError(try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { _ in
-            XCTFail("A destination conflict must keep the current app open")
-        })
+        XCTAssertThrowsError(
+            try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { _ in
+                XCTFail("A destination conflict must keep the current app open")
+            }
+        )
         XCTAssertEqual(try Data(contentsOf: marker), Data("other installation".utf8))
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.source.path))
     }
 
     func testDanglingDestinationSymlinkIsNeverReplaced() throws {
         let fixture = try makeFixture()
-        try FileManager.default.createSymbolicLink(atPath: fixture.destination.path, withDestinationPath: "/missing/other.app")
+        try FileManager.default.createSymbolicLink(
+            atPath: fixture.destination.path,
+            withDestinationPath: "/missing/other.app"
+        )
 
-        XCTAssertThrowsError(try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { _ in
-            XCTFail("A dangling destination is still owned by someone else")
-        })
-        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: fixture.destination.path), "/missing/other.app")
+        XCTAssertThrowsError(
+            try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { _ in
+                XCTFail("A dangling destination is still owned by someone else")
+            }
+        )
+        XCTAssertEqual(
+            try FileManager.default.destinationOfSymbolicLink(atPath: fixture.destination.path),
+            "/missing/other.app"
+        )
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.source.path))
     }
 
@@ -78,7 +102,9 @@ final class AppBundleMigrationTests: XCTestCase {
         try Data("user command".utf8).write(to: file)
         try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "/other/app/helper")
 
-        XCTAssertTrue(try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { _ in })
+        XCTAssertTrue(
+            try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { _ in }
+        )
         XCTAssertEqual(try Data(contentsOf: file), Data("user command".utf8))
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), "/other/app/helper")
     }
@@ -89,18 +115,24 @@ final class AppBundleMigrationTests: XCTestCase {
         try FileManager.default.moveItem(at: fixture.source, to: actual)
         try FileManager.default.createSymbolicLink(at: fixture.source, withDestinationURL: actual)
 
-        XCTAssertThrowsError(try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { _ in
-            XCTFail("A symlink must not be treated as an installed app directory")
-        })
+        XCTAssertThrowsError(
+            try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { _ in
+                XCTFail("A symlink must not be treated as an installed app directory")
+            }
+        )
         XCTAssertTrue(FileManager.default.fileExists(atPath: actual.path))
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: fixture.source.path), actual.path)
     }
 
     func testPermissionFailureKeepsTheOriginalApp() throws {
         let fixture = try makeFixture()
-        XCTAssertThrowsError(try AppBundleMigration.migrateIfNeeded(
-            bundle: fixture.bundle, commandDirectory: fixture.commands, fileManager: DeniedMoveFileManager()
-        ) { _ in XCTFail("A failed move must not terminate the old process") })
+        XCTAssertThrowsError(
+            try AppBundleMigration.migrateIfNeeded(
+                bundle: fixture.bundle,
+                commandDirectory: fixture.commands,
+                fileManager: DeniedMoveFileManager()
+            ) { _ in XCTFail("A failed move must not terminate the old process") }
+        )
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.source.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.destination.path))
     }
@@ -109,18 +141,23 @@ final class AppBundleMigrationTests: XCTestCase {
         let fixture = try makeReadOnlyCommands()
         var approvals = 0
         var relaunched = false
-        XCTAssertTrue(try AppBundleMigration.migrateIfNeeded(
-            bundle: fixture.bundle, commandDirectory: fixture.commands,
-            replacePrivilegedLink: { url, expected, target in
-                approvals += 1
-                try self.replaceAsAuthorized(url, expected: expected, target: target)
-            }
-        ) { _ in relaunched = true })
+        XCTAssertTrue(
+            try AppBundleMigration.migrateIfNeeded(
+                bundle: fixture.bundle,
+                commandDirectory: fixture.commands,
+                replacePrivilegedLink: { url, expected, target in
+                    approvals += 1
+                    try self.replaceAsAuthorized(url, expected: expected, target: target)
+                }
+            ) { _ in relaunched = true }
+        )
         XCTAssertEqual(approvals, 1)
         XCTAssertTrue(relaunched)
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.source.path))
-        XCTAssertEqual(fixture.commands.appendingPathComponent("openusage").resolvingSymlinksInPath().path,
-                       fixture.destination.appendingPathComponent("Contents/Helpers/egasu").path)
+        XCTAssertEqual(
+            fixture.commands.appendingPathComponent("openusage").resolvingSymlinksInPath().path,
+            fixture.destination.appendingPathComponent("Contents/Helpers/egasu").path
+        )
     }
 
     func testCancelledOrFailedAuthorizationPreservesOriginalAppAndCommand() throws {
@@ -128,18 +165,27 @@ final class AppBundleMigrationTests: XCTestCase {
             let fixture = try makeReadOnlyCommands()
             let originalTarget = fixture.source.appendingPathComponent("Contents/Helpers/openusage").path
             var approvals = 0
-            XCTAssertThrowsError(try AppBundleMigration.migrateIfNeeded(
-                bundle: fixture.bundle, commandDirectory: fixture.commands,
-                replacePrivilegedLink: { _, _, _ in approvals += 1; throw error }
-            ) { _ in XCTFail("Authorization failure must not schedule a restart") }) {
+            XCTAssertThrowsError(
+                try AppBundleMigration.migrateIfNeeded(
+                    bundle: fixture.bundle,
+                    commandDirectory: fixture.commands,
+                    replacePrivilegedLink: { _, _, _ in
+                        approvals += 1
+                        throw error
+                    }
+                ) { _ in XCTFail("Authorization failure must not schedule a restart") }
+            ) {
                 XCTAssertEqual(($0 as NSError).code, error.errorCode)
             }
             XCTAssertEqual(approvals, 1)
             XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.source.path))
             XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.destination.path))
-            XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(
-                atPath: fixture.commands.appendingPathComponent("openusage").path
-            ), originalTarget)
+            XCTAssertEqual(
+                try FileManager.default.destinationOfSymbolicLink(
+                    atPath: fixture.commands.appendingPathComponent("openusage").path
+                ),
+                originalTarget
+            )
         }
     }
 
@@ -147,19 +193,25 @@ final class AppBundleMigrationTests: XCTestCase {
         let fixture = try makeReadOnlyCommands()
         let originalTarget = fixture.source.appendingPathComponent("Contents/Helpers/openusage").path
         var approvals = 0
-        XCTAssertThrowsError(try AppBundleMigration.migrateIfNeeded(
-            bundle: fixture.bundle, commandDirectory: fixture.commands,
-            replacePrivilegedLink: { url, expected, target in
-                approvals += 1
-                try self.replaceAsAuthorized(url, expected: expected, target: target)
-            }
-        ) { _ in throw CocoaError(.executableNotLoadable) })
+        XCTAssertThrowsError(
+            try AppBundleMigration.migrateIfNeeded(
+                bundle: fixture.bundle,
+                commandDirectory: fixture.commands,
+                replacePrivilegedLink: { url, expected, target in
+                    approvals += 1
+                    try self.replaceAsAuthorized(url, expected: expected, target: target)
+                }
+            ) { _ in throw CocoaError(.executableNotLoadable) }
+        )
         XCTAssertEqual(approvals, 2)
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.source.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.destination.path))
-        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(
-            atPath: fixture.commands.appendingPathComponent("openusage").path
-        ), originalTarget)
+        XCTAssertEqual(
+            try FileManager.default.destinationOfSymbolicLink(
+                atPath: fixture.commands.appendingPathComponent("openusage").path
+            ),
+            originalTarget
+        )
     }
 
     private func makeReadOnlyCommands() throws -> Fixture {
@@ -182,7 +234,9 @@ final class AppBundleMigrationTests: XCTestCase {
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory) }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", CommandLineToolInstaller.replacementCommand(at: url, expected: expected, target: target)]
+        process.arguments = [
+            "-c", CommandLineToolInstaller.replacementCommand(at: url, expected: expected, target: target),
+        ]
         try process.run()
         process.waitUntilExit()
         XCTAssertEqual(process.terminationStatus, 0)
@@ -192,14 +246,20 @@ final class AppBundleMigrationTests: XCTestCase {
         let fixture = try makeFixture()
         let command = fixture.commands.appendingPathComponent("openusage")
         try FileManager.default.createSymbolicLink(
-            atPath: command.path, withDestinationPath: fixture.source.appendingPathComponent("Contents/Helpers/openusage").path
+            atPath: command.path,
+            withDestinationPath: fixture.source.appendingPathComponent("Contents/Helpers/openusage").path
         )
 
-        XCTAssertThrowsError(try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { _ in
-            try FileManager.default.removeItem(at: command)
-            try FileManager.default.createSymbolicLink(atPath: command.path, withDestinationPath: "/unrelated/helper")
-            throw CocoaError(.executableNotLoadable)
-        })
+        XCTAssertThrowsError(
+            try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { _ in
+                try FileManager.default.removeItem(at: command)
+                try FileManager.default.createSymbolicLink(
+                    atPath: command.path,
+                    withDestinationPath: "/unrelated/helper"
+                )
+                throw CocoaError(.executableNotLoadable)
+            }
+        )
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: command.path), "/unrelated/helper")
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.destination.path))
     }
@@ -210,15 +270,18 @@ final class AppBundleMigrationTests: XCTestCase {
         let current = fixture.commands.appendingPathComponent("egasu")
         let expected = fixture.destination.appendingPathComponent("Contents/Helpers/egasu").path
         try FileManager.default.createSymbolicLink(
-            atPath: command.path, withDestinationPath: fixture.source.appendingPathComponent("Contents/Helpers/openusage").path
+            atPath: command.path,
+            withDestinationPath: fixture.source.appendingPathComponent("Contents/Helpers/openusage").path
         )
         try FileManager.default.createSymbolicLink(atPath: current.path, withDestinationPath: expected)
         try FileManager.default.moveItem(at: fixture.source, to: fixture.destination)
         let installed = try XCTUnwrap(Bundle(url: fixture.destination))
 
-        XCTAssertFalse(try AppBundleMigration.migrateIfNeeded(bundle: installed, commandDirectory: fixture.commands) { _ in
-            XCTFail("Repairing commands must not restart the already renamed app")
-        })
+        XCTAssertFalse(
+            try AppBundleMigration.migrateIfNeeded(bundle: installed, commandDirectory: fixture.commands) { _ in
+                XCTFail("Repairing commands must not restart the already renamed app")
+            }
+        )
         for link in [command, current] {
             XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), expected)
             XCTAssertTrue(FileManager.default.fileExists(atPath: link.path))
@@ -234,13 +297,18 @@ final class AppBundleMigrationTests: XCTestCase {
             try FileManager.default.copyItem(at: fixture.source, to: fixture.destination)
             if legacyIsSymlink {
                 try FileManager.default.removeItem(at: fixture.source)
-                try FileManager.default.createSymbolicLink(atPath: fixture.source.path, withDestinationPath: "/missing/other.app")
+                try FileManager.default.createSymbolicLink(
+                    atPath: fixture.source.path,
+                    withDestinationPath: "/missing/other.app"
+                )
             }
             let installed = try XCTUnwrap(Bundle(url: fixture.destination))
 
-            XCTAssertFalse(try AppBundleMigration.migrateIfNeeded(bundle: installed, commandDirectory: fixture.commands) { _ in
-                XCTFail("A separate legacy path must be preserved")
-            })
+            XCTAssertFalse(
+                try AppBundleMigration.migrateIfNeeded(bundle: installed, commandDirectory: fixture.commands) { _ in
+                    XCTFail("A separate legacy path must be preserved")
+                }
+            )
             XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: command.path), originalTarget)
         }
     }
@@ -255,14 +323,17 @@ final class AppBundleMigrationTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: fixture.commands.path)
         var replacements = 0
 
-        XCTAssertThrowsError(try AppBundleMigration.migrateIfNeeded(
-            bundle: fixture.bundle, commandDirectory: fixture.commands,
-            replacePrivilegedLink: { url, expected, target in
-                replacements += 1
-                if replacements == 3 { throw CocoaError(.fileWriteNoPermission) }
-                try self.replaceAsAuthorized(url, expected: expected, target: target)
-            }
-        ) { _ in throw CocoaError(.executableNotLoadable) }) { error in
+        XCTAssertThrowsError(
+            try AppBundleMigration.migrateIfNeeded(
+                bundle: fixture.bundle,
+                commandDirectory: fixture.commands,
+                replacePrivilegedLink: { url, expected, target in
+                    replacements += 1
+                    if replacements == 3 { throw CocoaError(.fileWriteNoPermission) }
+                    try self.replaceAsAuthorized(url, expected: expected, target: target)
+                }
+            ) { _ in throw CocoaError(.executableNotLoadable) }
+        ) { error in
             let failure = error as? AppBundleMigration.RecoveryError
             XCTAssertEqual((failure?.underlyingError as? CocoaError)?.code, .executableNotLoadable)
             XCTAssertEqual(failure?.recoveryErrors.count, 1)
@@ -272,8 +343,10 @@ final class AppBundleMigrationTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.destination.path))
         for name in ["openusage", "egasu"] {
             let command = fixture.commands.appendingPathComponent(name)
-            XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: command.path),
-                           fixture.destination.appendingPathComponent("Contents/Helpers/egasu").path)
+            XCTAssertEqual(
+                try FileManager.default.destinationOfSymbolicLink(atPath: command.path),
+                fixture.destination.appendingPathComponent("Contents/Helpers/egasu").path
+            )
             XCTAssertTrue(FileManager.default.fileExists(atPath: command.path))
         }
     }
@@ -282,19 +355,26 @@ final class AppBundleMigrationTests: XCTestCase {
         let fixture = try makeFixture()
         let command = fixture.commands.appendingPathComponent("openusage")
         try FileManager.default.createSymbolicLink(
-            atPath: command.path, withDestinationPath: fixture.source.appendingPathComponent("Contents/Helpers/openusage").path
+            atPath: command.path,
+            withDestinationPath: fixture.source.appendingPathComponent("Contents/Helpers/openusage").path
         )
 
-        XCTAssertThrowsError(try AppBundleMigration.migrateIfNeeded(
-            bundle: fixture.bundle, commandDirectory: fixture.commands, fileManager: DeniedRollbackFileManager()
-        ) { _ in throw CocoaError(.executableNotLoadable) }) { error in
+        XCTAssertThrowsError(
+            try AppBundleMigration.migrateIfNeeded(
+                bundle: fixture.bundle,
+                commandDirectory: fixture.commands,
+                fileManager: DeniedRollbackFileManager()
+            ) { _ in throw CocoaError(.executableNotLoadable) }
+        ) { error in
             XCTAssertTrue(error is AppBundleMigration.RecoveryError)
             XCTAssertEqual(((error as NSError).userInfo[NSMultipleUnderlyingErrorsKey] as? [Error])?.count, 1)
         }
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.source.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.destination.path))
-        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: command.path),
-                       fixture.destination.appendingPathComponent("Contents/Helpers/egasu").path)
+        XCTAssertEqual(
+            try FileManager.default.destinationOfSymbolicLink(atPath: command.path),
+            fixture.destination.appendingPathComponent("Contents/Helpers/egasu").path
+        )
         XCTAssertTrue(FileManager.default.fileExists(atPath: command.path))
     }
 
@@ -303,19 +383,25 @@ final class AppBundleMigrationTests: XCTestCase {
         try FileManager.default.moveItem(at: fixture.source, to: fixture.destination)
         let installed = try XCTUnwrap(Bundle(url: fixture.destination))
 
-        XCTAssertThrowsError(try AppBundleMigration.migrateIfNeeded(
-            bundle: installed, commandDirectory: fixture.commands,
-            replacePrivilegedLink: { _, _, _ in throw CocoaError(.userCancelled) }
-        ) { _ in XCTFail("Repair must not schedule a restart") }) { error in
+        XCTAssertThrowsError(
+            try AppBundleMigration.migrateIfNeeded(
+                bundle: installed,
+                commandDirectory: fixture.commands,
+                replacePrivilegedLink: { _, _, _ in throw CocoaError(.userCancelled) }
+            ) { _ in XCTFail("Repair must not schedule a restart") }
+        ) { error in
             XCTAssertTrue(error is AppBundleMigration.RecoveryError)
         }
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.destination.path))
-        XCTAssertFalse(try AppBundleMigration.migrateIfNeeded(
-            bundle: installed, commandDirectory: fixture.commands,
-            replacePrivilegedLink: { url, expected, target in
-                try self.replaceAsAuthorized(url, expected: expected, target: target)
-            }
-        ) { _ in XCTFail("Successful repair must not schedule a restart") })
+        XCTAssertFalse(
+            try AppBundleMigration.migrateIfNeeded(
+                bundle: installed,
+                commandDirectory: fixture.commands,
+                replacePrivilegedLink: { url, expected, target in
+                    try self.replaceAsAuthorized(url, expected: expected, target: target)
+                }
+            ) { _ in XCTFail("Successful repair must not schedule a restart") }
+        )
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.commands.appendingPathComponent("openusage").path))
     }
 
@@ -324,21 +410,26 @@ final class AppBundleMigrationTests: XCTestCase {
             ("com.kimchanhyung98.openusage.dev", "egasu", true),
             ("com.robinebers.openusage", "egasu", true),
             ("com.kimchanhyung98.openusage", "OpenUsage", true),
-            ("com.kimchanhyung98.openusage", "egasu", false)
+            ("com.kimchanhyung98.openusage", "egasu", false),
         ] {
             let fixture = try makeFixture(identifier: identifier, name: name, feed: feed)
-            XCTAssertFalse(try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { _ in
-                XCTFail("Only a newly installed production egasu build may rename the legacy path")
-            })
+            XCTAssertFalse(
+                try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) {
+                    _ in
+                    XCTFail("Only a newly installed production egasu build may rename the legacy path")
+                }
+            )
             XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.source.path))
         }
     }
 
     func testCustomAppFilenameIsPreserved() throws {
         let fixture = try makeFixture(filename: "My Usage.app")
-        XCTAssertFalse(try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { _ in
-            XCTFail("A user-chosen filename must be preserved")
-        })
+        XCTAssertFalse(
+            try AppBundleMigration.migrateIfNeeded(bundle: fixture.bundle, commandDirectory: fixture.commands) { _ in
+                XCTFail("A user-chosen filename must be preserved")
+            }
+        )
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.source.path))
     }
 
@@ -368,7 +459,9 @@ final class AppBundleMigrationTests: XCTestCase {
         name: String = "egasu",
         feed: Bool = true
     ) throws -> Fixture {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("AppBundleMigrationTests.\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "AppBundleMigrationTests.\(UUID().uuidString)"
+        )
         let source = root.appendingPathComponent(filename)
         let helpers = source.appendingPathComponent("Contents/Helpers")
         let commands = root.appendingPathComponent("bin")
@@ -380,8 +473,15 @@ final class AppBundleMigrationTests: XCTestCase {
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
             .write(to: source.appendingPathComponent("Contents/Info.plist"))
         try Data("helper".utf8).write(to: helpers.appendingPathComponent("egasu"))
-        try FileManager.default.createSymbolicLink(atPath: helpers.appendingPathComponent("openusage").path, withDestinationPath: "egasu")
-        return Fixture(bundle: try XCTUnwrap(Bundle(url: source)), source: source,
-                       destination: root.appendingPathComponent("egasu.app"), commands: commands)
+        try FileManager.default.createSymbolicLink(
+            atPath: helpers.appendingPathComponent("openusage").path,
+            withDestinationPath: "egasu"
+        )
+        return Fixture(
+            bundle: try XCTUnwrap(Bundle(url: source)),
+            source: source,
+            destination: root.appendingPathComponent("egasu.app"),
+            commands: commands
+        )
     }
 }

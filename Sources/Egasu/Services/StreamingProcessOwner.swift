@@ -44,6 +44,7 @@ final class StreamingProcessOwner: @unchecked Sendable {
         lock.withLock { isShuttingDown = true }
     }
 
+    /// 새 실행을 차단하고, 종료 요청한 작업의 프로세스·출력 정리가 끝날 때까지 대기.
     func shutdown() async {
         let controllers = lock.withLock {
             isShuttingDown = true

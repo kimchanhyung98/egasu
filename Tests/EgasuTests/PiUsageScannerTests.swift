@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class PiUsageScannerTests: XCTestCase {
@@ -9,36 +10,54 @@ final class PiUsageScannerTests: XCTestCase {
         supplement: PricingSupplement(),
         primary: PricingCatalog(entries: [
             "composer-2.5": ModelRates(
-                inputPerMillion: 10, outputPerMillion: 20,
-                cacheWritePerMillion: 10, cacheReadPerMillion: 1
+                inputPerMillion: 10,
+                outputPerMillion: 20,
+                cacheWritePerMillion: 10,
+                cacheReadPerMillion: 1
             )
         ]),
         secondary: PricingCatalog(entries: [:])
     )
 
     private func line(
-        id: String = "m1", ts: String = "2026-07-12T10:00:00.000Z", provider: String = "anthropic",
-        model: String = "claude-opus-4-8", input: Int = 100, output: Int = 50,
-        cacheRead: Int = 0, cacheWrite: Int = 0, cacheWrite1h: Int = 0, total: Int = 150,
-        cost: String? = "0.5", costObject: String? = nil, responseModel: String? = nil
+        id: String = "m1",
+        ts: String = "2026-07-12T10:00:00.000Z",
+        provider: String = "anthropic",
+        model: String = "claude-opus-4-8",
+        input: Int = 100,
+        output: Int = 50,
+        cacheRead: Int = 0,
+        cacheWrite: Int = 0,
+        cacheWrite1h: Int = 0,
+        total: Int = 150,
+        cost: String? = "0.5",
+        costObject: String? = nil,
+        responseModel: String? = nil
     ) -> Data {
         let costJSON = costObject.map { ",\"cost\":\($0)" } ?? cost.map { ",\"cost\":{\"total\":\($0)}" } ?? ""
         let responseModelJSON = responseModel.map { ",\"responseModel\":\"\($0)\"" } ?? ""
         let json = """
-        {"type":"message","id":"\(id)","timestamp":"\(ts)","message":{"role":"assistant","provider":"\(provider)","model":"\(model)"\(responseModelJSON),"usage":{"input":\(input),"output":\(output),"cacheRead":\(cacheRead),"cacheWrite":\(cacheWrite),"cacheWrite1h":\(cacheWrite1h),"totalTokens":\(total)\(costJSON)}}}
-        """
+            {"type":"message","id":"\(id)","timestamp":"\(ts)","message":{"role":"assistant","provider":"\(provider)","model":"\(model)"\(responseModelJSON),"usage":{"input":\(input),"output":\(output),"cacheRead":\(cacheRead),"cacheWrite":\(cacheWrite),"cacheWrite1h":\(cacheWrite1h),"totalTokens":\(total)\(costJSON)}}}
+            """
         return Data(json.utf8)
     }
 
     func testCollectsPiOMPAndUnknownProvidersWithoutLosingRouting() async throws {
         let home = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: home) }
-        try UsageRecordFixture.write(line(provider: "nvidia-nim", responseModel: "upstream-model"),
-                                     to: home.appendingPathComponent(".pi/agent/sessions/a.jsonl"))
-        try UsageRecordFixture.write(#"{"type":"model_usage","id":"m2","timestamp":"2026-07-12T10:00:00Z","provider":"anthropic","model":"claude-opus-4-8","usage":{"input":20,"output":10,"cost":{"total":0.2}}}"#,
-                                     to: home.appendingPathComponent(".omp/agent/sessions/b.jsonl"))
-        let collector = PiUsageScanner(environment: FakeEnvironment([:]), homeDirectory: { home },
-                                       incrementalScanner: IncrementalJSONLScanner<UsageRecord>())
+        try UsageRecordFixture.write(
+            line(provider: "nvidia-nim", responseModel: "upstream-model"),
+            to: home.appendingPathComponent(".pi/agent/sessions/a.jsonl")
+        )
+        try UsageRecordFixture.write(
+            #"{"type":"model_usage","id":"m2","timestamp":"2026-07-12T10:00:00Z","provider":"anthropic","model":"claude-opus-4-8","usage":{"input":20,"output":10,"cost":{"total":0.2}}}"#,
+            to: home.appendingPathComponent(".omp/agent/sessions/b.jsonl")
+        )
+        let collector = PiUsageScanner(
+            environment: FakeEnvironment([:]),
+            homeDirectory: { home },
+            incrementalScanner: IncrementalJSONLScanner<UsageRecord>()
+        )
         let resultResult = await collector.collect(since: .distantPast)
         let result = try XCTUnwrap(resultResult)
         XCTAssertEqual(result.records.count, 2)
@@ -47,22 +66,41 @@ final class PiUsageScannerTests: XCTestCase {
         XCTAssertEqual(unknown.model, "claude-opus-4-8")
         XCTAssertEqual(unknown.responseModel, "upstream-model")
         XCTAssertEqual(unknown.totalTokens, 150)
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: .empty))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(result, providerID: "claude", since: .distantPast, pricing: .empty)
+        )
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 30)
         XCTAssertEqual(scan.series.daily.first?.costUSD, 0.2)
     }
 
     func testForkCopiesDeduplicateButIndependentShortIDsSurvive() throws {
-        let original = try PiSessionParser.parse(Data((#"{"type":"session","id":"original"}"# + "\n" + String(decoding: line(), as: UTF8.self)).utf8),
-                                                 path: "/sessions/original.jsonl", sourceID: "omp")
-        let fork = try PiSessionParser.parse(Data((#"{"type":"session","id":"fork","parentSession":"/sessions/original.jsonl"}"# + "\n" + String(decoding: line(cost: "0"), as: UTF8.self)).utf8),
-                                             path: "/sessions/fork.jsonl", sourceID: "omp")
-        let independent = try PiSessionParser.parse(Data((#"{"type":"session","id":"other"}"# + "\n" + String(decoding: line(), as: UTF8.self)).utf8),
-                                                    path: "/sessions/other.jsonl", sourceID: "omp")
+        let original = try PiSessionParser.parse(
+            Data((#"{"type":"session","id":"original"}"# + "\n" + String(decoding: line(), as: UTF8.self)).utf8),
+            path: "/sessions/original.jsonl",
+            sourceID: "omp"
+        )
+        let fork = try PiSessionParser.parse(
+            Data(
+                (#"{"type":"session","id":"fork","parentSession":"/sessions/original.jsonl"}"# + "\n"
+                    + String(decoding: line(cost: "0"), as: UTF8.self)).utf8
+            ),
+            path: "/sessions/fork.jsonl",
+            sourceID: "omp"
+        )
+        let independent = try PiSessionParser.parse(
+            Data((#"{"type":"session","id":"other"}"# + "\n" + String(decoding: line(), as: UTF8.self)).utf8),
+            path: "/sessions/other.jsonl",
+            sourceID: "omp"
+        )
         for records in [fork + original + independent, independent + original + fork] {
             let unique = UsageRecordDeduplicator.records(records)
             XCTAssertEqual(unique.count, 2)
-            let scan = UsageRecordFixture.history(records: unique, providerID: "claude", since: .distantPast, pricing: .empty)
+            let scan = UsageRecordFixture.history(
+                records: unique,
+                providerID: "claude",
+                since: .distantPast,
+                pricing: .empty
+            )
             XCTAssertEqual(scan.series.daily.first?.totalTokens, 300)
             XCTAssertEqual(scan.series.daily.first?.costUSD, 1)
         }
@@ -73,22 +111,43 @@ final class PiUsageScannerTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let source = directory.appendingPathComponent("sessions/usage.jsonl")
         try UsageRecordFixture.write(line(provider: "cursor", model: "composer-2.5", cost: "0"), to: source)
-        let persistence = JSONLScanCachePersistence(namespace: "pi", schemaVersion: PiUsageScanner.cacheSchemaVersion,
-                                                   directory: directory.appendingPathComponent("cache"), writeDebounce: .milliseconds(1))
-        let first = UsageFileCollector(sourceID: "pi", roots: [source], scanner: IncrementalJSONLScanner(persistence: persistence),
-                                      includeFile: { _ in true }, parse: { try PiSessionParser.parse($0, path: $1, sourceID: "pi") })
+        let persistence = JSONLScanCachePersistence(
+            namespace: "pi",
+            schemaVersion: PiUsageScanner.cacheSchemaVersion,
+            directory: directory.appendingPathComponent("cache"),
+            writeDebounce: .milliseconds(1)
+        )
+        let first = UsageFileCollector(
+            sourceID: "pi",
+            roots: [source],
+            scanner: IncrementalJSONLScanner(persistence: persistence),
+            includeFile: { _ in true },
+            parse: { try PiSessionParser.parse($0, path: $1, sourceID: "pi") }
+        )
         let collectionResult = await first.collect(since: .distantPast)
         let collection = try XCTUnwrap(collectionResult)
-        let unpriced = try XCTUnwrap(UsageHistoryBuilder.scan(collection, providerID: "cursor", since: .distantPast, pricing: .empty))
+        let unpriced = try XCTUnwrap(
+            UsageHistoryBuilder.scan(collection, providerID: "cursor", since: .distantPast, pricing: .empty)
+        )
         XCTAssertEqual(unpriced.series.daily.first?.totalTokens, 150)
         XCTAssertNil(unpriced.series.daily.first?.costUSD)
         await first.flushCache()
-        let second = UsageFileCollector(sourceID: "pi", roots: [source], scanner: IncrementalJSONLScanner(persistence: persistence),
-                                       includeFile: { _ in true }, parse: { _, _ in XCTFail("Expected raw disk cache reuse"); return [] })
+        let second = UsageFileCollector(
+            sourceID: "pi",
+            roots: [source],
+            scanner: IncrementalJSONLScanner(persistence: persistence),
+            includeFile: { _ in true },
+            parse: { _, _ in
+                XCTFail("Expected raw disk cache reuse")
+                return []
+            }
+        )
         let restoredResult = await second.collect(since: .distantPast)
         let restored = try XCTUnwrap(restoredResult)
         XCTAssertEqual(restored.records, collection.records)
-        let priced = try XCTUnwrap(UsageHistoryBuilder.scan(restored, providerID: "cursor", since: .distantPast, pricing: pricing))
+        let priced = try XCTUnwrap(
+            UsageHistoryBuilder.scan(restored, providerID: "cursor", since: .distantPast, pricing: pricing)
+        )
         XCTAssertEqual(priced.series.daily.first?.totalTokens, 150)
         XCTAssertEqual(try XCTUnwrap(priced.series.daily.first?.costUSD), 0.002, accuracy: 1e-9)
     }
@@ -96,8 +155,11 @@ final class PiUsageScannerTests: XCTestCase {
     func testMalformedFilesPreserveValidRecordsAndDifferFromAbsentSource() async throws {
         let home = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: home) }
-        let collector = PiUsageScanner(environment: FakeEnvironment([:]), homeDirectory: { home },
-                                       incrementalScanner: IncrementalJSONLScanner<UsageRecord>())
+        let collector = PiUsageScanner(
+            environment: FakeEnvironment([:]),
+            homeDirectory: { home },
+            incrementalScanner: IncrementalJSONLScanner<UsageRecord>()
+        )
         let absentResult = await collector.collect(since: .distantPast)
         let absent = try XCTUnwrap(absentResult)
         XCTAssertTrue(absent.sources.allSatisfy { $0.status == .absent })
@@ -108,7 +170,9 @@ final class PiUsageScannerTests: XCTestCase {
         let partial = try XCTUnwrap(partialResult)
         XCTAssertEqual(partial.sources.first?.status, .complete)
         XCTAssertEqual(partial.readFailureCount, 0)
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(partial, providerID: "claude", since: .distantPast, pricing: .empty))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(partial, providerID: "claude", since: .distantPast, pricing: .empty)
+        )
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 150)
         XCTAssertNotNil(scan.metadataWarning)
         try FileManager.default.removeItem(at: root.appendingPathComponent("good.jsonl"))
@@ -132,26 +196,47 @@ final class PiUsageScannerTests: XCTestCase {
     }
 
     func testIncompleteCompactionRetainsOriginalRecordWithoutInventingRouting() throws {
-        let records = try PiSessionParser.parse(Data(#"{"type":"compaction","id":"c1","usage":{"input":100}}"#.utf8),
-                                                path: "/fixture/a.jsonl", sourceID: "omp")
+        let records = try PiSessionParser.parse(
+            Data(#"{"type":"compaction","id":"c1","usage":{"input":100}}"#.utf8),
+            path: "/fixture/a.jsonl",
+            sourceID: "omp"
+        )
         XCTAssertEqual(records.count, 1)
         XCTAssertEqual(records.first?.totalTokens, 100)
         XCTAssertNil(records.first?.providerID)
         XCTAssertNil(records.first?.model)
         XCTAssertTrue(records.first?.issues.contains(.invalidMetadata) == true)
-        let scan = UsageRecordFixture.history(records: records, providerID: "claude", since: .distantPast, pricing: .empty)
+        let scan = UsageRecordFixture.history(
+            records: records,
+            providerID: "claude",
+            since: .distantPast,
+            pricing: .empty
+        )
         XCTAssertNil(scan.usageHistory)
         XCTAssertNotNil(scan.metadataWarning)
     }
 
     func testResponseModelCacheWriteAndReportedTotalRemainIndependent() throws {
-        let entry = try XCTUnwrap(UsageRecordFixture.piRecord(line(cacheWrite: 1000, cacheWrite1h: 400, total: 5000,
-                                                                 responseModel: "resolved-model")))
+        let entry = try XCTUnwrap(
+            UsageRecordFixture.piRecord(
+                line(
+                    cacheWrite: 1000,
+                    cacheWrite1h: 400,
+                    total: 5000,
+                    responseModel: "resolved-model"
+                )
+            )
+        )
         XCTAssertEqual(entry.model, "claude-opus-4-8")
         XCTAssertEqual(entry.effectiveModel, "resolved-model")
         XCTAssertEqual(entry.tokens?.cacheWrite5m, 600)
         XCTAssertEqual(entry.tokens?.cacheWrite1h, 400)
-        let scan = UsageRecordFixture.history(records: [entry], providerID: "claude", since: .distantPast, pricing: .empty)
+        let scan = UsageRecordFixture.history(
+            records: [entry],
+            providerID: "claude",
+            since: .distantPast,
+            pricing: .empty
+        )
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 5000)
         XCTAssertEqual(scan.modelUsage?.daily.first?.models.first?.model, "resolved-model")
         XCTAssertEqual(scan.series.daily.first?.costUSD, 0.5)
@@ -161,7 +246,12 @@ final class PiUsageScannerTests: XCTestCase {
         for value in ["-1", "true", "\"invalid\"", "null"] {
             let record = try XCTUnwrap(UsageRecordFixture.piRecord(line(cost: value)))
             XCTAssertTrue(record.issues.contains(.invalidNumbers))
-            let scan = UsageRecordFixture.history(records: [record], providerID: "claude", since: .distantPast, pricing: pricing)
+            let scan = UsageRecordFixture.history(
+                records: [record],
+                providerID: "claude",
+                since: .distantPast,
+                pricing: pricing
+            )
             XCTAssertNil(scan.usageHistory)
             XCTAssertNotNil(scan.numericWarning)
         }
@@ -169,22 +259,37 @@ final class PiUsageScannerTests: XCTestCase {
 
     func testProviderReportedCostPreservesZeroAndExcludesCatalogCostFromReportedOnlyCards() throws {
         let estimated = try XCTUnwrap(UsageRecordFixture.piRecord(line(provider: "github-copilot", cost: "0.5")))
-        let reported = try XCTUnwrap(UsageRecordFixture.piRecord(line(
-            provider: "github-copilot", costObject: #"{"total":0,"totalFromProvider":true}"#
-        )))
+        let reported = try XCTUnwrap(
+            UsageRecordFixture.piRecord(
+                line(
+                    provider: "github-copilot",
+                    costObject: #"{"total":0,"totalFromProvider":true}"#
+                )
+            )
+        )
         XCTAssertEqual(estimated.costOrigin, .estimated)
         XCTAssertEqual(reported.costOrigin, .reported)
         XCTAssertFalse(reported.zeroCostIsUnknown)
-        let estimateScan = try XCTUnwrap(UsageHistoryBuilder.scan(
-            .init(records: [estimated]), providerID: "copilot", since: .distantPast,
-            pricing: pricing, allowEstimates: false
-        ))
+        let estimateScan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(
+                .init(records: [estimated]),
+                providerID: "copilot",
+                since: .distantPast,
+                pricing: pricing,
+                allowEstimates: false
+            )
+        )
         XCTAssertEqual(estimateScan.series.daily.first?.totalTokens, 150)
         XCTAssertNil(estimateScan.series.daily.first?.costUSD)
-        let reportedScan = try XCTUnwrap(UsageHistoryBuilder.scan(
-            .init(records: [reported]), providerID: "copilot", since: .distantPast,
-            pricing: pricing, allowEstimates: false
-        ))
+        let reportedScan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(
+                .init(records: [reported]),
+                providerID: "copilot",
+                since: .distantPast,
+                pricing: pricing,
+                allowEstimates: false
+            )
+        )
         XCTAssertEqual(reportedScan.series.daily.first?.costUSD, 0)
     }
 
@@ -209,7 +314,9 @@ final class PiUsageScannerTests: XCTestCase {
 
     func testReportedPiZeroBeatsOMPEstimatedDuplicate() throws {
         let header = #"{"type":"session","id":"same-session"}"# + "\n"
-        let pi = Data((header + String(decoding: line(costObject: #"{"total":0,"totalFromProvider":true}"#), as: UTF8.self)).utf8)
+        let pi = Data(
+            (header + String(decoding: line(costObject: #"{"total":0,"totalFromProvider":true}"#), as: UTF8.self)).utf8
+        )
         let omp = Data((header + String(decoding: line(cost: "0.5"), as: UTF8.self)).utf8)
         let reported = try XCTUnwrap(PiSessionParser.parse(pi, path: "/pi.jsonl", sourceID: "pi").first)
         let estimated = try XCTUnwrap(PiSessionParser.parse(omp, path: "/omp.jsonl", sourceID: "omp").first)
@@ -219,7 +326,12 @@ final class PiUsageScannerTests: XCTestCase {
         for input in [[reported, estimated], [estimated, reported]] {
             let deduplicated = UsageRecordDeduplicator.records(input)
             XCTAssertEqual(deduplicated.count, 1)
-            let scan = UsageRecordFixture.history(records: deduplicated, providerID: "claude", since: .distantPast, pricing: .empty)
+            let scan = UsageRecordFixture.history(
+                records: deduplicated,
+                providerID: "claude",
+                since: .distantPast,
+                pricing: .empty
+            )
             XCTAssertEqual(scan.series.daily.first?.costUSD, 0)
             XCTAssertEqual(scan.series.daily.first?.totalTokens, 150)
         }
@@ -231,12 +343,16 @@ final class PiUsageScannerTests: XCTestCase {
             (["OMP_PROFILE": "", "PI_PROFILE": "work"], ["OMP_PROFILE=other"], ".omp/agent/sessions"),
             (["PI_PROFILE": "work"], ["OMP_PROFILE="], ".omp/agent/sessions"),
             (["PI_PROFILE": "work"], [], ".omp/profiles/work/agent/sessions"),
-            (["OMP_PROFILE": "named", "PI_PROFILE": "work"], [], ".omp/profiles/named/agent/sessions")
+            (["OMP_PROFILE": "named", "PI_PROFILE": "work"], [], ".omp/profiles/named/agent/sessions"),
         ]
         for (process, shellValues, expected) in cases {
             let output = (["__EGASU_ENV_BEGIN__"] + shellValues + ["__EGASU_ENV_END__"]).joined(separator: "\0")
             let shell = LoginShellEnvironment(runner: OMPProfileShellRunner(stdout: output))
-            let reader = ProcessEnvironmentReader(processEnvironment: process, shellEnvironment: shell, launchSnapshot: { nil })
+            let reader = ProcessEnvironmentReader(
+                processEnvironment: process,
+                shellEnvironment: shell,
+                launchSnapshot: { nil }
+            )
             let resolved = await Task.detached {
                 PiPaths.ompSessionsDirectory(environment: reader, homeDirectory: home)
             }.value
@@ -253,8 +369,11 @@ final class PiUsageScannerTests: XCTestCase {
         try UsageRecordFixture.write("not json", to: settings)
         try UsageRecordFixture.write(line(id: "first"), to: first.appendingPathComponent("one.jsonl"))
         try UsageRecordFixture.write(line(id: "second"), to: second.appendingPathComponent("two.jsonl"))
-        let scanner = PiUsageScanner(environment: FakeEnvironment(), homeDirectory: { home },
-                                     incrementalScanner: IncrementalJSONLScanner<UsageRecord>())
+        let scanner = PiUsageScanner(
+            environment: FakeEnvironment(),
+            homeDirectory: { home },
+            incrementalScanner: IncrementalJSONLScanner<UsageRecord>()
+        )
         let brokenResult = await scanner.collect(since: .distantPast)
         let broken = try XCTUnwrap(brokenResult)
         XCTAssertGreaterThan(broken.readFailureCount, 0)
@@ -277,11 +396,16 @@ final class PiUsageScannerTests: XCTestCase {
         let settings = agent.appendingPathComponent("settings.json")
         let sessions = agent.appendingPathComponent("sessions")
         let other = home.appendingPathComponent("other")
-        try UsageRecordFixture.write(line(costObject: #"{"total":0,"totalFromProvider":true}"#),
-                                     to: sessions.appendingPathComponent("pi.jsonl"))
+        try UsageRecordFixture.write(
+            line(costObject: #"{"total":0,"totalFromProvider":true}"#),
+            to: sessions.appendingPathComponent("pi.jsonl")
+        )
         try UsageRecordFixture.write("{\"sessionDir\":\"\(other.path)\"}", to: settings)
-        let scanner = PiUsageScanner(environment: FakeEnvironment(["PI_CODING_AGENT_DIR": agent.path]),
-                                     homeDirectory: { home }, incrementalScanner: IncrementalJSONLScanner<UsageRecord>())
+        let scanner = PiUsageScanner(
+            environment: FakeEnvironment(["PI_CODING_AGENT_DIR": agent.path]),
+            homeDirectory: { home },
+            incrementalScanner: IncrementalJSONLScanner<UsageRecord>()
+        )
         let initialResult = await scanner.collect(since: .distantPast)
         let initial = try XCTUnwrap(initialResult)
         XCTAssertEqual(initial.records.first?.costOrigin, .estimated)
@@ -301,15 +425,19 @@ final class PiUsageScannerTests: XCTestCase {
         let agent = home.appendingPathComponent(".omp/agent")
         let sessions = agent.appendingPathComponent("sessions")
         let pi = line(id: "pi", costObject: #"{"total":0,"totalFromProvider":true}"#)
-        let omp = #"{"type":"message","id":"omp","timestamp":"2026-07-12T10:00:00.000Z","message":{"role":"assistant","provider":"anthropic","model":"claude-opus-4-8","usage":{"input":100,"output":50,"cacheWrite":100,"totalTokens":280,"reasoningTokens":7,"cttl":{"ephemeral5m":25,"ephemeral1h":75},"orchestration":{"input":30},"cost":{"total":0}}}}"#
+        let omp =
+            #"{"type":"message","id":"omp","timestamp":"2026-07-12T10:00:00.000Z","message":{"role":"assistant","provider":"anthropic","model":"claude-opus-4-8","usage":{"input":100,"output":50,"cacheWrite":100,"totalTokens":280,"reasoningTokens":7,"cttl":{"ephemeral5m":25,"ephemeral1h":75},"orchestration":{"input":30},"cost":{"total":0}}}}"#
         try UsageRecordFixture.write(pi, to: sessions.appendingPathComponent("pi.jsonl"))
         try UsageRecordFixture.write(omp, to: sessions.appendingPathComponent("omp.jsonl"))
         let alias = home.appendingPathComponent("sessions-alias")
         try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: sessions)
-        let scanner = PiUsageScanner(environment: FakeEnvironment([
-            "PI_CODING_AGENT_DIR": agent.path, "PI_CODING_AGENT_SESSION_DIR": alias.path + "/"
-        ]),
-                                     homeDirectory: { home }, incrementalScanner: IncrementalJSONLScanner<UsageRecord>())
+        let scanner = PiUsageScanner(
+            environment: FakeEnvironment([
+                "PI_CODING_AGENT_DIR": agent.path, "PI_CODING_AGENT_SESSION_DIR": alias.path + "/",
+            ]),
+            homeDirectory: { home },
+            incrementalScanner: IncrementalJSONLScanner<UsageRecord>()
+        )
         let collectedResult = await scanner.collect(since: .distantPast)
         let collected = try XCTUnwrap(collectedResult)
         XCTAssertEqual(collected.records.count, 2)
@@ -332,25 +460,54 @@ final class PiUsageScannerTests: XCTestCase {
         let home = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: home) }
         let xdg = home.appendingPathComponent("data")
-        try FileManager.default.createDirectory(at: xdg.appendingPathComponent("omp"), withIntermediateDirectories: true)
-        XCTAssertEqual(PiPaths.ompSessionsDirectory(environment: FakeEnvironment(["OMP_PROFILE": "default", "XDG_DATA_HOME": xdg.path]), homeDirectory: home),
-                       xdg.appendingPathComponent("omp/sessions"))
-        XCTAssertEqual(PiPaths.ompSessionsDirectory(environment: FakeEnvironment(["OMP_PROFILE": "work", "XDG_DATA_HOME": xdg.path]), homeDirectory: home),
-                       home.appendingPathComponent(".omp/profiles/work/agent/sessions"))
-        XCTAssertNil(PiPaths.ompSessionsDirectory(environment: FakeEnvironment(["OMP_PROFILE": "../escape"]), homeDirectory: home))
-        XCTAssertEqual(try PiPaths.sessionsDirectory(environment: FakeEnvironment(["PI_CODING_AGENT_SESSION_DIR": "~/custom"]), homeDirectory: home),
-                       home.appendingPathComponent("custom"))
+        try FileManager.default.createDirectory(
+            at: xdg.appendingPathComponent("omp"),
+            withIntermediateDirectories: true
+        )
+        XCTAssertEqual(
+            PiPaths.ompSessionsDirectory(
+                environment: FakeEnvironment(["OMP_PROFILE": "default", "XDG_DATA_HOME": xdg.path]),
+                homeDirectory: home
+            ),
+            xdg.appendingPathComponent("omp/sessions")
+        )
+        XCTAssertEqual(
+            PiPaths.ompSessionsDirectory(
+                environment: FakeEnvironment(["OMP_PROFILE": "work", "XDG_DATA_HOME": xdg.path]),
+                homeDirectory: home
+            ),
+            home.appendingPathComponent(".omp/profiles/work/agent/sessions")
+        )
+        XCTAssertNil(
+            PiPaths.ompSessionsDirectory(
+                environment: FakeEnvironment(["OMP_PROFILE": "../escape"]),
+                homeDirectory: home
+            )
+        )
+        XCTAssertEqual(
+            try PiPaths.sessionsDirectory(
+                environment: FakeEnvironment(["PI_CODING_AGENT_SESSION_DIR": "~/custom"]),
+                homeDirectory: home
+            ),
+            home.appendingPathComponent("custom")
+        )
     }
 
     func testMalformedLineAndIncompleteTailKeepSameFileUsageWithoutContent() throws {
-        let text = String(decoding: line(), as: UTF8.self) + "\n"
+        let text =
+            String(decoding: line(), as: UTF8.self) + "\n"
             + #"{"type":"message","content":"fixture-private""# + "\n"
             + String(decoding: line(id: "m2"), as: UTF8.self) + "\n"
             + #"{"type":"message""#
         let records = try PiSessionParser.parse(Data(text.utf8), path: "/fixture/a.jsonl", sourceID: "pi")
         XCTAssertEqual(records.count, 4)
         XCTAssertEqual(records.filter { $0.issues.contains(.invalidMetadata) }.count, 2)
-        let history = UsageRecordFixture.history(records: records, providerID: "claude", since: .distantPast, pricing: .empty)
+        let history = UsageRecordFixture.history(
+            records: records,
+            providerID: "claude",
+            since: .distantPast,
+            pricing: .empty
+        )
         XCTAssertEqual(history.series.daily.first?.totalTokens, 300)
         XCTAssertEqual(history.series.daily.first?.costUSD, 1)
         XCTAssertNotNil(history.metadataWarning)
@@ -368,7 +525,10 @@ final class PiUsageScannerTests: XCTestCase {
                 XCTAssertNil(record.tokens)
             }
         }
-        let assistant = Data(#"{"type":"message","id":"m1","timestamp":"2026-07-12T10:00:00Z","message":{"role":"assistant","provider":"anthropic","model":"fixture-model","usage":false}}"#.utf8)
+        let assistant = Data(
+            #"{"type":"message","id":"m1","timestamp":"2026-07-12T10:00:00Z","message":{"role":"assistant","provider":"anthropic","model":"fixture-model","usage":false}}"#
+                .utf8
+        )
         let record = try XCTUnwrap(PiSessionParser.parse(assistant, path: "/fixture/a.jsonl", sourceID: "pi").first)
         XCTAssertEqual(record.providerID, "anthropic")
         XCTAssertTrue(record.issues.contains(.invalidMetadata))
@@ -381,12 +541,17 @@ final class PiUsageScannerTests: XCTestCase {
         let initial = String(decoding: line(), as: UTF8.self) + "\n"
         try UsageRecordFixture.write(initial, to: file)
         let persistence = JSONLScanCachePersistence(
-            namespace: "pi", schemaVersion: PiUsageScanner.cacheSchemaVersion,
-            directory: root.appendingPathComponent("cache"), writeDebounce: .milliseconds(1)
+            namespace: "pi",
+            schemaVersion: PiUsageScanner.cacheSchemaVersion,
+            directory: root.appendingPathComponent("cache"),
+            writeDebounce: .milliseconds(1)
         )
         let collector = UsageFileCollector(
-            sourceID: "pi", roots: [file], scanner: IncrementalJSONLScanner(persistence: persistence),
-            includeFile: { _ in true }, parse: { try PiSessionParser.parse($0, path: $1, sourceID: "pi") }
+            sourceID: "pi",
+            roots: [file],
+            scanner: IncrementalJSONLScanner(persistence: persistence),
+            includeFile: { _ in true },
+            parse: { try PiSessionParser.parse($0, path: $1, sourceID: "pi") }
         )
         let first = await collector.collect(since: .distantPast)
         XCTAssertEqual(first?.records.count, 1)
@@ -395,13 +560,21 @@ final class PiUsageScannerTests: XCTestCase {
         let updated = try XCTUnwrap(updatedResult)
         await collector.flushCache()
         let restoredCollector = UsageFileCollector(
-            sourceID: "pi", roots: [file], scanner: IncrementalJSONLScanner(persistence: persistence),
-            includeFile: { _ in true }, parse: { _, _ in XCTFail("Expected valid and invalid records from cache"); return [] }
+            sourceID: "pi",
+            roots: [file],
+            scanner: IncrementalJSONLScanner(persistence: persistence),
+            includeFile: { _ in true },
+            parse: { _, _ in
+                XCTFail("Expected valid and invalid records from cache")
+                return []
+            }
         )
         let restoredResult = await restoredCollector.collect(since: .distantPast)
         let restored = try XCTUnwrap(restoredResult)
         XCTAssertEqual(restored.records, updated.records)
-        let history = try XCTUnwrap(UsageHistoryBuilder.scan(restored, providerID: "claude", since: .distantPast, pricing: .empty))
+        let history = try XCTUnwrap(
+            UsageHistoryBuilder.scan(restored, providerID: "claude", since: .distantPast, pricing: .empty)
+        )
         XCTAssertEqual(history.series.daily.first?.totalTokens, 300)
         XCTAssertNotNil(history.metadataWarning)
     }
@@ -409,33 +582,57 @@ final class PiUsageScannerTests: XCTestCase {
     func testGlobalSessionSettingsRespectAgentDirectoryAndEnvironmentPriority() throws {
         let home = URL(fileURLWithPath: "/fixture-home")
         let files = FakeFiles()
-        XCTAssertEqual(try PiPaths.sessionsDirectory(environment: FakeEnvironment(), homeDirectory: home, files: files),
-                       home.appendingPathComponent(".pi/agent/sessions"))
+        XCTAssertEqual(
+            try PiPaths.sessionsDirectory(environment: FakeEnvironment(), homeDirectory: home, files: files),
+            home.appendingPathComponent(".pi/agent/sessions")
+        )
         files.files["/fixture-home/.pi/agent/settings.json"] = #"{"sessionDir":"/fixture-sessions"}"#
-        XCTAssertEqual(try PiPaths.sessionsDirectory(environment: FakeEnvironment(), homeDirectory: home, files: files),
-                       URL(fileURLWithPath: "/fixture-sessions"))
+        XCTAssertEqual(
+            try PiPaths.sessionsDirectory(environment: FakeEnvironment(), homeDirectory: home, files: files),
+            URL(fileURLWithPath: "/fixture-sessions")
+        )
         files.files["/fixture-home/custom-agent/settings.json"] = #"{"sessionDir":"~/custom-sessions"}"#
-        XCTAssertEqual(try PiPaths.sessionsDirectory(
-            environment: FakeEnvironment(["PI_CODING_AGENT_DIR": "~/custom-agent"]), homeDirectory: home, files: files
-        ), home.appendingPathComponent("custom-sessions"))
+        XCTAssertEqual(
+            try PiPaths.sessionsDirectory(
+                environment: FakeEnvironment(["PI_CODING_AGENT_DIR": "~/custom-agent"]),
+                homeDirectory: home,
+                files: files
+            ),
+            home.appendingPathComponent("custom-sessions")
+        )
         files.files["/fixture-home/.pi/agent/settings.json"] = "invalid settings"
-        XCTAssertEqual(try PiPaths.sessionsDirectory(
-            environment: FakeEnvironment(["PI_CODING_AGENT_SESSION_DIR": "/explicit"]), homeDirectory: home, files: files
-        ), URL(fileURLWithPath: "/explicit"))
+        XCTAssertEqual(
+            try PiPaths.sessionsDirectory(
+                environment: FakeEnvironment(["PI_CODING_AGENT_SESSION_DIR": "/explicit"]),
+                homeDirectory: home,
+                files: files
+            ),
+            URL(fileURLWithPath: "/explicit")
+        )
     }
 
     func testGlobalSessionSettingsRejectMalformedAndRelativeLocations() throws {
         let home = URL(fileURLWithPath: "/fixture-home")
-        for text in ["broken", "[]", #"{"sessionDir":true}"#, #"{"sessionDir":null}"#, #"{"sessionDir":"relative/sessions"}"#] {
-            XCTAssertThrowsError(try PiPaths.sessionsDirectory(
-                environment: FakeEnvironment(), homeDirectory: home,
-                files: FakeFiles(["/fixture-home/.pi/agent/settings.json": text])
-            ), text)
+        for text in [
+            "broken", "[]", #"{"sessionDir":true}"#, #"{"sessionDir":null}"#, #"{"sessionDir":"relative/sessions"}"#,
+        ] {
+            XCTAssertThrowsError(
+                try PiPaths.sessionsDirectory(
+                    environment: FakeEnvironment(),
+                    homeDirectory: home,
+                    files: FakeFiles(["/fixture-home/.pi/agent/settings.json": text])
+                ),
+                text
+            )
         }
-        XCTAssertEqual(try PiPaths.sessionsDirectory(
-            environment: FakeEnvironment(), homeDirectory: home,
-            files: FakeFiles(["/fixture-home/.pi/agent/settings.json": #"{"sessionDir":""}"#])
-        ), home.appendingPathComponent(".pi/agent/sessions"))
+        XCTAssertEqual(
+            try PiPaths.sessionsDirectory(
+                environment: FakeEnvironment(),
+                homeDirectory: home,
+                files: FakeFiles(["/fixture-home/.pi/agent/settings.json": #"{"sessionDir":""}"#])
+            ),
+            home.appendingPathComponent(".pi/agent/sessions")
+        )
     }
 
     func testGlobalSessionSettingsConnectToCollectorAndInvalidSettingsWarn() async throws {
@@ -444,19 +641,27 @@ final class PiUsageScannerTests: XCTestCase {
         let settings = home.appendingPathComponent(".pi/agent/settings.json")
         try UsageRecordFixture.write(#"{"sessionDir":"~/custom-sessions"}"#, to: settings)
         try UsageRecordFixture.write(line(), to: home.appendingPathComponent("custom-sessions/a.jsonl"))
-        let scanner = PiUsageScanner(environment: FakeEnvironment(), homeDirectory: { home },
-                                     incrementalScanner: IncrementalJSONLScanner<UsageRecord>())
+        let scanner = PiUsageScanner(
+            environment: FakeEnvironment(),
+            homeDirectory: { home },
+            incrementalScanner: IncrementalJSONLScanner<UsageRecord>()
+        )
         let collected = await scanner.collect(since: .distantPast)
         XCTAssertEqual(collected?.records.first?.totalTokens, 150)
         try UsageRecordFixture.write(#"{"sessionDir":"relative/sessions"}"#, to: settings)
         try UsageRecordFixture.write(line(), to: home.appendingPathComponent(".pi/agent/sessions/default.jsonl"))
-        let invalidScanner = PiUsageScanner(environment: FakeEnvironment(), homeDirectory: { home },
-                                            incrementalScanner: IncrementalJSONLScanner<UsageRecord>())
+        let invalidScanner = PiUsageScanner(
+            environment: FakeEnvironment(),
+            homeDirectory: { home },
+            incrementalScanner: IncrementalJSONLScanner<UsageRecord>()
+        )
         let invalidResult = await invalidScanner.collect(since: .distantPast)
         let invalid = try XCTUnwrap(invalidResult)
         XCTAssertTrue(invalid.records.isEmpty)
         XCTAssertEqual(invalid.sources.first { $0.sourceID == "pi" }?.status, .failed)
-        let history = try XCTUnwrap(UsageHistoryBuilder.scan(invalid, providerID: "claude", since: .distantPast, pricing: .empty))
+        let history = try XCTUnwrap(
+            UsageHistoryBuilder.scan(invalid, providerID: "claude", since: .distantPast, pricing: .empty)
+        )
         XCTAssertNotNil(history.readWarning)
     }
 
@@ -465,28 +670,53 @@ final class PiUsageScannerTests: XCTestCase {
         for profile in ["", "default"] {
             let environment = FakeEnvironment([
                 "OMP_PROFILE": profile, "PI_PROFILE": "work",
-                "PI_CODING_AGENT_DIR": "/fixture-home/.omp/profiles/work/agent"
+                "PI_CODING_AGENT_DIR": "/fixture-home/.omp/profiles/work/agent",
             ])
-            XCTAssertEqual(PiPaths.ompSessionsDirectory(environment: environment, homeDirectory: home),
-                           home.appendingPathComponent(".omp/agent/sessions"))
+            XCTAssertEqual(
+                PiPaths.ompSessionsDirectory(environment: environment, homeDirectory: home),
+                home.appendingPathComponent(".omp/agent/sessions")
+            )
         }
-        XCTAssertEqual(PiPaths.ompSessionsDirectory(environment: FakeEnvironment([
-            "OMP_PROFILE": "", "PI_PROFILE": "work", "PI_CODING_AGENT_DIR": "/custom-agent"
-        ]), homeDirectory: home), URL(fileURLWithPath: "/custom-agent/sessions"))
-        XCTAssertEqual(PiPaths.ompSessionsDirectory(environment: FakeEnvironment([
-            "OMP_PROFILE": "", "PI_PROFILE": "work", "PI_CONFIG_DIR": ".omp-custom",
-            "PI_CODING_AGENT_DIR": "/fixture-home/.omp-custom/profiles/work/agent"
-        ]), homeDirectory: home), home.appendingPathComponent(".omp-custom/agent/sessions"))
-        XCTAssertEqual(PiPaths.ompSessionsDirectory(environment: FakeEnvironment([
-            "PI_PROFILE": "work", "PI_CODING_AGENT_DIR": "/custom-agent"
-        ]), homeDirectory: home), home.appendingPathComponent(".omp/profiles/work/agent/sessions"))
+        XCTAssertEqual(
+            PiPaths.ompSessionsDirectory(
+                environment: FakeEnvironment([
+                    "OMP_PROFILE": "", "PI_PROFILE": "work", "PI_CODING_AGENT_DIR": "/custom-agent",
+                ]),
+                homeDirectory: home
+            ),
+            URL(fileURLWithPath: "/custom-agent/sessions")
+        )
+        XCTAssertEqual(
+            PiPaths.ompSessionsDirectory(
+                environment: FakeEnvironment([
+                    "OMP_PROFILE": "", "PI_PROFILE": "work", "PI_CONFIG_DIR": ".omp-custom",
+                    "PI_CODING_AGENT_DIR": "/fixture-home/.omp-custom/profiles/work/agent",
+                ]),
+                homeDirectory: home
+            ),
+            home.appendingPathComponent(".omp-custom/agent/sessions")
+        )
+        XCTAssertEqual(
+            PiPaths.ompSessionsDirectory(
+                environment: FakeEnvironment([
+                    "PI_PROFILE": "work", "PI_CODING_AGENT_DIR": "/custom-agent",
+                ]),
+                homeDirectory: home
+            ),
+            home.appendingPathComponent(".omp/profiles/work/agent/sessions")
+        )
     }
 }
 
 private struct OMPProfileShellRunner: ProcessRunning {
     let stdout: String
 
-    func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) throws -> ProcessResult {
+    func run(
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
+    ) throws -> ProcessResult {
         ProcessResult(exitCode: 0, stdout: stdout, stderr: "")
     }
 }

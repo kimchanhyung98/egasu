@@ -23,7 +23,6 @@ extension LayoutStore {
             && placed.contains { $0.descriptorID == settingsID }
     }
 
-
     /// Total Spend 카드의 capability gate — 일별 이력·지출 타일·전용 기간 합계를 지원하는 활성 provider 존재 여부.
     /// registry descriptor 기준(refresh 데이터 무관)이라 데이터 없는 아침에도 "No spend data" 상태로 표시.
     var hasSpendCapableProvider: Bool {
@@ -106,16 +105,16 @@ extension LayoutStore {
         registry.descriptors(for: providerID).count
     }
 
-
     /// custom 순서의 지원 metric — 각 metric의 enabled 여부와 무관.
     func orderedSupportedMetrics(for providerID: String) -> [WidgetDescriptor] {
         var personal = metricOrder(for: providerID).filter { !ProviderAccountID.isSharedMetric($0) }.makeIterator()
-        let ids = canonicalMetricOrder(for: providerID).compactMap { id -> String? in
-            if ProviderAccountID.isSharedMetric(id) {
-                return LayoutOrdering.cardMetricID(id, on: providerID)
-            }
-            return personal.next()
-        } + Array(personal)
+        let ids =
+            canonicalMetricOrder(for: providerID).compactMap { id -> String? in
+                if ProviderAccountID.isSharedMetric(id) {
+                    return LayoutOrdering.cardMetricID(id, on: providerID)
+                }
+                return personal.next()
+            } + Array(personal)
         return ids.compactMap { registry.descriptor(id: $0) }
     }
 
@@ -127,7 +126,6 @@ extension LayoutStore {
         orderedSupportedMetrics(for: ProviderAccountID.family(of: cardID))
             .filter { ProviderAccountID.isSharedMetric($0.id) }
     }
-
 
     /// provider header drag drop으로 provider 전체 reorder — 현재 표시 중(enabled) 순서 기준.
     /// 이동 단위는 family — 한 provider의 계정 카드가 흩어지면 선택 계정에 따라 섹션 위치가 달라짐.
@@ -179,8 +177,6 @@ extension LayoutStore {
         }
     }
 
-
-
     /// 숨긴 지표를 포함해 카드의 지표를 재정렬하고 실제 변경 여부 반환.
     @discardableResult
     func reorderMetric(dragged: String, target: String, in providerID: String) -> Bool {
@@ -188,7 +184,9 @@ extension LayoutStore {
     }
 
     private func reorderMetricImpl(
-        dragged: String, target: String, in providerID: String
+        dragged: String,
+        target: String,
+        in providerID: String
     ) -> Bool {
         func settingsID(_ id: String) -> String {
             ProviderAccountID.isSharedMetric(id) ? Self.canonical(id) : id
@@ -204,10 +202,12 @@ extension LayoutStore {
         if providerID == family {
             metricOrderByProvider[family] = next
         } else {
-            var personal = canonicalMetricOrder(for: family).filter { !ProviderAccountID.isSharedMetric($0) }.makeIterator()
-            metricOrderByProvider[family] = next.compactMap {
-                ProviderAccountID.isSharedMetric($0) ? Self.canonical($0) : personal.next()
-            } + Array(personal)
+            var personal = canonicalMetricOrder(for: family).filter { !ProviderAccountID.isSharedMetric($0) }
+                .makeIterator()
+            metricOrderByProvider[family] =
+                next.compactMap {
+                    ProviderAccountID.isSharedMetric($0) ? Self.canonical($0) : personal.next()
+                } + Array(personal)
             metricOrderByProvider[providerID] = next.filter { !ProviderAccountID.isSharedMetric($0) }
         }
         persistMetricOrder()
@@ -215,15 +215,13 @@ extension LayoutStore {
         return true
     }
 
-
-
-
     /// 순수 reorder — `dragged` 제거 후 `target` 인접에 재삽입(아래로 이동 시 뒤, 위로 이동 시 앞).
     /// id 누락·동일이면 nil. crafcat7/Peakmon(Apache-2.0)의 검증된 macOS drag-reorder 로직 이식.
     static func reordered(_ ids: [String], dragged: String, target: String) -> [String]? {
         guard dragged != target,
-              let from = ids.firstIndex(of: dragged),
-              let to = ids.firstIndex(of: target) else { return nil }
+            let from = ids.firstIndex(of: dragged),
+            let to = ids.firstIndex(of: target)
+        else { return nil }
         var next = ids
         next.remove(at: from)
         guard let adjusted = next.firstIndex(of: target) else { return nil }

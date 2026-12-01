@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class CopilotAuthStoreTests: XCTestCase {
@@ -77,7 +78,8 @@ final class CopilotAuthStoreTests: XCTestCase {
     func testEditorConfigPicksGithubDotComAmongHosts() {
         let store = CopilotAuthStore(
             files: FakeFiles([
-                CopilotAuthStore.editorAppsPath: #"{ "ghe.corp.example:Iv1.x": { "oauth_token": "gho_ent" }, "github.com:Iv1.y": { "oauth_token": "gho_dotcom" } }"#
+                CopilotAuthStore.editorAppsPath:
+                    #"{ "ghe.corp.example:Iv1.x": { "oauth_token": "gho_ent" }, "github.com:Iv1.y": { "oauth_token": "gho_dotcom" } }"#
             ]),
             keychain: FakeKeychain()
         )
@@ -87,24 +89,24 @@ final class CopilotAuthStoreTests: XCTestCase {
 
     func testYamlValueIgnoresNestedUsersMap() {
         let hosts = """
-        github.com:
-            users:
-                octocat:
-            user: octocat
-        """
+            github.com:
+                users:
+                    octocat:
+                user: octocat
+            """
         XCTAssertEqual(CopilotAuthStore.yamlValue(hosts, key: "user"), "octocat")
     }
 
     func testYamlValueScopesToGithubDotComHost() {
         // GitHub Enterprise 블록이 github.com보다 앞 — github.com token 우선
         let hosts = """
-        ghe.corp.example:
-            oauth_token: gho_enterprise
-            user: ent
-        github.com:
-            oauth_token: gho_dotcom
-            user: octocat
-        """
+            ghe.corp.example:
+                oauth_token: gho_enterprise
+                user: ent
+            github.com:
+                oauth_token: gho_dotcom
+                user: octocat
+            """
         XCTAssertEqual(CopilotAuthStore.yamlValue(hosts, key: "oauth_token"), "gho_dotcom")
         XCTAssertEqual(CopilotAuthStore.yamlValue(hosts, key: "user"), "octocat")
     }
@@ -220,9 +222,11 @@ final class CopilotUsageMapperTests: XCTestCase {
         let body: [String: Any] = [
             "copilot_plan": "business",
             "quota_snapshots": [
-                "premium_interactions": ["entitlement": 0, "remaining": 0, "percent_remaining": 100, "quota_id": "premium"],
-                "chat": ["entitlement": 1000, "remaining": 800, "percent_remaining": 80, "quota_id": "chat"]
-            ]
+                "premium_interactions": [
+                    "entitlement": 0, "remaining": 0, "percent_remaining": 100, "quota_id": "premium",
+                ],
+                "chat": ["entitlement": 1000, "remaining": 800, "percent_remaining": 80, "quota_id": "chat"],
+            ],
         ]
 
         let mapped = try CopilotUsageMapper.map(body: body)
@@ -239,10 +243,19 @@ final class CopilotUsageMapperTests: XCTestCase {
             "token_based_billing": true,
             "quota_reset_date": "2099-07-01",
             "quota_snapshots": [
-                "chat": ["entitlement": 200, "remaining": 182, "percent_remaining": 91.0, "overage_permitted": false, "token_based_billing": true],
-                "completions": ["entitlement": 2000, "remaining": 1989, "percent_remaining": 99.4, "overage_permitted": false, "token_based_billing": true],
-                "premium_interactions": ["entitlement": 0, "remaining": 0, "percent_remaining": 0.0, "overage_permitted": false, "token_based_billing": true]
-            ]
+                "chat": [
+                    "entitlement": 200, "remaining": 182, "percent_remaining": 91.0, "overage_permitted": false,
+                    "token_based_billing": true,
+                ],
+                "completions": [
+                    "entitlement": 2000, "remaining": 1989, "percent_remaining": 99.4, "overage_permitted": false,
+                    "token_based_billing": true,
+                ],
+                "premium_interactions": [
+                    "entitlement": 0, "remaining": 0, "percent_remaining": 0.0, "overage_permitted": false,
+                    "token_based_billing": true,
+                ],
+            ],
         ]
 
         let mapped = try CopilotUsageMapper.map(body: body)
@@ -259,7 +272,7 @@ final class CopilotUsageMapperTests: XCTestCase {
             "copilot_plan": "individual",
             "limited_user_quotas": ["chat": 250, "completions": 2000],
             "monthly_quotas": ["chat": 500, "completions": 4000],
-            "limited_user_reset_date": "2099-02-15"
+            "limited_user_reset_date": "2099-02-15",
         ]
 
         let mapped = try CopilotUsageMapper.map(body: body)
@@ -274,7 +287,7 @@ final class CopilotUsageMapperTests: XCTestCase {
         var body: [String: Any] = [
             "quota_snapshots": ["chat": ["entitlement": 100]],
             "monthly_quotas": ["chat": 100, "completions": 250],
-            "limited_user_quotas": ["chat": 50]
+            "limited_user_quotas": ["chat": 50],
         ]
         let partial = try CopilotUsageMapper.map(body: body)
         XCTAssertEqual(progress(partial.lines, "Chat")?.used, 50)
@@ -290,7 +303,7 @@ final class CopilotUsageMapperTests: XCTestCase {
             "token_based_billing": true,
             "quota_snapshots": [
                 "premium_interactions": ["entitlement": 0, "remaining": 0, "quota_id": "premium"]
-            ]
+            ],
         ]
 
         let mapped = try CopilotUsageMapper.map(body: body)
@@ -308,9 +321,9 @@ final class CopilotUsageMapperTests: XCTestCase {
             "quota_snapshots": [
                 "premium_interactions": [
                     "entitlement": 0, "remaining": 0, "unlimited": true,
-                    "overage_permitted": true, "overage_count": 0, "token_based_billing": true
+                    "overage_permitted": true, "overage_count": 0, "token_based_billing": true,
                 ]
-            ]
+            ],
         ]
 
         let mapped = try CopilotUsageMapper.map(body: body)
@@ -345,7 +358,10 @@ final class CopilotOrgBillingMapperTests: XCTestCase {
     func testParsesOrgLogins() throws {
         let body: [[String: Any]] = [["login": "acme", "id": 1], ["login": "globex"], ["id": 3]]
         let response = HTTPResponse(
-            statusCode: 200, headers: [:], body: try! JSONSerialization.data(withJSONObject: body))
+            statusCode: 200,
+            headers: [:],
+            body: try! JSONSerialization.data(withJSONObject: body)
+        )
 
         let orgs = try CopilotOrgBillingMapper.orgLogins(response)
         XCTAssertEqual(orgs.logins, ["acme", "globex"])
@@ -368,8 +384,14 @@ final class CopilotOrgBillingMapperTests: XCTestCase {
     func testSumsMultipleCreditItemsAndBilledSpend() throws {
         var body = makeOrgSummaryBody()
         body["usageItems"] = [
-            ["product": "Copilot", "sku": "copilot_ai_unit", "unitType": "ai-units", "grossQuantity": 100.5, "netAmount": 1.25],
-            ["product": "Copilot", "sku": "Copilot AI Credits", "unitType": "ai-credits", "grossQuantity": 50, "netAmount": 0.5]
+            [
+                "product": "Copilot", "sku": "copilot_ai_unit", "unitType": "ai-units", "grossQuantity": 100.5,
+                "netAmount": 1.25,
+            ],
+            [
+                "product": "Copilot", "sku": "Copilot AI Credits", "unitType": "ai-credits", "grossQuantity": 50,
+                "netAmount": 0.5,
+            ],
         ]
 
         let lines = try XCTUnwrap(CopilotOrgBillingMapper.usageLines(body: body))
@@ -382,8 +404,14 @@ final class CopilotOrgBillingMapperTests: XCTestCase {
         // Actions minutes·Copilot seat 요금(비credit 단위)은 org 미터 미생성
         var body = makeOrgSummaryBody()
         body["usageItems"] = [
-            ["product": "Actions", "sku": "actions_linux", "unitType": "minutes", "grossQuantity": 120, "netAmount": 0.96],
-            ["product": "Copilot", "sku": "copilot_business_seat", "unitType": "user-months", "grossQuantity": 10, "netAmount": 190]
+            [
+                "product": "Actions", "sku": "actions_linux", "unitType": "minutes", "grossQuantity": 120,
+                "netAmount": 0.96,
+            ],
+            [
+                "product": "Copilot", "sku": "copilot_business_seat", "unitType": "user-months", "grossQuantity": 10,
+                "netAmount": 190,
+            ],
         ]
 
         XCTAssertNil(try CopilotOrgBillingMapper.usageLines(body: body))
@@ -412,7 +440,9 @@ final class CopilotProviderTests: XCTestCase {
     func testTokenInvalidOn401() async {
         let provider = CopilotProvider(
             authStore: editorTokenStore(),
-            usageClient: CopilotUsageClient(http: FakeHTTPClient(response: HTTPResponse(statusCode: 401, headers: [:], body: Data()))),
+            usageClient: CopilotUsageClient(
+                http: FakeHTTPClient(response: HTTPResponse(statusCode: 401, headers: [:], body: Data()))
+            ),
             usageScanner: .init(databasePath: { nil }),
             sharedUsage: .init(collectors: [])
         )
@@ -445,7 +475,7 @@ final class CopilotProviderTests: XCTestCase {
         let body: [String: Any] = [
             "copilot_plan": "business",
             "token_based_billing": true,
-            "quota_snapshots": ["premium_interactions": ["entitlement": 0, "remaining": 0]]
+            "quota_snapshots": ["premium_interactions": ["entitlement": 0, "remaining": 0]],
         ]
         let provider = CopilotProvider(
             authStore: editorTokenStore(),
@@ -467,17 +497,23 @@ final class CopilotProviderTests: XCTestCase {
         var body = makePaidBody()
         body["quota_snapshots"] = [
             "premium_interactions": ["entitlement": 100, "remaining": 40],
-            "chat": ["entitlement": 100]
+            "chat": ["entitlement": 100],
         ]
         let provider = CopilotProvider(
             authStore: editorTokenStore(),
             usageClient: CopilotUsageClient(http: FakeHTTPClient(response: ok(body))),
-            usageScanner: .init(databasePath: { nil }), sharedUsage: .init(collectors: []), now: { now }
+            usageScanner: .init(databasePath: { nil }),
+            sharedUsage: .init(collectors: []),
+            now: { now }
         )
         let snapshot = await provider.refresh()
         let observation = try XCTUnwrap(
             SoftLimitObservation.project(
-                snapshot: snapshot, descriptors: provider.widgetDescriptors, window: .all, now: now)
+                snapshot: snapshot,
+                descriptors: provider.widgetDescriptors,
+                window: .all,
+                now: now
+            )
         )
 
         XCTAssertEqual(snapshot.incompleteQuotaWindows, [.monthly])
@@ -492,7 +528,7 @@ final class CopilotProviderTests: XCTestCase {
         let http = routedClient([
             ("/copilot_internal/user", ok(makeBusinessPlaceholderBody())),
             ("/user/orgs", okJSON([["login": "acme"]])),
-            ("/orgs/acme/settings/billing/usage/summary", ok(makeOrgSummaryBody()))
+            ("/orgs/acme/settings/billing/usage/summary", ok(makeOrgSummaryBody())),
         ])
         let defaults = freshDefaults()
         let provider = makeOrgProvider(http: http, defaults: defaults)
@@ -515,7 +551,7 @@ final class CopilotProviderTests: XCTestCase {
         let http = routedClient([
             ("/copilot_internal/user", ok(makeBusinessPlaceholderBody())),
             ("/user/orgs", okJSON([["login": "acme"]])),
-            ("/orgs/acme/settings/billing/usage/summary", forbidden)
+            ("/orgs/acme/settings/billing/usage/summary", forbidden),
         ])
         let defaults = freshDefaults()
         let provider = makeOrgProvider(http: http, defaults: defaults)
@@ -531,7 +567,7 @@ final class CopilotProviderTests: XCTestCase {
     func testUsesCachedOrgWithoutReprobing() async {
         let http = routedClient([
             ("/copilot_internal/user", ok(makeBusinessPlaceholderBody())),
-            ("/orgs/acme/settings/billing/usage/summary", ok(makeOrgSummaryBody()))
+            ("/orgs/acme/settings/billing/usage/summary", ok(makeOrgSummaryBody())),
         ])
         let defaults = freshDefaults()
         defaults.set("acme", forKey: CopilotProvider.billingOrgDefaultsKey)
@@ -549,7 +585,7 @@ final class CopilotProviderTests: XCTestCase {
             ("/copilot_internal/user", ok(makeBusinessPlaceholderBody())),
             ("/orgs/oldorg/settings/billing/usage/summary", HTTPResponse(statusCode: 404, headers: [:], body: Data())),
             ("/user/orgs", okJSON([["login": "acme"]])),
-            ("/orgs/acme/settings/billing/usage/summary", ok(makeOrgSummaryBody()))
+            ("/orgs/acme/settings/billing/usage/summary", ok(makeOrgSummaryBody())),
         ])
         let defaults = freshDefaults()
         defaults.set("oldorg", forKey: CopilotProvider.billingOrgDefaultsKey)
@@ -566,8 +602,11 @@ final class CopilotProviderTests: XCTestCase {
         let http = routedClient([
             ("/copilot_internal/user", ok(makeBusinessPlaceholderBody())),
             ("/user/orgs", okJSON([["login": "brokenorg"], ["login": "acme"]])),
-            ("/orgs/brokenorg/settings/billing/usage/summary", HTTPResponse(statusCode: 503, headers: [:], body: Data())),
-            ("/orgs/acme/settings/billing/usage/summary", ok(makeOrgSummaryBody()))
+            (
+                "/orgs/brokenorg/settings/billing/usage/summary",
+                HTTPResponse(statusCode: 503, headers: [:], body: Data())
+            ),
+            ("/orgs/acme/settings/billing/usage/summary", ok(makeOrgSummaryBody())),
         ])
         let defaults = freshDefaults()
         let provider = makeOrgProvider(http: http, defaults: defaults)
@@ -584,7 +623,7 @@ final class CopilotProviderTests: XCTestCase {
         // 캐시된 org billing의 5xx는 일시 장애 — 캐시 유지(재discovery 없음), refresh는 plan-only 카드로 degrade
         let http = routedClient([
             ("/copilot_internal/user", ok(makeBusinessPlaceholderBody())),
-            ("/orgs/acme/settings/billing/usage/summary", HTTPResponse(statusCode: 503, headers: [:], body: Data()))
+            ("/orgs/acme/settings/billing/usage/summary", HTTPResponse(statusCode: 503, headers: [:], body: Data())),
         ])
         let defaults = freshDefaults()
         defaults.set("acme", forKey: CopilotProvider.billingOrgDefaultsKey)
@@ -611,7 +650,7 @@ final class CopilotProviderTests: XCTestCase {
             (true, .success(ok(["usageItems": []])), nil), (true, .success(accessDenied), nil),
             (true, .success(invalid), .decoding), (true, .success(ok(["usageItems": 12])), .decoding),
             (true, .success(rateLimit), .rateLimited), (true, .failure(URLError(.networkConnectionLost)), .network),
-            (true, .failure(URLError(.cancelled)), nil)
+            (true, .failure(URLError(.cancelled)), nil),
         ]
         var quotaBody = makeBusinessPlaceholderBody()
         var buckets = try XCTUnwrap(quotaBody["quota_snapshots"] as? [String: [String: Any]])
@@ -693,7 +732,7 @@ private func makeBusinessPlaceholderBody() -> [String: Any] {
             "overage_count": 0, "overage_entitlement": 0, "overage_permitted": overagePermitted,
             "percent_remaining": 100.0, "quota_id": id, "quota_remaining": 0.0, "unlimited": true,
             "has_quota": true, "quota_reset_at": 0, "token_based_billing": true,
-            "remaining": 0, "entitlement": 0
+            "remaining": 0, "entitlement": 0,
         ]
     }
     return [
@@ -702,8 +741,8 @@ private func makeBusinessPlaceholderBody() -> [String: Any] {
         "quota_snapshots": [
             "chat": bucket("chat", overagePermitted: false),
             "completions": bucket("completions", overagePermitted: false),
-            "premium_interactions": bucket("premium_interactions", overagePermitted: true)
-        ]
+            "premium_interactions": bucket("premium_interactions", overagePermitted: true),
+        ],
     ]
 }
 
@@ -723,9 +762,9 @@ private func makeOrgSummaryBody() -> [String: Any] {
                 "discountQuantity": 298.698546,
                 "discountAmount": 2.98698546,
                 "netQuantity": 0.0,
-                "netAmount": 0.0
+                "netAmount": 0.0,
             ]
-        ]
+        ],
     ]
 }
 
@@ -753,9 +792,11 @@ private func makePaidBody() -> [String: Any] {
         "copilot_plan": "pro",
         "quota_reset_date": "2099-01-15T00:00:00Z",
         "quota_snapshots": [
-            "premium_interactions": ["entitlement": 300, "remaining": 123, "percent_remaining": 41, "quota_id": "premium"],
-            "chat": ["entitlement": 1000, "remaining": 950, "percent_remaining": 95, "quota_id": "chat"]
-        ]
+            "premium_interactions": [
+                "entitlement": 300, "remaining": 123, "percent_remaining": 41, "quota_id": "premium",
+            ],
+            "chat": ["entitlement": 1000, "remaining": 950, "percent_remaining": 95, "quota_id": "chat"],
+        ],
     ]
 }
 
@@ -763,8 +804,15 @@ private func ok(_ body: [String: Any]) -> HTTPResponse {
     HTTPResponse(statusCode: 200, headers: [:], body: try! JSONSerialization.data(withJSONObject: body))
 }
 
-private func progress(_ lines: [MetricLine], _ label: String) -> (used: Double, limit: Double, resetsAt: Date?, periodDurationMs: Int?)? {
-    guard case .progress(_, let used, let limit, _, let resetsAt, let periodDurationMs, _) = lines.first(where: { $0.label == label }) else {
+private func progress(
+    _ lines: [MetricLine],
+    _ label: String
+) -> (used: Double, limit: Double, resetsAt: Date?, periodDurationMs: Int?)? {
+    guard
+        case .progress(_, let used, let limit, _, let resetsAt, let periodDurationMs, _) = lines.first(where: {
+            $0.label == label
+        })
+    else {
         return nil
     }
     return (used, limit, resetsAt, periodDurationMs)

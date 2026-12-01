@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class DailyUsageAccumulatorTests: XCTestCase {
@@ -48,7 +49,9 @@ final class DailyUsageAccumulatorTests: XCTestCase {
 
     func testMergedMetadataFailuresCannotBecomeAuthoritativeEmptyHistory() throws {
         let invalid = LogUsageScan(
-            series: DailyUsageSeries(daily: []), unknownModelsByDay: [:], rejectedMetadataRows: 1
+            series: DailyUsageSeries(daily: []),
+            unknownModelsByDay: [:],
+            rejectedMetadataRows: 1
         )
         let merged = try XCTUnwrap(DailyUsageAccumulator.merged([invalid, nil]))
         XCTAssertEqual(merged.rejectedMetadataRows, 1)
@@ -68,13 +71,21 @@ final class DailyUsageAccumulatorTests: XCTestCase {
         XCTAssertEqual(merged.series.daily.first?.totalTokens, 150)
         XCTAssertNil(merged.series.daily.first?.costUSD)
         XCTAssertEqual(merged.modelUsage?.daily.first?.models.first { $0.model == "priced" }?.costUSD, 1)
-        let synced = UsageHistoryAggregator.mergeHistories([
-            try XCTUnwrap(native.build().usageHistory), try XCTUnwrap(shared.build().usageHistory)
-        ], now: now)
+        let synced = UsageHistoryAggregator.mergeHistories(
+            [
+                try XCTUnwrap(native.build().usageHistory), try XCTUnwrap(shared.build().usageHistory),
+            ],
+            now: now
+        )
         XCTAssertEqual(synced.series, merged.series)
         var lines: [MetricLine] = []
-        SpendTileMapper.appendTokenUsage(merged.series, to: &lines, now: now, modelUsage: merged.modelUsage,
-                                        modelSourceNote: "Fixture source")
+        SpendTileMapper.appendTokenUsage(
+            merged.series,
+            to: &lines,
+            now: now,
+            modelUsage: merged.modelUsage,
+            modelSourceNote: "Fixture source"
+        )
         XCTAssertEqual(lines.count, 2)
         for line in lines {
             guard case .values(_, let values, _, _, _, let breakdown) = line else {
@@ -104,10 +115,13 @@ final class DailyUsageAccumulatorTests: XCTestCase {
 
     func testUnpricedDayDoesNotBecomePartialThirtyDayCost() {
         var lines: [MetricLine] = []
-        SpendTileMapper.appendTokenUsage(.init(daily: [
-            .init(date: "2026-11-01", totalTokens: 100, costUSD: 1),
-            .init(date: "2026-11-02", totalTokens: 50, costUSD: nil)
-        ]), to: &lines)
+        SpendTileMapper.appendTokenUsage(
+            .init(daily: [
+                .init(date: "2026-11-01", totalTokens: 100, costUSD: 1),
+                .init(date: "2026-11-02", totalTokens: 50, costUSD: nil),
+            ]),
+            to: &lines
+        )
         guard case .values(_, let values, _, _, _, _) = lines.first(where: { $0.label == "Last 30 Days" }) else {
             return XCTFail("Expected token-only period total")
         }
@@ -116,8 +130,10 @@ final class DailyUsageAccumulatorTests: XCTestCase {
     }
 
     func testMergeRetainsSeriesWhenSourceHasNoModelBreakdown() throws {
-        let scan = LogUsageScan(series: .init(daily: [.init(date: "2026-11-01", totalTokens: 100, costUSD: nil)]),
-                                unknownModelsByDay: [:])
+        let scan = LogUsageScan(
+            series: .init(daily: [.init(date: "2026-11-01", totalTokens: 100, costUSD: nil)]),
+            unknownModelsByDay: [:]
+        )
         let merged = try XCTUnwrap(DailyUsageAccumulator.merged([scan]))
         XCTAssertEqual(merged.series, scan.series)
         XCTAssertEqual(merged.modelUsage?.daily.first?.models.first?.model, ModelUsageEntry.unattributedModelName)

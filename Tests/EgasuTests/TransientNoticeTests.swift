@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 /// 부하 높은 CI에서도 timer 경계를 넘도록 넉넉한 sleep 사용

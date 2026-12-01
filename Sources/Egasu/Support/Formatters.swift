@@ -67,11 +67,12 @@ enum Formatters {
             return countdown(to: date, now: now, calendar: calendar)
         case .absolute:
             guard date.timeIntervalSince(now) > 0 else { return imminent }
-            let dayDiff = calendar.dateComponents(
-                [.day],
-                from: calendar.startOfDay(for: now),
-                to: calendar.startOfDay(for: date)
-            ).day ?? 0
+            let dayDiff =
+                calendar.dateComponents(
+                    [.day],
+                    from: calendar.startOfDay(for: now),
+                    to: calendar.startOfDay(for: date)
+                ).day ?? 0
             // wall-clock 부분은 사용자의 Auto/12h/24h 시간 형식 설정 준수.
             let time = TimeFormatSetting.current.shortTime(date, base: L10n.locale)
             if dayDiff <= 0 { return L10n.metrics("today at %@", time) }
@@ -93,9 +94,12 @@ enum Formatters {
 
     /// 초기화 열의 시각 — 오늘은 시각, 일주일 안은 요일·시각, 이후는 월·일.
     static func compactClock(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
-        let days = calendar.dateComponents(
-            [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)
-        ).day ?? 0
+        let days =
+            calendar.dateComponents(
+                [.day],
+                from: calendar.startOfDay(for: now),
+                to: calendar.startOfDay(for: date)
+            ).day ?? 0
         if days <= 0 { return TimeFormatSetting.current.shortTime(date, base: L10n.locale) }
         if days < 7 { return TimeFormatSetting.current.weekdayTime(date) }
         return monthDayLabel(date)

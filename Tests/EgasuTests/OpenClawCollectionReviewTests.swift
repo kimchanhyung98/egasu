@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -10,27 +11,44 @@ final class OpenClawCollectionReviewTests: XCTestCase {
             let record = try XCTUnwrap(records.first)
             XCTAssertEqual(record.costOrigin, .reported)
             XCTAssertFalse(record.zeroCostIsUnknown)
-            let scan = try XCTUnwrap(UsageHistoryBuilder.scan(
-                UsageCollection(records: records), providerID: "opencode", since: .distantPast, pricing: .empty,
-                costEstimator: { _, _ in .priced(99) }, allowEstimates: false
-            ))
+            let scan = try XCTUnwrap(
+                UsageHistoryBuilder.scan(
+                    UsageCollection(records: records),
+                    providerID: "opencode",
+                    since: .distantPast,
+                    pricing: .empty,
+                    costEstimator: { _, _ in .priced(99) },
+                    allowEstimates: false
+                )
+            )
             XCTAssertEqual(scan.series.daily.first?.costUSD, cost)
             XCTAssertEqual(scan.series.daily.first?.totalTokens, 120)
         }
     }
 
     func testUnmarkedOpenClawCostDoesNotUsePiProviderFlag() throws {
-        var object = try UsageJSON.object(Data(OpenClawTestStore.message(id: "estimated", provider: "opencode", cost: 0).utf8))
+        var object = try UsageJSON.object(
+            Data(OpenClawTestStore.message(id: "estimated", provider: "opencode", cost: 0).utf8)
+        )
         var message = try XCTUnwrap(object["message"] as? [String: Any])
         var usage = try XCTUnwrap(message["usage"] as? [String: Any])
         usage["cost"] = ["total": 0.25, "totalFromProvider": true]
         message["usage"] = usage
         object["message"] = message
-        let records = try OpenClawSessionParser.parse(JSONSerialization.data(withJSONObject: object), path: "/fixture/session.jsonl")
+        let records = try OpenClawSessionParser.parse(
+            JSONSerialization.data(withJSONObject: object),
+            path: "/fixture/session.jsonl"
+        )
         XCTAssertEqual(records.first?.costOrigin, .estimated)
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(
-            UsageCollection(records: records), providerID: "opencode", since: .distantPast, pricing: .empty, allowEstimates: false
-        ))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(
+                UsageCollection(records: records),
+                providerID: "opencode",
+                since: .distantPast,
+                pricing: .empty,
+                allowEstimates: false
+            )
+        )
         XCTAssertNil(scan.series.daily.first?.costUSD)
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 120)
     }
@@ -38,14 +56,22 @@ final class OpenClawCollectionReviewTests: XCTestCase {
     func testUnavailableUsageIsRetainedButExcludedWithWarningWhileReportedZeroRemainsValid() throws {
         let unavailable = try OpenClawTestStore.message(id: "partial", cost: 5, report: "unavailable")
         let zero = try OpenClawTestStore.message(id: "zero", cost: 0, input: 0, output: 0, report: "available")
-        let records = try OpenClawSessionParser.parse(Data((unavailable + "\n" + zero).utf8), path: "/fixture/session.jsonl")
+        let records = try OpenClawSessionParser.parse(
+            Data((unavailable + "\n" + zero).utf8),
+            path: "/fixture/session.jsonl"
+        )
         XCTAssertEqual(records.count, 2)
         XCTAssertEqual(records.first?.totalTokens, 120)
         XCTAssertTrue(records.first?.issues.contains(.invalidMetadata) == true)
         XCTAssertTrue(records.last?.issues.isEmpty == true)
-        let scan = try XCTUnwrap(UsageHistoryBuilder.scan(
-            UsageCollection(records: records), providerID: "claude", since: .distantPast, pricing: .empty
-        ))
+        let scan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(
+                UsageCollection(records: records),
+                providerID: "claude",
+                since: .distantPast,
+                pricing: .empty
+            )
+        )
         XCTAssertEqual(scan.rejectedMetadataRows, 1)
         XCTAssertNotNil(scan.metadataWarning)
         XCTAssertEqual(scan.series.daily.first?.totalTokens, 0)
@@ -59,11 +85,17 @@ final class OpenClawCollectionReviewTests: XCTestCase {
         let data = Data(text.utf8)
         let compressed = try OpenClawTestStore.compress(data)
         for name in ["s1.jsonl", "s1.jsonl.deleted.2026-11-01.zst", "s1.jsonl.reset.2026-11-01.zst", "s1.jsonl.zst"] {
-            try UsageRecordFixture.write(name == "s1.jsonl" ? data : compressed, to: directory.appendingPathComponent(name))
+            try UsageRecordFixture.write(
+                name == "s1.jsonl" ? data : compressed,
+                to: directory.appendingPathComponent(name)
+            )
         }
         let collector = UsageFileCollector(
-            sourceID: "openclaw", roots: [directory], scanner: IncrementalJSONLScanner(),
-            includeFile: { _ in true }, parse: OpenClawSessionParser.parse
+            sourceID: "openclaw",
+            roots: [directory],
+            scanner: IncrementalJSONLScanner(),
+            includeFile: { _ in true },
+            parse: OpenClawSessionParser.parse
         )
         let collected = await UsageCollectionCoordinator(collectors: [collector]).collect(since: .distantPast)
         let result = try XCTUnwrap(collected)
@@ -71,35 +103,57 @@ final class OpenClawCollectionReviewTests: XCTestCase {
         XCTAssertEqual(result.records.first?.totalTokens, 120)
         XCTAssertEqual(result.records.first?.recordedCostUSD, 0.25)
         XCTAssertEqual(result.readFailureCount, 0)
-        XCTAssertThrowsError(try OpenClawSessionParser.parse(compressed.dropLast(), path: "/fixture/s1.jsonl.deleted.now.zst"))
+        XCTAssertThrowsError(
+            try OpenClawSessionParser.parse(compressed.dropLast(), path: "/fixture/s1.jsonl.deleted.now.zst")
+        )
     }
 
     func testRegistrySelectsCompressedTranscriptsButLeavesColdEnvelopesToDatabase() throws {
         let home = URL(fileURLWithPath: "/fixture")
-        let collector = try XCTUnwrap(UsageSourceCollectors.make(environment: FakeEnvironment(), home: home)
-            .compactMap { $0 as? UsageFileCollector }.first { $0.sourceID == "openclaw" })
+        let collector = try XCTUnwrap(
+            UsageSourceCollectors.make(environment: FakeEnvironment(), home: home)
+                .compactMap { $0 as? UsageFileCollector }.first { $0.sourceID == "openclaw" }
+        )
         let root = home.appendingPathComponent(".openclaw/agents/main/sessions")
         XCTAssertTrue(collector.includeFile(root.appendingPathComponent("s1.jsonl.zst")))
         XCTAssertTrue(collector.includeFile(root.appendingPathComponent("s1.jsonl.deleted.now.zst")))
         XCTAssertFalse(collector.includeFile(root.appendingPathComponent("s1.checkpoint.1.jsonl.zst")))
-        XCTAssertFalse(collector.includeFile(root.appendingPathComponent("cold/" + String(repeating: "a", count: 64) + ".jsonl.zst")))
+        XCTAssertFalse(
+            collector.includeFile(
+                root.appendingPathComponent("cold/" + String(repeating: "a", count: 64) + ".jsonl.zst")
+            )
+        )
     }
 
     func testProfileNormalizationMatchesOfficialRulesAndStateOverrideWins() {
         let home = URL(fileURLWithPath: "/fixture")
         for profile in ["DEFAULT", " default \n", "-bad", "_bad", String(repeating: "a", count: 65)] {
-            let roots = UsageSourceCollectors.openClawRoots(environment: FakeEnvironment(["OPENCLAW_PROFILE": profile]), home: home)
+            let roots = UsageSourceCollectors.openClawRoots(
+                environment: FakeEnvironment(["OPENCLAW_PROFILE": profile]),
+                home: home
+            )
             XCTAssertEqual(roots.first, home.appendingPathComponent(".openclaw/agents"), profile)
         }
         for profile in [" dev ", "Work_1", String(repeating: "a", count: 64)] {
-            let roots = UsageSourceCollectors.openClawRoots(environment: FakeEnvironment(["OPENCLAW_PROFILE": profile]), home: home)
-            XCTAssertEqual(roots, ["agents", "sessions"].map {
-                home.appendingPathComponent(".openclaw-\(profile.trimmingCharacters(in: .whitespacesAndNewlines))/" + $0)
-            })
+            let roots = UsageSourceCollectors.openClawRoots(
+                environment: FakeEnvironment(["OPENCLAW_PROFILE": profile]),
+                home: home
+            )
+            XCTAssertEqual(
+                roots,
+                ["agents", "sessions"].map {
+                    home.appendingPathComponent(
+                        ".openclaw-\(profile.trimmingCharacters(in: .whitespacesAndNewlines))/" + $0
+                    )
+                }
+            )
         }
-        let explicit = UsageSourceCollectors.openClawRoots(environment: FakeEnvironment([
-            "OPENCLAW_PROFILE": " dev ", "OPENCLAW_STATE_DIR": "/chosen/state"
-        ]), home: home)
+        let explicit = UsageSourceCollectors.openClawRoots(
+            environment: FakeEnvironment([
+                "OPENCLAW_PROFILE": " dev ", "OPENCLAW_STATE_DIR": "/chosen/state",
+            ]),
+            home: home
+        )
         XCTAssertEqual(explicit, ["agents", "sessions"].map { URL(fileURLWithPath: "/chosen/state/" + $0) })
     }
 
@@ -114,12 +168,17 @@ final class OpenClawCollectionReviewTests: XCTestCase {
             let environment = FakeEnvironment(["OPENCLAW_HOME": value])
             let base = UsageSourceCollectors.configured("OPENCLAW_HOME", environment: environment, home: home)
             XCTAssertNotNil(base, value)
-            XCTAssertEqual(UsageSourceCollectors.openClawRoots(environment: environment, home: home).first,
-                           base?.appendingPathComponent(".openclaw/agents"), value)
+            XCTAssertEqual(
+                UsageSourceCollectors.openClawRoots(environment: environment, home: home).first,
+                base?.appendingPathComponent(".openclaw/agents"),
+                value
+            )
         }
         let environment = FakeEnvironment(["OPENCLAW_HOME": "null", "OPENCLAW_STATE_DIR": "~/state"])
-        XCTAssertEqual(UsageSourceCollectors.openClawRoots(environment: environment, home: home),
-                       ["agents", "sessions"].map { home.appendingPathComponent("state/" + $0) })
+        XCTAssertEqual(
+            UsageSourceCollectors.openClawRoots(environment: environment, home: home),
+            ["agents", "sessions"].map { home.appendingPathComponent("state/" + $0) }
+        )
     }
 
     func testLegacyTopLevelTranscriptsAreCollectedAndDeduplicatedWithPerAgentCopies() async throws {
@@ -129,18 +188,23 @@ final class OpenClawCollectionReviewTests: XCTestCase {
             ([:], ".openclaw"), ([:], ".clawdbot"), ([:], ".moltbot"), ([:], ".moldbot"),
             (["OPENCLAW_PROFILE": "work"], ".openclaw-work"),
             (["OPENCLAW_STATE_DIR": home.appendingPathComponent("custom").path], "custom"),
-            (["OPENCLAW_HOME": home.appendingPathComponent("relocated").path], "relocated/.openclaw")
+            (["OPENCLAW_HOME": home.appendingPathComponent("relocated").path], "relocated/.openclaw"),
         ]
         for entry in cases {
             let text = OpenClawTestStore.header + "\n" + (try OpenClawTestStore.message(id: "same", cost: 0.25))
             let state = home.appendingPathComponent(entry.state)
             try UsageRecordFixture.write(text, to: state.appendingPathComponent("sessions/s1.jsonl"))
             try UsageRecordFixture.write(text, to: state.appendingPathComponent("agents/main/sessions/s1.jsonl"))
-            let configured = try XCTUnwrap(UsageSourceCollectors.make(environment: FakeEnvironment(entry.environment), home: home)
-                .compactMap { $0 as? UsageFileCollector }.first { $0.sourceID == "openclaw" })
+            let configured = try XCTUnwrap(
+                UsageSourceCollectors.make(environment: FakeEnvironment(entry.environment), home: home)
+                    .compactMap { $0 as? UsageFileCollector }.first { $0.sourceID == "openclaw" }
+            )
             let collector = UsageFileCollector(
-                sourceID: "openclaw", roots: configured.roots, scanner: IncrementalJSONLScanner(),
-                includeFile: configured.includeFile, parse: OpenClawSessionParser.parse
+                sourceID: "openclaw",
+                roots: configured.roots,
+                scanner: IncrementalJSONLScanner(),
+                includeFile: configured.includeFile,
+                parse: OpenClawSessionParser.parse
             )
             let collected = await UsageCollectionCoordinator(collectors: [collector]).collect(since: .distantPast)
             let result = try XCTUnwrap(collected)
@@ -167,8 +231,11 @@ final class OpenClawCollectionReviewTests: XCTestCase {
         let prefix = OpenClawTestStore.header + "\n" + first + "\n"
         try UsageRecordFixture.write(prefix + #"{"type":"message","message":"#, to: file)
         let collector = UsageFileCollector(
-            sourceID: "openclaw", roots: [file], scanner: IncrementalJSONLScanner(),
-            includeFile: { _ in true }, parse: OpenClawSessionParser.parse
+            sourceID: "openclaw",
+            roots: [file],
+            scanner: IncrementalJSONLScanner(),
+            includeFile: { _ in true },
+            parse: OpenClawSessionParser.parse
         )
 
         let firstCollection = await collector.collect(since: .distantPast)
@@ -184,9 +251,15 @@ final class OpenClawCollectionReviewTests: XCTestCase {
         XCTAssertEqual(diagnostic.issues, [.invalidMetadata])
         XCTAssertEqual(diagnostic.totalTokens, 0)
         XCTAssertNil(diagnostic.recordedCostUSD)
-        let partialScan = try XCTUnwrap(UsageHistoryBuilder.scan(
-            partial, providerID: "claude", since: .distantPast, pricing: .empty, allowEstimates: false
-        ))
+        let partialScan = try XCTUnwrap(
+            UsageHistoryBuilder.scan(
+                partial,
+                providerID: "claude",
+                since: .distantPast,
+                pricing: .empty,
+                allowEstimates: false
+            )
+        )
         XCTAssertEqual(partialScan.series.daily.first?.totalTokens, 120)
         XCTAssertEqual(partialScan.series.daily.first?.costUSD, 0.25)
         XCTAssertNotNil(partialScan.usageHistory)
@@ -235,7 +308,8 @@ final class OpenClawCollectionReviewTests: XCTestCase {
     }
 
     func testCompleteCompressedFrameCanContainAnIncompleteJSONLTailButTornFrameFails() throws {
-        let prefix = OpenClawTestStore.header + "\n" + (try OpenClawTestStore.message(id: "complete", cost: 0.25)) + "\n"
+        let prefix =
+            OpenClawTestStore.header + "\n" + (try OpenClawTestStore.message(id: "complete", cost: 0.25)) + "\n"
         let bytes = try OpenClawTestStore.compress(Data((prefix + #"{"type":"message"#).utf8))
 
         let records = try OpenClawSessionParser.parse(bytes, path: "/fixture/s1.jsonl.zst")
@@ -252,20 +326,33 @@ final class OpenClawCollectionReviewTests: XCTestCase {
         let sessions = home.appendingPathComponent(".openclaw/sessions")
         let external = home.appendingPathComponent("foreign-history")
         try FileManager.default.createDirectory(at: external, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: sessions.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: sessions.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try FileManager.default.createSymbolicLink(at: sessions, withDestinationURL: external)
-        let names = ["plain.jsonl", "compressed.jsonl.zst", "deleted.jsonl.deleted.now.zst", "reset.jsonl.reset.now.zst"]
+        let names = [
+            "plain.jsonl", "compressed.jsonl.zst", "deleted.jsonl.deleted.now.zst", "reset.jsonl.reset.now.zst",
+        ]
         for name in names {
             let text = OpenClawTestStore.header + "\n" + (try OpenClawTestStore.message(id: name, cost: 0.25))
             let bytes = Data(text.utf8)
-            try UsageRecordFixture.write(name.hasSuffix(".zst") ? OpenClawTestStore.compress(bytes) : bytes,
-                                         to: external.appendingPathComponent(name))
+            try UsageRecordFixture.write(
+                name.hasSuffix(".zst") ? OpenClawTestStore.compress(bytes) : bytes,
+                to: external.appendingPathComponent(name)
+            )
         }
         let aliasPayload = home.appendingPathComponent("payload.checkpoint.data")
         try UsageRecordFixture.write(OpenClawTestStore.message(id: "alias", cost: 0.25), to: aliasPayload)
-        try FileManager.default.createSymbolicLink(at: external.appendingPathComponent("alias.jsonl"), withDestinationURL: aliasPayload)
+        try FileManager.default.createSymbolicLink(
+            at: external.appendingPathComponent("alias.jsonl"),
+            withDestinationURL: aliasPayload
+        )
         for name in ["cold/blob.jsonl.zst", "snapshot.checkpoint.1.jsonl.zst", "notes.txt"] {
-            try UsageRecordFixture.write(OpenClawTestStore.message(id: "excluded", cost: 9), to: external.appendingPathComponent(name))
+            try UsageRecordFixture.write(
+                OpenClawTestStore.message(id: "excluded", cost: 9),
+                to: external.appendingPathComponent(name)
+            )
         }
         let collector = UsageSourceCollectors.openClawCollector(
             roots: UsageSourceCollectors.openClawRoots(environment: FakeEnvironment(), home: home),
@@ -289,17 +376,29 @@ final class OpenClawCollectionReviewTests: XCTestCase {
             if linked {
                 let external = home.appendingPathComponent("foreign-agent-store")
                 try FileManager.default.createDirectory(at: external, withIntermediateDirectories: true)
-                try FileManager.default.createDirectory(at: agents.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try FileManager.default.createDirectory(
+                    at: agents.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
                 try FileManager.default.createSymbolicLink(at: agents, withDestinationURL: external)
             }
-            try UsageRecordFixture.write(OpenClawTestStore.message(id: "active", cost: 0.25),
-                                         to: agents.appendingPathComponent("main/sessions/active.jsonl"))
+            try UsageRecordFixture.write(
+                OpenClawTestStore.message(id: "active", cost: 0.25),
+                to: agents.appendingPathComponent("main/sessions/active.jsonl")
+            )
             let archived = try OpenClawTestStore.message(id: "imported", cost: 0.5, input: 200, output: 40)
-            try UsageRecordFixture.write(OpenClawTestStore.compress(Data(archived.utf8)),
-                                         to: agents.appendingPathComponent("main/session-sqlite-import-archive/run/imported.jsonl.zst"))
-            for name in ["main/sessions/cold/blob.jsonl.zst", "main/sessions/active.checkpoint.1.jsonl",
-                         "main/session-sqlite-import-archive/run/old.checkpoint.1.jsonl", "main/other.jsonl"] {
-                try UsageRecordFixture.write(OpenClawTestStore.message(id: "excluded", cost: 9), to: agents.appendingPathComponent(name))
+            try UsageRecordFixture.write(
+                OpenClawTestStore.compress(Data(archived.utf8)),
+                to: agents.appendingPathComponent("main/session-sqlite-import-archive/run/imported.jsonl.zst")
+            )
+            for name in [
+                "main/sessions/cold/blob.jsonl.zst", "main/sessions/active.checkpoint.1.jsonl",
+                "main/session-sqlite-import-archive/run/old.checkpoint.1.jsonl", "main/other.jsonl",
+            ] {
+                try UsageRecordFixture.write(
+                    OpenClawTestStore.message(id: "excluded", cost: 9),
+                    to: agents.appendingPathComponent(name)
+                )
             }
             let collector = UsageSourceCollectors.openClawCollector(
                 roots: UsageSourceCollectors.openClawRoots(environment: FakeEnvironment(), home: home),
@@ -321,10 +420,18 @@ final class OpenClawCollectionReviewTests: XCTestCase {
         let sessions = home.appendingPathComponent(".openclaw/sessions")
         let first = home.appendingPathComponent("foreign-first")
         let second = home.appendingPathComponent("foreign-second")
-        try UsageRecordFixture.write(OpenClawTestStore.message(id: "first", cost: 0.25), to: first.appendingPathComponent("same.jsonl"))
-        try UsageRecordFixture.write(OpenClawTestStore.message(id: "second", cost: 0.75, input: 300, output: 60),
-                                     to: second.appendingPathComponent("same.jsonl"))
-        try FileManager.default.createDirectory(at: sessions.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try UsageRecordFixture.write(
+            OpenClawTestStore.message(id: "first", cost: 0.25),
+            to: first.appendingPathComponent("same.jsonl")
+        )
+        try UsageRecordFixture.write(
+            OpenClawTestStore.message(id: "second", cost: 0.75, input: 300, output: 60),
+            to: second.appendingPathComponent("same.jsonl")
+        )
+        try FileManager.default.createDirectory(
+            at: sessions.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try FileManager.default.createSymbolicLink(at: sessions, withDestinationURL: first)
         let collector = UsageSourceCollectors.openClawCollector(
             roots: UsageSourceCollectors.openClawRoots(environment: FakeEnvironment(), home: home),
@@ -344,7 +451,6 @@ final class OpenClawCollectionReviewTests: XCTestCase {
         XCTAssertEqual(replaced?.readFailureCount, 0)
     }
 
-
     func testTemporarySidecarsAreExcludedWhileOfficialPlainAndCompressedArchivesRemainReadable() async throws {
         let home = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: home) }
@@ -359,13 +465,18 @@ final class OpenClawCollectionReviewTests: XCTestCase {
         }
         for name in names {
             let data = Data(try OpenClawTestStore.message(id: name, cost: 0.25).utf8)
-            try UsageRecordFixture.write(name.hasSuffix(".zst") ? OpenClawTestStore.compress(data) : data,
-                                         to: sessions.appendingPathComponent(name))
+            try UsageRecordFixture.write(
+                name.hasSuffix(".zst") ? OpenClawTestStore.compress(data) : data,
+                to: sessions.appendingPathComponent(name)
+            )
             for suffix in [".tmp", ".01234567-89ab-4cde-8123-456789abcdef.tmp"] {
                 try UsageRecordFixture.write("{unfinished\n", to: sessions.appendingPathComponent(name + suffix))
             }
         }
-        try UsageRecordFixture.write("{unfinished\n", to: sessions.appendingPathComponent("s1.jsonl.deleted.2026-11-01.tmp"))
+        try UsageRecordFixture.write(
+            "{unfinished\n",
+            to: sessions.appendingPathComponent("s1.jsonl.deleted.2026-11-01.tmp")
+        )
         let collector = UsageSourceCollectors.openClawCollector(
             roots: UsageSourceCollectors.openClawRoots(environment: FakeEnvironment(), home: home),
             scanner: IncrementalJSONLScanner()

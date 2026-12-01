@@ -42,7 +42,9 @@ extension WidgetDescriptor {
     }
 
     func supportingSoftLimit(
-        _ window: SoftLimitWindow, _ otherWindows: SoftLimitWindow..., acceptsMissingDuration: Bool = false,
+        _ window: SoftLimitWindow,
+        _ otherWindows: SoftLimitWindow...,
+        acceptsMissingDuration: Bool = false,
         allowsDSTOffset: Bool = false
     ) -> WidgetDescriptor {
         var copy = self

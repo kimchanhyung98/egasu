@@ -1,5 +1,6 @@
 import Darwin
 import XCTest
+
 @testable import Egasu
 
 final class AccountCredentialSwitcherTests: XCTestCase {
@@ -20,7 +21,9 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         XCTAssertThrowsError(
             try fixture.switcher.writeWorkspaceAuthentication(
                 .init(credential: claudeCredential(token: "token-a"), claudeOAuthAccount: claudeAccount("a")),
-                for: account))
+                for: account
+            )
+        )
 
         XCTAssertEqual(fixture.keychain.currentUserValues[service], previous)
         XCTAssertEqual(try text(credentialFile), "{")
@@ -36,7 +39,9 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         let external = Data(#"{"mcpOAuth":{"server":"external"}}"#.utf8)
         try external.write(to: outside)
         let entry = AccountCredentialVault.Entry(
-            credential: claudeCredential(token: "a"), claudeOAuthAccount: claudeAccount("a"))
+            credential: claudeCredential(token: "a"),
+            claudeOAuthAccount: claudeAccount("a")
+        )
         f.keychain.onSharedRead = { XCTFail("Invalid workspace files must be rejected before reading Keychain") }
         for target in [outside, f.home.appendingPathComponent("missing.json")] {
             try FileManager.default.createSymbolicLink(at: credential, withDestinationURL: target)
@@ -85,7 +90,8 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         let sharedHome = fixture.home.appendingPathComponent(".claude")
         let sessionFile = sharedHome.appendingPathComponent("projects/session.jsonl")
         try FileManager.default.createDirectory(
-            at: sessionFile.deletingLastPathComponent(), withIntermediateDirectories: true
+            at: sessionFile.deletingLastPathComponent(),
+            withIntermediateDirectories: true
         )
         try Data("session-data".utf8).write(to: sessionFile)
         try fixture.vault.save(
@@ -94,7 +100,8 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         )
 
         let verified = try await fixture.switcher.readSharedClaudeExternalAuthentication(
-            comparedTo: fixture.switcher.loadSnapshot(for: personal), allowInteraction: true
+            comparedTo: fixture.switcher.loadSnapshot(for: personal),
+            allowInteraction: true
         )
         try fixture.switcher.switchAuthentication(to: work, from: personal, verifiedClaudeDeparture: verified)
 
@@ -137,7 +144,8 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         )
 
         let verified = try await fixture.switcher.readSharedClaudeExternalAuthentication(
-            comparedTo: fixture.switcher.loadSnapshot(for: personal), allowInteraction: true
+            comparedTo: fixture.switcher.loadSnapshot(for: personal),
+            allowInteraction: true
         )
         try fixture.switcher.switchAuthentication(to: work, from: personal, verifiedClaudeDeparture: verified)
         try fixture.switcher.switchAuthentication(to: personal, from: work)
@@ -163,7 +171,8 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         )
         try seedClaudeSharedHome(fixture, token: "token-a-new", account: claudeAccount("a"))
         fixture.keychain.currentUserValues[
-            scopedClaudeService(home: fixture.home.appendingPathComponent(".claude").path)] =
+            scopedClaudeService(home: fixture.home.appendingPathComponent(".claude").path)
+        ] =
             claudeCredential(token: "token-a-old")
         try fixture.vault.save(
             .init(credential: claudeCredential(token: "token-b"), claudeOAuthAccount: claudeAccount("b")),
@@ -171,7 +180,8 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         )
 
         let verified = try await fixture.switcher.readSharedClaudeExternalAuthentication(
-            comparedTo: fixture.switcher.loadSnapshot(for: personal), allowInteraction: true
+            comparedTo: fixture.switcher.loadSnapshot(for: personal),
+            allowInteraction: true
         )
         try fixture.switcher.switchAuthentication(to: work, from: personal, verifiedClaudeDeparture: verified)
 
@@ -188,7 +198,8 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         XCTAssertEqual(fixture.keychain.currentUserValues[baseClaudeService()], claudeCredential(token: "token-a-new"))
         XCTAssertEqual(
             fixture.keychain.currentUserValues[
-                scopedClaudeService(home: fixture.home.appendingPathComponent(".claude").path)],
+                scopedClaudeService(home: fixture.home.appendingPathComponent(".claude").path)
+            ],
             claudeCredential(token: "token-a-old")
         )
     }
@@ -204,7 +215,8 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         // egasu 외부에서 shared home이 제3의 account로 로그인된 상태
         try seedClaudeSharedHome(fixture, token: "token-c", account: claudeAccount("c"))
         fixture.keychain.currentUserValues[
-            scopedClaudeService(home: fixture.home.appendingPathComponent(".claude").path)] =
+            scopedClaudeService(home: fixture.home.appendingPathComponent(".claude").path)
+        ] =
             claudeCredential(token: "token-a-old")
         try Data("{\"oauthAccount\":\(claudeAccount("a"))}".utf8)
             .write(to: fixture.home.appendingPathComponent(".claude/.claude.json"))
@@ -310,20 +322,26 @@ final class AccountCredentialSwitcherTests: XCTestCase {
             profile: work
         )
         let verified = try await fixture.switcher.readSharedClaudeExternalAuthentication(
-            comparedTo: fixture.switcher.loadSnapshot(for: personal), allowInteraction: true
+            comparedTo: fixture.switcher.loadSnapshot(for: personal),
+            allowInteraction: true
         )
         fixture.keychain.failingCurrentUserServices = [baseClaudeService()]
 
         XCTAssertThrowsError(
             try fixture.switcher.switchAuthentication(
-                to: work, from: personal, verifiedClaudeDeparture: verified)
+                to: work,
+                from: personal,
+                verifiedClaudeDeparture: verified
+            )
         ) { error in
             XCTAssertTrue(error is SwitcherTestKeychain.WriteFailure)
         }
 
         XCTAssertNil(
             fixture.keychain.currentUserValues[
-                scopedClaudeService(home: fixture.home.appendingPathComponent(".claude").path)])
+                scopedClaudeService(home: fixture.home.appendingPathComponent(".claude").path)
+            ]
+        )
         XCTAssertEqual(fixture.keychain.currentUserValues[baseClaudeService()], claudeCredential(token: "token-a"))
         XCTAssertEqual(
             try text(fixture.home.appendingPathComponent(".claude/.credentials.json")),
@@ -340,7 +358,8 @@ final class AccountCredentialSwitcherTests: XCTestCase {
             let target = profile(id: "b", family: "claude", label: "Work", identityKey: "acct-b|org-b")
             try fixture.vault.save(
                 .init(credential: claudeCredential(token: "token-b"), claudeOAuthAccount: claudeAccount("b")),
-                profile: target)
+                profile: target
+            )
             fixture.keychain.failingCurrentUserServices = [baseClaudeService()]
             fixture.keychain.onRejectedWrite = {
                 var state = try self.state(at: stateURL)
@@ -379,13 +398,17 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         fixture.keychain.currentUserValues[service] = claudeCredential(token: "token-a-new")
         try fixture.vault.save(
             .init(credential: claudeCredential(token: "token-a-old"), claudeOAuthAccount: claudeAccount("a")),
-            profile: personal)
+            profile: personal
+        )
         try fixture.vault.save(
             .init(credential: claudeCredential(token: "token-b"), claudeOAuthAccount: claudeAccount("b")),
-            profile: work)
+            profile: work
+        )
 
         let verified = try await fixture.switcher.readSharedClaudeExternalAuthentication(
-            comparedTo: fixture.switcher.loadSnapshot(for: personal), allowInteraction: true)
+            comparedTo: fixture.switcher.loadSnapshot(for: personal),
+            allowInteraction: true
+        )
         try fixture.switcher.switchAuthentication(to: work, from: personal, verifiedClaudeDeparture: verified)
         XCTAssertEqual(fixture.keychain.currentUserValues[service], claudeCredential(token: "token-b"))
         let nested = try state(at: sharedHome.appendingPathComponent(".claude.json"))
@@ -396,9 +419,13 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         XCTAssertEqual(fixture.keychain.currentUserValues[service], claudeCredential(token: "token-a-new"))
         XCTAssertEqual(fixture.keychain.currentUserValues[baseClaudeService()], claudeCredential(token: "token-a-old"))
         XCTAssertEqual(
-            try text(sharedHome.appendingPathComponent(".credentials.json")), claudeCredential(token: "token-a-old"))
+            try text(sharedHome.appendingPathComponent(".credentials.json")),
+            claudeCredential(token: "token-a-old")
+        )
         XCTAssertEqual(
-            (try state(at: rootState)["oauthAccount"] as? [String: Any])?["accountUuid"] as? String, "acct-c")
+            (try state(at: rootState)["oauthAccount"] as? [String: Any])?["accountUuid"] as? String,
+            "acct-c"
+        )
     }
 
     func testFileOnlyLoginSwitchKeepsKeychainEmptyAndNestedStateUnchanged() throws {
@@ -408,13 +435,16 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         fixture.keychain.currentUserValues.removeValue(forKey: baseClaudeService())
         try fixture.vault.save(
             .init(credential: claudeCredential(token: "token-b"), claudeOAuthAccount: claudeAccount("b")),
-            profile: work)
+            profile: work
+        )
 
         try fixture.switcher.switchAuthentication(to: work, from: nil)
 
         let sharedHome = fixture.home.appendingPathComponent(".claude")
         XCTAssertEqual(
-            try text(sharedHome.appendingPathComponent(".credentials.json")), claudeCredential(token: "token-b"))
+            try text(sharedHome.appendingPathComponent(".credentials.json")),
+            claudeCredential(token: "token-b")
+        )
         XCTAssertNil(fixture.keychain.currentUserValues[baseClaudeService()])
         XCTAssertNil(fixture.keychain.currentUserValues[scopedClaudeService(home: sharedHome.path)])
         let nested = try state(at: sharedHome.appendingPathComponent(".claude.json"))
@@ -431,11 +461,15 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         try fixture.vault.save(
             .init(
                 credential: try credentialWithExtras(token: "token-b", marker: "target"),
-                claudeOAuthAccount: claudeAccount("b")),
-            profile: work)
+                claudeOAuthAccount: claudeAccount("b")
+            ),
+            profile: work
+        )
 
         let verified = try await fixture.switcher.readSharedClaudeExternalAuthentication(
-            comparedTo: nil, allowInteraction: true)
+            comparedTo: nil,
+            allowInteraction: true
+        )
         try fixture.switcher.switchAuthentication(to: work, from: personal, verifiedClaudeDeparture: verified)
 
         let shared = try XCTUnwrap(fixture.keychain.currentUserValues[service])
@@ -446,10 +480,13 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         XCTAssertEqual(try fixture.vault.load(profile: personal)?.credential, claudeCredential(token: "token-a"))
         let directory = try fixture.workspace.directory(family: "claude", profileID: personal.id)
         XCTAssertEqual(
-            try text(directory.appendingPathComponent(".credentials.json")), claudeCredential(token: "token-a"))
+            try text(directory.appendingPathComponent(".credentials.json")),
+            claudeCredential(token: "token-a")
+        )
         XCTAssertEqual(
             fixture.keychain.currentUserValues[scopedClaudeService(home: directory.path)],
-            claudeCredential(token: "token-a"))
+            claudeCredential(token: "token-a")
+        )
     }
 
     func testFailedSwitchDoesNotRollBackACredentialRotatedByTheCLI() throws {
@@ -458,7 +495,8 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         try seedClaudeSharedHome(fixture, token: "token-a", account: claudeAccount("a"))
         try fixture.vault.save(
             .init(credential: claudeCredential(token: "token-b"), claudeOAuthAccount: claudeAccount("b")),
-            profile: work)
+            profile: work
+        )
         let service = baseClaudeService()
         let rotated = claudeCredential(token: "token-a-new")
         fixture.keychain.afterSharedWrite = { keychain, destination in
@@ -473,7 +511,9 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         let sharedHome = fixture.home.appendingPathComponent(".claude")
         XCTAssertNil(fixture.keychain.currentUserValues[scopedClaudeService(home: sharedHome.path)])
         XCTAssertEqual(
-            try text(sharedHome.appendingPathComponent(".credentials.json")), claudeCredential(token: "token-a"))
+            try text(sharedHome.appendingPathComponent(".credentials.json")),
+            claudeCredential(token: "token-a")
+        )
     }
 
     // MARK: - Codex
@@ -487,7 +527,8 @@ final class AccountCredentialSwitcherTests: XCTestCase {
         try Data("model = \"o3\"".utf8).write(to: sharedHome.appendingPathComponent("config.toml"))
         let sessionFile = sharedHome.appendingPathComponent("sessions/rollout.jsonl")
         try FileManager.default.createDirectory(
-            at: sessionFile.deletingLastPathComponent(), withIntermediateDirectories: true
+            at: sessionFile.deletingLastPathComponent(),
+            withIntermediateDirectories: true
         )
         try Data("rollout-data".utf8).write(to: sessionFile)
         try fixture.vault.save(
@@ -551,7 +592,11 @@ final class AccountCredentialSwitcherTests: XCTestCase {
                 let selectedIdentity = family == "claude" ? "acct-b|org-b" : "acct-b"
                 _ = try store.add(family: family, label: "Personal", identityKey: previousIdentity, id: "profile-a")
                 let selected = try store.add(
-                    family: family, label: "Work", identityKey: selectedIdentity, id: "profile-b")
+                    family: family,
+                    label: "Work",
+                    identityKey: selectedIdentity,
+                    id: "profile-b"
+                )
                 let credential: String
                 if family == "claude" {
                     try seedClaudeSharedHome(fixture, token: "token-a", account: claudeAccount("a"))
@@ -563,23 +608,31 @@ final class AccountCredentialSwitcherTests: XCTestCase {
                 try fixture.vault.save(
                     .init(
                         credential: credential,
-                        claudeOAuthAccount: family == "claude" ? claudeAccount("b") : nil), profile: selected)
+                        claudeOAuthAccount: family == "claude" ? claudeAccount("b") : nil
+                    ),
+                    profile: selected
+                )
                 let shellFiles = [".zshrc", ".config/fish/config.fish"].map { fixture.home.appendingPathComponent($0) }
                 let contents = Data("# Existing shell settings\r\nalias ll='ls -l'\n".utf8)
                 for (index, file) in shellFiles.enumerated() where shellState != "missing" {
                     try FileManager.default.createDirectory(
-                        at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                        at: file.deletingLastPathComponent(),
+                        withIntermediateDirectories: true
+                    )
                     if shellState == "existing" {
                         try contents.write(to: file)
                     } else {
                         try FileManager.default.createSymbolicLink(
-                            at: file, withDestinationURL: fixture.home.appendingPathComponent("missing-target-\(index)")
+                            at: file,
+                            withDestinationURL: fixture.home.appendingPathComponent("missing-target-\(index)")
                         )
                     }
                 }
 
                 try await AccountSelectionSwitcher(switcher: fixture.switcher).switchAuthentication(
-                    to: selected, in: store)
+                    to: selected,
+                    in: store
+                )
 
                 XCTAssertEqual(store.preferredProfileID(family: family), selected.id)
                 XCTAssertEqual(try fixture.switcher.readSharedAuthentication(family: family)?.credential, credential)
@@ -589,7 +642,9 @@ final class AccountCredentialSwitcherTests: XCTestCase {
                     } else if shellState == "dangling" {
                         let destination = fixture.home.appendingPathComponent("missing-target-\(index)").path
                         XCTAssertEqual(
-                            try FileManager.default.destinationOfSymbolicLink(atPath: file.path), destination)
+                            try FileManager.default.destinationOfSymbolicLink(atPath: file.path),
+                            destination
+                        )
                         XCTAssertFalse(FileManager.default.fileExists(atPath: destination))
                     } else {
                         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
@@ -598,7 +653,8 @@ final class AccountCredentialSwitcherTests: XCTestCase {
                 }
                 if shellState == "missing" {
                     XCTAssertFalse(
-                        FileManager.default.fileExists(atPath: fixture.home.appendingPathComponent(".config").path))
+                        FileManager.default.fileExists(atPath: fixture.home.appendingPathComponent(".config").path)
+                    )
                 }
             }
         }

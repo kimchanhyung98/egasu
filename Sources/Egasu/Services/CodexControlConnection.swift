@@ -3,16 +3,28 @@ import Foundation
 import Network
 
 enum ControlJSON: Codable, Sendable, Equatable {
-    case object([String: Self]), array([Self]), string(String), number(Double), bool(Bool), null
+    case object([String: Self])
+    case array([Self])
+    case string(String)
+    case number(Double)
+    case bool(Bool)
+    case null
 
     init(from decoder: any Decoder) throws {
         let value = try decoder.singleValueContainer()
-        if value.decodeNil() { self = .null }
-        else if let object = try? value.decode([String: Self].self) { self = .object(object) }
-        else if let array = try? value.decode([Self].self) { self = .array(array) }
-        else if let string = try? value.decode(String.self) { self = .string(string) }
-        else if let bool = try? value.decode(Bool.self) { self = .bool(bool) }
-        else { self = .number(try value.decode(Double.self)) }
+        if value.decodeNil() {
+            self = .null
+        } else if let object = try? value.decode([String: Self].self) {
+            self = .object(object)
+        } else if let array = try? value.decode([Self].self) {
+            self = .array(array)
+        } else if let string = try? value.decode(String.self) {
+            self = .string(string)
+        } else if let bool = try? value.decode(Bool.self) {
+            self = .bool(bool)
+        } else {
+            self = .number(try value.decode(Double.self))
+        }
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -36,7 +48,7 @@ enum ControlJSON: Codable, Sendable, Equatable {
     var array: [Self]? { if case .array(let value) = self { value } else { nil } }
     var integer: Int? {
         guard case .number(let value) = self, value.isFinite,
-              value.rounded() == value, value >= Double(Int32.min), value <= Double(Int32.max)
+            value.rounded() == value, value >= Double(Int32.min), value <= Double(Int32.max)
         else { return nil }
         return Int(value)
     }
@@ -81,10 +93,13 @@ final class CodexControlConnection: CodexControlRequesting {
     }
 
     func initialize() async throws {
-        _ = try await request("initialize", params: .object([
-            "clientInfo": .object(["name": .string("egasu_soft_limit"), "version": .string("1")]),
-            "capabilities": .object(["experimentalApi": .bool(true)])
-        ]))
+        _ = try await request(
+            "initialize",
+            params: .object([
+                "clientInfo": .object(["name": .string("egasu_soft_limit"), "version": .string("1")]),
+                "capabilities": .object(["experimentalApi": .bool(true)]),
+            ])
+        )
         try send(.object(["method": .string("initialized"), "params": .object([:])]))
     }
 
@@ -131,16 +146,22 @@ final class CodexControlConnection: CodexControlRequesting {
     }
 
     private func write(_ data: Data) {
-        transport.send(content: data, completion: .contentProcessed { [weak self] error in
-            if error != nil { Task { @MainActor in self?.close() } }
-        })
+        transport.send(
+            content: data,
+            completion: .contentProcessed { [weak self] error in
+                if error != nil { Task { @MainActor in self?.close() } }
+            }
+        )
     }
 
     private func receiveNext() {
         transport.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, complete, error in
             Task { @MainActor in
                 guard let self, !self.closed else { return }
-                guard error == nil else { self.close(); return }
+                guard error == nil else {
+                    self.close()
+                    return
+                }
                 do {
                     for event in try self.codec.receive(data ?? Data()) {
                         switch event {
@@ -152,7 +173,10 @@ final class CodexControlConnection: CodexControlRequesting {
                         case .closed: self.close()
                         }
                     }
-                } catch { self.failAll(SoftLimitControlError.invalidResponse); self.close() }
+                } catch {
+                    self.failAll(SoftLimitControlError.invalidResponse)
+                    self.close()
+                }
                 if complete { self.close() }
                 if !self.closed { self.receiveNext() }
             }
@@ -161,16 +185,24 @@ final class CodexControlConnection: CodexControlRequesting {
 
     private func receive(_ data: Data) {
         guard data.count <= Self.maxFrameBytes,
-              let message = try? JSONDecoder().decode(ControlJSON.self, from: data)
-        else { failAll(SoftLimitControlError.invalidResponse); close(); return }
+            let message = try? JSONDecoder().decode(ControlJSON.self, from: data)
+        else {
+            failAll(SoftLimitControlError.invalidResponse)
+            close()
+            return
+        }
         // 기존 UI의 approval 대행 금지 — response만 대조하고 notification·server request 무시.
         guard message["method"] == nil, let id = message["id"]?.integer else { return }
-        if let result = message["result"] { finish(id: id, result: .success(result)) }
-        else if let error = message["error"] {
+        if let result = message["result"] {
+            finish(id: id, result: .success(result))
+        } else if let error = message["error"] {
             finish(id: id, result: .failure(SoftLimitControlError.rejected(error["code"]?.integer ?? -1)))
-        } else { finish(id: id, result: .failure(SoftLimitControlError.invalidResponse)) }
+        } else {
+            finish(id: id, result: .failure(SoftLimitControlError.invalidResponse))
+        }
     }
 
+    /// 응답·취소·시간 초과 중 먼저 도착한 결과만 확정하고 나머지는 무시.
     private func finish(id: Int, result: Result<ControlJSON, any Error>) {
         guard let request = pending.removeValue(forKey: id) else { return }
         request.deadline.cancel()
@@ -210,7 +242,7 @@ final class CodexControlConnection: CodexControlRequesting {
         var info = stat()
         let parent = (path as NSString).deletingLastPathComponent
         guard parent.withCString({ lstat($0, &info) }) == 0,
-              info.st_mode & S_IFMT == S_IFDIR, info.st_uid == geteuid(), info.st_mode & 0o022 == 0
+            info.st_mode & S_IFMT == S_IFDIR, info.st_uid == geteuid(), info.st_mode & 0o022 == 0
         else { throw SoftLimitControlError.unsafeEndpoint }
     }
 }

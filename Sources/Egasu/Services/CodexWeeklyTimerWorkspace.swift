@@ -20,7 +20,8 @@ final class CodexWeeklyTimerWorkspace {
         self.fileManager = fileManager
         try Self.cleanAbandonedWorkspaces(baseDirectory: baseDirectory, fileManager: fileManager)
         directory = baseDirectory.appendingPathComponent(
-            "session-\(getpid())-\(UUID().uuidString)", isDirectory: true
+            "session-\(getpid())-\(UUID().uuidString)",
+            isDirectory: true
         )
         home = directory.appendingPathComponent("home", isDirectory: true)
         codexHome = home.appendingPathComponent(".codex", isDirectory: true)
@@ -29,16 +30,24 @@ final class CodexWeeklyTimerWorkspace {
         do {
             for url in [directory, home, codexHome, workingDirectory, temporaryDirectory] {
                 try fileManager.createDirectory(
-                    at: url, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700]
+                    at: url,
+                    withIntermediateDirectories: false,
+                    attributes: [.posixPermissions: 0o700]
                 )
             }
-            lockDescriptor = Darwin.open(directory.appendingPathComponent("active.lock").path,
-                                         O_CREAT | O_EXCL | O_RDWR | O_CLOEXEC, S_IRUSR | S_IWUSR)
+            lockDescriptor = Darwin.open(
+                directory.appendingPathComponent("active.lock").path,
+                O_CREAT | O_EXCL | O_RDWR | O_CLOEXEC,
+                S_IRUSR | S_IWUSR
+            )
             guard lockDescriptor >= 0, flock(lockDescriptor, LOCK_EX | LOCK_NB) == 0 else {
                 throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
             }
         } catch {
-            if lockDescriptor >= 0 { Darwin.close(lockDescriptor); lockDescriptor = -1 }
+            if lockDescriptor >= 0 {
+                Darwin.close(lockDescriptor)
+                lockDescriptor = -1
+            }
             try? fileManager.removeItem(at: directory)
             throw error
         }
@@ -50,7 +59,8 @@ final class CodexWeeklyTimerWorkspace {
 
     func writeAuth(_ auth: CodexAuth) throws {
         guard auth.apiKey?.isEmpty != false,
-              auth.tokens?.accessToken?.isEmpty == false else {
+            auth.tokens?.accessToken?.isEmpty == false
+        else {
             throw WorkspaceError.invalidAuth
         }
         let data = try JSONEncoder().encode(auth)
@@ -64,14 +74,16 @@ final class CodexWeeklyTimerWorkspace {
         let url = codexHome.appendingPathComponent("auth.json")
         let attributes = try fileManager.attributesOfItem(atPath: url.path)
         guard attributes[.type] as? FileAttributeType == .typeRegular,
-              (attributes[.size] as? NSNumber)?.intValue ?? .max <= 1_048_576 else {
+            (attributes[.size] as? NSNumber)?.intValue ?? .max <= 1_048_576
+        else {
             throw WorkspaceError.invalidAuth
         }
         let auth = try JSONDecoder().decode(CodexAuth.self, from: Data(contentsOf: url))
         guard auth.apiKey?.isEmpty != false,
-              auth.tokens?.accessToken?.isEmpty == false,
-              auth.tokens?.refreshToken?.isEmpty == false,
-              auth.tokens?.idToken?.isEmpty == false else {
+            auth.tokens?.accessToken?.isEmpty == false,
+            auth.tokens?.refreshToken?.isEmpty == false,
+            auth.tokens?.idToken?.isEmpty == false
+        else {
             throw WorkspaceError.invalidAuth
         }
         return auth
@@ -102,7 +114,8 @@ final class CodexWeeklyTimerWorkspace {
             "XDG_CACHE_HOME": home.appendingPathComponent(".cache").path,
             "XDG_DATA_HOME": home.appendingPathComponent(".local/share").path,
             "TMPDIR": temporaryDirectory.path + "/",
-            "PATH": ([executableURL.deletingLastPathComponent().path]
+            "PATH":
+                ([executableURL.deletingLastPathComponent().path]
                 + ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]).joined(separator: ":"),
             "LANG": "en_US.UTF-8",
             "LC_ALL": "en_US.UTF-8",
@@ -112,12 +125,15 @@ final class CodexWeeklyTimerWorkspace {
     private static func prepareRoot(_ root: URL, fileManager: FileManager) throws {
         if !fileManager.fileExists(atPath: root.path) {
             try fileManager.createDirectory(
-                at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
+                at: root,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
             )
         }
         let attributes = try fileManager.attributesOfItem(atPath: root.path)
         guard attributes[.type] as? FileAttributeType == .typeDirectory,
-              (attributes[.ownerAccountID] as? NSNumber)?.uint32Value == getuid() else {
+            (attributes[.ownerAccountID] as? NSNumber)?.uint32Value == getuid()
+        else {
             throw WorkspaceError.unsafeDirectory
         }
         try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
@@ -130,8 +146,9 @@ final class CodexWeeklyTimerWorkspace {
             guard name.hasPrefix("session-") else { continue }
             let suffix = name.dropFirst("session-".count)
             guard let separator = suffix.firstIndex(of: "-"),
-                  let pid = Int32(suffix[..<separator]), pid > 0,
-                  UUID(uuidString: String(suffix[suffix.index(after: separator)...])) != nil else { continue }
+                let pid = Int32(suffix[..<separator]), pid > 0,
+                UUID(uuidString: String(suffix[suffix.index(after: separator)...])) != nil
+            else { continue }
             let descriptor = Darwin.open(url.appendingPathComponent("active.lock").path, O_RDWR | O_CLOEXEC)
             if descriptor >= 0 {
                 defer { Darwin.close(descriptor) }

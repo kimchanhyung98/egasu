@@ -2,7 +2,8 @@ import Foundation
 
 extension ClaudeProvider: UsageTimerProviding {
     func prepareUsageTimer(
-        _ expected: UsageTimerObservation, executors: UsageTimerExecutors
+        _ expected: UsageTimerObservation,
+        executors: UsageTimerExecutors
     ) async throws -> UsageTimerSession? {
         let snapshot = await refresh()
         if usageTimerCredentialState?.oauth.hasOnlyProfileScope == true { return nil }
@@ -17,7 +18,9 @@ extension ClaudeProvider: UsageTimerProviding {
         }
         guard let accessToken = try await Self.timerAccessToken(cliStore, credentials: credentials) else { return nil }
         return executors.cli.session(
-            observation: observation, configuration: .claude(accessToken: accessToken), now: now,
+            observation: observation,
+            configuration: .claude(accessToken: accessToken),
+            now: now,
             validateLogin: {
                 guard let current = try await Self.timerAccessToken(cliStore, credentials: credentials) else {
                     throw UsageTimerError.noLongerEligible
@@ -30,10 +33,14 @@ extension ClaudeProvider: UsageTimerProviding {
                 return usageTimerObservations.first {
                     $0.accountKey == expected.accountKey && $0.observedAt == observedAt
                 }
-            })
+            }
+        )
     }
 
-    private static func timerAccessToken(_ store: ClaudeAuthStore, credentials: ClaudeCredentialState) async throws
+    private static func timerAccessToken(
+        _ store: ClaudeAuthStore,
+        credentials: ClaudeCredentialState
+    ) async throws
         -> String?
     {
         let load = await loadOffMainActor { store.loadCredentialSet() }

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -9,7 +10,11 @@ final class GrokSessionUsageTests: XCTestCase {
         let root = try fixture()
         try writeSession(root: root, id: "main")
 
-        let result = try XCTUnwrap(GrokSessionUsageScanner(files: LocalTextFileAccessor()).collect(root: root.appendingPathComponent("sessions")))
+        let result = try XCTUnwrap(
+            GrokSessionUsageScanner(files: LocalTextFileAccessor()).collect(
+                root: root.appendingPathComponent("sessions")
+            )
+        )
         let record = try XCTUnwrap(result.collection.records.first)
         XCTAssertEqual(result.preferredSessionIDs, ["main"])
         XCTAssertEqual(record.costOrigin, .reported)
@@ -42,8 +47,10 @@ final class GrokSessionUsageTests: XCTestCase {
 
     func testIncompleteTurnWarningsUseTheSameInclusiveDateWindowAsHistory() async throws {
         let since = JSONLScanning.sinceDate(daysBack: 2, now: instant)
-        let cases = [(since.addingTimeInterval(-1), 0), (since, 1), (instant.addingTimeInterval(-60), 1),
-                     (instant, 1), (instant.addingTimeInterval(1), 0)]
+        let cases = [
+            (since.addingTimeInterval(-1), 0), (since, 1), (instant.addingTimeInterval(-60), 1),
+            (instant, 1), (instant.addingTimeInterval(1), 0),
+        ]
         for modelOnly in [false, true] {
             for (date, expected) in cases {
                 let root = try fixture()
@@ -83,7 +90,10 @@ final class GrokSessionUsageTests: XCTestCase {
     func testSnapshotReplacesSameSessionLogsButKeepsOtherSessions() async throws {
         let root = try fixture()
         try writeSession(root: root, id: "main")
-        try write(log(session: "main", input: 200) + log(session: "legacy", input: 60), to: root.appendingPathComponent("logs/unified.jsonl"))
+        try write(
+            log(session: "main", input: 200) + log(session: "legacy", input: 60),
+            to: root.appendingPathComponent("logs/unified.jsonl")
+        )
 
         let result = try await scan(root)
 
@@ -126,8 +136,15 @@ final class GrokSessionUsageTests: XCTestCase {
         var second = turn(input: 150, ticks: 5_000_000_000)
         second["turnNumber"] = 2
         object["turns"] = [turn(), second]
-        object["session"] = metrics(input: 250, output: 40, read: 60, write: 40, reasoning: 14,
-                                    ticks: 7_500_000_000, calls: 2)
+        object["session"] = metrics(
+            input: 250,
+            output: 40,
+            read: 60,
+            write: 40,
+            reasoning: 14,
+            ticks: 7_500_000_000,
+            calls: 2
+        )
         try writeJSON(object, to: usageURL(root, id: "main"))
 
         let result = try await scan(root)
@@ -177,7 +194,11 @@ final class GrokSessionUsageTests: XCTestCase {
         try writeSession(root: root, id: "fork", parent: "missing-parent", kind: "fork")
         try write(log(session: "fork", input: 60), to: root.appendingPathComponent("logs/unified.jsonl"))
 
-        let raw = try XCTUnwrap(GrokSessionUsageScanner(files: LocalTextFileAccessor()).collect(root: root.appendingPathComponent("sessions")))
+        let raw = try XCTUnwrap(
+            GrokSessionUsageScanner(files: LocalTextFileAccessor()).collect(
+                root: root.appendingPathComponent("sessions")
+            )
+        )
         XCTAssertTrue(raw.preferredSessionIDs.isEmpty)
         XCTAssertEqual(raw.collection.records.first?.totalTokens, 120)
         XCTAssertEqual(raw.collection.records.first?.parentSession, "missing-parent")
@@ -191,8 +212,10 @@ final class GrokSessionUsageTests: XCTestCase {
         let root = try fixture()
         try writeSession(root: root, id: "parent")
         try writeSession(root: root, id: "child", parent: "parent", kind: "subagent")
-        try write(log(session: "parent", input: 20) + log(session: "child", input: 30),
-                  to: root.appendingPathComponent("logs/unified.jsonl"))
+        try write(
+            log(session: "parent", input: 20) + log(session: "child", input: 30),
+            to: root.appendingPathComponent("logs/unified.jsonl")
+        )
 
         let result = try await scan(root)
 
@@ -203,8 +226,10 @@ final class GrokSessionUsageTests: XCTestCase {
     func testSubagentDirectoryBlocksParentSnapshotWhenChildFilesAreMissing() async throws {
         let root = try fixture()
         try writeSession(root: root, id: "parent")
-        try FileManager.default.createDirectory(at: usageURL(root, id: "parent").deletingLastPathComponent().appendingPathComponent("subagents"),
-                                                withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: usageURL(root, id: "parent").deletingLastPathComponent().appendingPathComponent("subagents"),
+            withIntermediateDirectories: true
+        )
 
         let result = try await scan(root)
 
@@ -216,8 +241,10 @@ final class GrokSessionUsageTests: XCTestCase {
     func testChildSummaryWithoutUsageStillBlocksParentSnapshot() async throws {
         let root = try fixture()
         try writeSession(root: root, id: "parent")
-        try writeJSON(["info": ["id": "child"], "parent_session_id": "parent", "session_kind": "subagent"],
-                      to: usageURL(root, id: "child").deletingLastPathComponent().appendingPathComponent("summary.json"))
+        try writeJSON(
+            ["info": ["id": "child"], "parent_session_id": "parent", "session_kind": "subagent"],
+            to: usageURL(root, id: "child").deletingLastPathComponent().appendingPathComponent("summary.json")
+        )
 
         let result = try await scan(root)
 
@@ -228,7 +255,9 @@ final class GrokSessionUsageTests: XCTestCase {
     func testMissingSummaryAndDuplicateSessionPathsAreNotGuessed() async throws {
         let root = try fixture()
         try writeSession(root: root, id: "missing-summary")
-        try FileManager.default.removeItem(at: usageURL(root, id: "missing-summary").deletingLastPathComponent().appendingPathComponent("summary.json"))
+        try FileManager.default.removeItem(
+            at: usageURL(root, id: "missing-summary").deletingLastPathComponent().appendingPathComponent("summary.json")
+        )
         try writeSession(root: root, id: "same-id")
         let duplicate = root.appendingPathComponent("sessions/relocated/same-id")
         try writeJSON(snapshot(id: "same-id"), to: duplicate.appendingPathComponent("usage.json"))
@@ -280,8 +309,11 @@ final class GrokSessionUsageTests: XCTestCase {
             default: break
             }
             object["turns"] = scenario == "duplicate-turn" ? [row, row] : [row]
-            if scenario == "json" { try write("{", to: usageURL(root, id: "main")) }
-            else { try writeJSON(object, to: usageURL(root, id: "main")) }
+            if scenario == "json" {
+                try write("{", to: usageURL(root, id: "main"))
+            } else {
+                try writeJSON(object, to: usageURL(root, id: "main"))
+            }
 
             let result = try await scan(root)
 
@@ -336,11 +368,19 @@ final class GrokSessionUsageTests: XCTestCase {
         try writeSession(root: root, id: "main")
         let now = instant
         let provider = GrokProvider(
-            authStore: GrokAuthStore(files: FakeFiles([
-                GrokAuthStore.authPath: #"{"https://auth.x.ai::client":{"key":"token","expires_at":"2099-01-01T00:00:00Z"}}"#
-            ]), environment: FakeEnvironment(), now: { now }),
-            usageClient: GrokUsageClient(httpClient: GrokSessionUsageHTTP()), logUsageScanner: scanner(root),
-            sharedUsage: UsageCollectionCoordinator(collectors: []), now: { now }, pricing: { TestPricing.bundled }
+            authStore: GrokAuthStore(
+                files: FakeFiles([
+                    GrokAuthStore.authPath:
+                        #"{"https://auth.x.ai::client":{"key":"token","expires_at":"2099-01-01T00:00:00Z"}}"#
+                ]),
+                environment: FakeEnvironment(),
+                now: { now }
+            ),
+            usageClient: GrokUsageClient(httpClient: GrokSessionUsageHTTP()),
+            logUsageScanner: scanner(root),
+            sharedUsage: UsageCollectionCoordinator(collectors: []),
+            now: { now },
+            pricing: { TestPricing.bundled }
         )
 
         let result = await provider.refresh()
@@ -374,8 +414,13 @@ final class GrokSessionUsageTests: XCTestCase {
     }
 
     private func writeSession(
-        root: URL, id: String, input: Int = 100, ticks: Int = 2_500_000_000,
-        model: String = "grok-build", parent: String? = nil, kind: String? = nil,
+        root: URL,
+        id: String,
+        input: Int = 100,
+        ticks: Int = 2_500_000_000,
+        model: String = "grok-build",
+        parent: String? = nil,
+        kind: String? = nil,
         endedAt: String = "2026-11-01T10:00:00Z"
     ) throws {
         let url = usageURL(root, id: id)
@@ -395,21 +440,30 @@ final class GrokSessionUsageTests: XCTestCase {
             var usage = metrics()
             usage["usageIsIncomplete"] = true
             row["modelUsage"] = ["grok-build": usage]
-        } else { row["usageIsIncomplete"] = true }
+        } else {
+            row["usageIsIncomplete"] = true
+        }
         object["turns"] = [row]
         try writeJSON(object, to: usageURL(root, id: id))
     }
 
     private func snapshot(
-        id: String, input: Int = 100, ticks: Int = 2_500_000_000,
-        model: String = "grok-build", endedAt: String = "2026-11-01T10:00:00Z"
+        id: String,
+        input: Int = 100,
+        ticks: Int = 2_500_000_000,
+        model: String = "grok-build",
+        endedAt: String = "2026-11-01T10:00:00Z"
     ) -> [String: Any] {
-        ["sessionId": id, "updatedAt": endedAt, "session": metrics(input: input, ticks: ticks),
-         "turns": [turn(input: input, ticks: ticks, model: model, endedAt: endedAt)]]
+        [
+            "sessionId": id, "updatedAt": endedAt, "session": metrics(input: input, ticks: ticks),
+            "turns": [turn(input: input, ticks: ticks, model: model, endedAt: endedAt)],
+        ]
     }
 
     private func turn(
-        input: Int = 100, ticks: Int = 2_500_000_000, model: String = "grok-build",
+        input: Int = 100,
+        ticks: Int = 2_500_000_000,
+        model: String = "grok-build",
         endedAt: String = "2026-11-01T10:00:00Z"
     ) -> [String: Any] {
         let usage = metrics(input: input, ticks: ticks)
@@ -421,21 +475,28 @@ final class GrokSessionUsageTests: XCTestCase {
     }
 
     private func metrics(
-        input: Int = 100, output: Int = 20, read: Int = 30, write: Int = 20,
-        reasoning: Int = 7, ticks: Int = 2_500_000_000, calls: Int = 1
+        input: Int = 100,
+        output: Int = 20,
+        read: Int = 30,
+        write: Int = 20,
+        reasoning: Int = 7,
+        ticks: Int = 2_500_000_000,
+        calls: Int = 1
     ) -> [String: Any] {
-        ["inputTokens": input, "outputTokens": output, "cachedReadTokens": read,
-         "cacheCreationTokens": write, "reasoningTokens": reasoning, "totalTokens": input + output,
-         "modelCalls": calls, "costUsdTicks": ticks]
+        [
+            "inputTokens": input, "outputTokens": output, "cachedReadTokens": read,
+            "cacheCreationTokens": write, "reasoningTokens": reasoning, "totalTokens": input + output,
+            "modelCalls": calls, "costUsdTicks": ticks,
+        ]
     }
 
     private func log(session: String?, input: Int) -> String {
         let sid = session.map { ",\"sid\":\"\($0)\"" } ?? ""
         return """
-        {"pid":1\(sid),"msg":"backend_search: model switch","ctx":{"model_id":"grok-build","api_backend":"Responses"}}
-        {"ts":"2026-11-01T11:00:00Z","pid":1\(sid),"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":\(input),"completion_tokens":0}}
+            {"pid":1\(sid),"msg":"backend_search: model switch","ctx":{"model_id":"grok-build","api_backend":"Responses"}}
+            {"ts":"2026-11-01T11:00:00Z","pid":1\(sid),"msg":"shell.turn.inference_done","ctx":{"prompt_tokens":\(input),"completion_tokens":0}}
 
-        """
+            """
     }
 
     private func writeJSON(_ object: [String: Any], to url: URL) throws {
@@ -464,8 +525,12 @@ private struct GrokUsageReadFailureFiles: TextFileAccessing {
 
 private struct GrokSessionUsageHTTP: HTTPClient {
     func send(_ request: HTTPRequest) async throws -> HTTPResponse {
-        HTTPResponse(statusCode: 200, headers: [:], body: request.url == GrokUsageClient.creditsConfigURL
-                     ? GrokCreditsFixtures.capturedResponseBody : Data("{}".utf8))
+        HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: request.url == GrokUsageClient.creditsConfigURL
+                ? GrokCreditsFixtures.capturedResponseBody : Data("{}".utf8)
+        )
     }
 }
 

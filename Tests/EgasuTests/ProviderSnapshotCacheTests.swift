@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class ProviderSnapshotCacheTests: XCTestCase {
@@ -94,10 +95,14 @@ final class ProviderSnapshotCacheTests: XCTestCase {
         cache.store(snapshot("beta", used: 20, now: now))
 
         XCTAssertEqual(cache.loadSnapshots(providerIDs: ["alpha", "beta"]).count, 2)
-        XCTAssertEqual(cache.snapshot(providerID: "alpha")?.lines.first,
-                       .progress(label: "Session", used: 10, limit: 100, format: .percent))
-        XCTAssertEqual(cache.snapshot(providerID: "beta")?.lines.first,
-                       .progress(label: "Session", used: 20, limit: 100, format: .percent))
+        XCTAssertEqual(
+            cache.snapshot(providerID: "alpha")?.lines.first,
+            .progress(label: "Session", used: 10, limit: 100, format: .percent)
+        )
+        XCTAssertEqual(
+            cache.snapshot(providerID: "beta")?.lines.first,
+            .progress(label: "Session", used: 20, limit: 100, format: .percent)
+        )
     }
 
     func testPayloadWithoutQuotaCompletenessMetadataRetainsDisplayAndIdentityOnly() throws {
@@ -129,8 +134,10 @@ final class ProviderSnapshotCacheTests: XCTestCase {
 
         // 새 instance의 mirror는 비어 있으므로 `loadSnapshots` 성공이 disk 기록을 증명
         let reloaded = ProviderSnapshotCache(userDefaults: defaults, storageKey: "k", ttl: 9_999, now: { now })
-        XCTAssertEqual(reloaded.loadSnapshots(providerIDs: ["alpha"])["alpha"]?.lines.first,
-                       .progress(label: "Session", used: 42, limit: 100, format: .percent))
+        XCTAssertEqual(
+            reloaded.loadSnapshots(providerIDs: ["alpha"])["alpha"]?.lines.first,
+            .progress(label: "Session", used: 42, limit: 100, format: .percent)
+        )
     }
 
     func testRelaunchLoadedSnapshotIsStaleEvenWithinTTL() {
@@ -153,9 +160,11 @@ final class ProviderSnapshotCacheTests: XCTestCase {
             .store(snapshot("alpha", used: 42, now: now.addingTimeInterval(-30)), producedByIdentityKey: "account")
         let relaunched = ProviderSnapshotCache(userDefaults: defaults, storageKey: "k", ttl: 300, now: { now })
         var retained = try XCTUnwrap(relaunched.loadSnapshots(providerIDs: ["alpha"])["alpha"])
-        retained.usageHistory = ProviderUsageHistory(series: DailyUsageSeries(daily: [
-            DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: now), totalTokens: 100, costUSD: 1)
-        ]))
+        retained.usageHistory = ProviderUsageHistory(
+            series: DailyUsageSeries(daily: [
+                DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: now), totalTokens: 100, costUSD: 1)
+            ])
+        )
 
         relaunched.store(retained, producedByIdentityKey: "account", markSessionFresh: false)
 
@@ -175,9 +184,11 @@ final class ProviderSnapshotCacheTests: XCTestCase {
         var retained = snapshot("alpha", used: 42, now: start)
         cache.store(retained)
         now = start.addingTimeInterval(50)
-        retained.usageHistory = ProviderUsageHistory(series: DailyUsageSeries(daily: [
-            DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: now), totalTokens: 100, costUSD: 1)
-        ]))
+        retained.usageHistory = ProviderUsageHistory(
+            series: DailyUsageSeries(daily: [
+                DailyUsageEntry(date: DailyUsageAccumulator.dayKey(from: now), totalTokens: 100, costUSD: 1)
+            ])
+        )
 
         cache.store(retained, markSessionFresh: false)
 
@@ -194,8 +205,10 @@ final class ProviderSnapshotCacheTests: XCTestCase {
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "k", ttl: 9_999, now: { now })
 
         cache.store(snapshot("alpha", used: 42, now: now))
-        XCTAssertEqual(cache.snapshot(providerID: "alpha")?.lines.first,
-                       .progress(label: "Session", used: 42, limit: 100, format: .percent))
+        XCTAssertEqual(
+            cache.snapshot(providerID: "alpha")?.lines.first,
+            .progress(label: "Session", used: 42, limit: 100, format: .percent)
+        )
     }
 
     func testSnapshotWrittenThisSessionExpiresAfterTTL() {

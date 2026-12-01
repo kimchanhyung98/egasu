@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class AccountSignInProbeTests: XCTestCase {
@@ -8,7 +9,8 @@ final class AccountSignInProbeTests: XCTestCase {
         try AccountCredentialVault(keychain: keychain).save(
             .init(
                 credential: #"{"claudeAiOauth":{"accessToken":"token-a"}}"#,
-                claudeOAuthAccount: #"{"accountUuid":"acct-a","emailAddress":"a@example.com","organizationName":"Org A","organizationUuid":"org-a"}"#
+                claudeOAuthAccount:
+                    #"{"accountUuid":"acct-a","emailAddress":"a@example.com","organizationName":"Org A","organizationUuid":"org-a"}"#
             ),
             profile: profile
         )
@@ -106,7 +108,8 @@ final class AccountSignInProbeTests: XCTestCase {
         let profile = profile(id: "p7", family: "claude", identityKey: "acct-a|org-a")
         try AccountCredentialVault(keychain: keychain).save(
             .init(
-                credential: #"{"claudeAiOauth":{"accessToken":"expired-token","refreshToken":"refresh-token","expiresAt":1}}"#,
+                credential:
+                    #"{"claudeAiOauth":{"accessToken":"expired-token","refreshToken":"refresh-token","expiresAt":1}}"#,
                 claudeOAuthAccount: #"{"accountUuid":"acct-a","organizationUuid":"org-a"}"#
             ),
             profile: profile
@@ -141,7 +144,8 @@ final class AccountSignInProbeTests: XCTestCase {
             .write(to: home.appendingPathComponent(".claude/.claude.json"))
         keychain.currentUserValues[
             ClaudeAuthStore.scopedKeychainServiceName(
-                forConfigDirLiteral: home.appendingPathComponent(".claude").path, environment: FakeEnvironment([:])
+                forConfigDirLiteral: home.appendingPathComponent(".claude").path,
+                environment: FakeEnvironment([:])
             )
         ] = #"{"claudeAiOauth":{"accessToken":"stale-scoped-token"}}"#
 
@@ -174,12 +178,15 @@ final class AccountSignInProbeTests: XCTestCase {
         XCTAssertEqual(state, .ready(identityKey: "acct-a|org-a", label: nil))
 
         try FileManager.default.createDirectory(
-            at: home.appendingPathComponent(".claude"), withIntermediateDirectories: true)
+            at: home.appendingPathComponent(".claude"),
+            withIntermediateDirectories: true
+        )
         try Data(#"{"oauthAccount":{"accountUuid":"old-account","organizationUuid":"old-org"}}"#.utf8)
             .write(to: home.appendingPathComponent(".claude/.claude.json"))
         keychain.currentUserValues[
             ClaudeAuthStore.scopedKeychainServiceName(
-                forConfigDirLiteral: home.appendingPathComponent(".claude").path, environment: FakeEnvironment([:])
+                forConfigDirLiteral: home.appendingPathComponent(".claude").path,
+                environment: FakeEnvironment([:])
             )
         ] = #"{"claudeAiOauth":{"accessToken":"stale-scoped-token"}}"#
 

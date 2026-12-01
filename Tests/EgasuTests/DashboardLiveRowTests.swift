@@ -1,6 +1,7 @@
 import SwiftUI
 import Vision
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -67,7 +68,9 @@ final class DashboardLiveRowTests: XCTestCase {
             XCTAssertNil(data.forecastTooltip(now: now.addingTimeInterval(61)))
             data.forecast?.refreshFailed = true
             XCTAssertEqual(
-                liveRow(data).valueTooltip(data, now: now.addingTimeInterval(61)), "Unavailable · Retry later")
+                liveRow(data).valueTooltip(data, now: now.addingTimeInterval(61)),
+                "Unavailable · Retry later"
+            )
         }
     }
 
@@ -84,7 +87,9 @@ final class DashboardLiveRowTests: XCTestCase {
                 XCTAssertEqual(model.cardReset, L10n.metrics("Cached forecast · Refresh failed"))
                 let image = try XCTUnwrap(
                     ShareCardRenderer.image(
-                        for: Text(try XCTUnwrap(reset)).font(DashboardMetricRow.resetFont).fixedSize()))
+                        for: Text(try XCTUnwrap(reset)).font(DashboardMetricRow.resetFont).fixedSize()
+                    )
+                )
                 XCTAssertLessThanOrEqual(image.size.width, DashboardGrid.resetWidth)
             }
         }
@@ -134,19 +139,21 @@ final class DashboardLiveRowTests: XCTestCase {
         let points = [
             MetricChartPoint(value: 120, label: "Day 1", valueLabel: "120"),
             MetricChartPoint(value: 240, label: "Day 2", valueLabel: "240"),
-            MetricChartPoint(value: 10, label: "Day 3", valueLabel: "10")
+            MetricChartPoint(value: 10, label: "Day 3", valueLabel: "10"),
         ]
         let summaries: [(LanguageSetting, String)] = [
             (.english, "3 days, Day 1 to Day 3, peak 240 tokens."),
             (.korean, "Day 1부터 Day 3까지 3일, 최대 240 토큰."),
-            (.japanese, "Day 1からDay 3までの3日間、最大240 トークン。")
+            (.japanese, "Day 1からDay 3までの3日間、最大240 トークン。"),
         ]
         for (language, expected) in summaries {
             L10n.withLanguage(language) {
                 for style in DashboardLayoutStyle.allCases {
                     let row = DashboardMetricRow(
                         model: .init(label: "Usage Trend", mark: .chart),
-                        chartPoints: points, layoutStyle: style)
+                        chartPoints: points,
+                        layoutStyle: style
+                    )
                     XCTAssertEqual(row.chartAccessibilitySummary, expected)
                 }
                 let empty = DashboardMetricRow(model: .init(label: "Usage Trend", mark: .chart))
@@ -157,7 +164,9 @@ final class DashboardLiveRowTests: XCTestCase {
 
     private func render(_ data: WidgetData, style: DashboardLayoutStyle) throws -> CGImage {
         let row = DashboardMetricRow(
-            model: data.dashboardRow(now: now), chartPoints: data.chartPoints, layoutStyle: style
+            model: data.dashboardRow(now: now),
+            chartPoints: data.chartPoints,
+            layoutStyle: style
         )
         .frame(width: PanelMetrics.width - PanelMetrics.margin * 2)
         .padding(8)
@@ -170,10 +179,15 @@ final class DashboardLiveRowTests: XCTestCase {
         let rendered = try XCTUnwrap(renderer.cgImage)
         let context = try XCTUnwrap(
             CGContext(
-                data: nil, width: rendered.width, height: rendered.height, bitsPerComponent: 8,
-                bytesPerRow: rendered.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                data: nil,
+                width: rendered.width,
+                height: rendered.height,
+                bitsPerComponent: 8,
+                bytesPerRow: rendered.width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ))
+            )
+        )
         context.draw(rendered, in: CGRect(x: 0, y: 0, width: rendered.width, height: rendered.height))
         return try XCTUnwrap(context.makeImage())
     }

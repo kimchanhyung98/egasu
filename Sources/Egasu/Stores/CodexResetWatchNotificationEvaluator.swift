@@ -25,7 +25,11 @@ final class CodexResetWatchNotificationEvaluator {
         now: @escaping @MainActor () -> Date = Date.init,
         post: @escaping Post = { id, title, subtitle, body, isCurrent in
             await AppNotifications.shared.post(
-                idPrefix: id, title: title, subtitle: subtitle, body: body, isCurrent: isCurrent
+                idPrefix: id,
+                title: title,
+                subtitle: subtitle,
+                body: body,
+                isCurrent: isCurrent
             )
         }
     ) {
@@ -53,7 +57,8 @@ final class CodexResetWatchNotificationEvaluator {
         configurationDidChange()
         latestResult = result
         if isEnabled(), !result.refreshFailed, !result.refreshCancelled,
-           let watch = result.watch, watch.eventID == nil {
+            let watch = result.watch, watch.eventID == nil
+        {
             AppLog.warn(.notifications, "Skipping Codex Reset Watch notification: event identity unavailable")
         }
         needsEvaluation = true
@@ -77,7 +82,8 @@ final class CodexResetWatchNotificationEvaluator {
             }
             let deliveryGeneration = generation
             let delivered = await post(
-                "codex.resetWatch", Self.settingLabel,
+                "codex.resetWatch",
+                Self.settingLabel,
                 watch.isScheduled ? L10n.metrics("Scheduled Reset") : L10n.metrics("Reset Forecast"),
                 watch.isScheduled
                     ? L10n.metrics("A community report lists an upcoming Codex reset.")
@@ -87,7 +93,8 @@ final class CodexResetWatchNotificationEvaluator {
                     && candidate().map { !eventIDs(for: $0).isDisjoint(with: identifiers) } == true
             }
             guard delivered, generation == deliveryGeneration, let current = candidate(),
-                  !eventIDs(for: current).isDisjoint(with: identifiers) else { continue }
+                !eventIDs(for: current).isDisjoint(with: identifiers)
+            else { continue }
             remember(identifiers.union(eventIDs(for: current)))
         }
     }
@@ -106,9 +113,10 @@ final class CodexResetWatchNotificationEvaluator {
 
     private func candidate() -> CodexResetWatch? {
         guard isEnabled(), !latestResult.refreshFailed, !latestResult.isAbsent,
-              !latestResult.refreshCancelled,
-              let watch = latestResult.watch, let eventID = watch.eventID, !eventID.isEmpty,
-              watch.chancePercent > 0, !watch.isExpired(at: now()) else { return nil }
+            !latestResult.refreshCancelled,
+            let watch = latestResult.watch, let eventID = watch.eventID, !eventID.isEmpty,
+            watch.chancePercent > 0, !watch.isExpired(at: now())
+        else { return nil }
         if let deadline = watch.deadline, deadline <= now() { return nil }
         return watch
     }

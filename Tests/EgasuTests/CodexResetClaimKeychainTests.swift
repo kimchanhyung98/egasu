@@ -1,5 +1,6 @@
 import Security
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -8,9 +9,14 @@ final class CodexResetClaimKeychainTests: XCTestCase {
     private nonisolated static let credential = #"{"tokens":{"access_token":"fixture-token","account_id":"account-A"}}"#
 
     private func binding() throws -> CodexResetClaimBinding {
-        try XCTUnwrap(CodexResetClaimBinding(authState: CodexAuthState(
-            auth: try XCTUnwrap(CodexAuthStore.parseAuth(Self.credential)), source: .keychain
-        )))
+        try XCTUnwrap(
+            CodexResetClaimBinding(
+                authState: CodexAuthState(
+                    auth: try XCTUnwrap(CodexAuthStore.parseAuth(Self.credential)),
+                    source: .keychain
+                )
+            )
+        )
     }
 
     private func makeService(
@@ -22,7 +28,8 @@ final class CodexResetClaimKeychainTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url {
             case CodexUsageClient.resetCreditsURL:
-                let body = hasCredit
+                let body =
+                    hasCredit
                     ? """
                     {"credits":[{"id":"credit-target","status":"available","expires_at":\(Self.expiry.timeIntervalSince1970)}]}
                     """
@@ -35,22 +42,32 @@ final class CodexResetClaimKeychainTests: XCTestCase {
                 return HTTPResponse(statusCode: 500, headers: [:], body: Data())
             }
         }
-        return (CodexResetClaimService(
-            authStore: CodexAuthStore(
-                environment: FakeEnvironment(), files: FakeFiles(),
-                keychain: SecurityKeychainAccessor(
-                    processRunner: runner, passwordWriter: SharedClaimPasswordWriter(reader: reader),
-                    sharedPasswordWriter: SharedClaimPasswordWriter(reader: reader), appPasswordReader: reader
-                )
-            ),
-            usageClient: CodexUsageClient(http: http), refreshAfterClaim: refreshAfterClaim
-        ), http)
+        return (
+            CodexResetClaimService(
+                authStore: CodexAuthStore(
+                    environment: FakeEnvironment(),
+                    files: FakeFiles(),
+                    keychain: SecurityKeychainAccessor(
+                        processRunner: runner,
+                        passwordWriter: SharedClaimPasswordWriter(reader: reader),
+                        sharedPasswordWriter: SharedClaimPasswordWriter(reader: reader),
+                        appPasswordReader: reader
+                    )
+                ),
+                usageClient: CodexUsageClient(http: http),
+                refreshAfterClaim: refreshAfterClaim
+            ), http
+        )
     }
 
     private func reader(value: String? = nil, deniedReads: Set<Int> = []) throws -> SharedClaimPasswordReader {
         var original: DarwinBoolean = false
         XCTAssertEqual(SecKeychainGetUserInteractionAllowed(&original), errSecSuccess)
-        return SharedClaimPasswordReader(value: value ?? Self.credential, initiallyAllowed: original.boolValue, deniedReads: deniedReads)
+        return SharedClaimPasswordReader(
+            value: value ?? Self.credential,
+            initiallyAllowed: original.boolValue,
+            deniedReads: deniedReads
+        )
     }
 
     func testSuccessfulSharedKeychainClaimUsesOneNativeReaderWithNoninteractiveRechecks() async throws {
@@ -60,7 +77,9 @@ final class CodexResetClaimKeychainTests: XCTestCase {
         let (service, http) = makeService(reader: reader, runner: runner, refreshAfterClaim: { _ in refreshes += 1 })
 
         let outcome = await service.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "success", binding: try binding()
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "success",
+            binding: try binding()
         )
 
         XCTAssertEqual(outcome, .success)
@@ -75,11 +94,16 @@ final class CodexResetClaimKeychainTests: XCTestCase {
         let runner = SharedClaimProcessRunner()
         var refreshes = 0
         let (service, http) = makeService(
-            reader: reader, runner: runner, hasCredit: false, refreshAfterClaim: { _ in refreshes += 1 }
+            reader: reader,
+            runner: runner,
+            hasCredit: false,
+            refreshAfterClaim: { _ in refreshes += 1 }
         )
 
         let outcome = await service.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "no-credit", binding: try binding()
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "no-credit",
+            binding: try binding()
         )
 
         XCTAssertEqual(outcome, .noCredit)
@@ -96,7 +120,9 @@ final class CodexResetClaimKeychainTests: XCTestCase {
         let (service, http) = makeService(reader: reader, runner: runner, refreshAfterClaim: { _ in refreshes += 1 })
 
         let outcome = await service.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "pre-consume", binding: try binding()
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "pre-consume",
+            binding: try binding()
         )
 
         XCTAssertEqual(outcome, .failed)
@@ -113,7 +139,9 @@ final class CodexResetClaimKeychainTests: XCTestCase {
         let (service, http) = makeService(reader: reader, runner: runner, refreshAfterClaim: { _ in refreshes += 1 })
 
         let outcome = await service.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "post-consume", binding: try binding()
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "post-consume",
+            binding: try binding()
         )
 
         XCTAssertEqual(outcome, .success)
@@ -124,28 +152,38 @@ final class CodexResetClaimKeychainTests: XCTestCase {
     }
 
     func testSharedKeychainClaimRefreshAndTokenRecheckRemainNoninteractive() async throws {
-        let credential = #"{"tokens":{"access_token":"fixture-token","account_id":"account-A"},"last_refresh":"2020-01-01T00:00:00Z"}"#
+        let credential =
+            #"{"tokens":{"access_token":"fixture-token","account_id":"account-A"},"last_refresh":"2020-01-01T00:00:00Z"}"#
         let reader = try reader(value: credential)
         let runner = SharedClaimProcessRunner()
         let authStore = CodexAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(),
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
             keychain: SecurityKeychainAccessor(
-                processRunner: runner, passwordWriter: SharedClaimPasswordWriter(reader: reader),
-                sharedPasswordWriter: SharedClaimPasswordWriter(reader: reader), appPasswordReader: reader
+                processRunner: runner,
+                passwordWriter: SharedClaimPasswordWriter(reader: reader),
+                sharedPasswordWriter: SharedClaimPasswordWriter(reader: reader),
+                appPasswordReader: reader
             )
         )
-        let binding = try XCTUnwrap(CodexResetClaimBinding(authState: CodexAuthState(
-            auth: try XCTUnwrap(CodexAuthStore.parseAuth(credential)), source: .keychain
-        )))
+        let binding = try XCTUnwrap(
+            CodexResetClaimBinding(
+                authState: CodexAuthState(
+                    auth: try XCTUnwrap(CodexAuthStore.parseAuth(credential)),
+                    source: .keychain
+                )
+            )
+        )
         let http = RoutingHTTPClient { request in
             let body: String
             switch request.url {
             case CodexUsageClient.usageURL:
-                body = #"{"plan_type":"plus","rate_limit":{"primary_window":{"used_percent":0,"limit_window_seconds":18000,"reset_after_seconds":18000}}}"#
+                body =
+                    #"{"plan_type":"plus","rate_limit":{"primary_window":{"used_percent":0,"limit_window_seconds":18000,"reset_after_seconds":18000}}}"#
             case CodexUsageClient.resetCreditsURL:
                 body = """
-                {"credits":[{"id":"credit-target","status":"available","expires_at":\(Self.expiry.timeIntervalSince1970)}]}
-                """
+                    {"credits":[{"id":"credit-target","status":"available","expires_at":\(Self.expiry.timeIntervalSince1970)}]}
+                    """
             case CodexUsageClient.consumeResetCreditURL:
                 body = #"{"code":"reset"}"#
             default:
@@ -156,26 +194,36 @@ final class CodexResetClaimKeychainTests: XCTestCase {
         }
         let client = CodexUsageClient(http: http)
         let provider = CodexProvider(
-            authStore: authStore, usageClient: client,
+            authStore: authStore,
+            usageClient: client,
             logUsageScanner: CodexLogUsageScanner(cacheIdentityOverride: UUID().uuidString, rootsOverride: []),
-            includeSharedUsage: false, now: { Self.expiry }, pricing: { .empty }
+            includeSharedUsage: false,
+            now: { Self.expiry },
+            pricing: { .empty }
         )
         let suite = "CodexResetClaimKeychainTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let cache = ProviderSnapshotCache(userDefaults: defaults)
         let store = WidgetDataStore(
-            registry: .from([provider]), providers: [provider], cache: cache, defaults: defaults,
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults,
             providerIdentityKeys: ["codex": "account-A"]
         )
         let service = CodexResetClaimService(
-            authStore: authStore, usageClient: client, refreshAfterClaim: { binding in
+            authStore: authStore,
+            usageClient: client,
+            refreshAfterClaim: { binding in
                 await store.refreshAfterClaim(providerID: "codex", codexBinding: binding, retryDelay: .milliseconds(1))
             }
         )
 
         let outcome = await service.claim(
-            creditExpiringAt: Self.expiry, redeemRequestID: "refresh", binding: binding
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "refresh",
+            binding: binding
         )
 
         XCTAssertEqual(outcome, .success)
@@ -194,10 +242,13 @@ final class CodexResetClaimKeychainTests: XCTestCase {
         let reader = try reader(value: original)
         let runner = SharedClaimProcessRunner()
         let authStore = CodexAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(),
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
             keychain: SecurityKeychainAccessor(
-                processRunner: runner, passwordWriter: SharedClaimPasswordWriter(reader: reader),
-                sharedPasswordWriter: SharedClaimPasswordWriter(reader: reader), appPasswordReader: reader
+                processRunner: runner,
+                passwordWriter: SharedClaimPasswordWriter(reader: reader),
+                sharedPasswordWriter: SharedClaimPasswordWriter(reader: reader),
+                appPasswordReader: reader
             )
         )
 
@@ -269,7 +320,10 @@ private final class SharedClaimProcessRunner: ProcessRunning, @unchecked Sendabl
     var callCount: Int { lock.withLock { calls } }
 
     func run(
-        executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
     ) throws -> ProcessResult {
         lock.withLock { calls += 1 }
         throw KeychainError.readFailed("Interactive subprocess must not be launched during a claim.")

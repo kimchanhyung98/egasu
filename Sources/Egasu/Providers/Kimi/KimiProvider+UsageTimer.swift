@@ -2,7 +2,8 @@ import Foundation
 
 extension KimiProvider: UsageTimerProviding {
     func prepareUsageTimer(
-        _ expected: UsageTimerObservation, executors: UsageTimerExecutors
+        _ expected: UsageTimerObservation,
+        executors: UsageTimerExecutors
     ) async throws -> UsageTimerSession? {
         let reading = await readQuota()
         guard let observation = reading.observation,
@@ -14,7 +15,9 @@ extension KimiProvider: UsageTimerProviding {
         return executors.cli.session(
             observation: observation,
             configuration: .kimi(
-                accessToken: token, baseURL: document.service.usageURL.deletingLastPathComponent().absoluteString),
+                accessToken: token,
+                baseURL: document.service.usageURL.deletingLastPathComponent().absoluteString
+            ),
             now: now,
             validateLogin: { [authStore, now] in
                 guard let current = try await loadOffMainActor({ try authStore.loadCredentialDocument() }) else {
@@ -23,11 +26,13 @@ extension KimiProvider: UsageTimerProviding {
                 return current == document && Self.hasTimerLifetime(current, at: now())
             },
             readQuota: { [self] in try await timerQuota(expected, using: document) },
-            verify: { [self] in try await timerQuota(expected) })
+            verify: { [self] in try await timerQuota(expected) }
+        )
     }
 
     private func timerQuota(
-        _ expected: UsageTimerObservation, using prepared: KimiCredentialDocument? = nil
+        _ expected: UsageTimerObservation,
+        using prepared: KimiCredentialDocument? = nil
     ) async throws -> UsageTimerObservation? {
         let reading = await readQuota(using: prepared)
         guard reading.snapshot.liveQuotaObservedAt != nil else { throw UsageTimerError.usageUnavailable }

@@ -65,7 +65,7 @@ struct CursorPlanUsageFacts {
         var labels: Set<String> = []
         if !hasTotal, (ProviderParse.number(plan["limit"]) ?? 0) > 0 { labels.insert("Total usage") }
         for (key, label) in [
-            ("totalPercentUsed", "Total usage"), ("autoPercentUsed", "Auto usage"), ("apiPercentUsed", "API usage")
+            ("totalPercentUsed", "Total usage"), ("autoPercentUsed", "Auto usage"), ("apiPercentUsed", "API usage"),
         ] {
             guard let value = plan[key], !(value is NSNull), percent(value) == nil else { continue }
             if label != "Total usage" || !hasTotal { labels.insert(label) }
@@ -160,62 +160,74 @@ enum CursorUsageMapper {
             recoveryScopes["Total usage"] = .team
         }
         if isTeamAccount, let limitCents = facts.limit, let planUsedCents = facts.usedCents {
-            lines.append(.progress(
-                label: "Total usage",
-                used: ProviderParse.centsToDollars(planUsedCents),
-                limit: ProviderParse.centsToDollars(limitCents),
-                format: .dollars,
-                resetsAt: cycle.resetsAt,
-                periodDurationMs: cycle.periodDurationMs
-            ))
+            lines.append(
+                .progress(
+                    label: "Total usage",
+                    used: ProviderParse.centsToDollars(planUsedCents),
+                    limit: ProviderParse.centsToDollars(limitCents),
+                    format: .dollars,
+                    resetsAt: cycle.resetsAt,
+                    periodDurationMs: cycle.periodDurationMs
+                )
+            )
         } else if let totalUsagePercent = facts.totalPercentUsed {
-            lines.append(.progress(
-                label: "Total usage",
-                used: totalUsagePercent,
-                limit: 100,
-                format: .percent,
-                resetsAt: cycle.resetsAt,
-                periodDurationMs: cycle.periodDurationMs
-            ))
+            lines.append(
+                .progress(
+                    label: "Total usage",
+                    used: totalUsagePercent,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: cycle.resetsAt,
+                    periodDurationMs: cycle.periodDurationMs
+                )
+            )
         }
 
         if let autoPercentUsed = facts.autoPercentUsed {
-            lines.append(.progress(
-                label: "Auto usage",
-                used: autoPercentUsed,
-                limit: 100,
-                format: .percent,
-                resetsAt: cycle.resetsAt,
-                periodDurationMs: cycle.periodDurationMs
-            ))
+            lines.append(
+                .progress(
+                    label: "Auto usage",
+                    used: autoPercentUsed,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: cycle.resetsAt,
+                    periodDurationMs: cycle.periodDurationMs
+                )
+            )
         }
 
         if let apiPercentUsed = facts.apiPercentUsed {
-            lines.append(.progress(
-                label: "API usage",
-                used: apiPercentUsed,
-                limit: 100,
-                format: .percent,
-                resetsAt: cycle.resetsAt,
-                periodDurationMs: cycle.periodDurationMs
-            ))
+            lines.append(
+                .progress(
+                    label: "API usage",
+                    used: apiPercentUsed,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: cycle.resetsAt,
+                    periodDurationMs: cycle.periodDurationMs
+                )
+            )
         }
 
         if let spendLimitUsage {
             if let spent = onDemandSpendCents(from: spendLimitUsage) {
                 if let limit = spent.limit, limit > 0 {
                     if spent.scope == .team { recoveryScopes["On-demand"] = .team }
-                    lines.append(.progress(
-                        label: "On-demand",
-                        used: ProviderParse.centsToDollars(spent.cents),
-                        limit: ProviderParse.centsToDollars(limit),
-                        format: .dollars
-                    ))
+                    lines.append(
+                        .progress(
+                            label: "On-demand",
+                            used: ProviderParse.centsToDollars(spent.cents),
+                            limit: ProviderParse.centsToDollars(limit),
+                            format: .dollars
+                        )
+                    )
                 } else if spent.cents > 0 {
-                    lines.append(.values(
-                        label: "On-demand",
-                        values: [MetricValue(number: ProviderParse.centsToDollars(spent.cents), kind: .dollars)]
-                    ))
+                    lines.append(
+                        .values(
+                            label: "On-demand",
+                            values: [MetricValue(number: ProviderParse.centsToDollars(spent.cents), kind: .dollars)]
+                        )
+                    )
                 }
             }
         }
@@ -224,13 +236,16 @@ enum CursorUsageMapper {
             throw facts.limit == nil ? CursorUsageError.totalUsageLimitMissing : CursorUsageError.invalidResponse
         }
         return CursorMappedUsage(
-            plan: planLabel(planName), lines: lines,
+            plan: planLabel(planName),
+            lines: lines,
             incompleteQuotaWindows: facts.incompleteQuotaLabels.isEmpty ? [] : cycle.possibleSoftLimitWindows,
             recoveryScopes: recoveryScopes
         )
     }
 
-    private static func onDemandSpendCents(from usage: [String: Any])
+    private static func onDemandSpendCents(
+        from usage: [String: Any]
+    )
         -> (cents: Double, limit: Double?, scope: QuotaRecoveryScope)?
     {
         for (prefix, scope) in [("individual", QuotaRecoveryScope.account), ("pooled", .team)] {
@@ -255,14 +270,16 @@ enum CursorUsageMapper {
         var lines: [MetricLine] = []
         if let (used, limit) = includedRequests(in: usage) {
             let cycle = requestBillingCycle(usage)
-            lines.append(.progress(
-                label: "Requests",
-                used: used,
-                limit: limit,
-                format: .count(suffix: "requests"),
+            lines.append(
+                .progress(
+                    label: "Requests",
+                    used: used,
+                    limit: limit,
+                    format: .count(suffix: "requests"),
                     resetsAt: cycle.resetsAt,
                     periodDurationMs: cycle.periodDurationMs
-            ))
+                )
+            )
         }
 
         guard !lines.isEmpty else {
@@ -366,18 +383,24 @@ enum CursorUsageMapper {
             )
         }
         let series = DailyUsageSeries(daily: daily)
-        let modelUsage = ModelUsageSeries(daily: modelsByDay.keys.sorted(by: >).map { day in
-            DailyModelUsageEntry(
-                date: day,
-                models: modelsByDay[day, default: [:]].map { model, accumulator in
-                    accumulator.entry(model: model)
-                }
-            )
-        })
+        let modelUsage = ModelUsageSeries(
+            daily: modelsByDay.keys.sorted(by: >).map { day in
+                DailyModelUsageEntry(
+                    date: day,
+                    models: modelsByDay[day, default: [:]].map { model, accumulator in
+                        accumulator.entry(model: model)
+                    }
+                )
+            }
+        )
         SpendTileMapper.appendTokenUsage(
-            series, to: &lines, now: now, estimated: false,
+            series,
+            to: &lines,
+            now: now,
+            estimated: false,
             modelUsage: modelUsage,
-            modelSourceNote: WidgetData.cursorUsageHistoryNote)
+            modelSourceNote: WidgetData.cursorUsageHistoryNote
+        )
         SpendTileMapper.appendUsageTrend(series, to: &lines, now: now, note: WidgetData.cursorUsageHistoryNote)
         return ProviderUsageHistory(
             series: series,
@@ -388,7 +411,8 @@ enum CursorUsageMapper {
 
     /// Cursor 별칭을 우선해 표시 family 결정 — 공급 경로 접두사 제거, Fast는 기본 모델에 합산, 미등록 이름은 원문 유지.
     private static func familyName(for model: String, pricing: ModelPricing) -> String {
-        var canonical = pricing.supplement.canonicalName(for: "cursor/" + model)
+        var canonical =
+            pricing.supplement.canonicalName(for: "cursor/" + model)
             ?? pricing.supplement.canonicalName(for: model) ?? model
         if canonical.hasPrefix("cursor/") {
             canonical = String(canonical.dropFirst("cursor/".count))
@@ -420,24 +444,34 @@ enum CursorUsageMapper {
 
         func entry(model: String) -> ModelUsageEntry {
             // family 자신의 이름을 가진 단일 variant는 breakdown이 아님 — `variants`를 nil로 두어 hover tooltip이 수치만 표시.
-            let list = variants.map { ModelUsageVariant(model: $0.key, totalTokens: $0.value.tokens, costUSD: $0.value.cost.value) }
+            let list = variants.map {
+                ModelUsageVariant(model: $0.key, totalTokens: $0.value.tokens, costUSD: $0.value.cost.value)
+            }
             let isTrivial = list.count == 1 && list[0].model == model
-            return ModelUsageEntry(model: model, totalTokens: tokens, costUSD: cost.value,
-                                   variants: isTrivial ? nil : list)
+            return ModelUsageEntry(
+                model: model,
+                totalTokens: tokens,
+                costUSD: cost.value,
+                variants: isTrivial ? nil : list
+            )
         }
     }
 
     static func stripeBalanceCents(from body: [String: Any]?) -> Double {
         guard let body,
-              let balance = ProviderParse.number(body["customerBalance"]),
-              balance < 0
+            let balance = ProviderParse.number(body["customerBalance"]),
+            balance < 0
         else {
             return 0
         }
         return abs(balance)
     }
 
-    private static func appendCredits(creditGrants: [String: Any]?, stripeBalanceCents: Double, to lines: inout [MetricLine]) {
+    private static func appendCredits(
+        creditGrants: [String: Any]?,
+        stripeBalanceCents: Double,
+        to lines: inout [MetricLine]
+    ) {
         let hasCreditGrants = creditGrants?["hasCreditGrants"] as? Bool == true
         let grantTotalCents = hasCreditGrants ? ProviderParse.number(creditGrants?["totalCents"]) ?? 0 : 0
         let grantUsedCents = hasCreditGrants ? ProviderParse.number(creditGrants?["usedCents"]) ?? 0 : 0
@@ -446,10 +480,12 @@ enum CursorUsageMapper {
         let remainingCents = max(0, combinedTotalCents - (hasValidGrantData ? grantUsedCents : 0))
 
         guard combinedTotalCents > 0 else { return }
-        lines.append(.values(
-            label: "Credits",
-            values: [MetricValue(number: ProviderParse.centsToDollars(remainingCents), kind: .dollars)]
-        ))
+        lines.append(
+            .values(
+                label: "Credits",
+                values: [MetricValue(number: ProviderParse.centsToDollars(remainingCents), kind: .dollars)]
+            )
+        )
     }
 
     static func billingCycle(from usage: [String: Any]) -> BillingCycle {
@@ -457,7 +493,7 @@ enum CursorUsageMapper {
         let cycleEnd = ProviderParse.number(usage["billingCycleEnd"])
         let end = cycleEnd.map { Date(timeIntervalSince1970: $0 / 1000) }
         guard let cycleStart,
-              let cycleEnd,
+            let cycleEnd,
             cycleEnd > cycleStart, cycleEnd - cycleStart < Double(Int.max)
         else {
             return BillingCycle(resetsAt: end)

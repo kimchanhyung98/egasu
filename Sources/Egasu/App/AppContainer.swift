@@ -177,9 +177,10 @@ final class AppContainer {
         let resetWatchStore = CodexResetWatchStore(workQueue: workQueue)
         let resetWatchNotifications = CodexResetWatchNotificationEvaluator(
             isEnabled: { [weak dataStore, enablement, notificationSettings] in
-                notificationSettings.codexResetWatch && (dataStore?.knownProviderIDs.contains {
-                    ProviderAccountID.family(of: $0) == "codex" && enablement.isEnabled($0)
-                } ?? false)
+                notificationSettings.codexResetWatch
+                    && (dataStore?.knownProviderIDs.contains {
+                        ProviderAccountID.family(of: $0) == "codex" && enablement.isEnabled($0)
+                    } ?? false)
             }
         )
         let resetWatchCoordinator = CodexResetWatchCoordinator(
@@ -248,8 +249,15 @@ final class AppContainer {
         self.usageTimer = usageTimer
         dataStore.isRefreshSuspended = { [weak usageTimer] in usageTimer?.isRunning(providerID: $0) == true }
         let quotaResetReminders = QuotaResetReminders()
-        dataStore.onRefreshOutcome = { [weak telemetry, weak softLimitCoordinator] providerID, outcome, category, trigger, degraded in
-            telemetry?.record(providerID: providerID, outcome: outcome, category: category, trigger: trigger, degraded: degraded)
+        dataStore.onRefreshOutcome = {
+            [weak telemetry, weak softLimitCoordinator] providerID, outcome, category, trigger, degraded in
+            telemetry?.record(
+                providerID: providerID,
+                outcome: outcome,
+                category: category,
+                trigger: trigger,
+                degraded: degraded
+            )
             if outcome == .failed {
                 quotaResetReminders.refreshFailed(for: providerID, category: category)
                 softLimitCoordinator?.invalidate(providerID: providerID)
@@ -272,8 +280,12 @@ final class AppContainer {
             usageTimer?.receive(snapshot, trigger: trigger)
             if let accountProfiles, let accountRecommendationSettings, let dataStore {
                 Self.observeAccountRecommendationSession(
-                    snapshot, profiles: accountProfiles, dataStore: dataStore,
-                    settings: accountRecommendationSettings, at: .now)
+                    snapshot,
+                    profiles: accountProfiles,
+                    dataStore: dataStore,
+                    settings: accountRecommendationSettings,
+                    at: .now
+                )
             }
         }
         self.layout = layout
@@ -305,19 +317,22 @@ final class AppContainer {
                 errors: dataStore.providerErrors
             )
         })
-        Self.configureQuotaNotificationNames(dataStore: dataStore, accounts: accounts, profiles: accountProfiles) { [weak self] in
+        Self.configureQuotaNotificationNames(dataStore: dataStore, accounts: accounts, profiles: accountProfiles) {
+            [weak self] in
             self?.accountProfileID(for: $0)
         }
         quotaResetReminders.observe(settings: notificationSettings, dataStore: dataStore, enablement: enablement)
         dataStore.configureCodexCreditReminders(
-            scheduler: ScheduledReminders(prefix: CodexCreditExpiryReminders.prefix))
+            scheduler: ScheduledReminders(prefix: CodexCreditExpiryReminders.prefix)
+        )
         codexResetClaim.onUnavailable = { [weak dataStore] cardID, credits in
             dataStore?.codexCreditsUnavailable(cardID: cardID, credits: credits)
         }
         resetWatchCoordinator.observeActivity { [layout, resetWatchNotifications] in
             resetWatchNotifications.configurationDidChange()
             return Self.needsResetWatch(
-                layout: layout, notificationsEnabled: resetWatchNotifications.isEnabled()
+                layout: layout,
+                notificationsEnabled: resetWatchNotifications.isEnabled()
             )
         }
         self.refreshTask.task = AppRefreshLoop.start(
@@ -332,11 +347,12 @@ final class AppContainer {
             }
         )
         self.usageTimerCheckTask.task = UsageTimerCheckSchedule.start(
-            scheduleChanged: { [weak self] in self?.nextUsageTimerCheckAt = $0 }
-        ) { [weak usageTimer, weak dataStore] in
-            guard let usageTimer, let dataStore else { return }
-            await UsageTimerCheckSchedule.checkAccounts(router: usageTimer, dataStore: dataStore)
-        }
+            scheduleChanged: { [weak self] in self?.nextUsageTimerCheckAt = $0 },
+            check: { [weak usageTimer, weak dataStore] in
+                guard let usageTimer, let dataStore else { return }
+                await UsageTimerCheckSchedule.checkAccounts(router: usageTimer, dataStore: dataStore)
+            }
+        )
         localAPI.start()
         softLimitCoordinator.start()
         // notification-center delegate 등록 — frontmost 상태에서도 배너 표시. 권한 요청은 런치가 아니라 Settings의 트리거 첫 활성화 시.
@@ -353,6 +369,7 @@ final class AppContainer {
         popover.hasRunningAccountSignIn || tokscaleSync.isRunning || usageTimer.hasPendingWork
     }
 
+    /// 새 주기 작업을 중단하고 이미 시작한 로그인 정리·외부 명령의 종료까지 대기.
     func shutdownBackgroundProcesses(signIns: [Task<Void, Never>]) async {
         refreshTask.task?.cancel()
         usageTimerCheckTask.task?.cancel()
@@ -391,11 +408,11 @@ final class AppContainer {
             await accountSwitch.waitForRefreshes(providerIDs: providerIDs)
             await dataStore.waitForAccountRefreshes(providerIDs: providerIDs)
             await usageTimer.waitForPendingWork(providerIDs: providerIDs)
+            // 타이머 종료 과정에서 후속 조회가 시작될 수 있으므로 조회 완료를 다시 확인.
             await dataStore.waitForAccountRefreshes(providerIDs: providerIDs)
         } while accountSwitch.hasPendingRefreshes(providerIDs: providerIDs)
             || usageTimer.hasPendingWork(providerIDs: providerIDs)
     }
-
 
     func refreshSharedRuntime(afterSwitchingTo profile: AccountProfile) async {
         guard registry.providers.contains(where: { $0.id == profile.family }) else {
@@ -468,7 +485,8 @@ final class AppContainer {
             identityKeys: assembly.identityKeysByCard
         )
         usageTimer.reconfigure(
-            providers: nextProviders, identityKeys: assembly.identityKeysByCard
+            providers: nextProviders,
+            identityKeys: assembly.identityKeysByCard
         )
         var refreshes: [String: Task<Void, Never>] = [:]
         for providerID in addedIDs where enablement.isEnabled(providerID) {
@@ -512,9 +530,12 @@ final class AppContainer {
         } else if ProviderAccountID.family(of: providerID) == "codex" {
             let transaction = try? accountProfiles.pendingIdentityReplacement()
             if Self.shouldRetryCodexReconciliation(
-                for: providerID, transaction: transaction, in: accountProfiles, to: dataStore,
-                profileIDsByCard: accountProfileIDsByCardID)
-            {
+                for: providerID,
+                transaction: transaction,
+                in: accountProfiles,
+                to: dataStore,
+                profileIDsByCard: accountProfileIDsByCardID
+            ) {
                 await ProviderRefreshContext.$isManual.withValue(true) {
                     await reconcileExternalClaudeAuthenticationAndRefreshCatalog(codexRetryCardID: providerID)
                 }
@@ -531,9 +552,12 @@ final class AppContainer {
         return outcome
     }
 
+    /// 인증 반영 결과 반환 — 실행을 생략하면 `nil`, 확인했지만 변경이 없으면 `.success(false)`.
     private func reconcileExternalClaudeAuthentication(
-        codexRetryCardID: String?, observeCodexProfile: (String) -> Void
+        codexRetryCardID: String?,
+        observeCodexProfile: (String) -> Void
     ) async -> Result<Bool, Error>? {
+        // 수동 요청은 진행 중인 반영을 기다리고, 주기 요청은 겹치는 작업을 생략.
         while ProviderRefreshContext.isManual && isReconcilingExternalClaudeAuthentication && !Task.isCancelled {
             await withCheckedContinuation { authenticationReconciliationWaiters.append($0) }
         }
@@ -552,8 +576,12 @@ final class AppContainer {
         let initialRecord = try? accountProfiles.pendingIdentityReplacement()
         if let codexRetryCardID,
             !Self.shouldRetryCodexReconciliation(
-                for: codexRetryCardID, transaction: initialRecord, in: accountProfiles, to: dataStore,
-                profileIDsByCard: accountProfileIDsByCardID)
+                for: codexRetryCardID,
+                transaction: initialRecord,
+                in: accountProfiles,
+                to: dataStore,
+                profileIDsByCard: accountProfileIDsByCardID
+            )
         {
             return nil
         }
@@ -574,27 +602,42 @@ final class AppContainer {
             case .updated(let profileID):
                 let family = accountProfiles.profile(id: profileID)?.family ?? "claude"
                 AppDiagnostics.record(.accountReconcile, result: .success, providerID: family)
-                AppLog.info(.auth, "account authentication reconciliation updated \(family) profile (\(profileID.prefix(8))…)")
+                AppLog.info(
+                    .auth,
+                    "account authentication reconciliation updated \(family) profile (\(profileID.prefix(8))…)"
+                )
                 return .success(true)
             case .unchanged:
-                AppDiagnostics.record(.accountReconcile, result: .success, providerID: codexRecoveryOnly ? "codex" : "claude")
+                AppDiagnostics.record(
+                    .accountReconcile,
+                    result: .success,
+                    providerID: codexRecoveryOnly ? "codex" : "claude"
+                )
                 return .success(false)
             case .noUsableAuthentication:
                 return .success(false)
             }
         } catch {
             let family = Self.reconciliationFamily(
-                for: error, codexRecoveryOnly: codexRecoveryOnly, in: accountProfiles,
-                journal: Result { try accountProfiles.pendingIdentityReplacement() })
+                for: error,
+                codexRecoveryOnly: codexRecoveryOnly,
+                in: accountProfiles,
+                journal: Result { try accountProfiles.pendingIdentityReplacement() }
+            )
             AppDiagnostics.failure(
-                .accountReconcile, error: error, providerID: family,
-                localContext: "Account authentication reconciliation failed")
+                .accountReconcile,
+                error: error,
+                providerID: family,
+                localContext: "Account authentication reconciliation failed"
+            )
             return .failure(error)
         }
     }
 
     static func reconciliationFamily(
-        for error: Error, codexRecoveryOnly: Bool, in accountProfiles: AccountProfilesStore,
+        for error: Error,
+        codexRecoveryOnly: Bool,
+        in accountProfiles: AccountProfilesStore,
         journal: Result<AccountIdentityReplacement?, Error>
     ) -> String? {
         if codexRecoveryOnly || error is CodexAuthError { return "codex" }
@@ -605,8 +648,11 @@ final class AppContainer {
     }
 
     static func shouldRetryCodexReconciliation(
-        for cardID: String, transaction: AccountIdentityReplacement?, in profiles: AccountProfilesStore,
-        to dataStore: WidgetDataStore, profileIDsByCard: [String: String]
+        for cardID: String,
+        transaction: AccountIdentityReplacement?,
+        in profiles: AccountProfilesStore,
+        to dataStore: WidgetDataStore,
+        profileIDsByCard: [String: String]
     ) -> Bool {
         if let transaction, let owner = profiles.profile(id: transaction.profileID), owner.family == "codex" {
             return AccountUsageCardPlanner.statusCardID(for: owner, profileIDsByCard: profileIDsByCard) == cardID
@@ -631,16 +677,30 @@ final class AppContainer {
             )
         else { return }
         Self.publishAccountReconciliation(
-            result, codexRecoveryOnly: codexRecoveryOnly, in: accountProfiles, to: dataStore,
-            accountSwitch: accountSwitch, startedAt: generation, profileIDsByCard: accountProfileIDsByCardID,
-            codexRetryCardID: codexRetryCardID, previousCodexProfileID: initialCodexProfileID)
+            result,
+            codexRecoveryOnly: codexRecoveryOnly,
+            in: accountProfiles,
+            to: dataStore,
+            accountSwitch: accountSwitch,
+            startedAt: generation,
+            profileIDsByCard: accountProfileIDsByCardID,
+            codexRetryCardID: codexRetryCardID,
+            previousCodexProfileID: initialCodexProfileID
+        )
     }
 
     static func publishAccountReconciliation(
-        _ result: Result<Bool, Error>, codexRecoveryOnly: Bool, in accountProfiles: AccountProfilesStore,
-        to dataStore: WidgetDataStore, accountSwitch: AccountSwitchCoordinator, startedAt generation: Int,
-        profileIDsByCard: [String: String] = [:], codexRetryCardID: String? = nil, previousCodexProfileID: String? = nil
+        _ result: Result<Bool, Error>,
+        codexRecoveryOnly: Bool,
+        in accountProfiles: AccountProfilesStore,
+        to dataStore: WidgetDataStore,
+        accountSwitch: AccountSwitchCoordinator,
+        startedAt generation: Int,
+        profileIDsByCard: [String: String] = [:],
+        codexRetryCardID: String? = nil,
+        previousCodexProfileID: String? = nil
     ) {
+        // 비동기 인증 확인 중 계정이 바뀌면 이전 계정의 결과로 현재 표시를 덮어쓰지 않음.
         guard !Task.isCancelled, !accountSwitch.isSwitching, accountSwitch.generation == generation else { return }
         let journal = Result { try accountProfiles.pendingIdentityReplacement() }
         if case .success = journal { dataStore.accountReconciliationNotice = nil }
@@ -664,7 +724,11 @@ final class AppContainer {
         case .failure(let error):
             guard
                 let owner = reconciliationFamily(
-                    for: error, codexRecoveryOnly: codexRecoveryOnly, in: accountProfiles, journal: journal)
+                    for: error,
+                    codexRecoveryOnly: codexRecoveryOnly,
+                    in: accountProfiles,
+                    journal: journal
+                )
             else {
                 dataStore.accountReconciliationNotice = UserFacingErrors.message(error)
                 return

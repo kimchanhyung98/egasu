@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class AppBundleLocatorTests: XCTestCase {
@@ -12,7 +13,7 @@ final class AppBundleLocatorTests: XCTestCase {
         try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
         let plist: [String: Any] = [
             "CFBundleIdentifier": "com.kimchanhyung98.openusage.dev",
-            "CFBundleShortVersionString": "1.2.3"
+            "CFBundleShortVersionString": "1.2.3",
         ]
         let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
         try plistData.write(to: contents.appendingPathComponent("Info.plist"))
@@ -52,7 +53,8 @@ final class AppBundleLocatorTests: XCTestCase {
 
         XCTAssertEqual(located.bundleIdentifier, "com.example.dev")
         XCTAssertTrue(
-            StorageNamespace(bundleIdentifier: located.bundleIdentifier).name.hasPrefix("egasu.suite."))
+            StorageNamespace(bundleIdentifier: located.bundleIdentifier).name.hasPrefix("egasu.suite.")
+        )
     }
 
     func testLegacyEnvironmentStillSelectsDefaultsSuite() {

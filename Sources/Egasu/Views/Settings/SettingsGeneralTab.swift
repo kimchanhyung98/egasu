@@ -22,7 +22,8 @@ struct SettingsGeneralTab: View {
                 isOn: Binding(
                     get: { launchAtLogin.isEnabled },
                     set: { launchAtLogin.update(to: $0) }
-                ))
+                )
+            )
             Toggle(isOn: $usageTimerSetting.isEnabled) {
                 SettingsTitle(
                     title: L10n.settings("Auto-Start Subscription Timers"),
@@ -88,7 +89,8 @@ struct SettingsShortcutRecorder: NSViewRepresentable {
         recorder.placeholderString = idleHint
         // 입력기의 시작·종료에서 다시 설정하는 기본 문구를 같은 시점에 현지화.
         context.coordinator.placeholderObservation = recorder.observe(\.placeholderString, options: [.new]) {
-            field, _ in
+            field,
+            _ in
             MainActor.assumeIsolated {
                 let hint = field.placeholderString
                 guard hint != idleHint, hint != recordingHint else { return }

@@ -1,15 +1,32 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
 final class AccountSwitchCoordinatorTests: XCTestCase {
     func testRefreshScopeIncludesOnlySharedHomeAndBothSwitchAccounts() {
-        let target = AccountProfile(id: "target", family: "codex", label: "Target", identityKey: "target", createdAt: Date())
-        let current = AccountProfile(id: "current", family: "codex", label: "Current", identityKey: "current", createdAt: Date())
-        XCTAssertEqual(AccountSwitchCoordinator.providerIDs(to: target, from: current),
-                       ["codex", "codex@profile-target", "codex@profile-current"])
-        XCTAssertEqual(AccountSwitchCoordinator.providerIDs(to: target, from: nil),
-                       ["codex", "codex@profile-target"])
+        let target = AccountProfile(
+            id: "target",
+            family: "codex",
+            label: "Target",
+            identityKey: "target",
+            createdAt: Date()
+        )
+        let current = AccountProfile(
+            id: "current",
+            family: "codex",
+            label: "Current",
+            identityKey: "current",
+            createdAt: Date()
+        )
+        XCTAssertEqual(
+            AccountSwitchCoordinator.providerIDs(to: target, from: current),
+            ["codex", "codex@profile-target", "codex@profile-current"]
+        )
+        XCTAssertEqual(
+            AccountSwitchCoordinator.providerIDs(to: target, from: nil),
+            ["codex", "codex@profile-target"]
+        )
     }
 
     func testManualAccountRefreshIsBlockedOnlyDuringSwitch() async throws {
@@ -17,10 +34,14 @@ final class AccountSwitchCoordinatorTests: XCTestCase {
         let release = Gate()
         defer { release.open() }
         XCTAssertFalse(coordinator.blocksRefresh(for: "codex"))
-        let task = try XCTUnwrap(coordinator.start(
-            profileID: "target", waitForRefreshes: {},
-            operation: { await release.wait() }, onFailure: { XCTFail("Unexpected failure: \($0)") }
-        ))
+        let task = try XCTUnwrap(
+            coordinator.start(
+                profileID: "target",
+                waitForRefreshes: {},
+                operation: { await release.wait() },
+                onFailure: { XCTFail("Unexpected failure: \($0)") }
+            )
+        )
         XCTAssertTrue(coordinator.blocksRefresh(for: "codex"))
         XCTAssertTrue(coordinator.blocksRefresh(for: "codex@profile-current"))
         XCTAssertTrue(coordinator.blocksRefresh(for: "claude"))
@@ -36,31 +57,37 @@ final class AccountSwitchCoordinatorTests: XCTestCase {
         let priorRefresh = Gate()
         let operation = Gate()
         let followingRefresh = Gate()
-        defer { priorRefresh.open(); operation.open(); followingRefresh.open() }
+        defer {
+            priorRefresh.open()
+            operation.open()
+            followingRefresh.open()
+        }
         let priorStarted = expectation(description: "Waiting for existing refreshes")
         let operationStarted = expectation(description: "Account operation started")
         let followingStarted = expectation(description: "Waiting for following refreshes")
         var waitCount = 0
         var operationCount = 0
-        let task = try XCTUnwrap(coordinator.start(
-            profileID: "account-A",
-            waitForRefreshes: {
-                waitCount += 1
-                if waitCount == 1 {
-                    priorStarted.fulfill()
-                    await priorRefresh.wait()
-                } else {
-                    followingStarted.fulfill()
-                    await followingRefresh.wait()
-                }
-            },
-            operation: {
-                operationCount += 1
-                operationStarted.fulfill()
-                await operation.wait()
-            },
-            onFailure: { XCTFail("Unexpected failure: \($0)") }
-        ))
+        let task = try XCTUnwrap(
+            coordinator.start(
+                profileID: "account-A",
+                waitForRefreshes: {
+                    waitCount += 1
+                    if waitCount == 1 {
+                        priorStarted.fulfill()
+                        await priorRefresh.wait()
+                    } else {
+                        followingStarted.fulfill()
+                        await followingRefresh.wait()
+                    }
+                },
+                operation: {
+                    operationCount += 1
+                    operationStarted.fulfill()
+                    await operation.wait()
+                },
+                onFailure: { XCTFail("Unexpected failure: \($0)") }
+            )
+        )
 
         XCTAssertTrue(coordinator.isSwitching, "The request must reserve the shared state before returning")
         XCTAssertEqual(coordinator.profileID, "account-A")
@@ -92,22 +119,24 @@ final class AccountSwitchCoordinatorTests: XCTestCase {
         let followingStarted = expectation(description: "Waiting after account failure")
         var waitCount = 0
         var failureCount = 0
-        let task = try XCTUnwrap(coordinator.start(
-            profileID: "account-A",
-            waitForRefreshes: {
-                waitCount += 1
-                if waitCount == 2 {
-                    followingStarted.fulfill()
-                    await followingRefresh.wait()
+        let task = try XCTUnwrap(
+            coordinator.start(
+                profileID: "account-A",
+                waitForRefreshes: {
+                    waitCount += 1
+                    if waitCount == 2 {
+                        followingStarted.fulfill()
+                        await followingRefresh.wait()
+                    }
+                },
+                operation: { throw SwitchFailure.failed },
+                onFailure: { error in
+                    XCTAssertEqual(error as? SwitchFailure, .failed)
+                    XCTAssertEqual(coordinator.profileID, "account-A")
+                    failureCount += 1
                 }
-            },
-            operation: { throw SwitchFailure.failed },
-            onFailure: { error in
-                XCTAssertEqual(error as? SwitchFailure, .failed)
-                XCTAssertEqual(coordinator.profileID, "account-A")
-                failureCount += 1
-            }
-        ))
+            )
+        )
 
         await fulfillment(of: [followingStarted], timeout: 2)
         XCTAssertEqual(failureCount, 1)
@@ -123,30 +152,35 @@ final class AccountSwitchCoordinatorTests: XCTestCase {
         let coordinator = AccountSwitchCoordinator()
         let priorRefresh = Gate()
         let followingRefresh = Gate()
-        defer { priorRefresh.open(); followingRefresh.open() }
+        defer {
+            priorRefresh.open()
+            followingRefresh.open()
+        }
         let priorStarted = expectation(description: "Waiting before cancellation")
         let followingStarted = expectation(description: "Waiting after cancellation")
         var waitCount = 0
         var operationCount = 0
         var failureCount = 0
-        let task = try XCTUnwrap(coordinator.start(
-            profileID: "account-A",
-            waitForRefreshes: {
-                waitCount += 1
-                if waitCount == 1 {
-                    priorStarted.fulfill()
-                    await priorRefresh.wait()
-                } else {
-                    followingStarted.fulfill()
-                    await followingRefresh.wait()
+        let task = try XCTUnwrap(
+            coordinator.start(
+                profileID: "account-A",
+                waitForRefreshes: {
+                    waitCount += 1
+                    if waitCount == 1 {
+                        priorStarted.fulfill()
+                        await priorRefresh.wait()
+                    } else {
+                        followingStarted.fulfill()
+                        await followingRefresh.wait()
+                    }
+                },
+                operation: { operationCount += 1 },
+                onFailure: { error in
+                    XCTAssertTrue(error is CancellationError)
+                    failureCount += 1
                 }
-            },
-            operation: { operationCount += 1 },
-            onFailure: { error in
-                XCTAssertTrue(error is CancellationError)
-                failureCount += 1
-            }
-        ))
+            )
+        )
 
         await fulfillment(of: [priorStarted], timeout: 2)
         task.cancel()
@@ -168,30 +202,35 @@ final class AccountSwitchCoordinatorTests: XCTestCase {
         let coordinator = AccountSwitchCoordinator()
         let operation = Gate()
         let followingRefresh = Gate()
-        defer { operation.open(); followingRefresh.open() }
+        defer {
+            operation.open()
+            followingRefresh.open()
+        }
         let operationStarted = expectation(description: "Account operation started")
         let followingStarted = expectation(description: "Waiting after cancelled operation")
         var waitCount = 0
         var failureCount = 0
-        let task = try XCTUnwrap(coordinator.start(
-            profileID: "account-A",
-            waitForRefreshes: {
-                waitCount += 1
-                if waitCount == 2 {
-                    followingStarted.fulfill()
-                    await followingRefresh.wait()
+        let task = try XCTUnwrap(
+            coordinator.start(
+                profileID: "account-A",
+                waitForRefreshes: {
+                    waitCount += 1
+                    if waitCount == 2 {
+                        followingStarted.fulfill()
+                        await followingRefresh.wait()
+                    }
+                },
+                operation: {
+                    operationStarted.fulfill()
+                    await operation.wait()
+                    try Task.checkCancellation()
+                },
+                onFailure: { error in
+                    XCTAssertTrue(error is CancellationError)
+                    failureCount += 1
                 }
-            },
-            operation: {
-                operationStarted.fulfill()
-                await operation.wait()
-                try Task.checkCancellation()
-            },
-            onFailure: { error in
-                XCTAssertTrue(error is CancellationError)
-                failureCount += 1
-            }
-        ))
+            )
+        )
 
         await fulfillment(of: [operationStarted], timeout: 2)
         task.cancel()
@@ -214,15 +253,20 @@ final class AccountSwitchCoordinatorTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let runtime = Runtime()
         let store = WidgetDataStore(
-            registry: .from([runtime]), providers: [runtime],
+            registry: .from([runtime]),
+            providers: [runtime],
             cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
-            defaults: defaults, providerRefreshTimeout: 60,
+            defaults: defaults,
+            providerRefreshTimeout: 60,
             providerIdentityKeys: ["codex": "account-A"]
         )
         let coordinator = AccountSwitchCoordinator()
         let priorRefresh = Gate()
         let followingRefresh = Gate()
-        defer { priorRefresh.open(); followingRefresh.open() }
+        defer {
+            priorRefresh.open()
+            followingRefresh.open()
+        }
         let priorStarted = expectation(description: "Existing provider work started")
         let followingStarted = expectation(description: "Selected-account provider work started")
         let priorWaitStarted = expectation(description: "Coordinator waits for existing provider work")
@@ -245,27 +289,28 @@ final class AccountSwitchCoordinatorTests: XCTestCase {
         XCTAssertEqual(runtime.completedCount, 0)
         var waitCount = 0
         var operationCount = 0
-        let task = try XCTUnwrap(coordinator.start(
-            profileID: "account-B",
-            waitForRefreshes: {
-                waitCount += 1
-                if waitCount == 1 { priorWaitStarted.fulfill() }
-                else { followingWaitStarted.fulfill() }
-                await store.waitForAccountRefreshes(providerIDs: ["codex"])
-            },
-            operation: {
-                operationCount += 1
-                XCTAssertEqual(runtime.completedCount, 1)
-                let refresh = Task {
-                    await store.refresh(providerID: "codex", force: true, trigger: .accountChange)
-                }
-                await self.fulfillment(of: [followingStarted], timeout: 2)
-                refresh.cancel()
-                let outcome = await refresh.value
-                XCTAssertEqual(outcome, .skipped)
-            },
-            onFailure: { XCTFail("Unexpected failure: \($0)") }
-        ))
+        let task = try XCTUnwrap(
+            coordinator.start(
+                profileID: "account-B",
+                waitForRefreshes: {
+                    waitCount += 1
+                    if waitCount == 1 { priorWaitStarted.fulfill() } else { followingWaitStarted.fulfill() }
+                    await store.waitForAccountRefreshes(providerIDs: ["codex"])
+                },
+                operation: {
+                    operationCount += 1
+                    XCTAssertEqual(runtime.completedCount, 1)
+                    let refresh = Task {
+                        await store.refresh(providerID: "codex", force: true, trigger: .accountChange)
+                    }
+                    await self.fulfillment(of: [followingStarted], timeout: 2)
+                    refresh.cancel()
+                    let outcome = await refresh.value
+                    XCTAssertEqual(outcome, .skipped)
+                },
+                onFailure: { XCTFail("Unexpected failure: \($0)") }
+            )
+        )
 
         await fulfillment(of: [priorWaitStarted], timeout: 2)
         XCTAssertEqual(operationCount, 0)
@@ -295,17 +340,25 @@ final class AccountSwitchCoordinatorTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let runtime = Runtime()
         let store = WidgetDataStore(
-            registry: .from([runtime]), providers: [runtime],
+            registry: .from([runtime]),
+            providers: [runtime],
             cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
-            defaults: defaults, providerRefreshTimeout: 60
+            defaults: defaults,
+            providerRefreshTimeout: 60
         )
         let coordinator = AccountSwitchCoordinator()
         let retryRelease = Gate()
         let providerRelease = Gate()
-        defer { retryRelease.open(); providerRelease.open() }
+        defer {
+            retryRelease.open()
+            providerRelease.open()
+        }
         let waiting = expectation(description: "Switch waits for the queued account refresh")
         let providerStarted = expectation(description: "Account refresh resumes after retry delay")
-        runtime.beforeRefresh = { _ in providerStarted.fulfill(); await providerRelease.wait() }
+        runtime.beforeRefresh = { _ in
+            providerStarted.fulfill()
+            await providerRelease.wait()
+        }
         var refreshStarted = false
         let refresh = coordinator.startRefresh(providerID: "codex") {
             refreshStarted = true
@@ -316,17 +369,19 @@ final class AccountSwitchCoordinatorTests: XCTestCase {
         XCTAssertTrue(coordinator.hasPendingRefreshes(providerIDs: ["codex"]))
         var waitCount = 0
         var operationCount = 0
-        let task = try XCTUnwrap(coordinator.start(
-            profileID: "target",
-            waitForRefreshes: {
-                await store.waitForAccountRefreshes(providerIDs: ["codex"])
-                waitCount += 1
-                if waitCount == 1 { waiting.fulfill() }
-                await coordinator.waitForRefreshes(providerIDs: ["codex"])
-            },
-            operation: { operationCount += 1 },
-            onFailure: { XCTFail("Unexpected failure: \($0)") }
-        ))
+        let task = try XCTUnwrap(
+            coordinator.start(
+                profileID: "target",
+                waitForRefreshes: {
+                    await store.waitForAccountRefreshes(providerIDs: ["codex"])
+                    waitCount += 1
+                    if waitCount == 1 { waiting.fulfill() }
+                    await coordinator.waitForRefreshes(providerIDs: ["codex"])
+                },
+                operation: { operationCount += 1 },
+                onFailure: { XCTFail("Unexpected failure: \($0)") }
+            )
+        )
         await fulfillment(of: [waiting], timeout: 2)
         XCTAssertTrue(store.refreshingProviderIDs.isEmpty)
         XCTAssertEqual(operationCount, 0)
@@ -349,23 +404,29 @@ final class AccountSwitchCoordinatorTests: XCTestCase {
         let firstRelease = Gate()
         let secondRelease = Gate()
         let unrelatedRelease = Gate()
-        defer { firstRelease.open(); secondRelease.open(); unrelatedRelease.open() }
+        defer {
+            firstRelease.open()
+            secondRelease.open()
+            unrelatedRelease.open()
+        }
         let first = coordinator.startRefresh(providerID: "codex") { await firstRelease.wait() }
         let second = coordinator.startRefresh(providerID: "codex") { await secondRelease.wait() }
         let unrelated = coordinator.startRefresh(providerID: "codex@other") { await unrelatedRelease.wait() }
         let waiting = expectation(description: "Switch waits for all matching account refreshes")
         var waitCount = 0
         var operationCount = 0
-        let task = try XCTUnwrap(coordinator.start(
-            profileID: "target",
-            waitForRefreshes: {
-                waitCount += 1
-                if waitCount == 1 { waiting.fulfill() }
-                await coordinator.waitForRefreshes(providerIDs: ["codex"])
-            },
-            operation: { operationCount += 1 },
-            onFailure: { XCTFail("Unexpected failure: \($0)") }
-        ))
+        let task = try XCTUnwrap(
+            coordinator.start(
+                profileID: "target",
+                waitForRefreshes: {
+                    waitCount += 1
+                    if waitCount == 1 { waiting.fulfill() }
+                    await coordinator.waitForRefreshes(providerIDs: ["codex"])
+                },
+                operation: { operationCount += 1 },
+                onFailure: { XCTFail("Unexpected failure: \($0)") }
+            )
+        )
         await fulfillment(of: [waiting], timeout: 2)
         secondRelease.open()
         await second.value
@@ -375,7 +436,10 @@ final class AccountSwitchCoordinatorTests: XCTestCase {
         firstRelease.open()
         await first.value
         let finished = expectation(description: "Switch finishes before the unrelated refresh")
-        let completion = Task { await task.value; finished.fulfill() }
+        let completion = Task {
+            await task.value
+            finished.fulfill()
+        }
         await fulfillment(of: [finished], timeout: 2)
         XCTAssertEqual(operationCount, 1)
         XCTAssertFalse(coordinator.hasPendingRefreshes(providerIDs: ["codex"]))
@@ -387,8 +451,10 @@ final class AccountSwitchCoordinatorTests: XCTestCase {
     }
 
     private func assertRejected(
-        _ coordinator: AccountSwitchCoordinator, profileID: String,
-        file: StaticString = #filePath, line: UInt = #line
+        _ coordinator: AccountSwitchCoordinator,
+        profileID: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) {
         let task = coordinator.start(
             profileID: profileID,
@@ -404,11 +470,14 @@ final class AccountSwitchCoordinatorTests: XCTestCase {
         XCTAssertFalse(coordinator.isSwitching)
         XCTAssertNil(coordinator.profileID)
         var operationCount = 0
-        let next = try XCTUnwrap(coordinator.start(
-            profileID: "next-account", waitForRefreshes: {},
-            operation: { operationCount += 1 },
-            onFailure: { XCTFail("Unexpected next-account failure: \($0)") }
-        ))
+        let next = try XCTUnwrap(
+            coordinator.start(
+                profileID: "next-account",
+                waitForRefreshes: {},
+                operation: { operationCount += 1 },
+                onFailure: { XCTFail("Unexpected next-account failure: \($0)") }
+            )
+        )
         XCTAssertEqual(coordinator.profileID, "next-account")
         await next.value
         XCTAssertEqual(operationCount, 1)

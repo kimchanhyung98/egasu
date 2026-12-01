@@ -41,7 +41,10 @@ struct SettingsLabsTab: View {
                 reading.state == .unknown && estimateExpiry != nil
                 ? descriptors.compactMap { descriptor -> Double? in
                     guard let line = container.dataStore.localSnapshots[cardID]?.line(label: descriptor.metricLabel),
-                          descriptor.limitResources.contains(where: { $0.kind == .consumption && $0.estimated && $0.matches(line) }) else {
+                        descriptor.limitResources.contains(where: {
+                            $0.kind == .consumption && $0.estimated && $0.matches(line)
+                        })
+                    else {
                         return nil
                     }
                     let data = container.dataStore.data(for: descriptor)
@@ -54,8 +57,10 @@ struct SettingsLabsTab: View {
             return SoftLimitAccountStatus(
                 id: cardID,
                 name: container.dataStore.resolveDisplayName?(cardID) ?? container.displayName(for: provider),
-                quota: reading.state, usedFraction: reading.usedFraction,
-                estimatedFraction: estimate, cancellation: coordinator.status(for: cardID),
+                quota: reading.state,
+                usedFraction: reading.usedFraction,
+                estimatedFraction: estimate,
+                cancellation: coordinator.status(for: cardID),
                 nextExpiry: estimate == nil ? reading.nextExpiry : estimateExpiry,
                 supportsPreflight: descriptors.contains { $0.hasMeasuredSoftLimit(in: selection) }
             )

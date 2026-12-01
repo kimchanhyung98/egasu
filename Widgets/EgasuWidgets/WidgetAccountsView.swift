@@ -9,7 +9,8 @@ struct WidgetAccountsView: View {
 
     var body: some View {
         let page = content.selectedAccounts(
-            selections, maximumAccounts: family == .systemLarge ? 3 : 2,
+            selections,
+            maximumAccounts: family == .systemLarge ? 3 : 2,
             maximumMetrics: family == .systemSmall ? 1 : 2
         )
         if page.accounts.isEmpty {

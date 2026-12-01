@@ -23,18 +23,19 @@ struct KimiUsageClient: Sendable {
                 url: service.usageURL,
                 headers: [
                     "Authorization": "Bearer \(accessToken)",
-                    "Accept": "application/json"
+                    "Accept": "application/json",
                 ],
                 timeout: 15,
                 logEndpoint: "kimi.usage"
-            ))
+            )
+        )
     }
 
     func refreshToken(refreshToken: String, service: KimiService = .standard) async throws -> KimiTokenRefresh {
         let body = [
             "client_id=\(Self.clientID.urlFormEncoded)",
             "grant_type=refresh_token",
-            "refresh_token=\(refreshToken.urlFormEncoded)"
+            "refresh_token=\(refreshToken.urlFormEncoded)",
         ].joined(separator: "&")
         let response = try await http.send(
             HTTPRequest(
@@ -44,23 +45,25 @@ struct KimiUsageClient: Sendable {
                 body: Data(body.utf8),
                 timeout: 15,
                 logEndpoint: "kimi.oauth_refresh"
-            ))
+            )
+        )
 
         if response.statusCode == 401 || response.statusCode == 403 {
             throw KimiAuthError.refreshRejected
         }
         if response.statusCode == 400,
-           (ProviderParse.jsonObject(response.body)?["error"] as? String) == "invalid_grant" {
+            (ProviderParse.jsonObject(response.body)?["error"] as? String) == "invalid_grant"
+        {
             throw KimiAuthError.refreshRejected
         }
         guard (200..<300).contains(response.statusCode) else {
             throw KimiUsageError.requestFailed(response.statusCode)
         }
         guard let object = ProviderParse.jsonObject(response.body),
-              let accessToken = Self.string(object["access_token"]),
-              let rotatedRefreshToken = Self.string(object["refresh_token"]),
-              let expiresIn = ProviderParse.number(object["expires_in"]),
-              expiresIn > 0
+            let accessToken = Self.string(object["access_token"]),
+            let rotatedRefreshToken = Self.string(object["refresh_token"]),
+            let expiresIn = ProviderParse.number(object["expires_in"]),
+            expiresIn > 0
         else {
             throw KimiAuthError.refreshResponseInvalid
         }

@@ -16,7 +16,9 @@ struct SoftLimitThresholdField: View {
             LabeledContent(L10n.settings("Threshold")) {
                 HStack(spacing: 4) {
                     TextField(
-                        L10n.settings("Soft Limit Threshold Percent"), text: $text, prompt: Text(verbatim: "1–100")
+                        L10n.settings("Soft Limit Threshold Percent"),
+                        text: $text,
+                        prompt: Text(verbatim: "1–100")
                     )
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
@@ -46,7 +48,9 @@ struct SoftLimitThresholdField: View {
     private func save() {
         guard settings.setThreshold(from: text) else {
             errorMessage = L10n.settings(
-                "Enter a whole number from 1 to 100. %d%% is still applied.", settings.thresholdPercent)
+                "Enter a whole number from 1 to 100. %d%% is still applied.",
+                settings.thresholdPercent
+            )
             return
         }
         text = String(settings.thresholdPercent)

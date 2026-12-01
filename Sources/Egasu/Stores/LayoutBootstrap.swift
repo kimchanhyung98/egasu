@@ -37,7 +37,8 @@ enum LayoutBootstrap {
         let recordedCards = Set(savedProviderOrder ?? []).union(savedOrder.keys).union(placedCards)
         let cards = recordedCards.union(pinnedCards).union(knownCardIDs)
             .union(registry.providers.map(\.id)).union(legacyCards ?? [])
-        var order = copiesFamily
+        var order =
+            copiesFamily
             ? LayoutOrdering.normalizedMetricOrder(savedOrder, registry: registry) : savedOrder
         let hasOnDemandState = persistence.hasOnDemandState
         // Priority 도입 버전은 단일 목록을 표시하므로 저장된 순서 유지.
@@ -52,7 +53,10 @@ enum LayoutBootstrap {
             order[cardID] = LayoutOrdering.insertingNewAnchoredMetrics(into: ids, validIDs: valid, cardID: cardID)
         }
         if copiesFamily {
-            order = LayoutOrdering.copyingOrderToCards(order, accountCards: cards.filter(ProviderAccountID.isAccountCard).sorted())
+            order = LayoutOrdering.copyingOrderToCards(
+                order,
+                accountCards: cards.filter(ProviderAccountID.isAccountCard).sorted()
+            )
         }
 
         let currentIDs = Set(registry.descriptors.map(\.id).filter { !ProviderAccountID.isSharedMetricAlias($0) })
@@ -71,9 +75,12 @@ enum LayoutBootstrap {
             }
         } else if persistence.hasStoredLayout {
             if let saved = savedPlaced {
-                legacyPlaced = copiesFamily
-                    ? LayoutOrdering.copyingToCards(LayoutOrdering.foldingToCanonical(saved),
-                                                    accountCards: cards.filter(ProviderAccountID.isAccountCard).sorted())
+                legacyPlaced =
+                    copiesFamily
+                    ? LayoutOrdering.copyingToCards(
+                        LayoutOrdering.foldingToCanonical(saved),
+                        accountCards: cards.filter(ProviderAccountID.isAccountCard).sorted()
+                    )
                     : saved
                 let enabled = Set(legacyPlaced.map(\.descriptorID))
                 let seededDefaults = persistence.loadSeededDefaults()
@@ -102,7 +109,8 @@ enum LayoutBootstrap {
                 // 이전 켜짐 목록에 존재할 수 없었던 지표는 새 지표의 표시 기본값 적용.
                 let known = Set(
                     legacyMetricOrder.metrics.union(seededDefaults ?? []).union(saved.map(\.descriptorID))
-                        .map(ProviderAccountID.canonicalMetricID))
+                        .map(ProviderAccountID.canonicalMetricID)
+                )
                 if !saved.isEmpty {
                     var laterDefaults = Set(LayoutOrdering.anchoredMetrics.map(\.id))
                     if seededDefaults != nil {
@@ -143,7 +151,9 @@ enum LayoutBootstrap {
         placed.append(contentsOf: legacyPlaced.filter { !currentIDs.contains($0.descriptorID) })
         order = order.mapValues { $0.filter { !persistence.isUnresolvedMetric($0) } }
         return LayoutInitialState(
-            placed: placed, providerOrder: providerOrder, metricOrderByProvider: order,
+            placed: placed,
+            providerOrder: providerOrder,
+            metricOrderByProvider: order,
             disabledMetricIDs: disabled,
             shouldPersistVisibility: mayPersist,
             shouldPersistMetricOrder: mayPersistOrder && order != savedOrder,
@@ -158,7 +168,7 @@ enum LayoutOrdering {
     static let anchoredMetrics = [
         (id: "codex.monthly", after: "codex.weekly"), (id: "codex.individualCredits", after: "codex.monthly"),
         (id: "codex.sparkMonthly", after: "codex.sparkWeekly"), (id: "grok.monthly", after: "grok.weekly"),
-        (id: "zai.monthly", after: "zai.weekly")
+        (id: "zai.monthly", after: "zai.weekly"),
     ]
 
     /// 저장 순서와 공통 행을 복원한 뒤 선행 행 바로 아래에 새 지표 삽입.
@@ -196,13 +206,14 @@ enum LayoutOrdering {
 
     /// 프로바이더 배치는 유지하고 개인 지표만 같은 프로바이더의 계정 카드마다 복사.
     static func copyingToCards(_ placed: [PlacedWidget], accountCards: [String]) -> [PlacedWidget] {
-        placed + accountCards.flatMap { card in
-            placed.filter {
-                !ProviderAccountID.isSharedMetric($0.descriptorID)
-                    && family(ofMetric: $0.descriptorID) == ProviderAccountID.family(of: card)
-            }
+        placed
+            + accountCards.flatMap { card in
+                placed.filter {
+                    !ProviderAccountID.isSharedMetric($0.descriptorID)
+                        && family(ofMetric: $0.descriptorID) == ProviderAccountID.family(of: card)
+                }
                 .map { PlacedWidget(descriptorID: cardMetricID($0.descriptorID, on: card)) }
-        }
+            }
     }
 
     /// 개인 지표 순서만 같은 패밀리 계정 카드마다 복사.
@@ -261,7 +272,6 @@ enum LayoutOrdering {
         return result
     }
 
-
     static func defaultMetricOrder(registry: WidgetRegistry) -> [String: [String]] {
         var result: [String: [String]] = [:]
         for provider in registry.providers {
@@ -312,7 +322,8 @@ enum LayoutOrdering {
         var ordered: [String] = []
         for id in saved {
             guard let concrete = byCanonical[ProviderAccountID.canonicalMetricID(id)],
-                  seen.insert(concrete).inserted else { continue }
+                seen.insert(concrete).inserted
+            else { continue }
             ordered.append(concrete)
         }
         ordered.append(contentsOf: validIDs.filter { !seen.contains($0) })

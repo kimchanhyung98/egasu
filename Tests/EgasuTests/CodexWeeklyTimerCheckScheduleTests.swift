@@ -1,14 +1,18 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
 final class UsageTimerCheckScheduleTests: XCTestCase {
     func testLaunchChecksOnceAndThenUsesQuarterHourBoundaries() async {
-        let timeline = Timeline(instant(10, 17), steps: [
-            .init(at: instant(10, 30), event: .deadline),
-            .init(at: instant(10, 45), event: .deadline),
-            .init(at: instant(11), event: .deadline)
-        ])
+        let timeline = Timeline(
+            instant(10, 17),
+            steps: [
+                .init(at: instant(10, 30), event: .deadline),
+                .init(at: instant(10, 45), event: .deadline),
+                .init(at: instant(11), event: .deadline),
+            ]
+        )
 
         await timeline.run()
 
@@ -17,11 +21,14 @@ final class UsageTimerCheckScheduleTests: XCTestCase {
     }
 
     func testLongCheckSkipsElapsedBoundariesWithoutImmediateCatchUp() async {
-        let timeline = Timeline(instant(10, 17), steps: [
-            .init(at: instant(10, 30), event: .deadline),
-            .init(at: instant(10, 50), event: .deadline),
-            .init(at: instant(11), event: .deadline)
-        ])
+        let timeline = Timeline(
+            instant(10, 17),
+            steps: [
+                .init(at: instant(10, 30), event: .deadline),
+                .init(at: instant(10, 50), event: .deadline),
+                .init(at: instant(11), event: .deadline),
+            ]
+        )
         let completionTime = instant(10, 50)
         timeline.onCheck = { timeline in
             if timeline.checks.count == 2 { timeline.now = completionTime }
@@ -34,9 +41,12 @@ final class UsageTimerCheckScheduleTests: XCTestCase {
     }
 
     func testLongLaunchCheckSchedulesTheNextFutureBoundary() async {
-        let timeline = Timeline(instant(10, 17), steps: [
-            .init(at: instant(11), event: .deadline)
-        ])
+        let timeline = Timeline(
+            instant(10, 17),
+            steps: [
+                .init(at: instant(11), event: .deadline)
+            ]
+        )
         let completionTime = instant(10, 50)
         timeline.onCheck = { timeline in
             if timeline.checks.count == 1 { timeline.now = completionTime }
@@ -49,10 +59,13 @@ final class UsageTimerCheckScheduleTests: XCTestCase {
     }
 
     func testShortCheckKeepsTheNextQuarterHourBoundary() async {
-        let timeline = Timeline(instant(10, 17), steps: [
-            .init(at: instant(10, 30), event: .deadline),
-            .init(at: instant(10, 45), event: .deadline)
-        ])
+        let timeline = Timeline(
+            instant(10, 17),
+            steps: [
+                .init(at: instant(10, 30), event: .deadline),
+                .init(at: instant(10, 45), event: .deadline),
+            ]
+        )
         let completionTime = instant(10, 37)
         timeline.onCheck = { timeline in
             if timeline.checks.count == 2 { timeline.now = completionTime }
@@ -65,11 +78,14 @@ final class UsageTimerCheckScheduleTests: XCTestCase {
     }
 
     func testWakeAfterSeveralMissedIntervalsChecksOnceAndResumesAtNextBoundary() async {
-        let timeline = Timeline(instant(10, 17), steps: [
-            .init(at: instant(15, 42), event: .wake),
-            .init(at: instant(15, 43), event: .wake),
-            .init(at: instant(15, 45), event: .deadline)
-        ])
+        let timeline = Timeline(
+            instant(10, 17),
+            steps: [
+                .init(at: instant(15, 42), event: .wake),
+                .init(at: instant(15, 43), event: .wake),
+                .init(at: instant(15, 45), event: .deadline),
+            ]
+        )
 
         await timeline.run()
 
@@ -78,28 +94,37 @@ final class UsageTimerCheckScheduleTests: XCTestCase {
     }
 
     func testEarlyWakeAndDuplicateDeadlineWakeEventsDoNotRepeatChecks() async {
-        let timeline = Timeline(instant(10, 17), steps: [
-            .init(at: instant(10, 20), event: .wake),
-            .init(at: instant(10, 30), event: .deadline),
-            .init(at: instant(10, 30), event: .wake),
-            .init(at: instant(10, 30), event: .deadline),
-            .init(at: instant(10, 45), event: .deadline)
-        ])
+        let timeline = Timeline(
+            instant(10, 17),
+            steps: [
+                .init(at: instant(10, 20), event: .wake),
+                .init(at: instant(10, 30), event: .deadline),
+                .init(at: instant(10, 30), event: .wake),
+                .init(at: instant(10, 30), event: .deadline),
+                .init(at: instant(10, 45), event: .deadline),
+            ]
+        )
 
         await timeline.run()
 
         XCTAssertEqual(timeline.checks, [instant(10, 17), instant(10, 30), instant(10, 45)])
-        XCTAssertEqual(timeline.deadlines, [
-            instant(10, 30), instant(10, 30), instant(10, 45), instant(10, 45), instant(10, 45), instant(11)
-        ])
+        XCTAssertEqual(
+            timeline.deadlines,
+            [
+                instant(10, 30), instant(10, 30), instant(10, 45), instant(10, 45), instant(10, 45), instant(11),
+            ]
+        )
     }
 
     func testForwardClockChangeCatchesUpOnceWhenFollowedByWake() async {
-        let timeline = Timeline(instant(10, 17), steps: [
-            .init(at: instant(13, 20), event: .clockChanged),
-            .init(at: instant(13, 20), event: .wake),
-            .init(at: instant(13, 30), event: .deadline)
-        ])
+        let timeline = Timeline(
+            instant(10, 17),
+            steps: [
+                .init(at: instant(13, 20), event: .clockChanged),
+                .init(at: instant(13, 20), event: .wake),
+                .init(at: instant(13, 30), event: .deadline),
+            ]
+        )
 
         await timeline.run()
 
@@ -108,10 +133,13 @@ final class UsageTimerCheckScheduleTests: XCTestCase {
     }
 
     func testBackwardClockChangeRecalculatesDeadlineWithoutImmediateCheck() async {
-        let timeline = Timeline(instant(10, 17), steps: [
-            .init(at: instant(9, 23), event: .clockChanged),
-            .init(at: instant(9, 30), event: .deadline)
-        ])
+        let timeline = Timeline(
+            instant(10, 17),
+            steps: [
+                .init(at: instant(9, 23), event: .clockChanged),
+                .init(at: instant(9, 30), event: .deadline),
+            ]
+        )
 
         await timeline.run()
 
@@ -120,10 +148,13 @@ final class UsageTimerCheckScheduleTests: XCTestCase {
     }
 
     func testTimeZoneChangeKeepsQuarterHourBoundaries() async {
-        let timeline = Timeline(instant(10, 17), steps: [
-            .init(at: instant(10, 20), event: .clockChanged, timeZone: TimeZone(secondsFromGMT: 19_800)),
-            .init(at: instant(10, 30), event: .deadline)
-        ])
+        let timeline = Timeline(
+            instant(10, 17),
+            steps: [
+                .init(at: instant(10, 20), event: .clockChanged, timeZone: TimeZone(secondsFromGMT: 19_800)),
+                .init(at: instant(10, 30), event: .deadline),
+            ]
+        )
 
         await timeline.run()
 
@@ -132,10 +163,13 @@ final class UsageTimerCheckScheduleTests: XCTestCase {
     }
 
     func testKathmanduUsesQuarterHourBoundaries() async {
-        let timeline = Timeline(instant(10, 17), steps: [
-            .init(at: instant(10, 30), event: .deadline),
-            .init(at: instant(10, 45), event: .deadline)
-        ])
+        let timeline = Timeline(
+            instant(10, 17),
+            steps: [
+                .init(at: instant(10, 30), event: .deadline),
+                .init(at: instant(10, 45), event: .deadline),
+            ]
+        )
         timeline.calendar.timeZone = TimeZone(identifier: "Asia/Kathmandu")!
 
         await timeline.run()
@@ -150,10 +184,13 @@ final class UsageTimerCheckScheduleTests: XCTestCase {
         let repeatedHour = formatter.date(from: "2026-11-01T06:00:00Z")!
         let followingHour = formatter.date(from: "2026-11-01T06:15:00Z")!
         let nextDeadline = formatter.date(from: "2026-11-01T06:30:00Z")!
-        let timeline = Timeline(start, steps: [
-            .init(at: repeatedHour, event: .deadline),
-            .init(at: followingHour, event: .deadline)
-        ])
+        let timeline = Timeline(
+            start,
+            steps: [
+                .init(at: repeatedHour, event: .deadline),
+                .init(at: followingHour, event: .deadline),
+            ]
+        )
         timeline.calendar.timeZone = TimeZone(identifier: "America/New_York")!
 
         await timeline.run()
@@ -256,9 +293,9 @@ final class UsageTimerCheckScheduleTests: XCTestCase {
         let task = Task {
             await UsageTimerCheckSchedule.refreshAccounts(["first", "second"]) { providerID in
                 started.fulfill()
-                do { try await Task.sleep(for: .seconds(60)) }
-                catch is CancellationError { cancelled.insert(providerID) }
-                catch { XCTFail("Unexpected refresh error: \(error)") }
+                do { try await Task.sleep(for: .seconds(60)) } catch is CancellationError {
+                    cancelled.insert(providerID)
+                } catch { XCTFail("Unexpected refresh error: \(error)") }
             }
         }
 

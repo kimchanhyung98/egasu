@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -11,10 +12,14 @@ extension UsageTimerRouterTests {
             let executor = fixture.executor()
             let completed = expectation(description: "Timer checked after \(trigger.rawValue)")
             let router = UsageTimerRouter(
-                providers: [account.provider], isProviderEnabled: { _ in true },
-                executor: executor, store: fixture.store, report: { _, warning in XCTAssertNil(warning) },
+                providers: [account.provider],
+                isProviderEnabled: { _ in true },
+                executor: executor,
+                store: fixture.store,
+                report: { _, warning in XCTAssertNil(warning) },
                 refresh: { _, _ in completed.fulfill() },
-                now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+                now: { fixture.clock.current() },
+                wait: { fixture.clock.advance($0) }
             )
             let snapshot = try await fixture.changedRefresh(account, router: router)
             router.receive(snapshot, trigger: trigger)
@@ -35,13 +40,17 @@ extension UsageTimerRouterTests {
         let completed = expectation(description: "Reset after a fixed timer detected")
         var resetExpected = false
         let router = UsageTimerRouter(
-            providers: [account.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store, report: { _, warning in XCTAssertNil(warning) },
+            providers: [account.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
+            report: { _, warning in XCTAssertNil(warning) },
             refresh: { _, _ in
                 XCTAssertTrue(resetExpected, "A fixed timer needs no follow-up refresh")
                 completed.fulfill()
             },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
         router.receive(await account.provider.refresh(), trigger: .scheduled)
         for index in 1...2 {
@@ -71,10 +80,14 @@ extension UsageTimerRouterTests {
         let failed = expectation(description: "Preparation failed")
         var warning: String?
         let router = UsageTimerRouter(
-            providers: [account.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store, report: { _, message in warning = message?.joined(separator: " ") },
+            providers: [account.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
+            report: { _, message in warning = message?.joined(separator: " ") },
             refresh: { _, _ in failed.fulfill() },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
         let snapshot = try await fixture.changedRefresh(account, router: router)
         account.http.response = .init(statusCode: 503, headers: [:], body: Data())
@@ -103,16 +116,23 @@ extension UsageTimerRouterTests {
             let executor = fixture.executor()
             let completed = expectation(description: "Early reset checked after \(trigger.rawValue)")
             let router = UsageTimerRouter(
-                providers: [account.provider], isProviderEnabled: { _ in true },
-                executor: executor, store: fixture.store, report: { _, warning in XCTAssertNil(warning) },
+                providers: [account.provider],
+                isProviderEnabled: { _ in true },
+                executor: executor,
+                store: fixture.store,
+                report: { _, warning in XCTAssertNil(warning) },
                 refresh: { _, _ in completed.fulfill() },
-                now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+                now: { fixture.clock.current() },
+                wait: { fixture.clock.advance($0) }
             )
             let snapshot = await account.provider.refresh()
             let observation = try XCTUnwrap(account.provider.weeklyTimerObservation)
-            _ = try fixture.store.observe(accountKey: observation.accountKey,
-                                          rawResetAt: fixture.now.addingTimeInterval(3 * 86_400),
-                                          observedAt: fixture.now.addingTimeInterval(-3_600), usedPercent: 40)
+            _ = try fixture.store.observe(
+                accountKey: observation.accountKey,
+                rawResetAt: fixture.now.addingTimeInterval(3 * 86_400),
+                observedAt: fixture.now.addingTimeInterval(-3_600),
+                usedPercent: 40
+            )
 
             router.receive(snapshot, trigger: trigger)
             await fulfillment(of: [completed], timeout: 1)
@@ -133,13 +153,17 @@ extension UsageTimerRouterTests {
             var completions = 0
             var warning: String?
             let router = UsageTimerRouter(
-                providers: [account.provider], isProviderEnabled: { _ in true },
-                executor: executor, store: fixture.store, report: { _, message in warning = message?.joined(separator: " ") },
+                providers: [account.provider],
+                isProviderEnabled: { _ in true },
+                executor: executor,
+                store: fixture.store,
+                report: { _, message in warning = message?.joined(separator: " ") },
                 refresh: { _, _ in
                     completions += 1
                     if completions == 1 { failed.fulfill() } else { retried.fulfill() }
                 },
-                now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+                now: { fixture.clock.current() },
+                wait: { fixture.clock.advance($0) }
             )
             let response = account.http.response
             let snapshot = try await fixture.changedRefresh(account, router: router)
@@ -168,16 +192,23 @@ extension UsageTimerRouterTests {
         let executor = fixture.executor()
         let completed = expectation(description: "Scheduled revalidation finished")
         let router = UsageTimerRouter(
-            providers: [account.provider, disabled.provider], isProviderEnabled: { $0 == "codex" },
-            executor: executor, store: fixture.store, report: { _, warning in XCTAssertNil(warning) },
+            providers: [account.provider, disabled.provider],
+            isProviderEnabled: { $0 == "codex" },
+            executor: executor,
+            store: fixture.store,
+            report: { _, warning in XCTAssertNil(warning) },
             refresh: { _, _ in completed.fulfill() },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
         let snapshot = await account.provider.refresh()
         let observation = try XCTUnwrap(account.provider.weeklyTimerObservation)
-        _ = try fixture.store.observe(accountKey: observation.accountKey,
-                                      rawResetAt: fixture.now.addingTimeInterval(3 * 86_400),
-                                      observedAt: fixture.now.addingTimeInterval(-3_600), usedPercent: 40)
+        _ = try fixture.store.observe(
+            accountKey: observation.accountKey,
+            rawResetAt: fixture.now.addingTimeInterval(3 * 86_400),
+            observedAt: fixture.now.addingTimeInterval(-3_600),
+            usedPercent: 40
+        )
 
         XCTAssertEqual(router.requestScheduledCheck(), ["codex"])
         router.receive(snapshot, trigger: .cli)
@@ -198,16 +229,22 @@ extension UsageTimerRouterTests {
         let executor = fixture.executor()
         let completed = expectation(description: "Timer checked after backward clock change")
         let router = UsageTimerRouter(
-            providers: [account.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store, report: { _, _ in },
+            providers: [account.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
+            report: { _, _ in },
             refresh: { _, _ in completed.fulfill() },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
         let snapshot = await account.provider.refresh()
         let observation = try XCTUnwrap(account.provider.weeklyTimerObservation)
         _ = try fixture.store.observe(
-            accountKey: observation.accountKey, rawResetAt: fixture.now.addingTimeInterval(3 * 86_400),
-            observedAt: observation.observedAt, usedPercent: 40
+            accountKey: observation.accountKey,
+            rawResetAt: fixture.now.addingTimeInterval(3 * 86_400),
+            observedAt: observation.observedAt,
+            usedPercent: 40
         )
         fixture.clock.advance(.seconds(-7_200))
         XCTAssertEqual(router.requestScheduledCheck(), ["codex"])
@@ -216,10 +253,14 @@ extension UsageTimerRouterTests {
         await fulfillment(of: [completed], timeout: 1)
 
         XCTAssertEqual(executor.auths.count, 1)
-        XCTAssertGreaterThan(try XCTUnwrap(fixture.store.latestObservationAt(accountKey: observation.accountKey)),
-                             fixture.now.addingTimeInterval(-7_200))
-        XCTAssertLessThan(try XCTUnwrap(fixture.store.latestObservationAt(accountKey: observation.accountKey)),
-                          observation.observedAt)
+        XCTAssertGreaterThan(
+            try XCTUnwrap(fixture.store.latestObservationAt(accountKey: observation.accountKey)),
+            fixture.now.addingTimeInterval(-7_200)
+        )
+        XCTAssertLessThan(
+            try XCTUnwrap(fixture.store.latestObservationAt(accountKey: observation.accountKey)),
+            observation.observedAt
+        )
         await router.shutdown()
     }
 
@@ -231,16 +272,22 @@ extension UsageTimerRouterTests {
         let executor = fixture.executor()
         let completed = expectation(description: "Fresh timer check completed")
         let router = UsageTimerRouter(
-            providers: [account.provider, lateAccount.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store, report: { _, _ in },
+            providers: [account.provider, lateAccount.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
+            report: { _, _ in },
             refresh: { _, _ in completed.fulfill() },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
         let lateSnapshot = await lateAccount.provider.refresh()
         let oldObservation = try XCTUnwrap(lateAccount.provider.weeklyTimerObservation)
         _ = try fixture.store.observe(
-            accountKey: oldObservation.accountKey, rawResetAt: fixture.now.addingTimeInterval(3 * 86_400),
-            observedAt: oldObservation.observedAt, usedPercent: 40
+            accountKey: oldObservation.accountKey,
+            rawResetAt: fixture.now.addingTimeInterval(3 * 86_400),
+            observedAt: oldObservation.observedAt,
+            usedPercent: 40
         )
         fixture.clock.advance(.seconds(-7_200))
         router.receive(await account.provider.refresh(), trigger: .manual)
@@ -262,19 +309,25 @@ extension UsageTimerRouterTests {
             let account = try fixture.account("first", cardID: "codex")
             let executor = fixture.executor()
             let quota = try JSONSerialization.data(withJSONObject: [
-                "rate_limit": ["secondary_window": [
-                    "used_percent": usedPercent, "limit_window_seconds": 604_800,
-                    "reset_at": fixture.now.addingTimeInterval(604_800).timeIntervalSince1970
-                ]]
+                "rate_limit": [
+                    "secondary_window": [
+                        "used_percent": usedPercent, "limit_window_seconds": 604_800,
+                        "reset_at": fixture.now.addingTimeInterval(604_800).timeIntervalSince1970,
+                    ]
+                ]
             ])
             account.http.response = .init(statusCode: 200, headers: [:], body: quota)
             account.http.startTimer()
             var warning: String?
             let router = UsageTimerRouter(
-                providers: [account.provider], isProviderEnabled: { _ in true },
-                executor: executor, store: fixture.store, report: { _, message in warning = message?.joined(separator: " ") },
+                providers: [account.provider],
+                isProviderEnabled: { _ in true },
+                executor: executor,
+                store: fixture.store,
+                report: { _, message in warning = message?.joined(separator: " ") },
                 refresh: { _, _ in XCTFail("A recovered fixed timer must not send") },
-                now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+                now: { fixture.clock.current() },
+                wait: { fixture.clock.advance($0) }
             )
             router.receive(await account.provider.refresh(), trigger: .scheduled)
             fixture.clock.advance(.seconds(65))
@@ -302,9 +355,13 @@ extension UsageTimerRouterTests {
         let completed = expectation(description: "Interrupted verification finishes")
         var waitCount = 0
         let router = UsageTimerRouter(
-            providers: [account.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store, report: { _, _ in },
-            refresh: { _, _ in completed.fulfill() }, now: { fixture.clock.current() },
+            providers: [account.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
+            report: { _, _ in },
+            refresh: { _, _ in completed.fulfill() },
+            now: { fixture.clock.current() },
             wait: { duration in
                 waitCount += 1
                 if waitCount == 1 {
@@ -333,10 +390,14 @@ extension UsageTimerRouterTests {
         let executor = fixture.executor()
         let completed = expectation(description: "Invalidated launch finishes")
         let router = UsageTimerRouter(
-            providers: [account.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store, report: { _, _ in },
+            providers: [account.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
+            report: { _, _ in },
             refresh: { _, _ in completed.fulfill() },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
         executor.beforeLaunch = {
             fixture.clock.advance(.seconds(-7_200))
@@ -362,10 +423,14 @@ extension UsageTimerRouterTests {
             let completed = expectation(description: "Launch check finishes at \(usedPercent)% after \(elapsed)s")
             var warning: String?
             let router = UsageTimerRouter(
-                providers: [account.provider], isProviderEnabled: { _ in true },
-                executor: executor, store: fixture.store, report: { _, message in warning = message?.joined(separator: " ") },
+                providers: [account.provider],
+                isProviderEnabled: { _ in true },
+                executor: executor,
+                store: fixture.store,
+                report: { _, message in warning = message?.joined(separator: " ") },
                 refresh: { _, _ in completed.fulfill() },
-                now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+                now: { fixture.clock.current() },
+                wait: { fixture.clock.advance($0) }
             )
             executor.beforeLaunch = {
                 account.http.startTimer()
@@ -376,8 +441,11 @@ extension UsageTimerRouterTests {
                     window["used_percent"] = usedPercent
                     limit["secondary_window"] = window
                     quota["rate_limit"] = limit
-                    account.http.response = .init(statusCode: 200, headers: [:],
-                                                  body: try! JSONSerialization.data(withJSONObject: quota))
+                    account.http.response = .init(
+                        statusCode: 200,
+                        headers: [:],
+                        body: try! JSONSerialization.data(withJSONObject: quota)
+                    )
                 }
                 fixture.clock.advance(.seconds(elapsed))
                 router.receive(await account.provider.refresh(), trigger: .scheduled)
@@ -407,35 +475,54 @@ extension UsageTimerRouterTests {
             var enabled = true
             var warning: String?
             let router = UsageTimerRouter(
-                providers: [account.provider], isProviderEnabled: { _ in enabled },
-                executor: executor, store: fixture.store, report: { _, message in warning = message?.joined(separator: " ") },
+                providers: [account.provider],
+                isProviderEnabled: { _ in enabled },
+                executor: executor,
+                store: fixture.store,
+                report: { _, message in warning = message?.joined(separator: " ") },
                 refresh: { _, _ in XCTFail("The send limit must prevent execution") },
-                now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+                now: { fixture.clock.current() },
+                wait: { fixture.clock.advance($0) }
             )
             func setQuota(resetOffset: TimeInterval) throws {
                 let duration: TimeInterval = timerID.hasSuffix(".weekly") ? 604_800 : 18_000
-                let rate: [String: Any] = ["secondary_window": [
-                    "used_percent": 0, "limit_window_seconds": duration,
-                    "reset_at": fixture.now.addingTimeInterval(duration + resetOffset).timeIntervalSince1970
-                ]]
-                let body: [String: Any] = timerID.hasPrefix("codex.spark.")
+                let rate: [String: Any] = [
+                    "secondary_window": [
+                        "used_percent": 0, "limit_window_seconds": duration,
+                        "reset_at": fixture.now.addingTimeInterval(duration + resetOffset).timeIntervalSince1970,
+                    ]
+                ]
+                let body: [String: Any] =
+                    timerID.hasPrefix("codex.spark.")
                     ? ["additional_rate_limits": [["limit_name": "GPT-5.3-Codex-Spark", "rate_limit": rate]]]
                     : ["rate_limit": rate]
-                account.http.response = .init(statusCode: 200, headers: [:],
-                                              body: try JSONSerialization.data(withJSONObject: body))
+                account.http.response = .init(
+                    statusCode: 200,
+                    headers: [:],
+                    body: try JSONSerialization.data(withJSONObject: body)
+                )
             }
             try setQuota(resetOffset: 0)
             router.receive(await account.provider.refresh(), trigger: .scheduled)
             let observation = try XCTUnwrap(account.provider.usageTimerObservations.first)
             XCTAssertEqual(observation.timerID, timerID)
             for offset: TimeInterval in [-700, -350] {
-                XCTAssertNotNil(try fixture.store.begin(accountKey: observation.storageKey, resetBefore: nil,
-                                                       now: fixture.now.addingTimeInterval(offset),
-                                                       budgetWindow: observation.budgetWindow))
+                XCTAssertNotNil(
+                    try fixture.store.begin(
+                        accountKey: observation.storageKey,
+                        resetBefore: nil,
+                        now: fixture.now.addingTimeInterval(offset),
+                        budgetWindow: observation.budgetWindow
+                    )
+                )
             }
-            let limitExpires = try XCTUnwrap(fixture.store.sendLimitResetsAt(
-                accountKey: observation.storageKey, now: fixture.clock.current(), budgetWindow: observation.budgetWindow
-            ))
+            let limitExpires = try XCTUnwrap(
+                fixture.store.sendLimitResetsAt(
+                    accountKey: observation.storageKey,
+                    now: fixture.clock.current(),
+                    budgetWindow: observation.budgetWindow
+                )
+            )
             try setQuota(resetOffset: 300)
             router.receive(await account.provider.refresh(), trigger: .weeklyTimerCheck)
             XCTAssertTrue(warning?.contains("usage window") == true, "\(timerID), \(recovery)")
@@ -462,9 +549,14 @@ extension UsageTimerRouterTests {
             router.receive(await account.provider.refresh(), trigger: .scheduled)
 
             XCTAssertTrue(warning?.contains("usage window") == true, "\(timerID), \(recovery)")
-            XCTAssertEqual(try fixture.store.sendLimitResetsAt(
-                accountKey: observation.storageKey, now: fixture.clock.current(), budgetWindow: observation.budgetWindow
-            ), limitExpires)
+            XCTAssertEqual(
+                try fixture.store.sendLimitResetsAt(
+                    accountKey: observation.storageKey,
+                    now: fixture.clock.current(),
+                    budgetWindow: observation.budgetWindow
+                ),
+                limitExpires
+            )
             XCTAssertFalse(router.hasPendingWork)
             XCTAssertTrue(executor.auths.isEmpty)
             await router.shutdown()

@@ -101,7 +101,7 @@ enum ProviderParse {
             payload.append("=")
         }
         guard let data = Data(base64Encoded: payload),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else {
             return nil
         }
@@ -116,7 +116,7 @@ enum ProviderParse {
         if text.hasPrefix(prefix) {
             let encoded = String(text.dropFirst(prefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
             guard let data = Data(base64Encoded: encoded),
-                  let decoded = String(data: data, encoding: .utf8)
+                let decoded = String(data: data, encoding: .utf8)
             else {
                 return nil
             }

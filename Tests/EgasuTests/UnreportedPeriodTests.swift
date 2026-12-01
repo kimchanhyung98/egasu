@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 /// 정상 사용 이력에서 보고되지 않은 기간만 0으로 표시.
@@ -28,8 +29,10 @@ final class UnreportedPeriodTests: XCTestCase {
                 label: "Today",
                 values: [
                     MetricValue(number: 4.08, kind: .dollars),
-                    MetricValue(number: 1_200_000, kind: .count, label: "tokens")
-                ]))
+                    MetricValue(number: 1_200_000, kind: .count, label: "tokens"),
+                ]
+            )
+        )
         store.snapshots["claude"] = snapshot
 
         let today = store.data(for: try XCTUnwrap(registry.descriptor(id: "claude.today")))
@@ -45,10 +48,12 @@ final class UnreportedPeriodTests: XCTestCase {
     func testAFailedReadingKeepsNoData() throws {
         let (store, registry) = makeStore()
         store.snapshots["claude"] = .init(
-            providerID: "claude", displayName: "Claude",
+            providerID: "claude",
+            displayName: "Claude",
             lines: [
                 .badge(label: MetricLine.errorBadgeLabel, text: "Refresh failed")
-            ])
+            ]
+        )
         XCTAssertFalse(store.data(for: try XCTUnwrap(registry.descriptor(id: "claude.today"))).hasData)
     }
 
@@ -125,10 +130,17 @@ final class UnreportedPeriodTests: XCTestCase {
 
     private func reading(_ providerID: String) -> ProviderSnapshot {
         .init(
-            providerID: providerID, displayName: providerID,
+            providerID: providerID,
+            displayName: providerID,
             lines: [
                 .progress(
-                    label: "Weekly", used: 30, limit: 100, format: .percent, periodDurationMs: MetricPeriod.weekMs)
-            ])
+                    label: "Weekly",
+                    used: 30,
+                    limit: 100,
+                    format: .percent,
+                    periodDurationMs: MetricPeriod.weekMs
+                )
+            ]
+        )
     }
 }

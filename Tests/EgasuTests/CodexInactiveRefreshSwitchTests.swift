@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -13,17 +14,28 @@ final class CodexInactiveRefreshSwitchTests: XCTestCase {
         let keychain = InactiveRefreshSwitchKeychain()
         let vault = AccountCredentialVault(keychain: keychain)
         let profileA = AccountProfile(
-            id: "release-a", family: "codex", label: "A", identityKey: "account-a", createdAt: .distantPast
+            id: "release-a",
+            family: "codex",
+            label: "A",
+            identityKey: "account-a",
+            createdAt: .distantPast
         )
         let profileB = AccountProfile(
-            id: "release-b", family: "codex", label: "B", identityKey: "account-b", createdAt: .distantPast
+            id: "release-b",
+            family: "codex",
+            label: "B",
+            identityKey: "account-b",
+            createdAt: .distantPast
         )
-        let oldA = #"{"tokens":{"access_token":"old-a","refresh_token":"refresh-a","account_id":"account-a"},"last_refresh":"2020-01-01T00:00:00Z"}"#
+        let oldA =
+            #"{"tokens":{"access_token":"old-a","refresh_token":"refresh-a","account_id":"account-a"},"last_refresh":"2020-01-01T00:00:00Z"}"#
         let oldB = #"{"tokens":{"access_token":"old-b","refresh_token":"refresh-b","account_id":"account-b"}}"#
         try vault.save(.init(credential: oldA, claudeOAuthAccount: nil), profile: profileA)
         try vault.save(.init(credential: oldB, claudeOAuthAccount: nil), profile: profileB)
         let switcher = AccountCredentialSwitcher(
-            keychain: keychain, environment: FakeEnvironment(), homeDirectory: home,
+            keychain: keychain,
+            environment: FakeEnvironment(),
+            homeDirectory: home,
             workspace: AccountSignInWorkspace(baseDirectory: home.appendingPathComponent("SignIn"))
         )
         try switcher.applySharedAuthentication(.init(credential: oldB, claudeOAuthAccount: nil), family: "codex")
@@ -34,11 +46,17 @@ final class CodexInactiveRefreshSwitchTests: XCTestCase {
         let oldInactiveAID = AccountUsageCardPlanner.cardID(family: "codex", profileID: profileA.id)
         let newInactiveBID = AccountUsageCardPlanner.cardID(family: "codex", profileID: profileB.id)
         let oldInactiveA = provider(
-            id: oldInactiveAID, scope: .accountSnapshot(profileID: profileA.id), keychain: keychain,
-            http: inactiveHTTP, sharedHome: sharedHome.path
+            id: oldInactiveAID,
+            scope: .accountSnapshot(profileID: profileA.id),
+            keychain: keychain,
+            http: inactiveHTTP,
+            sharedHome: sharedHome.path
         )
         let oldActiveB = provider(
-            id: "codex", scope: .home(path: sharedHome.path), keychain: keychain, http: selectedHTTP,
+            id: "codex",
+            scope: .home(path: sharedHome.path),
+            keychain: keychain,
+            http: selectedHTTP,
             managedProfileID: profileB.id
         )
         let suite = "CodexInactiveRefreshSwitchTests.\(UUID().uuidString)"
@@ -47,9 +65,12 @@ final class CodexInactiveRefreshSwitchTests: XCTestCase {
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots")
         let queue = BackgroundWorkQueue()
         let store = WidgetDataStore(
-            registry: .from([oldActiveB, oldInactiveA]), providers: [oldActiveB, oldInactiveA],
-            cache: cache, defaults: defaults,
-            providerIdentityKeys: ["codex": "account-b", oldInactiveAID: "account-a"], workQueue: queue
+            registry: .from([oldActiveB, oldInactiveA]),
+            providers: [oldActiveB, oldInactiveA],
+            cache: cache,
+            defaults: defaults,
+            providerIdentityKeys: ["codex": "account-b", oldInactiveAID: "account-a"],
+            workQueue: queue
         )
         let oldRefresh = Task {
             await store.refresh(providerID: oldInactiveAID, force: true, trigger: .scheduled)
@@ -60,15 +81,21 @@ final class CodexInactiveRefreshSwitchTests: XCTestCase {
         // 실제 전환 순서와 동일하게 target 인증 적용 후 카탈로그와 선택 카드 조회 교체.
         try switcher.switchAuthentication(to: profileA, from: profileB)
         let newActiveA = provider(
-            id: "codex", scope: .home(path: sharedHome.path), keychain: keychain, http: selectedHTTP,
+            id: "codex",
+            scope: .home(path: sharedHome.path),
+            keychain: keychain,
+            http: selectedHTTP,
             managedProfileID: profileA.id
         )
         let newInactiveB = provider(
-            id: newInactiveBID, scope: .accountSnapshot(profileID: profileB.id), keychain: keychain,
+            id: newInactiveBID,
+            scope: .accountSnapshot(profileID: profileB.id),
+            keychain: keychain,
             http: selectedHTTP
         )
         store.replaceProviderCatalog(
-            registry: .from([newActiveA, newInactiveB]), providers: [newActiveA, newInactiveB],
+            registry: .from([newActiveA, newInactiveB]),
+            providers: [newActiveA, newInactiveB],
             identityKeys: ["codex": "account-a", newInactiveBID: "account-b"]
         )
         let selectedRefresh = Task {
@@ -102,22 +129,32 @@ final class CodexInactiveRefreshSwitchTests: XCTestCase {
     }
 
     private func provider(
-        id: String, scope: CodexCredentialScope, keychain: InactiveRefreshSwitchKeychain,
-        http: any HTTPClient, managedProfileID: String? = nil, sharedHome: String? = nil
+        id: String,
+        scope: CodexCredentialScope,
+        keychain: InactiveRefreshSwitchKeychain,
+        http: any HTTPClient,
+        managedProfileID: String? = nil,
+        sharedHome: String? = nil
     ) -> CodexProvider {
         CodexProvider(
             provider: CodexProvider.makeProvider(id: id),
             authStore: CodexAuthStore(
-                environment: FakeEnvironment(), files: LocalTextFileAccessor(), keychain: keychain,
-                scope: scope, managedSnapshotProfileID: managedProfileID, managedSharedAuthHome: sharedHome
+                environment: FakeEnvironment(),
+                files: LocalTextFileAccessor(),
+                keychain: keychain,
+                scope: scope,
+                managedSnapshotProfileID: managedProfileID,
+                managedSharedAuthHome: sharedHome
             ),
             usageClient: CodexUsageClient(http: http),
             logUsageScanner: CodexLogUsageScanner(
                 environment: FakeEnvironment(),
                 incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>(),
-                cacheIdentityOverride: UUID().uuidString, rootsOverride: []
+                cacheIdentityOverride: UUID().uuidString,
+                rootsOverride: []
             ),
-            includeSharedUsage: false, pricing: { .empty }
+            includeSharedUsage: false,
+            pricing: { .empty }
         )
     }
 }
@@ -133,11 +170,15 @@ private actor InactiveRefreshSwitchHTTP: HTTPClient {
     }
 
     func finishRotation() {
-        responseWaiter?.resume(returning: HTTPResponse(
-            statusCode: 200, headers: [:], body: Data(
-                #"{"access_token":"rotated-a","refresh_token":"rotated-refresh-a"}"#.utf8
+        responseWaiter?.resume(
+            returning: HTTPResponse(
+                statusCode: 200,
+                headers: [:],
+                body: Data(
+                    #"{"access_token":"rotated-a","refresh_token":"rotated-refresh-a"}"#.utf8
+                )
             )
-        ))
+        )
         responseWaiter = nil
     }
 
@@ -150,9 +191,13 @@ private actor InactiveRefreshSwitchHTTP: HTTPClient {
                 enteredWaiter = nil
             }
         }
-        return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-            #"{"rate_limit":{"primary_window":{"used_percent":10,"limit_window_seconds":18000}},"credits":[]}"#.utf8
-        ))
+        return HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"rate_limit":{"primary_window":{"used_percent":10,"limit_window_seconds":18000}},"credits":[]}"#.utf8
+            )
+        )
     }
 }
 
@@ -162,13 +207,21 @@ private actor SelectedRefreshSwitchHTTP: HTTPClient {
     func send(_ request: HTTPRequest) async throws -> HTTPResponse {
         if request.url == CodexUsageClient.refreshURL {
             rotationRequests += 1
-            return HTTPResponse(statusCode: 503, headers: [:], body: Data(
-                #"{"error":"temporarily_unavailable"}"#.utf8
-            ))
+            return HTTPResponse(
+                statusCode: 503,
+                headers: [:],
+                body: Data(
+                    #"{"error":"temporarily_unavailable"}"#.utf8
+                )
+            )
         }
-        return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-            #"{"rate_limit":{"primary_window":{"used_percent":10,"limit_window_seconds":18000}},"credits":[]}"#.utf8
-        ))
+        return HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"rate_limit":{"primary_window":{"used_percent":10,"limit_window_seconds":18000}},"credits":[]}"#.utf8
+            )
+        )
     }
 }
 

@@ -54,7 +54,12 @@ final class HoverPopoverState {
 
     func detailHover(_ inside: Bool) {
         overDetail = inside
-        if inside { hideTask?.cancel(); hideTask = nil } else { scheduleHide() }
+        if inside {
+            hideTask?.cancel()
+            hideTask = nil
+        } else {
+            scheduleHide()
+        }
     }
 
     /// 팝오버 고정·해제 — 고정 시 예약된 닫기 취소, 해제 시 포인터 이탈 유예 재시작.
@@ -63,7 +68,12 @@ final class HoverPopoverState {
         releasePinTask = nil
         guard pinned != active else { return }
         pinned = active
-        if active { hideTask?.cancel(); hideTask = nil } else { scheduleHide() }
+        if active {
+            hideTask?.cancel()
+            hideTask = nil
+        } else {
+            scheduleHide()
+        }
     }
 
     /// 포인터가 떠난 상태에서도 초기화권 사용 결과를 읽을 시간 확보.
@@ -80,8 +90,10 @@ final class HoverPopoverState {
 
     /// 클릭·Space로 즉시 열기 — 호버 대기와 포인터 이탈 닫기 생략.
     func openDetails() {
-        showTask?.cancel(); showTask = nil
-        hideTask?.cancel(); hideTask = nil
+        showTask?.cancel()
+        showTask = nil
+        hideTask?.cancel()
+        hideTask = nil
         openedExplicitly = true
         isPresented = true
     }
@@ -93,8 +105,10 @@ final class HoverPopoverState {
 
     /// 팝오버·대시보드 종료 시 강제로 닫아 화면에 남는 표시 방지.
     func dismiss() {
-        showTask?.cancel(); showTask = nil
-        hideTask?.cancel(); hideTask = nil
+        showTask?.cancel()
+        showTask = nil
+        hideTask?.cancel()
+        hideTask = nil
         releasePinTask?.cancel()
         releasePinTask = nil
         overInline = false
@@ -105,7 +119,8 @@ final class HoverPopoverState {
     }
 
     private func scheduleShow() {
-        hideTask?.cancel(); hideTask = nil
+        hideTask?.cancel()
+        hideTask = nil
         guard !isPresented, showTask == nil else { return }
         let delay = revealDelay
         showTask = Task { [weak self] in
@@ -117,8 +132,9 @@ final class HoverPopoverState {
     }
 
     private func scheduleHide() {
-        guard !pinned, !openedExplicitly else { return }   // 고정·명시적 열기 동안 포인터 이탈 무시
-        showTask?.cancel(); showTask = nil
+        guard !pinned, !openedExplicitly else { return }  // 고정·명시적 열기 동안 포인터 이탈 무시
+        showTask?.cancel()
+        showTask = nil
         hideTask?.cancel()
         let delay = hideGrace
         hideTask = Task { [weak self] in

@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -31,7 +32,8 @@ final class ICloudUsageHistoryPermissionTests: XCTestCase {
             XCTAssertFalse(result.canReplaceDocument(for: readable.deviceID))
             XCTAssertEqual(result.invalidFileMessages.count, 2)
             XCTAssertTrue(
-                result.invalidFileMessages.contains { $0.hasPrefix("\(blockedDirectory.lastPathComponent):") })
+                result.invalidFileMessages.contains { $0.hasPrefix("\(blockedDirectory.lastPathComponent):") }
+            )
             XCTAssertTrue(result.invalidFileMessages.contains { $0.hasPrefix("invalid.json:") })
             XCTAssertFalse(result.failureCategories.isEmpty)
         }
@@ -73,7 +75,9 @@ final class ICloudUsageHistoryPermissionTests: XCTestCase {
             for directory in [current, legacy] {
                 XCTAssertFalse(
                     FileManager.default.fileExists(
-                        atPath: directory.appendingPathComponent(own.deviceID + ".json").path))
+                        atPath: directory.appendingPathComponent(own.deviceID + ".json").path
+                    )
+                )
             }
         }
     }
@@ -94,25 +98,33 @@ final class ICloudUsageHistoryPermissionTests: XCTestCase {
         XCTAssertNotNil(writeError, "Replacement must report inaccessible history")
         XCTAssertFalse(
             FileManager.default.fileExists(
-                atPath: root.appendingPathComponent("egasu/History/\(own.deviceID).json").path))
+                atPath: root.appendingPathComponent("egasu/History/\(own.deviceID).json").path
+            )
+        )
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: blocked.path)
         try await fileStore.write(own, replacing: own)
         XCTAssertFalse(
             FileManager.default.fileExists(
-                atPath: root.appendingPathComponent("OpenUsage/History/v1/\(own.deviceID).json").path))
+                atPath: root.appendingPathComponent("OpenUsage/History/v1/\(own.deviceID).json").path
+            )
+        )
     }
 
     private func makeRoot() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "ICloudPermission-\(UUID().uuidString)")
+            "ICloudPermission-\(UUID().uuidString)"
+        )
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }
 
     private func document() -> UsageHistoryDocument {
         UsageHistoryDocument(
-            deviceID: UUID().uuidString.lowercased(), deviceName: "Fixture",
-            updatedAt: Date(timeIntervalSince1970: 100), providers: [:])
+            deviceID: UUID().uuidString.lowercased(),
+            deviceName: "Fixture",
+            updatedAt: Date(timeIntervalSince1970: 100),
+            providers: [:]
+        )
     }
 
     private func save(_ document: UsageHistoryDocument, under directory: URL) throws {
@@ -133,11 +145,18 @@ final class ICloudUsageHistoryPermissionTests: XCTestCase {
 
     private func makeSync(defaults: UserDefaults, root: URL, deviceID: String) -> ICloudUsageSyncStore {
         let dataStore = WidgetDataStore(
-            registry: WidgetRegistry(providers: [], descriptors: []), providers: [],
-            cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"), defaults: defaults)
+            registry: WidgetRegistry(providers: [], descriptors: []),
+            providers: [],
+            cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
+            defaults: defaults
+        )
         return ICloudUsageSyncStore(
-            dataStore: dataStore, defaults: defaults, fileStore: ICloudUsageHistoryFileStore(containerURL: { root }),
-            deviceIDStore: PermissionDeviceIDStore(deviceID: deviceID), observesMetadataChanges: false)
+            dataStore: dataStore,
+            defaults: defaults,
+            fileStore: ICloudUsageHistoryFileStore(containerURL: { root }),
+            deviceIDStore: PermissionDeviceIDStore(deviceID: deviceID),
+            observesMetadataChanges: false
+        )
     }
 
     private func waitUntil(_ condition: () -> Bool) async throws {

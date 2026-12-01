@@ -33,15 +33,19 @@ struct AccountSignInWorkspace: @unchecked Sendable {
             self.baseDirectory = standardizedBase
             self.rootDirectoriesToValidate = [standardizedBase]
         } else {
-            let applicationSupport = fileManager.urls(
-                for: .applicationSupportDirectory,
-                in: .userDomainMask
-            ).first ?? fileManager.homeDirectoryForCurrentUser
+            let applicationSupport =
+                fileManager.urls(
+                    for: .applicationSupportDirectory,
+                    in: .userDomainMask
+                ).first
+                ?? fileManager.homeDirectoryForCurrentUser
                 .appendingPathComponent("Library/Application Support")
-            let egasuDirectory = applicationSupport
+            let egasuDirectory =
+                applicationSupport
                 .appendingPathComponent(StorageNamespace.current.name, isDirectory: true)
                 .standardizedFileURL
-            let accountSignInDirectory = egasuDirectory
+            let accountSignInDirectory =
+                egasuDirectory
                 .appendingPathComponent("AccountSignIn", isDirectory: true)
                 .standardizedFileURL
             self.baseDirectory = accountSignInDirectory
@@ -53,7 +57,8 @@ struct AccountSignInWorkspace: @unchecked Sendable {
         try validate(family)
         try validate(profileID)
         if let attemptID { try validate(attemptID) }
-        let directory = baseDirectory
+        let directory =
+            baseDirectory
             .appendingPathComponent(family, isDirectory: true)
             .appendingPathComponent(profileID, isDirectory: true)
         guard let attemptID else { return directory }
@@ -127,11 +132,11 @@ struct AccountSignInWorkspace: @unchecked Sendable {
 
     private func validate(_ component: String) throws {
         guard !component.isEmpty,
-              !component.contains("/"),
-              !component.contains("\\"),
-              component != ".",
-              component != "..",
-              !component.unicodeScalars.contains(where: { $0.properties.generalCategory == .control })
+            !component.contains("/"),
+            !component.contains("\\"),
+            component != ".",
+            component != "..",
+            !component.unicodeScalars.contains(where: { $0.properties.generalCategory == .control })
         else {
             throw WorkspaceError.invalidComponent(component)
         }

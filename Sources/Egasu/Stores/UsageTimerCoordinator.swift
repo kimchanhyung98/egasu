@@ -26,7 +26,8 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
     private let isCurrent: @MainActor (String, UUID, String) -> Bool
     private let prepare:
         @MainActor (String, UsageTimerObservation, @escaping CandidateValidity) async throws -> Session?
-    private let execute: @MainActor (String, UUID, Session, @escaping @MainActor () -> Bool) async -> UsageTimerExecutionResult
+    private let execute:
+        @MainActor (String, UUID, Session, @escaping @MainActor () -> Bool) async -> UsageTimerExecutionResult
     private let verify: @MainActor (String, Session, @escaping CandidateValidity) async throws -> UsageTimerObservation?
     private let report: @MainActor (String, UUID, String, String?) -> Void
     private let finished: @MainActor (String, UUID) -> Void
@@ -49,7 +50,9 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
         isCurrent: @escaping @MainActor (String, UUID, String) -> Bool,
         prepare:
             @escaping @MainActor (String, UsageTimerObservation, @escaping CandidateValidity) async throws -> Session?,
-        execute: @escaping @MainActor (String, UUID, Session, @escaping @MainActor () -> Bool) async -> UsageTimerExecutionResult,
+        execute:
+            @escaping @MainActor (String, UUID, Session, @escaping @MainActor () -> Bool) async ->
+            UsageTimerExecutionResult,
         verify:
             @escaping @MainActor (String, Session, @escaping CandidateValidity) async throws -> UsageTimerObservation?,
         report: @escaping @MainActor (String, UUID, String, String?) -> Void,
@@ -75,14 +78,19 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
     }
 
     func hasPendingWork(providerIDs: Set<String>) -> Bool {
-        hasPendingWork(providerIDs: providerIDs, accountKeys: Set(providerIDs.compactMap { accountByProvider[$0]?.accountKey }))
+        hasPendingWork(
+            providerIDs: providerIDs,
+            accountKeys: Set(providerIDs.compactMap { accountByProvider[$0]?.accountKey })
+        )
     }
 
     func waitForPendingWork(providerIDs: Set<String>) async {
         let accountKeys = Set(providerIDs.compactMap { accountByProvider[$0]?.accountKey })
         guard hasPendingWork(providerIDs: providerIDs, accountKeys: accountKeys) else { return }
         await withCheckedContinuation { continuation in
-            pendingWorkWaiters.append(.init(providerIDs: providerIDs, accountKeys: accountKeys, continuation: continuation))
+            pendingWorkWaiters.append(
+                .init(providerIDs: providerIDs, accountKeys: accountKeys, continuation: continuation)
+            )
         }
     }
 
@@ -95,7 +103,9 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
 
     private func resumePendingWorkWaiters() {
         pendingWorkWaiters.removeAll { waiter in
-            guard !hasPendingWork(providerIDs: waiter.providerIDs, accountKeys: waiter.accountKeys) else { return false }
+            guard !hasPendingWork(providerIDs: waiter.providerIDs, accountKeys: waiter.accountKeys) else {
+                return false
+            }
             waiter.continuation.resume()
             return true
         }
@@ -110,18 +120,26 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
     /// 관측 처리 중 상태 저장소 오류가 발생하면 false 반환.
     @discardableResult
     func receive(
-        providerID: String, bindingID: UUID, observation: UsageTimerObservation,
+        providerID: String,
+        bindingID: UUID,
+        observation: UsageTimerObservation,
         checkUnconfirmedReset: Bool = false
     ) -> Bool {
         guard !stopped, isCurrent(providerID, bindingID, observation.accountKey) else { return true }
         defer { resumePendingWorkWaiters() }
         accountByProvider[providerID] = (observation.accountKey, bindingID)
-        let candidate = Candidate(providerID: providerID, bindingID: bindingID, observation: observation,
-                                  observationEpoch: observationEpoch)
+        let candidate = Candidate(
+            providerID: providerID,
+            bindingID: bindingID,
+            observation: observation,
+            observationEpoch: observationEpoch
+        )
         do {
             let change = try store.observe(
-                accountKey: observation.storageKey, rawResetAt: observation.rawResetAt,
-                observedAt: observation.observedAt, usedPercent: observation.usedPercent,
+                accountKey: observation.storageKey,
+                rawResetAt: observation.rawResetAt,
+                observedAt: observation.observedAt,
+                usedPercent: observation.usedPercent,
                 confirmsReset: observation.startRule == .missingReset
             )
             guard change != .stale else { return true }
@@ -130,14 +148,15 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
             }
             recoverVerification(candidate, change: change)
             if change == .unchanged || observation.usedPercent > 0,
-               preparationRetries.remove(observation.storageKey) != nil {
+                preparationRetries.remove(observation.storageKey) != nil
+            {
                 report(candidate.providerID, candidate.bindingID, candidate.observation.timerID, nil)
             }
             guard change != .unchanged,
-                  change == .changed || checkUnconfirmedReset || observation.startRule == .missingReset
+                change == .changed || checkUnconfirmedReset || observation.startRule == .missingReset
                     || preparationRetries.contains(observation.storageKey),
-                  observation.canStart(at: now()),
-                  try canPrepare(candidate, reportLimit: change == .changed)
+                observation.canStart(at: now()),
+                try canPrepare(candidate, reportLimit: change == .changed)
             else { return true }
         } catch {
             let message =
@@ -157,7 +176,8 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
         defer { resumePendingWorkWaiters() }
         pending.removeAll { $0.providerID == providerID }
         if let binding = accountByProvider.removeValue(forKey: providerID),
-           !accountByProvider.values.contains(where: { $0.accountKey == binding.accountKey }) {
+            !accountByProvider.values.contains(where: { $0.accountKey == binding.accountKey })
+        {
             clearReportedSendLimit(for: binding.accountKey)
         }
     }
@@ -216,7 +236,7 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
         do {
             guard let prepared = try await prepare(candidate.providerID, candidate.observation, isCurrent),
                 current(candidate),
-                  prepared.observation.storageKey == accountKey
+                prepared.observation.storageKey == accountKey
             else { return }
             session = prepared
             if preparationRetries.remove(accountKey) != nil {
@@ -226,8 +246,11 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
             return
         } catch {
             AppDiagnostics.failure(.weeklyTimer, error: error, providerID: candidate.providerID)
-            fail(candidate, (error as? UsageTimerError)?.errorDescription
-                ?? "Usage timer message could not be prepared. Refresh to try again.")
+            fail(
+                candidate,
+                (error as? UsageTimerError)?.errorDescription
+                    ?? "Usage timer message could not be prepared. Refresh to try again."
+            )
             preparationRetries.insert(accountKey)
             return
         }
@@ -236,16 +259,24 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
         if session.observation.startRule == .missingReset {
             do {
                 guard current(candidate), try isLatest(candidate),
-                      session.observation.canStart(at: now()) else { return }
-                _ = try store.observe(accountKey: accountKey, rawResetAt: session.observation.rawResetAt,
-                                      observedAt: session.observation.observedAt,
-                                      usedPercent: session.observation.usedPercent,
-                                      confirmsReset: session.observation.startRule == .missingReset)
-                guard let reserved = try store.begin(
-                    accountKey: accountKey, resetBefore: session.observation.rawResetAt, now: now(),
-                    expectedObservedAt: session.observation.observedAt,
-                    budgetWindow: session.observation.budgetWindow
-                ) else { return }
+                    session.observation.canStart(at: now())
+                else { return }
+                _ = try store.observe(
+                    accountKey: accountKey,
+                    rawResetAt: session.observation.rawResetAt,
+                    observedAt: session.observation.observedAt,
+                    usedPercent: session.observation.usedPercent,
+                    confirmsReset: session.observation.startRule == .missingReset
+                )
+                guard
+                    let reserved = try store.begin(
+                        accountKey: accountKey,
+                        resetBefore: session.observation.rawResetAt,
+                        now: now(),
+                        expectedObservedAt: session.observation.observedAt,
+                        budgetWindow: session.observation.budgetWindow
+                    )
+                else { return }
                 attempt = reserved
             } catch {
                 fail(candidate, "Usage timer automation could not save its state. No message was sent.")
@@ -258,15 +289,21 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
             do {
                 guard try isLatest(candidate) else { return }
                 let change = try store.observe(
-                    accountKey: accountKey, rawResetAt: session.observation.rawResetAt,
-                    observedAt: session.observation.observedAt, usedPercent: session.observation.usedPercent
+                    accountKey: accountKey,
+                    rawResetAt: session.observation.rawResetAt,
+                    observedAt: session.observation.observedAt,
+                    usedPercent: session.observation.usedPercent
                 )
                 guard change != .stale, session.observation.usedPercent == 0,
-                      let reset = session.observation.rawResetAt, reset > now(),
-                      change != .unchanged,
-                      let observedAt = try store.latestObservationAt(accountKey: accountKey),
-                      let state = try store.revalidationState(accountKey: accountKey, now: now(), budgetWindow: candidate.observation.budgetWindow),
-                      !UsageTimerObservation.resetTimesMatch(reset, state.confirmedReset)
+                    let reset = session.observation.rawResetAt, reset > now(),
+                    change != .unchanged,
+                    let observedAt = try store.latestObservationAt(accountKey: accountKey),
+                    let state = try store.revalidationState(
+                        accountKey: accountKey,
+                        now: now(),
+                        budgetWindow: candidate.observation.budgetWindow
+                    ),
+                    !UsageTimerObservation.resetTimesMatch(reset, state.confirmedReset)
                 else { return }
                 preparationObservedAt = observedAt
                 revalidationState = state
@@ -279,17 +316,21 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
                 // 다른 클라이언트가 이미 시작한 타이머와 단발성 시각 변화를 전송 전에 구분.
                 try await wait(.seconds(UsageTimerObservation.verificationInterval))
                 guard current(candidate),
-                      try store.latestObservationAt(accountKey: accountKey) == preparationObservedAt,
+                    try store.latestObservationAt(accountKey: accountKey) == preparationObservedAt,
                     let prepared = try await prepare(candidate.providerID, candidate.observation, isCurrent),
                     current(candidate),
-                      prepared.observation.storageKey == accountKey else { return }
+                    prepared.observation.storageKey == accountKey
+                else { return }
                 session = prepared
             } catch is CancellationError {
                 return
             } catch {
                 AppDiagnostics.failure(.weeklyTimer, error: error, providerID: candidate.providerID)
-                fail(candidate, (error as? UsageTimerError)?.errorDescription
-                    ?? "Usage timer message could not be prepared. Refresh to try again.")
+                fail(
+                    candidate,
+                    (error as? UsageTimerError)?.errorDescription
+                        ?? "Usage timer message could not be prepared. Refresh to try again."
+                )
                 preparationRetries.insert(accountKey)
                 return
             }
@@ -297,13 +338,21 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
             do {
                 guard try store.latestObservationAt(accountKey: accountKey) == preparationObservedAt else { return }
                 guard current(candidate) else { return }
-                guard let reserved = try store.beginAfterRevalidation(
-                    first: firstObservation, second: session.observation, expectedState: revalidationState, now: now()
-                ) else {
-                    _ = try store.observe(accountKey: accountKey, rawResetAt: session.observation.rawResetAt,
-                                          observedAt: session.observation.observedAt,
-                                          usedPercent: session.observation.usedPercent,
-                                          confirmsReset: session.observation.startRule == .missingReset)
+                guard
+                    let reserved = try store.beginAfterRevalidation(
+                        first: firstObservation,
+                        second: session.observation,
+                        expectedState: revalidationState,
+                        now: now()
+                    )
+                else {
+                    _ = try store.observe(
+                        accountKey: accountKey,
+                        rawResetAt: session.observation.rawResetAt,
+                        observedAt: session.observation.observedAt,
+                        usedPercent: session.observation.usedPercent,
+                        confirmsReset: session.observation.startRule == .missingReset
+                    )
                     return
                 }
                 attempt = reserved
@@ -339,20 +388,26 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
         let observationChanged = launchObservationIsCurrent == false || result.launchObservationInvalidated
         if result.launched || !observationChanged { attempt.messageLaunched = result.launched }
         var stateSaveFailed = false
-        do { try store.update(accountKey: accountKey, attempt: attempt) }
-        catch {
+        do { try store.update(accountKey: accountKey, attempt: attempt) } catch {
             stateSaveFailed = true
             fail(candidate, "Usage timer automation could not update its saved state.")
         }
         guard current(candidate), launchObservationIsCurrent != nil else { return }
         if (observationChanged || result.loginNoLongerEligible) && result.verificationCanClearFailure { return }
         guard result.launched else {
-            fail(candidate, result.failureDescription ?? "Usage timer message could not be started. Refresh after five minutes to try again.")
+            fail(
+                candidate,
+                result.failureDescription
+                    ?? "Usage timer message could not be started. Refresh after five minutes to try again."
+            )
             return
         }
         var lastPostObservation: UsageTimerObservation?
         let verified = await verifyTimer(
-            candidate, session: session, attempt: &attempt, lastObservation: &lastPostObservation
+            candidate,
+            session: session,
+            attempt: &attempt,
+            lastObservation: &lastPostObservation
         )
         guard current(candidate) else { return }
         if let failure = result.failureDescription { AppLog.error(LogTag.plugin(candidate.providerID), failure) }
@@ -361,9 +416,13 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
         } else if !result.verificationCanClearFailure {
             fail(candidate, result.failureDescription ?? "Usage timer credentials could not be updated.")
         } else if !verified {
-            fail(candidate, result.failureDescription ?? (result.completed
-                ? "Usage timer message completed, but the server reset time could not be confirmed."
-                : "Usage timer message completion could not be confirmed. Retries wait at least five minutes and are limited to 2 attempts per usage window."))
+            fail(
+                candidate,
+                result.failureDescription
+                    ?? (result.completed
+                        ? "Usage timer message completed, but the server reset time could not be confirmed."
+                        : "Usage timer message completion could not be confirmed. Retries wait at least five minutes and are limited to 2 attempts per usage window.")
+            )
             awaitingReset[accountKey] = PendingVerification(lastObservation: lastPostObservation)
         } else {
             report(candidate.providerID, candidate.bindingID, candidate.observation.timerID, nil)
@@ -371,7 +430,9 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
     }
 
     private func verifyTimer(
-        _ candidate: Candidate, session: Session, attempt: inout UsageTimerAttempt,
+        _ candidate: Candidate,
+        session: Session,
+        attempt: inout UsageTimerAttempt,
         lastObservation: inout UsageTimerObservation?
     ) async -> Bool {
         let endedAt = now()
@@ -388,15 +449,23 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
             do {
                 guard let observation = try await verify(candidate.providerID, session, validity(for: candidate)),
                     current(candidate),
-                      observation.storageKey == candidate.observation.storageKey,
-                      observation.observedAt >= endedAt
-                else { previousReset = nil; continue }
+                    observation.storageKey == candidate.observation.storageKey,
+                    observation.observedAt >= endedAt
+                else {
+                    previousReset = nil
+                    continue
+                }
                 let change = try store.observe(
-                    accountKey: observation.storageKey, rawResetAt: observation.rawResetAt,
-                    observedAt: observation.observedAt, usedPercent: observation.usedPercent,
+                    accountKey: observation.storageKey,
+                    rawResetAt: observation.rawResetAt,
+                    observedAt: observation.observedAt,
+                    usedPercent: observation.usedPercent,
                     confirmsReset: observation.startRule == .missingReset
                 )
-                guard change != .stale else { previousReset = nil; continue }
+                guard change != .stale else {
+                    previousReset = nil
+                    continue
+                }
                 attempt.lastVerifiedAt = observation.observedAt
                 attempt.resetAfter = observation.rawResetAt
                 try store.update(accountKey: observation.storageKey, attempt: attempt)
@@ -408,8 +477,10 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
                 lastObservation = observation
                 if observation.startRule == .missingReset { return true }
                 if UsageTimerObservation.resetTimesMatch(previousReset, reset), change == .unchanged,
-                   let previousObservedAt,
-                   observation.observedAt.timeIntervalSince(previousObservedAt) >= UsageTimerObservation.verificationInterval {
+                    let previousObservedAt,
+                    observation.observedAt.timeIntervalSince(previousObservedAt)
+                        >= UsageTimerObservation.verificationInterval
+                {
                     return true
                 }
                 if !UsageTimerObservation.resetTimesMatch(previousReset, reset) {
@@ -427,7 +498,8 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
     }
 
     private func recoverVerification(
-        _ candidate: Candidate, change: UsageTimerObservationChange
+        _ candidate: Candidate,
+        change: UsageTimerObservationChange
     ) {
         let observation = candidate.observation
         guard var waiting = awaitingReset[observation.storageKey] else { return }
@@ -437,12 +509,15 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
             return
         }
         if change == .unchanged,
-           let previous = waiting.lastObservation,
-           UsageTimerObservation.resetTimesMatch(previous.rawResetAt, reset),
-           observation.observedAt.timeIntervalSince(previous.observedAt) >= UsageTimerObservation.verificationInterval {
+            let previous = waiting.lastObservation,
+            UsageTimerObservation.resetTimesMatch(previous.rawResetAt, reset),
+            observation.observedAt.timeIntervalSince(previous.observedAt) >= UsageTimerObservation.verificationInterval
+        {
             awaitingReset[observation.storageKey] = nil
             reportedSendLimits[observation.accountKey]?[observation.timerID] = nil
-            if current(candidate) { report(candidate.providerID, candidate.bindingID, candidate.observation.timerID, nil) }
+            if current(candidate) {
+                report(candidate.providerID, candidate.bindingID, candidate.observation.timerID, nil)
+            }
         } else if !UsageTimerObservation.resetTimesMatch(waiting.lastObservation?.rawResetAt, reset) {
             waiting.lastObservation = observation
             awaitingReset[observation.storageKey] = waiting
@@ -462,9 +537,16 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
     private func canPrepare(_ candidate: Candidate, reportLimit: Bool = true) throws -> Bool {
         let observation = candidate.observation
         let accountKey = candidate.observation.storageKey
-        if let until = try store.sendLimitResetsAt(accountKey: accountKey, now: now(), budgetWindow: candidate.observation.budgetWindow) {
+        if let until = try store.sendLimitResetsAt(
+            accountKey: accountKey,
+            now: now(),
+            budgetWindow: candidate.observation.budgetWindow
+        ) {
             if reportLimit, reportedSendLimits[observation.accountKey]?[observation.timerID] != until {
-                fail(candidate, "Usage timer messages paused: this quota reached the limit of 2 attempts in its usage window. Usage checks will continue.")
+                fail(
+                    candidate,
+                    "Usage timer messages paused: this quota reached the limit of 2 attempts in its usage window. Usage checks will continue."
+                )
                 reportedSendLimits[observation.accountKey, default: [:]][observation.timerID] = until
                 awaitingReset[accountKey] = PendingVerification(lastObservation: candidate.observation)
             }
@@ -474,7 +556,13 @@ final class UsageTimerCoordinator<Session: UsageTimerPreparedSession> {
             awaitingReset[accountKey] = nil
             report(candidate.providerID, candidate.bindingID, candidate.observation.timerID, nil)
         }
-        guard let state = try store.revalidationState(accountKey: accountKey, now: now(), budgetWindow: candidate.observation.budgetWindow) else { return false }
+        guard
+            let state = try store.revalidationState(
+                accountKey: accountKey,
+                now: now(),
+                budgetWindow: candidate.observation.budgetWindow
+            )
+        else { return false }
         return !UsageTimerObservation.resetTimesMatch(candidate.observation.rawResetAt, state.confirmedReset)
     }
 

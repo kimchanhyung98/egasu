@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class CodexCredentialMutationSerializationTests: XCTestCase {
@@ -23,7 +24,9 @@ final class CodexCredentialMutationSerializationTests: XCTestCase {
         rotated.auth.tokens?.accessToken = "account-a-rotated"
         let refreshedState = rotated
         let switcher = AccountCredentialSwitcher(
-            keychain: FakeKeychain(), environment: FakeEnvironment(), homeDirectory: home
+            keychain: FakeKeychain(),
+            environment: FakeEnvironment(),
+            homeDirectory: home
         )
         gate.arm()
 
@@ -32,7 +35,8 @@ final class CodexCredentialMutationSerializationTests: XCTestCase {
             refresh: { _ = try store.save(refreshedState) },
             competing: {
                 try switcher.applySharedAuthentication(
-                    .init(credential: switchedText, claudeOAuthAccount: nil), family: "codex"
+                    .init(credential: switchedText, claudeOAuthAccount: nil),
+                    family: "codex"
                 )
             }
         )
@@ -47,17 +51,21 @@ final class CodexCredentialMutationSerializationTests: XCTestCase {
         let profile = makeProfile()
         let vault = AccountCredentialVault(keychain: keychain)
         try vault.save(
-            .init(credential: authText(accessToken: "original"), claudeOAuthAccount: nil), profile: profile
+            .init(credential: authText(accessToken: "original"), claudeOAuthAccount: nil),
+            profile: profile
         )
         let store = CodexAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
+            keychain: keychain,
             scope: .accountSnapshot(profileID: profile.id)
         )
         var rotated = try XCTUnwrap(store.loadAccountSnapshot(profileID: profile.id))
         rotated.auth.tokens?.accessToken = "rotated"
         let refreshedState = rotated
         let replacement = AccountCredentialVault.Entry(
-            credential: authText(accessToken: "signed-in-again"), claudeOAuthAccount: nil
+            credential: authText(accessToken: "signed-in-again"),
+            claudeOAuthAccount: nil
         )
         gate.arm()
 
@@ -76,10 +84,13 @@ final class CodexCredentialMutationSerializationTests: XCTestCase {
         let profile = makeProfile()
         let vault = AccountCredentialVault(keychain: keychain)
         try vault.save(
-            .init(credential: authText(accessToken: "original"), claudeOAuthAccount: nil), profile: profile
+            .init(credential: authText(accessToken: "original"), claudeOAuthAccount: nil),
+            profile: profile
         )
         let store = CodexAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
+            keychain: keychain,
             scope: .accountSnapshot(profileID: profile.id)
         )
         var rotated = try XCTUnwrap(store.loadAccountSnapshot(profileID: profile.id))
@@ -109,8 +120,7 @@ final class CodexCredentialMutationSerializationTests: XCTestCase {
         defer { gate.release() }
         DispatchQueue.global(qos: .userInitiated).async {
             defer { refreshFinished.fulfill() }
-            do { try refresh() }
-            catch { XCTFail("Refresh writeback failed: \(error)", file: file, line: line) }
+            do { try refresh() } catch { XCTFail("Refresh writeback failed: \(error)", file: file, line: line) }
         }
         guard gate.waitUntilPaused() else {
             gate.release()
@@ -125,23 +135,28 @@ final class CodexCredentialMutationSerializationTests: XCTestCase {
                 competingFinished.fulfill()
             }
             competingStarted.signal()
-            do { try competing() }
-            catch { XCTFail("Competing mutation failed: \(error)", file: file, line: line) }
+            do { try competing() } catch { XCTFail("Competing mutation failed: \(error)", file: file, line: line) }
         }
         XCTAssertEqual(competingStarted.wait(timeout: .now() + 3), .success, file: file, line: line)
         let earlyCompletion = competingCompletion.wait(timeout: .now() + 0.2)
         gate.release()
         wait(for: [refreshFinished, competingFinished], timeout: 5)
         XCTAssertEqual(
-            earlyCompletion, .timedOut,
-            "Credential mutation entered the writeback transaction", file: file, line: line
+            earlyCompletion,
+            .timedOut,
+            "Credential mutation entered the writeback transaction",
+            file: file,
+            line: line
         )
     }
 
     private func makeProfile() -> AccountProfile {
         AccountProfile(
-            id: UUID().uuidString, family: "codex", label: "Fixture",
-            identityKey: "account-a", createdAt: .distantPast
+            id: UUID().uuidString,
+            family: "codex",
+            label: "Fixture",
+            identityKey: "account-a",
+            createdAt: .distantPast
         )
     }
 

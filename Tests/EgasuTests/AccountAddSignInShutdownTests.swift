@@ -1,6 +1,7 @@
 import Darwin
 import Observation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -10,7 +11,8 @@ final class AccountAddSignInShutdownTests: XCTestCase {
         var started = false
         let task = try XCTUnwrap(state.startAddingAccount { started = true })
         addTeardownBlock {
-            task.cancel(); await task.value
+            task.cancel()
+            await task.value
         }
 
         let pending = state.beginSignInShutdown()
@@ -41,7 +43,8 @@ final class AccountAddSignInShutdownTests: XCTestCase {
         var started = false
         let task = try XCTUnwrap(state.startAddingAccount { started = true })
         addTeardownBlock {
-            task.cancel(); await task.value
+            task.cancel()
+            await task.value
         }
 
         state.popoverShown = false
@@ -76,7 +79,8 @@ final class AccountAddSignInShutdownTests: XCTestCase {
                 defer { cleaned = true }
                 started.fulfill()
                 await gate.wait()
-            })
+            }
+        )
         addTeardownBlock { @MainActor in
             task.cancel()
             gate.open()
@@ -100,8 +104,12 @@ final class AccountAddSignInShutdownTests: XCTestCase {
         XCTAssertNil(state.startAddingAccount { XCTFail("The previous task still owns cleanup") })
         XCTAssertTrue(
             ManagedAccountSignInStep.blocksAdding(
-                isSwitching: false, hasUnreadableRegistry: false, activeProfileCount: 0,
-                isSigningInForNewAccount: state.isSigningInForNewAccount))
+                isSwitching: false,
+                hasUnreadableRegistry: false,
+                activeProfileCount: 0,
+                isSigningInForNewAccount: state.isSigningInForNewAccount
+            )
+        )
         gate.open()
         await task.value
         await fulfillment(of: [observedCompletion], timeout: 2)
@@ -109,8 +117,12 @@ final class AccountAddSignInShutdownTests: XCTestCase {
         XCTAssertFalse(state.isSigningInForNewAccount)
         XCTAssertFalse(
             ManagedAccountSignInStep.blocksAdding(
-                isSwitching: false, hasUnreadableRegistry: false, activeProfileCount: 0,
-                isSigningInForNewAccount: state.isSigningInForNewAccount))
+                isSwitching: false,
+                hasUnreadableRegistry: false,
+                activeProfileCount: 0,
+                isSigningInForNewAccount: state.isSigningInForNewAccount
+            )
+        )
         let next = try XCTUnwrap(state.startAddingAccount {})
         await next.value
     }
@@ -128,13 +140,15 @@ final class AccountAddSignInShutdownTests: XCTestCase {
                 defer { addCleaned.fulfill() }
                 started.fulfill()
                 await addGate.wait()
-            })
+            }
+        )
         let reSignIn = try XCTUnwrap(
             state.startReSignIn(for: "saved") {
                 defer { reSignInCleaned = true }
                 started.fulfill()
                 await reSignInGate.wait()
-            })
+            }
+        )
         addTeardownBlock { @MainActor in
             addition.cancel()
             reSignIn.cancel()
@@ -195,11 +209,15 @@ final class AccountAddSignInShutdownTests: XCTestCase {
         let workspace = AccountSignInWorkspace(baseDirectory: root.appendingPathComponent("accounts"))
         let savedDirectory = try workspace.prepare(family: "codex", profileID: "saved")
         let importer = AccountCredentialImporter(
-            keychain: FakeKeychain(), environment: FakeEnvironment(), homeDirectory: root, workspace: workspace,
+            keychain: FakeKeychain(),
+            environment: FakeEnvironment(),
+            homeDirectory: root,
+            workspace: workspace,
             httpClient: RoutingHTTPClient { _ in
                 XCTFail("Account-add cancellation must not make an API request")
                 return HTTPResponse(statusCode: 500, headers: [:], body: Data())
-            })
+            }
+        )
         addTeardownBlock {
             defaults.removePersistentDomain(forName: suite)
             try? FileManager.default.removeItem(at: root)
@@ -230,7 +248,10 @@ final class AccountAddSignInShutdownTests: XCTestCase {
                     if let pendingWorkspace {
                         do {
                             try importer.discardUnregisteredSignInWorkspace(
-                                family: "codex", profileID: pendingWorkspace, in: store)
+                                family: "codex",
+                                profileID: pendingWorkspace,
+                                in: store
+                            )
                             cleanupFinished = true
                         } catch {
                             XCTFail("Workspace cleanup failed: \(error)")
@@ -241,9 +262,11 @@ final class AccountAddSignInShutdownTests: XCTestCase {
                     pendingWorkspace = profileID
                     let home = try workspace.prepare(family: "codex", profileID: profileID)
                     exitCode = try await AccountSignInLauncher().runLogin(
-                        family: "codex", home: home.path,
+                        family: "codex",
+                        home: home.path,
                         baseEnvironment: ["PATH": root.path, "READY": ready.path, "PID_FILE": pidFile.path],
-                        usesLoginShellPATH: false)
+                        usesLoginShellPATH: false
+                    )
                     if pauseAfterLauncher {
                         launcherFinished?.fulfill()
                         await gate.wait()
@@ -254,7 +277,8 @@ final class AccountAddSignInShutdownTests: XCTestCase {
                 } catch {
                     XCTFail("Login failed: \(error)")
                 }
-            })
+            }
+        )
         addTeardownBlock { @MainActor in
             login.cancel()
             gate.open()

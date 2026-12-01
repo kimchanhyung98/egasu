@@ -10,8 +10,11 @@ struct Provider: Identifiable, Hashable {
     let usesDedicatedSpendLines: Bool
 
     init(
-        id: String, displayName: String, icon: IconSource,
-        links: [ProviderLink] = [], usesDedicatedSpendLines: Bool = false
+        id: String,
+        displayName: String,
+        icon: IconSource,
+        links: [ProviderLink] = [],
+        usesDedicatedSpendLines: Bool = false
     ) {
         self.id = id
         self.displayName = displayName
@@ -26,8 +29,9 @@ struct Provider: Identifiable, Hashable {
             let label = link.label.trimmingCharacters(in: .whitespacesAndNewlines)
             let url = link.url.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !label.isEmpty,
-                  !url.isEmpty,
-                  url.hasPrefix("https://") || url.hasPrefix("http://") else { return nil }
+                !url.isEmpty,
+                url.hasPrefix("https://") || url.hasPrefix("http://")
+            else { return nil }
             return ProviderLink(label: label, url: url)
         }
     }

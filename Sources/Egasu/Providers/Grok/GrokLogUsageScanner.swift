@@ -28,7 +28,8 @@ struct GrokLogUsageScanner: Sendable {
     /// `~/.grok/logs/unified.jsonl` — `$GROK_HOME` 설정 시 `$GROK_HOME/logs/unified.jsonl`.
     var logPath: String {
         if let raw = environment.value(for: "GROK_HOME")?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !raw.isEmpty {
+            !raw.isEmpty
+        {
             return expandHome(raw).trimmingTrailingSlashes + "/logs/unified.jsonl"
         }
         return homeDirectory().appendingPathComponent(".grok/logs/unified.jsonl").path
@@ -43,11 +44,17 @@ struct GrokLogUsageScanner: Sendable {
         let since = JSONLScanning.sinceDate(daysBack: daysBack, now: now)
         let sessions = URL(fileURLWithPath: path).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("sessions", isDirectory: true)
-        guard let sessionUsage = GrokSessionUsageScanner(files: files).collect(root: sessions, since: since, until: now),
-              !Task.isCancelled else { return nil }
+        guard
+            let sessionUsage = GrokSessionUsageScanner(files: files).collect(root: sessions, since: since, until: now),
+            !Task.isCancelled
+        else { return nil }
         var sessionScan = UsageHistoryBuilder.scan(
-            sessionUsage.collection, providerID: "grok", since: since, until: now,
-            pricing: pricing, allowEstimates: false
+            sessionUsage.collection,
+            providerID: "grok",
+            since: since,
+            until: now,
+            pricing: pricing,
+            allowEstimates: false
         )
         sessionScan?.rejectedMetadataRows += sessionUsage.incompleteRows
         guard files.exists(path) else { return sessionScan }
@@ -63,12 +70,17 @@ struct GrokLogUsageScanner: Sendable {
             await readFailureReporter.update(checkedPaths: [path], failingPaths: [path])
             guard !Task.isCancelled else { return nil }
             return DailyUsageAccumulator.merged([
-                sessionScan, DailyUsageAccumulator().build(source: "grok", readFailureCount: 1)
+                sessionScan, DailyUsageAccumulator().build(source: "grok", readFailureCount: 1),
             ])
         }
         guard !Task.isCancelled else { return nil }
-        let scan = Self.parse(text, since: since, pricing: pricing,
-                              excludingSessionIDs: sessionUsage.preferredSessionIDs, reportNumericFailures: false)
+        let scan = Self.parse(
+            text,
+            since: since,
+            pricing: pricing,
+            excludingSessionIDs: sessionUsage.preferredSessionIDs,
+            reportNumericFailures: false
+        )
         guard !Task.isCancelled else { return nil }
         await numericFailureReporter.update(path: path, rejectedRows: scan.rejectedNumericRows)
         return Task.isCancelled ? nil : DailyUsageAccumulator.merged([sessionScan, scan])
@@ -77,8 +89,11 @@ struct GrokLogUsageScanner: Sendable {
     /// 추가 기록 방식의 로그를 시간순으로 한 번 순회.
     /// 조회 기간 이전의 모델 변경도 프로세스·세션 귀속에 반영.
     static func parse(
-        _ text: String, since: Date, pricing: ModelPricing,
-        excludingSessionIDs: Set<String> = [], reportNumericFailures: Bool = true,
+        _ text: String,
+        since: Date,
+        pricing: ModelPricing,
+        excludingSessionIDs: Set<String> = [],
+        reportNumericFailures: Bool = true,
         onLine: (() -> Void)? = nil
     ) -> LogUsageScan {
         var modelByPID: [Int: ModelContext] = [:]
@@ -90,12 +105,17 @@ struct GrokLogUsageScanner: Sendable {
 
         text.enumerateLines { line, stop in
             onLine?()
-            guard !Task.isCancelled else { stop = true; return }
-            guard line.contains("inference_done") || line.contains("model")
-                    || line.contains("process resource limits") else { return }
+            guard !Task.isCancelled else {
+                stop = true
+                return
+            }
+            guard
+                line.contains("inference_done") || line.contains("model")
+                    || line.contains("process resource limits")
+            else { return }
             guard let data = line.data(using: .utf8),
-                  let object = ProviderParse.jsonObject(data),
-                  let msg = object["msg"] as? String
+                let object = ProviderParse.jsonObject(data),
+                let msg = object["msg"] as? String
             else { return }
 
             let ctx = object["ctx"] as? [String: Any] ?? [:]
@@ -144,20 +164,20 @@ struct GrokLogUsageScanner: Sendable {
                 model = pid.flatMap { ambiguousPIDs.contains($0) ? nil : modelByPID[$0] }
             }
             guard ctx["prompt_tokens"] != nil,
-                  !["prompt_tokens", "cached_prompt_tokens", "completion_tokens", "reasoning_tokens"].allSatisfy({
-                      ctx[$0] == nil || ctx[$0] is NSNull
-                  }),
-                  let timestamp = (object["ts"] as? String).flatMap(EgasuISO8601.date(from:)),
-                  timestamp >= since
+                !["prompt_tokens", "cached_prompt_tokens", "completion_tokens", "reasoning_tokens"].allSatisfy({
+                    ctx[$0] == nil || ctx[$0] is NSNull
+                }),
+                let timestamp = (object["ts"] as? String).flatMap(EgasuISO8601.date(from:)),
+                timestamp >= since
             else { return }
 
             guard object["pid"] == nil || pid != nil,
-                  let promptTokens = UsageLogNumbers.count(ctx["prompt_tokens"]),
-                  let completion = UsageLogNumbers.count(ctx["completion_tokens"], missing: 0),
-                  let reasoning = UsageLogNumbers.count(ctx["reasoning_tokens"], missing: 0),
-                  let cached = UsageLogNumbers.count(ctx["cached_prompt_tokens"], missing: 0),
-                  let output = UsageLogNumbers.sum(completion, model?.outputIncludesReasoning == true ? 0 : reasoning),
-                  let totalTokens = UsageLogNumbers.sum(promptTokens, output)
+                let promptTokens = UsageLogNumbers.count(ctx["prompt_tokens"]),
+                let completion = UsageLogNumbers.count(ctx["completion_tokens"], missing: 0),
+                let reasoning = UsageLogNumbers.count(ctx["reasoning_tokens"], missing: 0),
+                let cached = UsageLogNumbers.count(ctx["cached_prompt_tokens"], missing: 0),
+                let output = UsageLogNumbers.sum(completion, model?.outputIncludesReasoning == true ? 0 : reasoning),
+                let totalTokens = UsageLogNumbers.sum(promptTokens, output)
             else {
                 accumulator.rejectNumericRow()
                 return
@@ -190,12 +210,17 @@ struct GrokLogUsageScanner: Sendable {
 
         if !Task.isCancelled, rejectedMetadataRows > 0 {
             AppDiagnostics.record(
-                .historyScan, result: .degraded, category: .decoding, providerID: "grok",
+                .historyScan,
+                result: .degraded,
+                category: .decoding,
+                providerID: "grok",
                 localContext: "source=grok; unattributed_session_rows=\(rejectedMetadataRows)"
             )
         }
         return accumulator.build(
-            source: "grok", reportNumericFailures: reportNumericFailures, rejectedMetadataRows: rejectedMetadataRows
+            source: "grok",
+            reportNumericFailures: reportNumericFailures,
+            rejectedMetadataRows: rejectedMetadataRows
         )
     }
 
@@ -221,7 +246,9 @@ struct GrokLogUsageScanner: Sendable {
                 if previous > 0 { AppDiagnostics.record(.historyScan, result: .success, providerID: "grok") }
             } else {
                 rejectedRowsByPath[path] = rejectedRows
-                if rejectedRows > previous { UsageLogNumbers.reportRejectedRows(rejectedRows - previous, source: "grok") }
+                if rejectedRows > previous {
+                    UsageLogNumbers.reportRejectedRows(rejectedRows - previous, source: "grok")
+                }
             }
         }
     }
@@ -241,7 +268,7 @@ struct GrokLogUsageScanner: Sendable {
             return nil
         }
         guard let model = (raw as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !model.isEmpty
+            !model.isEmpty
         else { return nil }
         return ModelContext(model: model, outputIncludesReasoning: ctx["api_backend"] as? String == "Responses")
     }

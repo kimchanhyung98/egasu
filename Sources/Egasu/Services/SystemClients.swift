@@ -22,8 +22,8 @@ struct ProcessEnvironmentReader: EnvironmentReading {
         // identity 관련 키는 persisted shell-environment snapshot에 세션 내내 고정 — 모든 reader가 같은 home override를 해석해 shared snapshot cache 오염 방지.
         // 변경된 export는 다음 launch부터 적용; 그 외 키는 live 캡처 사용.
         if Self.identityKeys.contains(name),
-           let snapshot = launchSnapshot(),
-           snapshot.pinnedKeys.contains(name)
+            let snapshot = launchSnapshot(),
+            snapshot.pinnedKeys.contains(name)
         {
             return snapshot.values[name]?.nilIfEmpty
         }
@@ -96,7 +96,10 @@ struct LocalTextFileAccessor: TextFileAccessing {
 
     /// 실제 교체된 파일을 검사. 다른 편집을 발견하면 복원하고, 추가 경합 시 그 파일도 보존.
     static func verifyExchangedFile(
-        at displaced: URL, target: URL, expected: Data, updated: Data
+        at displaced: URL,
+        target: URL,
+        expected: Data,
+        updated: Data
     ) throws -> Bool {
         guard (try? readRegularFile(displaced)) == expected else {
             if (try? readRegularFile(target)) == updated {
@@ -245,7 +248,9 @@ struct SQLiteCLIAccessor: SQLiteAccessing {
     func execute(path: String, sql: String, bindings: [String]) throws {
         guard !bindings.isEmpty else { return try execute(path: path, sql: sql) }
         _ = try executePrepared(
-            path: path, sql: sql, bindings: bindings.map { Optional($0) },
+            path: path,
+            sql: sql,
+            bindings: bindings.map { Optional($0) },
             returnsZeroForMissingDatabase: false
         )
     }
@@ -255,14 +260,18 @@ struct SQLiteCLIAccessor: SQLiteAccessing {
     }
 
     private func executePrepared(
-        path: String, sql: String, bindings: [String?], returnsZeroForMissingDatabase: Bool
+        path: String,
+        sql: String,
+        bindings: [String?],
+        returnsZeroForMissingDatabase: Bool
     ) throws -> Int {
         var handle: OpaquePointer?
         let expanded = expandHome(path)
         // Credential DB 갱신 전용 — 부재 시 schema 없는 빈 DB 생성 금지.
         let openResult = sqlite3_open_v2(expanded, &handle, SQLITE_OPEN_READWRITE, nil)
         guard openResult == SQLITE_OK, let handle else {
-            let message = handle.map { lastErrorMessage($0) }
+            let message =
+                handle.map { lastErrorMessage($0) }
                 ?? String(cString: sqlite3_errstr(openResult))
             sqlite3_close_v2(handle)
             if returnsZeroForMissingDatabase, try databaseExists(path) == false { return 0 }
@@ -314,7 +323,7 @@ struct SQLiteCLIAccessor: SQLiteAccessing {
         arguments += [
             "-cmd", ".timeout 1000",
             expandHome(path),
-            sql
+            sql,
         ]
         return try processRunner.run(
             executable: "/usr/bin/sqlite3",
@@ -438,7 +447,8 @@ struct SecurityKeychainAccessor: KeychainAccessing {
         self.processRunner = processRunner
         self.appPasswordReader = appPasswordReader
         self.passwordWriter = passwordWriter
-        self.sharedPasswordWriter = sharedPasswordWriter ?? SecurityToolGenericPasswordWriter(processRunner: processRunner)
+        self.sharedPasswordWriter =
+            sharedPasswordWriter ?? SecurityToolGenericPasswordWriter(processRunner: processRunner)
     }
 
     // exit 44(errSecItemNotFound)만 정당한 "credential 없음" — 그 외 non-zero exit는 실제 실패(잠김·거부·prompt 취소), "not signed in"으로 은폐 금지.
@@ -446,7 +456,8 @@ struct SecurityKeychainAccessor: KeychainAccessing {
 
     func readAppOwnedPassword(service: String, forCurrentUser: Bool, allowInteraction: Bool) throws -> String? {
         try appPasswordReader.read(
-            service: service, account: forCurrentUser ? currentUserAccount() : nil,
+            service: service,
+            account: forCurrentUser ? currentUserAccount() : nil,
             allowInteraction: allowInteraction
         )
     }
@@ -475,7 +486,7 @@ struct SecurityKeychainAccessor: KeychainAccessing {
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecMatchLimit as String: kSecMatchLimitOne,
-            kSecUseAuthenticationUI as String: kSecUseAuthenticationUIFail
+            kSecUseAuthenticationUI as String: kSecUseAuthenticationUIFail,
         ]
         if let account { query[kSecAttrAccount as String] = account }
         switch SecItemCopyMatching(query as CFDictionary, nil) {
@@ -501,7 +512,8 @@ struct SecurityKeychainAccessor: KeychainAccessing {
         let accountArguments = forCurrentUser ? ["-a", currentUserAccount()] : []
         return try readPassword(
             ["find-generic-password"] + accountArguments + ["-s", service, "-w"],
-            isSharedCredential: true)
+            isSharedCredential: true
+        )
     }
 
     func genericPasswordModificationDate(service: String) throws -> Date? {
@@ -539,7 +551,8 @@ struct SecurityKeychainAccessor: KeychainAccessing {
     }
 
     private func readPassword(
-        _ arguments: [String], isSharedCredential: Bool = false
+        _ arguments: [String],
+        isSharedCredential: Bool = false
     ) throws -> String? {
         let result = try processRunner.run(
             executable: "/usr/bin/security",
@@ -570,8 +583,12 @@ struct SecurityKeychainAccessor: KeychainAccessing {
     }
 
     func writeCLISharedPassword(service: String, value: String, forCurrentUser: Bool) throws {
-        try writePassword(service: service, account: forCurrentUser ? currentUserAccount() : nil,
-                          value: value, writer: sharedPasswordWriter)
+        try writePassword(
+            service: service,
+            account: forCurrentUser ? currentUserAccount() : nil,
+            value: value,
+            writer: sharedPasswordWriter
+        )
     }
 
     func deleteGenericPassword(service: String) throws {
@@ -605,7 +622,12 @@ struct SecurityKeychainAccessor: KeychainAccessing {
         try writePassword(service: service, account: currentUserAccount(), value: value)
     }
 
-    private func writePassword(service: String, account: String?, value: String, writer: (any GenericPasswordWriting)? = nil) throws {
+    private func writePassword(
+        service: String,
+        account: String?,
+        value: String,
+        writer: (any GenericPasswordWriting)? = nil
+    ) throws {
         do {
             try (writer ?? passwordWriter).write(
                 service: service,
@@ -623,7 +645,7 @@ struct SecurityKeychainAccessor: KeychainAccessing {
 
     private func currentUserAccount() -> String {
         ProcessInfo.processInfo.environment["USER"]?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-        ?? NSUserName()
+            ?? NSUserName()
     }
 }
 

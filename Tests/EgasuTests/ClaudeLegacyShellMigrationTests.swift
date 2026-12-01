@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 extension AccountCredentialSwitcherTests {
@@ -12,9 +13,11 @@ extension AccountCredentialSwitcherTests {
 
     @MainActor
     private func assertMigrationFails(
-        defaults: UserDefaults, switcher: AccountCredentialSwitcher,
+        defaults: UserDefaults,
+        switcher: AccountCredentialSwitcher,
         expecting expected: ClaudeShellLoginMigrationError? = nil,
-        file: StaticString = #filePath, line: UInt = #line
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) async {
         do {
             try await ClaudeLegacyShellMigration.runIfNeeded(defaults: defaults, switcher: switcher)
@@ -39,8 +42,11 @@ extension AccountCredentialSwitcherTests {
         let defaults = try shellMigrationDefaults()
         defaults.set(true, forKey: StorageMigration.completedKey)
         let vaultOnly = AccountIdentityReplacement(
-            profileID: "inactive", previousIdentityKey: "previous", replacementIdentityKey: "replacement",
-            replacesSharedAuthentication: false)
+            profileID: "inactive",
+            previousIdentityKey: "previous",
+            replacementIdentityKey: "replacement",
+            replacesSharedAuthentication: false
+        )
         defaults.set(try JSONEncoder().encode(vaultOnly), forKey: AccountProfilesStore.identityReplacementKey)
         let zsh = try installOldClaudeFunction(f)
         let fish = f.home.appendingPathComponent(".config/fish/config.fish")
@@ -96,7 +102,7 @@ extension AccountCredentialSwitcherTests {
     func testShellMigrationUsesFreshShellOAuthScopeWithOrWithoutMatchingSnapshot() async throws {
         let stdout = [
             "__EGASU_ENV_BEGIN__", "CLAUDE_CODE_CUSTOM_OAUTH_URL=https://example.test",
-            "__EGASU_ENV_END__"
+            "__EGASU_ENV_END__",
         ].joined(separator: "\0")
         for usesSnapshot in [false, true] {
             let f = try makeFixture()
@@ -105,25 +111,39 @@ extension AccountCredentialSwitcherTests {
             let snapshot =
                 usesSnapshot
                 ? ShellEnvironmentSnapshot(
-                    values: ["CLAUDE_CODE_CUSTOM_OAUTH_URL": "https://example.test"], capturedAt: Date()) : nil
+                    values: ["CLAUDE_CODE_CUSTOM_OAUTH_URL": "https://example.test"],
+                    capturedAt: Date()
+                ) : nil
             let shell = LoginShellEnvironment(runner: MigrationShellRunner(stdout: stdout))
             let reader = ProcessEnvironmentReader(
-                processEnvironment: [:], shellEnvironment: shell, launchSnapshot: { snapshot })
+                processEnvironment: [:],
+                shellEnvironment: shell,
+                launchSnapshot: { snapshot }
+            )
             let switcher = AccountCredentialSwitcher(
-                keychain: f.keychain, environment: reader, homeDirectory: f.home, workspace: f.workspace)
+                keychain: f.keychain,
+                environment: reader,
+                homeDirectory: f.home,
+                workspace: f.workspace
+            )
             let custom = FakeEnvironment(["CLAUDE_CODE_CUSTOM_OAUTH_URL": "https://example.test"])
             let service = ClaudeAuthStore.scopedKeychainServiceName(
-                forConfigDirLiteral: f.home.appendingPathComponent(".claude").path, environment: custom)
+                forConfigDirLiteral: f.home.appendingPathComponent(".claude").path,
+                environment: custom
+            )
             f.keychain.currentUserValues[service] = claudeCredential(token: "custom")
             try switcher.mergeClaudeOAuthAccount(
-                claudeAccount("a"), at: f.home.appendingPathComponent(".claude/.claude.json"))
+                claudeAccount("a"),
+                at: f.home.appendingPathComponent(".claude/.claude.json")
+            )
 
             try await ClaudeLegacyShellMigration.runIfNeeded(defaults: defaults, switcher: switcher)
 
             XCTAssertEqual(try text(rc), "")
             XCTAssertEqual(
                 f.keychain.currentUserValues[ClaudeAuthStore.baseKeychainServiceName(environment: custom)],
-                claudeCredential(token: "custom"))
+                claudeCredential(token: "custom")
+            )
             XCTAssertNil(f.keychain.currentUserValues[baseClaudeService()])
         }
     }
@@ -135,10 +155,16 @@ extension AccountCredentialSwitcherTests {
         let rc = try installOldClaudeFunction(f)
         let snapshot = ShellEnvironmentSnapshot(values: [:], capturedAt: Date())
         let reader = ProcessEnvironmentReader(
-            processEnvironment: [:], shellEnvironment: LoginShellEnvironment(runner: MigrationShellRunner(stdout: "")),
-            launchSnapshot: { snapshot })
+            processEnvironment: [:],
+            shellEnvironment: LoginShellEnvironment(runner: MigrationShellRunner(stdout: "")),
+            launchSnapshot: { snapshot }
+        )
         let switcher = AccountCredentialSwitcher(
-            keychain: f.keychain, environment: reader, homeDirectory: f.home, workspace: f.workspace)
+            keychain: f.keychain,
+            environment: reader,
+            homeDirectory: f.home,
+            workspace: f.workspace
+        )
         f.keychain.onSharedRead = { XCTFail("An unknown OAuth scope must not read Keychain") }
         await assertMigrationFails(defaults: defaults, switcher: switcher, expecting: .shellEnvironmentUnavailable)
         XCTAssertEqual(try text(rc), legacyClaudeZshBlock(home: f.home))
@@ -159,12 +185,17 @@ extension AccountCredentialSwitcherTests {
             let reader = ProcessEnvironmentReader(
                 processEnvironment: [:],
                 shellEnvironment: LoginShellEnvironment(runner: MigrationShellRunner(stdout: stdout)),
-                launchSnapshot: { snapshot })
+                launchSnapshot: { snapshot }
+            )
             let switcher = AccountCredentialSwitcher(
-                keychain: f.keychain, environment: reader, homeDirectory: f.home, workspace: f.workspace)
+                keychain: f.keychain,
+                environment: reader,
+                homeDirectory: f.home,
+                workspace: f.workspace
+            )
             let scoped = scopedClaudeService(home: f.home.appendingPathComponent(".claude").path)
             f.keychain.currentUserValues = [
-                baseClaudeService(): claudeCredential(token: "default"), scoped: claudeCredential(token: "legacy")
+                baseClaudeService(): claudeCredential(token: "default"), scoped: claudeCredential(token: "legacy"),
             ]
             let before = f.keychain.currentUserValues
             f.keychain.onSharedRead = { XCTFail("Changed shell scope must be detected before reading Keychain") }
@@ -210,7 +241,8 @@ extension AccountCredentialSwitcherTests {
         XCTAssertFalse(defaults.bool(forKey: ClaudeLegacyShellMigration.completedKey))
 
         try Data("{\"oauthAccount\":\(claudeAccount("a"))}".utf8).write(
-            to: f.home.appendingPathComponent(".claude.json"))
+            to: f.home.appendingPathComponent(".claude.json")
+        )
         f.keychain.currentUserValues[baseClaudeService()] = claudeCredential(token: "active")
         try await ClaudeLegacyShellMigration.runIfNeeded(defaults: defaults, switcher: f.switcher)
         XCTAssertEqual(f.keychain.currentUserValues[baseClaudeService()], claudeCredential(token: "active"))
@@ -240,7 +272,7 @@ extension AccountCredentialSwitcherTests {
     func testShellMigrationPreservesProfilesWithAnExportedConfigDirectory() async throws {
         for (shell, setting) in [
             ("zsh", "export CLAUDE_CONFIG_DIR=/another"), ("fish", "set -gx CLAUDE_CONFIG_DIR /another"),
-            ("environment", "")
+            ("environment", ""),
         ] {
             let f = try makeFixture()
             let defaults = try shellMigrationDefaults()
@@ -248,7 +280,9 @@ extension AccountCredentialSwitcherTests {
             let switcher = AccountCredentialSwitcher(
                 keychain: f.keychain,
                 environment: FakeEnvironment(shell == "environment" ? ["CLAUDE_CONFIG_DIR": "/another"] : [:]),
-                homeDirectory: f.home, workspace: f.workspace)
+                homeDirectory: f.home,
+                workspace: f.workspace
+            )
             if shell == "zsh" {
                 try Data((setting + "\n" + legacyClaudeZshBlock(home: f.home)).utf8).write(to: rc)
             } else if shell == "fish" {
@@ -259,7 +293,9 @@ extension AccountCredentialSwitcherTests {
                     .replacingOccurrences(of: #""$@""#, with: "$argv")
                     .replacingOccurrences(of: "\n}", with: "\nend")
                 try FileManager.default.createDirectory(
-                    at: fish.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    at: fish.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
                 try Data((block + "\n" + setting).utf8).write(to: fish)
             }
             let previous = try Data(contentsOf: rc)
@@ -329,15 +365,21 @@ extension AccountCredentialSwitcherTests {
         let defaults = try shellMigrationDefaults()
         let rc = try installOldClaudeFunction(f)
         let record = AccountSwitchJournal.Record(
-            previousProfileID: "a", previousIdentity: "acct-a", selectedProfileID: "b", selectedIdentity: "acct-b",
-            selectedCredentialFingerprint: AccountSwitchJournal.fingerprint("fixture"))
+            previousProfileID: "a",
+            previousIdentity: "acct-a",
+            selectedProfileID: "b",
+            selectedIdentity: "acct-b",
+            selectedCredentialFingerprint: AccountSwitchJournal.fingerprint("fixture")
+        )
         try f.switcher.switchJournal.save(record, replacing: nil)
         await assertMigrationFails(defaults: defaults, switcher: f.switcher, expecting: .pendingSwitch)
         XCTAssertEqual(try f.switcher.switchJournal.load(), record)
         XCTAssertEqual(try text(rc), legacyClaudeZshBlock(home: f.home))
         try f.switcher.switchJournal.clear(record)
         try f.switcher.mergeClaudeOAuthAccount(
-            claudeAccount("a"), at: f.home.appendingPathComponent(".claude/.claude.json"))
+            claudeAccount("a"),
+            at: f.home.appendingPathComponent(".claude/.claude.json")
+        )
         try await ClaudeLegacyShellMigration.runIfNeeded(defaults: defaults, switcher: f.switcher)
         XCTAssertEqual(try text(rc), "")
         XCTAssertEqual(f.keychain.writeCount, 0)
@@ -360,7 +402,9 @@ extension AccountCredentialSwitcherTests {
             try await ClaudeLegacyShellMigration.runIfNeeded(defaults: defaults, switcher: f.switcher)
             XCTAssertEqual(
                 ClaudeAuthStore.parseCredentials(try XCTUnwrap(f.keychain.currentUserValues[base]))?.claudeAiOauth?
-                    .accessToken, "new")
+                    .accessToken,
+                "new"
+            )
             XCTAssertEqual(f.keychain.writeCount, sourceIsNewer ? 1 : 0)
             XCTAssertEqual(f.http.requests.map(\.timeout), [2, 2])
             _ = try await f.switcher.claudeProfile(for: "new")
@@ -376,7 +420,9 @@ extension AccountCredentialSwitcherTests {
         let scoped = scopedClaudeService(home: f.home.appendingPathComponent(".claude").path)
         f.keychain.currentUserValues[scoped] = claudeCredential(token: "first")
         try f.switcher.mergeClaudeOAuthAccount(
-            claudeAccount("a"), at: f.home.appendingPathComponent(".claude/.claude.json"))
+            claudeAccount("a"),
+            at: f.home.appendingPathComponent(".claude/.claude.json")
+        )
         f.http.identities = ["first": "acct-a|org-a", "rotated": "acct-a|org-a"]
         let rotated = claudeCredential(token: "rotated")
         f.keychain.afterSharedWrite = { keychain, _ in keychain.currentUserValues[scoped] = rotated }
@@ -388,7 +434,9 @@ extension AccountCredentialSwitcherTests {
         try await ClaudeLegacyShellMigration.runIfNeeded(defaults: defaults, switcher: f.switcher)
         XCTAssertEqual(try text(rc), "")
         XCTAssertEqual(
-            try f.switcher.readClaudeSwitchState().credentials[0], try ClaudeAccountLoginCredentials.loginOnly(rotated))
+            try f.switcher.readClaudeSwitchState().credentials[0],
+            try ClaudeAccountLoginCredentials.loginOnly(rotated)
+        )
 
     }
 
@@ -400,7 +448,9 @@ extension AccountCredentialSwitcherTests {
         let scoped = scopedClaudeService(home: f.home.appendingPathComponent(".claude").path)
         f.keychain.currentUserValues[scoped] = claudeCredential(token: "active")
         try f.switcher.mergeClaudeOAuthAccount(
-            claudeAccount("a"), at: f.home.appendingPathComponent(".claude/.claude.json"))
+            claudeAccount("a"),
+            at: f.home.appendingPathComponent(".claude/.claude.json")
+        )
         f.keychain.failingCurrentUserServices.insert(baseClaudeService())
         await assertMigrationFails(defaults: defaults, switcher: f.switcher)
         XCTAssertFalse(defaults.bool(forKey: ClaudeLegacyShellMigration.completedKey))
@@ -416,7 +466,10 @@ private struct MigrationShellRunner: ProcessRunning {
     let stdout: String
 
     func run(
-        executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
     ) throws -> ProcessResult {
         ProcessResult(exitCode: 0, stdout: stdout, stderr: "")
     }

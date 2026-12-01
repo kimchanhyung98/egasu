@@ -11,7 +11,9 @@ struct SettingsDisplayTab: View {
         Section {
             PriorityIconsPreview()
             SettingsPicker(
-                L10n.settings("Icon Style"), selection: $display.menuBarStyle, options: MenuBarStyle.allCases
+                L10n.settings("Icon Style"),
+                selection: $display.menuBarStyle,
+                options: MenuBarStyle.allCases
             ) { $0.label }
             .disabled(display.menuBarLimit == .iconOnly)
             Group {
@@ -21,13 +23,17 @@ struct SettingsDisplayTab: View {
             }
             .disabled(display.menuBarStyle != .text || display.menuBarLimit == .iconOnly)
             SettingsPicker(
-                L10n.settings("Max Items In Menu Bar"), selection: $display.menuBarLimit, options: MenuBarLimit.allCases
+                L10n.settings("Max Items In Menu Bar"),
+                selection: $display.menuBarLimit,
+                options: MenuBarLimit.allCases
             ) { $0.label }
             SettingsPicker(
-                L10n.settings("Menu Bar Items"), selection: $display.menuBarSelection,
+                L10n.settings("Menu Bar Items"),
+                selection: $display.menuBarSelection,
                 options: MenuBarSelection.allCases,
                 info: L10n.settings(
-                    "Choose Priority or Pinned Only, then pin metrics in All Usage to show them in the menu bar.")
+                    "Choose Priority or Pinned Only, then pin metrics in All Usage to show them in the menu bar."
+                )
             ) { $0.label }
             .disabled(display.menuBarLimit == .iconOnly)
             Toggle(isOn: $display.showsMenuBarExtras) {
@@ -41,20 +47,27 @@ struct SettingsDisplayTab: View {
         }
         Section(L10n.settings("Appearance")) {
             SettingsPicker(
-                L10n.settings("All Usage Layout"), selection: $display.dashboardLayout,
+                L10n.settings("All Usage Layout"),
+                selection: $display.dashboardLayout,
                 options: DashboardLayoutStyle.allCases
             ) { $0.label }
         }
         Section(L10n.settings("Usage")) {
             SettingsPicker(
-                L10n.settings("Show Usage As"), selection: $store.meterStyle, options: WidgetDisplayMode.allCases
+                L10n.settings("Show Usage As"),
+                selection: $store.meterStyle,
+                options: WidgetDisplayMode.allCases
             ) { $0.label }
             SettingsPicker(
-                L10n.settings("Reset Times"), selection: $store.resetDisplayMode, options: ResetDisplayMode.allCases
+                L10n.settings("Reset Times"),
+                selection: $store.resetDisplayMode,
+                options: ResetDisplayMode.allCases
             ) { $0.label }
             Toggle(isOn: $display.showsPaceMarks) {
                 SettingsTitle(
-                    title: L10n.settings("Pace Marks"), info: L10n.settings("Where usage would be at an even pace"))
+                    title: L10n.settings("Pace Marks"),
+                    info: L10n.settings("Where usage would be at an even pace")
+                )
             }
             Toggle(isOn: $showTotalSpend) {
                 SettingsTitle(
@@ -83,11 +96,13 @@ struct PriorityIconsPreview: View {
             ("cursor", nil, "Extra Usage", "$310", 0.62, nil, nil),
             ("antigravity", nil, AntigravityMetric.sessionLabel, "12%", 0.12, nil, 70),
             ("grok", nil, "Weekly", "9%", 0.09, MetricPeriod.weekMs, 4 * 1_440),
-            ("copilot", nil, "Credits", "7%", 0.07, nil, nil)
+            ("copilot", nil, "Credits", "7%", 0.07, nil, nil),
         ]
 
     static func sample(
-        limit: MenuBarLimit, showMetricLabels: Bool = true, showAccountNames: Bool = false,
+        limit: MenuBarLimit,
+        showMetricLabels: Bool = true,
+        showAccountNames: Bool = false,
         showResetCountdown: Bool = false
     ) -> MenuBarContent {
         guard limit != .iconOnly else { return MenuBarContent(items: []) }
@@ -95,17 +110,23 @@ struct PriorityIconsPreview: View {
         let shown = samples.prefix(limit.count).enumerated().map { index, sample in
             let label = L10n.metrics(sample.label)
             var item = MenuBarContent.Item(
-                id: "sample.\(index)", icon: .providerMark(sample.provider), providerName: sample.provider,
-                badge: sample.name.map(AccountInitials.tag), label: label,
+                id: "sample.\(index)",
+                icon: .providerMark(sample.provider),
+                providerName: sample.provider,
+                badge: sample.name.map(AccountInitials.tag),
+                label: label,
                 shortLabel: MenuBarContentBuilder.shortLabel(label, metricLabel: sample.label),
-                value: sample.value, fraction: sample.fraction,
+                value: sample.value,
+                fraction: sample.fraction,
                 resetCountdown: showResetCountdown
                     ? sample.minutesUntilReset.flatMap {
                         MenuBarResetCountdown(reset: now.addingTimeInterval(Double($0) * 60), now: now)?.text
                     } : nil
             )
             item.configureText(
-                showMetric: showMetricLabels, accountName: showAccountNames ? sample.name : nil, periodMs: sample.period
+                showMetric: showMetricLabels,
+                accountName: showAccountNames ? sample.name : nil,
+                periodMs: sample.period
             )
             return item
         }
@@ -120,7 +141,7 @@ struct PriorityIconsPreview: View {
             showResetCountdown: dataStore.displaySettings.menuBarStyle == .text
                 && dataStore.displaySettings.showsMenuBarResetCountdown
         )
-            .showingExtraIndicators(dataStore.displaySettings.showsMenuBarExtras)
+        .showingExtraIndicators(dataStore.displaySettings.showsMenuBarExtras)
         Color.primary
             .frame(height: Self.height)
             .mask {

@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 extension CodexCredentialPreservationTests {
@@ -16,8 +17,13 @@ extension CodexCredentialPreservationTests {
                 XCTAssertEqual(originalKey == replacementKey, sameUser)
                 let files = FakeFiles([path: original.text])
                 let store = CodexAuthStore(
-                    environment: FakeEnvironment(), files: files, keychain: FakeKeychain(),
-                    scope: .home(path: home), expectedIdentityKey: expectedIdentity, now: { Self.retryInstant })
+                    environment: FakeEnvironment(),
+                    files: files,
+                    keychain: FakeKeychain(),
+                    scope: .home(path: home),
+                    expectedIdentityKey: expectedIdentity,
+                    now: { Self.retryInstant }
+                )
                 let http = RoutingHTTPClient { request in
                     if request.url == CodexUsageClient.usageURL { files.files[path] = replacement.text }
                     XCTAssertEqual(request.headers["Authorization"], "Bearer \(original.token)")
@@ -56,15 +62,19 @@ extension CodexCredentialPreservationTests {
             nil, "invalid-json", #"{"OPENAI_API_KEY":"fixture-key"}"#,
             #"{"tokens":{"access_token":"opaque","account_id":"workspace"}}"#,
             #"{"tokens":{"access_token":"","account_id":"workspace"}}"#,
-            conflict, otherWorkspace.text
+            conflict, otherWorkspace.text,
         ]
         let home = "/successful-usage-revalidation"
         let path = "\(home)/auth.json"
         for replacement in replacements {
             let files = FakeFiles([path: original.text])
             let store = CodexAuthStore(
-                environment: FakeEnvironment(), files: files, keychain: FakeKeychain(),
-                scope: .home(path: home), now: { Self.retryInstant })
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: FakeKeychain(),
+                scope: .home(path: home),
+                now: { Self.retryInstant }
+            )
             let http = RoutingHTTPClient { request in
                 if request.url == CodexUsageClient.usageURL { files.files[path] = replacement }
                 return Self.retryUsageResponse(request)
@@ -85,7 +95,11 @@ extension CodexCredentialPreservationTests {
         let path = "\(home)/auth.json"
         let files = FakeFiles([path: #"{"tokens":{"access_token":"opaque"}}"#])
         let store = CodexAuthStore(
-            environment: FakeEnvironment(), files: files, keychain: FakeKeychain(), scope: .home(path: home))
+            environment: FakeEnvironment(),
+            files: files,
+            keychain: FakeKeychain(),
+            scope: .home(path: home)
+        )
         let http = RoutingHTTPClient { request in
             if request.url == CodexUsageClient.usageURL { files.files[path] = nil }
             return Self.retryUsageResponse(request)
@@ -105,8 +119,12 @@ extension CodexCredentialPreservationTests {
         let path = "\(home)/auth.json"
         let files = FakeFiles([path: original.text])
         let store = CodexAuthStore(
-            environment: FakeEnvironment(), files: files, keychain: FakeKeychain(),
-            scope: .home(path: home), now: { Self.retryInstant })
+            environment: FakeEnvironment(),
+            files: files,
+            keychain: FakeKeychain(),
+            scope: .home(path: home),
+            now: { Self.retryInstant }
+        )
         let http = RoutingHTTPClient { request in
             if request.url == CodexUsageClient.usageURL { files.unreadablePaths.insert(path) }
             return Self.retryUsageResponse(request)
@@ -132,7 +150,11 @@ extension CodexCredentialPreservationTests {
             keychain.values[service] = original
             keychain.beforeWrite = { _, _ in throw SwitchRecoveryKeychain.Failure.injected }
             let store = CodexAuthStore(
-                environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain, now: { Self.retryInstant })
+                environment: FakeEnvironment(),
+                files: FakeFiles(),
+                keychain: keychain,
+                now: { Self.retryInstant }
+            )
             let response = try JSONEncoder().encode(["access_token": token, "refresh_token": "refresh-1"])
             let http = RoutingHTTPClient { request in
                 if request.url == CodexUsageClient.refreshURL {
@@ -163,7 +185,7 @@ extension CodexCredentialPreservationTests {
         let scenarios: [(original: String, token: String, replacement: String?)] = [
             (verified.text, otherUser.token, nil),
             (opaque, rotated.token, opaque.replacingOccurrences(of: "old", with: "other-login")),
-            (conflict, rotated.token, nil)
+            (conflict, rotated.token, nil),
         ]
         for (original, token, replacement) in scenarios {
             let keychain = SwitchRecoveryKeychain()
@@ -171,9 +193,13 @@ extension CodexCredentialPreservationTests {
             keychain.values[service] = original
             keychain.beforeWrite = { _, _ in throw SwitchRecoveryKeychain.Failure.injected }
             let store = CodexAuthStore(
-                environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain, now: { Self.retryInstant })
+                environment: FakeEnvironment(),
+                files: FakeFiles(),
+                keychain: keychain,
+                now: { Self.retryInstant }
+            )
             let response = try JSONEncoder().encode([
-                "access_token": token, "refresh_token": "refresh-1", "id_token": token
+                "access_token": token, "refresh_token": "refresh-1", "id_token": token,
             ])
             let http = RoutingHTTPClient { request in
                 if request.url == CodexUsageClient.refreshURL {
@@ -209,8 +235,12 @@ extension CodexCredentialPreservationTests {
         keychain.values[service] = credential
         keychain.beforeWrite = { _, _ in throw SwitchRecoveryKeychain.Failure.injected }
         let store = CodexAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-            expectedIdentityKey: "workspace", now: { Self.retryInstant })
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
+            keychain: keychain,
+            expectedIdentityKey: "workspace",
+            now: { Self.retryInstant }
+        )
         let response = try JSONEncoder().encode(["access_token": rotated.token, "refresh_token": "refresh-1"])
         let http = RoutingHTTPClient { request in
             if request.url == CodexUsageClient.refreshURL {
@@ -243,7 +273,10 @@ extension CodexCredentialPreservationTests {
         let path = "\(home)/auth.json"
         let files = FakeFiles([path: original.text])
         let store = CodexAuthStore(
-            environment: FakeEnvironment(), files: files, keychain: FakeKeychain(), scope: .home(path: home),
+            environment: FakeEnvironment(),
+            files: files,
+            keychain: FakeKeychain(),
+            scope: .home(path: home),
             now: {
                 files.files[path] = rotated.text
                 return Self.retryInstant
@@ -269,7 +302,10 @@ extension CodexCredentialPreservationTests {
         let path = "\(home)/auth.json"
         let files = FakeFiles([path: original.text])
         let store = CodexAuthStore(
-            environment: FakeEnvironment(), files: files, keychain: FakeKeychain(), scope: .home(path: home),
+            environment: FakeEnvironment(),
+            files: files,
+            keychain: FakeKeychain(),
+            scope: .home(path: home),
             now: {
                 files.unreadablePaths.insert(path)
                 return Self.retryInstant
@@ -293,11 +329,14 @@ extension CodexCredentialPreservationTests {
         let edited = #"{"fixture_field":"edited","# + String(original.text.dropFirst())
         let files = FakeFiles([path: original.text])
         let store = CodexAuthStore(
-            environment: FakeEnvironment(), files: files, keychain: FakeKeychain(),
-            scope: .home(path: home), now: { Self.retryInstant }
+            environment: FakeEnvironment(),
+            files: files,
+            keychain: FakeKeychain(),
+            scope: .home(path: home),
+            now: { Self.retryInstant }
         )
         let rotatedResponse = try JSONEncoder().encode([
-            "access_token": rotated.token, "refresh_token": "refresh-1"
+            "access_token": rotated.token, "refresh_token": "refresh-1",
         ])
         let http = RoutingHTTPClient { request in
             if request.url == CodexUsageClient.usageURL,
@@ -319,7 +358,7 @@ extension CodexCredentialPreservationTests {
             http.requests.map(\.url),
             [
                 CodexUsageClient.usageURL, CodexUsageClient.refreshURL,
-                CodexUsageClient.usageURL, CodexUsageClient.resetCreditsURL
+                CodexUsageClient.usageURL, CodexUsageClient.resetCreditsURL,
             ]
         )
         let saved = try XCTUnwrap(files.files[path])
@@ -333,10 +372,10 @@ extension CodexCredentialPreservationTests {
         let firstRotation = try retryCredential(version: 1)
         let secondRotation = try retryCredential(version: 2)
         let firstResponse = try JSONEncoder().encode([
-            "access_token": firstRotation.token, "refresh_token": "refresh-1"
+            "access_token": firstRotation.token, "refresh_token": "refresh-1",
         ])
         let secondResponse = try JSONEncoder().encode([
-            "access_token": secondRotation.token, "refresh_token": "refresh-2"
+            "access_token": secondRotation.token, "refresh_token": "refresh-2",
         ])
         let keychain = SwitchRecoveryKeychain()
         let service = CodexAuthStore.keychainService
@@ -347,7 +386,10 @@ extension CodexCredentialPreservationTests {
             }
         }
         let store = CodexAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain, now: { Self.retryInstant }
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
+            keychain: keychain,
+            now: { Self.retryInstant }
         )
         let http = RoutingHTTPClient { request in
             if request.url == CodexUsageClient.refreshURL {
@@ -378,7 +420,7 @@ extension CodexCredentialPreservationTests {
             http.requests.filter { $0.url != CodexUsageClient.resetCreditsURL }.map(\.url),
             [
                 CodexUsageClient.refreshURL, CodexUsageClient.usageURL,
-                CodexUsageClient.refreshURL, CodexUsageClient.usageURL
+                CodexUsageClient.refreshURL, CodexUsageClient.usageURL,
             ]
         )
         XCTAssertEqual(
@@ -396,8 +438,11 @@ extension CodexCredentialPreservationTests {
         let path = "\(home)/auth.json"
         let files = FakeFiles([path: original.text])
         let store = CodexAuthStore(
-            environment: FakeEnvironment(), files: files, keychain: FakeKeychain(),
-            scope: .home(path: home), now: { Self.retryInstant }
+            environment: FakeEnvironment(),
+            files: files,
+            keychain: FakeKeychain(),
+            scope: .home(path: home),
+            now: { Self.retryInstant }
         )
 
         await assertUnauthorizedUsageReadFailure(store: store, error: CocoaError(.fileReadNoPermission)) {
@@ -413,7 +458,10 @@ extension CodexCredentialPreservationTests {
         let keychain = SwitchRecoveryKeychain()
         keychain.values[service] = original.text
         let store = CodexAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain, now: { Self.retryInstant }
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
+            keychain: keychain,
+            now: { Self.retryInstant }
         )
         let readError = KeychainError.readFailed("Fixture Keychain read was denied.")
 
@@ -426,7 +474,9 @@ extension CodexCredentialPreservationTests {
     }
 
     private func assertUnauthorizedUsageReadFailure(
-        store: CodexAuthStore, error: any Error, denyRead: @escaping @Sendable () -> Void
+        store: CodexAuthStore,
+        error: any Error,
+        denyRead: @escaping @Sendable () -> Void
     ) async {
         let http = RoutingHTTPClient { request in
             guard request.url == CodexUsageClient.usageURL else { return Self.reusedTokenResponse }
@@ -450,8 +500,11 @@ extension CodexCredentialPreservationTests {
         let entry = AccountCredentialVault.Entry(credential: original.text)
         keychain.currentUserValues[service] = String(decoding: try JSONEncoder().encode(entry), as: UTF8.self)
         let store = CodexAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
-            scope: .accountSnapshot(profileID: profileID), now: { Self.retryInstant }
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
+            keychain: keychain,
+            scope: .accountSnapshot(profileID: profileID),
+            now: { Self.retryInstant }
         )
         let readError = KeychainError.readFailed("Fixture Keychain read was denied.")
         let http = RoutingHTTPClient { request in

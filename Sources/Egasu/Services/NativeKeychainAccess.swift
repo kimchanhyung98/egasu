@@ -24,7 +24,9 @@ extension GenericPasswordReading {
         defer { NativeKeychainAccess.release() }
         var interactionAllowed: DarwinBoolean = false
         try checkInteractionStatus(SecKeychainGetUserInteractionAllowed(&interactionAllowed))
-        try checkInteractionStatus(SecKeychainSetUserInteractionAllowed(allowInteraction && interactionAllowed.boolValue))
+        try checkInteractionStatus(
+            SecKeychainSetUserInteractionAllowed(allowInteraction && interactionAllowed.boolValue)
+        )
         defer {
             let status = SecKeychainSetUserInteractionAllowed(interactionAllowed.boolValue)
             if status != errSecSuccess {

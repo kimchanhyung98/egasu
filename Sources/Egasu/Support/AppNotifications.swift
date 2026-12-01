@@ -40,7 +40,8 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
 
     /// macOS 수준 거부 후 사용자가 재허용할 수 있도록 System Settings → Notifications 열기. 테스트에서는 no-op.
     func openSystemNotificationsSettings() {
-        guard !Self.isRunningUnderTests, let url = Self.notificationSettingsURL(bundleID: Bundle.main.bundleIdentifier) else { return }
+        guard !Self.isRunningUnderTests, let url = Self.notificationSettingsURL(bundleID: Bundle.main.bundleIdentifier)
+        else { return }
         NSWorkspace.shared.open(url)
     }
 
@@ -189,7 +190,7 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-              response.notification.request.content.threadIdentifier == "openusage"
+            response.notification.request.content.threadIdentifier == "openusage"
         else {
             completionHandler()
             return

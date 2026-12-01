@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -25,7 +26,7 @@ final class TotalSpendInteractionTests: XCTestCase {
 
         let outside = [
             CGPoint(x: 24, y: 24), CGPoint(x: 78, y: 26),
-            CGPoint(x: 52, y: 10), CGPoint(x: 10, y: 52)
+            CGPoint(x: 52, y: 10), CGPoint(x: 10, y: 52),
         ]
         for point in outside {
             let expected = counter.value
@@ -56,9 +57,14 @@ final class TotalSpendInteractionTests: XCTestCase {
             period: .today,
             slices: [
                 TotalSpendSlice(
-                    provider: MockData.codex, title: "Codex", amountUSD: 12,
-                    tokenCount: 433_269_936, estimated: false)
-            ])
+                    provider: MockData.codex,
+                    title: "Codex",
+                    amountUSD: 12,
+                    tokenCount: 433_269_936,
+                    estimated: false
+                )
+            ]
+        )
         let content = TotalSpendRingContent(projection: total.projection(for: .tokens)) { counter.value += 1 }
             .frame(width: 320, height: 104)
             .background(Theme.panelBody)
@@ -75,7 +81,9 @@ final class TotalSpendInteractionTests: XCTestCase {
         window.setFrameOrigin(
             NSPoint(
                 x: (screens.map(\.maxX).max() ?? 0) + 1_000,
-                y: (screens.map(\.maxY).max() ?? 0) + 1_000))
+                y: (screens.map(\.maxY).max() ?? 0) + 1_000
+            )
+        )
         window.orderFrontRegardless()
         XCTAssertFalse(window.isKeyWindow, "테스트 창이 키 창이 되면 안 됨")
         addTeardownBlock { @MainActor in
@@ -90,9 +98,14 @@ final class TotalSpendInteractionTests: XCTestCase {
     private func click(at point: CGPoint, window: NSWindow, host: NSView) {
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             let event = NSEvent.mouseEvent(
-                with: type, location: NSPoint(x: point.x, y: host.bounds.height - point.y),
-                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                with: type,
+                location: NSPoint(x: point.x, y: host.bounds.height - point.y),
+                modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber,
+                context: nil,
+                eventNumber: 0,
+                clickCount: 1,
                 pressure: type == .leftMouseDown ? 1 : 0
             )
             window.sendEvent(try! XCTUnwrap(event))

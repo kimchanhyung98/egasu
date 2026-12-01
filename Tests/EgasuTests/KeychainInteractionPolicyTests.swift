@@ -1,6 +1,7 @@
 import Foundation
 import Security
 import XCTest
+
 @testable import Egasu
 
 final class KeychainInteractionPolicyTests: XCTestCase {
@@ -15,9 +16,14 @@ final class KeychainInteractionPolicyTests: XCTestCase {
                 for fails in [false, true] {
                     let reader = InteractionCheckingReader(expected: initiallyAllowed && requested, fails: fails)
                     if fails {
-                        XCTAssertThrowsError(try reader.read(service: "fixture", account: nil, allowInteraction: requested))
+                        XCTAssertThrowsError(
+                            try reader.read(service: "fixture", account: nil, allowInteraction: requested)
+                        )
                     } else {
-                        XCTAssertEqual(try reader.read(service: "fixture", account: nil, allowInteraction: requested), "fixture")
+                        XCTAssertEqual(
+                            try reader.read(service: "fixture", account: nil, allowInteraction: requested),
+                            "fixture"
+                        )
                     }
                     var restored: DarwinBoolean = false
                     try checkPolicyStatus(SecKeychainGetUserInteractionAllowed(&restored))
@@ -33,10 +39,12 @@ final class KeychainInteractionPolicyTests: XCTestCase {
         let fixture = try makeFixture()
         try fixture.addRestrictedItem(value: Data("synthetic private value".utf8))
         let runner = RejectingPolicyProcessRunner()
-        let vault = AccountCredentialVault(keychain: SecurityKeychainAccessor(
-            processRunner: runner,
-            appPasswordReader: SecurityFrameworkGenericPasswordReader(keychainPath: fixture.path)
-        ))
+        let vault = AccountCredentialVault(
+            keychain: SecurityKeychainAccessor(
+                processRunner: runner,
+                appPasswordReader: SecurityFrameworkGenericPasswordReader(keychainPath: fixture.path)
+            )
+        )
 
         for _ in 1...3 {
             XCTAssertThrowsError(try vault.load(profile: fixture.profile)) { error in
@@ -65,7 +73,9 @@ final class KeychainInteractionPolicyTests: XCTestCase {
                 started.fulfill()
                 do {
                     try SecurityFrameworkGenericPasswordWriter(keychainPath: fixturePath).write(
-                        service: service, account: "Fixture", value: Data("credential".utf8)
+                        service: service,
+                        account: "Fixture",
+                        value: Data("credential".utf8)
                     )
                 } catch { XCTFail("Write failed: \(error)") }
                 completed.signal()
@@ -75,9 +85,14 @@ final class KeychainInteractionPolicyTests: XCTestCase {
             XCTAssertEqual(completed.wait(timeout: .now() + 0.2), .timedOut)
         }
         wait(for: [finished], timeout: 5)
-        XCTAssertEqual(try SecurityFrameworkGenericPasswordReader(keychainPath: fixturePath).read(
-            service: service, account: "Fixture", allowInteraction: false
-        ), "credential")
+        XCTAssertEqual(
+            try SecurityFrameworkGenericPasswordReader(keychainPath: fixturePath).read(
+                service: service,
+                account: "Fixture",
+                allowInteraction: false
+            ),
+            "credential"
+        )
     }
 
     func testExistenceProbeDoesNotWaitForPendingKeychainOperation() throws {
@@ -99,7 +114,9 @@ final class KeychainInteractionPolicyTests: XCTestCase {
         let operations: [@Sendable () throws -> Void] = [
             {
                 _ = try SecurityFrameworkGenericPasswordReader(keychainPath: fixturePath).read(
-                    service: "fixture", account: nil, allowInteraction: false
+                    service: "fixture",
+                    account: nil,
+                    allowInteraction: false
                 )
             },
             {
@@ -153,7 +170,10 @@ private final class RejectingPolicyProcessRunner: ProcessRunning, @unchecked Sen
     private(set) var callCount = 0
 
     func run(
-        executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
     ) throws -> ProcessResult {
         callCount += 1
         throw PolicyFixtureError.interactiveToolLaunched
@@ -164,13 +184,18 @@ private final class PolicyKeychainFixture: @unchecked Sendable {
     let path: String
     let reference: SecKeychain
     let profile = AccountProfile(
-        id: UUID().uuidString, family: "codex", label: "Fixture", identityKey: "fixture", createdAt: Date()
+        id: UUID().uuidString,
+        family: "codex",
+        label: "Fixture",
+        identityKey: "fixture",
+        createdAt: Date()
     )
 
     var service: String { AccountCredentialVault.service(family: profile.family, profileID: profile.id) }
 
     init() throws {
-        path = FileManager.default.homeDirectoryForCurrentUser
+        path =
+            FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Keychains/EgasuTests.Policy.\(UUID().uuidString).keychain").path
         let fixturePath = path
         let password = UUID().uuidString
@@ -190,10 +215,15 @@ private final class PolicyKeychainFixture: @unchecked Sendable {
         var trustedApplication: SecTrustedApplication?
         try checkPolicyStatus(SecTrustedApplicationCreateFromPath("/usr/bin/security", &trustedApplication))
         var access: SecAccess?
-        try checkPolicyStatus(SecAccessCreate(
-            service as CFString, [try XCTUnwrap(trustedApplication)] as CFArray, &access
-        ))
-        let account = ProcessInfo.processInfo.environment["USER"]?
+        try checkPolicyStatus(
+            SecAccessCreate(
+                service as CFString,
+                [try XCTUnwrap(trustedApplication)] as CFArray,
+                &access
+            )
+        )
+        let account =
+            ProcessInfo.processInfo.environment["USER"]?
             .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty ?? NSUserName()
         let item: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class WidgetRegistryTests: XCTestCase {
@@ -88,10 +89,18 @@ final class WidgetRegistryTests: XCTestCase {
     func testDuplicateIDsResolveToFirstMatch() {
         let p1 = Provider(id: "dup", displayName: "First", icon: .providerMark("a"))
         let p2 = Provider(id: "dup", displayName: "Second", icon: .providerMark("b"))
-        let d1 = WidgetDescriptor(id: "dup.m", providerID: "dup", metricLabel: "First",
-                                  sample: WidgetData(title: "First", icon: .providerMark("a"), kind: .count, used: 1, limit: nil))
-        let d2 = WidgetDescriptor(id: "dup.m", providerID: "dup", metricLabel: "Second",
-                                  sample: WidgetData(title: "Second", icon: .providerMark("b"), kind: .count, used: 2, limit: nil))
+        let d1 = WidgetDescriptor(
+            id: "dup.m",
+            providerID: "dup",
+            metricLabel: "First",
+            sample: WidgetData(title: "First", icon: .providerMark("a"), kind: .count, used: 1, limit: nil)
+        )
+        let d2 = WidgetDescriptor(
+            id: "dup.m",
+            providerID: "dup",
+            metricLabel: "Second",
+            sample: WidgetData(title: "Second", icon: .providerMark("b"), kind: .count, used: 2, limit: nil)
+        )
         let registry = WidgetRegistry(providers: [p1, p2], descriptors: [d1, d2])
 
         XCTAssertEqual(registry.provider(id: "dup")?.displayName, "First")

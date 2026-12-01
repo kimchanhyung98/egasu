@@ -113,7 +113,8 @@ final class DisplaySettingsStore {
         dashboardLayout = defaults.enumValue(forKey: Self.dashboardLayoutKey, default: .minimal)
         menuBarStyle = defaults.enumValue(forKey: Self.menuBarStyleKey, default: .text)
         menuBarLimit = defaults.enumValue(forKey: Self.menuBarLimitKey, default: .upToThree)
-        let legacySelection: MenuBarSelection = defaults.bool(forKey: Self.legacyMenuBarAlwaysShowsKey, default: false) ? .priority : .runningOut
+        let legacySelection: MenuBarSelection =
+            defaults.bool(forKey: Self.legacyMenuBarAlwaysShowsKey, default: false) ? .priority : .runningOut
         menuBarSelection = defaults.enumValue(forKey: Self.menuBarSelectionKey, default: legacySelection)
         showsMenuBarMetricLabels = defaults.bool(forKey: Self.menuBarMetricLabelsKey, default: true)
         showsMenuBarAccountNames = defaults.bool(forKey: Self.menuBarAccountNamesKey, default: false)

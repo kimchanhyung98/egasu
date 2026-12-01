@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -51,15 +52,25 @@ final class AccountCardMappingTests: XCTestCase {
             ("claude", target.id as String?),
             ("cursor", target.id),
         ] {
-            XCTAssertNil(AccountCardPresentationPlanner.switchProfile(
-                providerID: cardID, mode: .separateCards, profileID: profileID, profiles: profiles.profiles
-            ))
+            XCTAssertNil(
+                AccountCardPresentationPlanner.switchProfile(
+                    providerID: cardID,
+                    mode: .separateCards,
+                    profileID: profileID,
+                    profiles: profiles.profiles
+                )
+            )
         }
         var archived = target
         archived.isArchived = true
-        XCTAssertNil(AccountCardPresentationPlanner.switchProfile(
-            providerID: "codex", mode: .separateCards, profileID: target.id, profiles: [archived]
-        ))
+        XCTAssertNil(
+            AccountCardPresentationPlanner.switchProfile(
+                providerID: "codex",
+                mode: .separateCards,
+                profileID: target.id,
+                profiles: [archived]
+            )
+        )
     }
 
     private func makeScratchDefaults() -> UserDefaults {
@@ -84,10 +95,15 @@ final class AccountCardMappingTests: XCTestCase {
             let mapping = AppContainer.accountProfileIDsByCardID(assembly: assembly, profiles: profiles)
 
             for (cardID, expected) in [(family, observed), (snapshotID, selected)] {
-                XCTAssertEqual(AccountCardPresentationPlanner.switchProfile(
-                    providerID: cardID, mode: .separateCards,
-                    profileID: mapping[cardID], profiles: profiles.profiles
-                ), expected)
+                XCTAssertEqual(
+                    AccountCardPresentationPlanner.switchProfile(
+                        providerID: cardID,
+                        mode: .separateCards,
+                        profileID: mapping[cardID],
+                        profiles: profiles.profiles
+                    ),
+                    expected
+                )
             }
             XCTAssertEqual(profiles.preferredProfileID(family: family), selected.id)
         }
@@ -106,10 +122,14 @@ final class AccountCardMappingTests: XCTestCase {
         let mapping = AppContainer.accountProfileIDsByCardID(assembly: assembly, profiles: profiles)
 
         for (cardID, expected) in [("codex", selected), (cardID, target)] {
-            let actual = try XCTUnwrap(AccountCardPresentationPlanner.switchProfile(
-                providerID: cardID, mode: .separateCards,
-                profileID: mapping[cardID], profiles: profiles.profiles
-            ))
+            let actual = try XCTUnwrap(
+                AccountCardPresentationPlanner.switchProfile(
+                    providerID: cardID,
+                    mode: .separateCards,
+                    profileID: mapping[cardID],
+                    profiles: profiles.profiles
+                )
+            )
             XCTAssertEqual(actual.id, expected.id)
             XCTAssertEqual(actual.label, expected.label)
         }
@@ -125,15 +145,25 @@ final class AccountCardMappingTests: XCTestCase {
             ("claude", .separateCards, target.id),
             ("cursor", .separateCards, target.id),
         ] {
-            XCTAssertNil(AccountCardPresentationPlanner.switchProfile(
-                providerID: cardID, mode: mode, profileID: profileID, profiles: profiles.profiles
-            ))
+            XCTAssertNil(
+                AccountCardPresentationPlanner.switchProfile(
+                    providerID: cardID,
+                    mode: mode,
+                    profileID: profileID,
+                    profiles: profiles.profiles
+                )
+            )
         }
         var archived = target
         archived.isArchived = true
-        XCTAssertNil(AccountCardPresentationPlanner.switchProfile(
-            providerID: "codex", mode: .separateCards, profileID: target.id, profiles: [archived]
-        ))
+        XCTAssertNil(
+            AccountCardPresentationPlanner.switchProfile(
+                providerID: "codex",
+                mode: .separateCards,
+                profileID: target.id,
+                profiles: [archived]
+            )
+        )
     }
 
     func testBareFamilyCardMapsToTheSelectedProfileWhenTheObservedIdentityMatches() throws {
@@ -157,7 +187,8 @@ final class AccountCardMappingTests: XCTestCase {
         let mapping = AppContainer.accountProfileIDsByCardID(assembly: assembly, profiles: profiles)
 
         XCTAssertEqual(
-            mapping["codex"], work.id,
+            mapping["codex"],
+            work.id,
             "an unresolved launch keeps the managed selection attached to the bare card"
         )
     }
@@ -246,7 +277,7 @@ final class AccountCardMappingTests: XCTestCase {
         let authStore = CodexAuthStore(environment: environment, files: FakeFiles(), keychain: FakeKeychain())
         let scanner = CodexLogUsageScanner(environment: environment, incrementalScanner: IncrementalJSONLScanner())
         let sharedMetricIDs: Set<String> = [
-            "codex.trend", "codex.today", "codex.yesterday", "codex.last30", "codex.resetWatch"
+            "codex.trend", "codex.today", "codex.yesterday", "codex.last30", "codex.resetWatch",
         ]
 
         for sharedIdentity in [profiles[0].identityKey, profiles[1].identityKey, "identity-unregistered"] {
@@ -264,12 +295,16 @@ final class AccountCardMappingTests: XCTestCase {
             let mapping = AppContainer.accountProfileIDsByCardID(assembly: assembly, profiles: store)
             let runtimes: [ProviderRuntime] = (["codex"] + snapshots.map(\.id)).map { cardID in
                 CodexProvider(
-                    provider: CodexProvider.makeProvider(id: cardID), authStore: authStore, logUsageScanner: scanner,
+                    provider: CodexProvider.makeProvider(id: cardID),
+                    authStore: authStore,
+                    logUsageScanner: scanner,
                     includeSharedUsage: cardID == "codex"
                 )
             }
             let layout = LayoutStore(
-                registry: .from(runtimes), defaults: makeScratchDefaults(), profileIDsByCardID: mapping
+                registry: .from(runtimes),
+                defaults: makeScratchDefaults(),
+                profileIDsByCardID: mapping
             )
             let ordered = AccountCardPresentationPlanner.orderedCardIDs(
                 layout.displayGroups.map(\.id),

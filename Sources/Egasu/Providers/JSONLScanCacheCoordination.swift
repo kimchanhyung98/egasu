@@ -15,6 +15,7 @@ actor JSONLParsePermitPool {
         self.available = limit
     }
 
+    /// 실행 슬롯을 얻으면 true 반환. 성공한 호출만 release로 슬롯 반환 필요.
     func acquire() async -> Bool {
         guard !Task.isCancelled else { return false }
         if available > 0 {

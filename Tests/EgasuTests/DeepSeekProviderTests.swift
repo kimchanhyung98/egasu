@@ -13,7 +13,8 @@ final class DeepSeekProviderTests: XCTestCase {
     private func provider(_ body: String, status: Int = 200) -> (DeepSeekProvider, FakeHTTPClient) {
         let http = FakeHTTPClient(response: .init(statusCode: status, headers: [:], body: Data(body.utf8)))
         let provider = DeepSeekProvider(
-            files: FakeFiles(), environment: FakeEnvironment(["DEEPSEEK_API_KEY": "test-only"]),
+            files: FakeFiles(),
+            environment: FakeEnvironment(["DEEPSEEK_API_KEY": "test-only"]),
             usageClient: .init(http: http)
         )
         return (provider, http)
@@ -52,7 +53,10 @@ final class DeepSeekProviderTests: XCTestCase {
         XCTAssertNil(snapshot.refreshFailure)
         XCTAssertEqual(snapshot.lines, [.badge(label: "API Access", text: "Available")])
         let usd = WidgetDataResolver.resolve(
-            provider.widgetDescriptors[0], snapshot: snapshot, codexResetWatch: .init())
+            provider.widgetDescriptors[0],
+            snapshot: snapshot,
+            codexResetWatch: .init()
+        )
         XCTAssertFalse(usd.hasData)
     }
 
@@ -61,7 +65,9 @@ final class DeepSeekProviderTests: XCTestCase {
         let (provider, _) = provider(#"{"is_available":true,"balance_infos":[\#(entry),\#(cny)]}"#)
         let snapshot = await provider.refresh()
         let state = LocalUsageAPI.State(
-            enabledOrderedIDs: ["deepseek"], knownIDs: ["deepseek"], snapshots: ["deepseek": snapshot]
+            enabledOrderedIDs: ["deepseek"],
+            knownIDs: ["deepseek"],
+            snapshots: ["deepseek": snapshot]
         )
 
         for path in ["/v1/usage", "/v1/usage/deepseek"] {
@@ -88,8 +94,10 @@ final class DeepSeekProviderTests: XCTestCase {
             let (provider, _) = provider(#"{"is_available":true,"balance_infos":[\#(entries)]}"#)
             let snapshot = await provider.refresh()
             let state = LocalUsageAPI.State(
-                enabledOrderedIDs: ["deepseek"], knownIDs: ["deepseek"],
-                snapshots: ["deepseek": snapshot], limitDescriptors: ["deepseek": provider.widgetDescriptors],
+                enabledOrderedIDs: ["deepseek"],
+                knownIDs: ["deepseek"],
+                snapshots: ["deepseek": snapshot],
+                limitDescriptors: ["deepseek": provider.widgetDescriptors],
                 generatedAt: Date()
             )
             let response = LocalUsageAPI.respond(method: "GET", path: "/v1/limits/deepseek", state: state)
@@ -144,14 +152,20 @@ final class DeepSeekProviderTests: XCTestCase {
         let (provider, http) = provider(#"{"is_available":true,"balance_infos":[\#(entry)]}"#)
         let cache = ProviderSnapshotCache(userDefaults: defaults)
         let store = WidgetDataStore(
-            registry: .from([provider]), providers: [provider], cache: cache, defaults: defaults)
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults
+        )
         let id = provider.provider.id
         _ = await store.refresh(providerID: id, force: true)
         let initial = try XCTUnwrap(store.snapshots[id])
         let identity = try XCTUnwrap(initial.producedByIdentityKey)
         let wire = LocalUsageAPI.respond(
-            method: "GET", path: "/v1/usage/deepseek",
-            state: .init(enabledOrderedIDs: [id], knownIDs: [id], snapshots: [id: initial]))
+            method: "GET",
+            path: "/v1/usage/deepseek",
+            state: .init(enabledOrderedIDs: [id], knownIDs: [id], snapshots: [id: initial])
+        )
         let payload = String(decoding: try XCTUnwrap(wire.body), as: UTF8.self)
         XCTAssertFalse(payload.contains(identity))
         XCTAssertFalse(payload.contains("test-only"))
@@ -186,8 +200,10 @@ final class DeepSeekProviderTests: XCTestCase {
             return .init(statusCode: 200, headers: [:], body: Data(body.utf8))
         }
         let runtime = DeepSeekProvider(
-            files: files, environment: FakeEnvironment(["DEEPSEEK_API_KEY": "first-fixture"]),
-            usageClient: .init(http: http))
+            files: files,
+            environment: FakeEnvironment(["DEEPSEEK_API_KEY": "first-fixture"]),
+            usageClient: .init(http: http)
+        )
         let snapshot = await runtime.refresh()
         XCTAssertNotNil(snapshot.refreshFailure)
         XCTAssertNil(snapshot.line(label: "Balance (USD)"))
@@ -198,7 +214,10 @@ final class DeepSeekProviderTests: XCTestCase {
     func testMissingKeyDoesNotSendRequest() async {
         let http = FakeHTTPClient(response: .init(statusCode: 200, headers: [:], body: Data()))
         let provider = DeepSeekProvider(
-            files: FakeFiles(), environment: FakeEnvironment(), usageClient: .init(http: http))
+            files: FakeFiles(),
+            environment: FakeEnvironment(),
+            usageClient: .init(http: http)
+        )
         let detected = await provider.hasLocalCredentials()
         let snapshot = await provider.refresh()
         XCTAssertFalse(detected)
@@ -214,20 +233,30 @@ extension DashboardSnapshotTests {
             isAvailable: true,
             balanceInfos: [
                 .init(currency: .cny, totalBalance: "110.00", toppedUpBalance: "100.00", grantedBalance: "10.00")
-            ])
+            ]
+        )
         let snapshot = try balance.snapshot(for: runtime.provider)
         try L10n.withLanguage(.korean) {
             let lines = runtime.widgetDescriptors.map { descriptor in
                 DashboardLine(
                     descriptor: descriptor,
-                    data: WidgetDataResolver.resolve(descriptor, snapshot: snapshot, codexResetWatch: .init()))
+                    data: WidgetDataResolver.resolve(descriptor, snapshot: snapshot, codexResetWatch: .init())
+                )
             }.filter(\.isVisible)
             XCTAssertEqual(lines.map(\.id), ["deepseek.balanceCNY", "deepseek.api"])
             XCTAssertEqual(lines.map { $0.data.headline }, ["CNY 110.00", "사용 가능"])
             let account = DashboardAccount(
-                provider: runtime.provider, providerName: "DeepSeek", name: nil, lines: lines)
+                provider: runtime.provider,
+                providerName: "DeepSeek",
+                name: nil,
+                lines: lines
+            )
             let family = DashboardFamily(
-                id: "deepseek", provider: runtime.provider, displayName: "DeepSeek", accounts: [account])
+                id: "deepseek",
+                provider: runtime.provider,
+                displayName: "DeepSeek",
+                accounts: [account]
+            )
             let view = DashboardProviderSection(family: family) { DashboardAccountRows(account: $0, plan: nil) }
             let image = try render(view, appearance: .dark, name: "deepseek-balance")
             XCTAssertGreaterThan(image.size.height, DashboardGrid.rowHeight * 2)

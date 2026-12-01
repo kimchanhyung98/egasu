@@ -1,8 +1,8 @@
 import Darwin
 import Foundation
 
-/// 커널 기반 single-instance lock — `SingleInstanceGuard`(#635/#637)의 snapshot이 놓치는 근접 동시 런치 race 차단.
-/// per-bundle 파일의 exclusive `flock`은 커널에서 원자적; holder 종료·crash 시 자동 해제라 stale lock의 재실행 차단 불가.
+/// 같은 번들의 동시 실행을 커널 잠금으로 차단.
+/// 잠금 소유 프로세스가 비정상 종료되어도 커널이 해제하므로 남은 잠금 파일은 재실행을 막지 않음.
 enum SingleInstanceLock {
     enum Acquisition {
         case acquired(Token)
@@ -10,7 +10,7 @@ enum SingleInstanceLock {
         case failed(String)
     }
 
-    /// process 수명 동안 lock 소유 — descriptor를 열어 두어 `flock` 유지. token 해제 시 unlock + close.
+    /// 파일 디스크립터를 열어 잠금 유지 — 토큰 해제 시 잠금과 디스크립터 함께 해제.
     final class Token: Sendable {
         private let fd: CInt
 
@@ -35,13 +35,14 @@ enum SingleInstanceLock {
         else {
             return .failed("Application Support directory unavailable")
         }
-        let lockURL = appSupport
+        let lockURL =
+            appSupport
             .appendingPathComponent(StorageNamespace.legacyName, isDirectory: true)
             .appendingPathComponent("\(bundleIdentifier).lock")
         return acquire(at: lockURL)
     }
 
-    /// 테스트가 temp 파일을 대상으로 lock을 걸 수 있도록 분리한 entry point.
+    /// 지정한 파일에 비차단 잠금 시도 — 성공한 잠금은 반환 토큰이 소유.
     static func acquire(at lockURL: URL) -> Acquisition {
         do {
             try FileManager.default.createDirectory(

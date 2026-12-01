@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 func legacyClaudeZshBlock(home: URL) -> String {
@@ -27,7 +28,7 @@ final class ClaudeSharedLoginRouteTests: XCTestCase {
             .replacingOccurrences(of: "\n}", with: "\nend")
             .replacingOccurrences(of: "\n", with: "\r\n")
         for (shell, path, block) in [
-            ("/bin/zsh", ".zshrc", zsh), ("/opt/homebrew/bin/fish", ".config/fish/config.fish", fish)
+            ("/bin/zsh", ".zshrc", zsh), ("/opt/homebrew/bin/fish", ".config/fish/config.fish", fish),
         ] {
             let files = FakeFiles([home.appendingPathComponent(path).path: "before\n" + block + "\nafter\n"])
             let environment = FakeEnvironment(["SHELL": shell])
@@ -36,10 +37,12 @@ final class ClaudeSharedLoginRouteTests: XCTestCase {
             XCTAssertEqual(route.stateURL(homeDirectory: home).path, config + "/.claude.json")
             XCTAssertNotEqual(
                 route.service(environment: environment),
-                ClaudeAuthStore.baseKeychainServiceName(environment: environment))
+                ClaudeAuthStore.baseKeychainServiceName(environment: environment)
+            )
             XCTAssertEqual(
                 route.service(environment: environment),
-                ClaudeAuthStore.scopedKeychainServiceName(forConfigDirLiteral: config, environment: environment))
+                ClaudeAuthStore.scopedKeychainServiceName(forConfigDirLiteral: config, environment: environment)
+            )
         }
     }
 
@@ -50,13 +53,19 @@ final class ClaudeSharedLoginRouteTests: XCTestCase {
         XCTAssertEqual(route, .plain)
         XCTAssertEqual(route.stateURL(homeDirectory: home).path, "/Users/fixture/.claude.json")
         XCTAssertEqual(
-            route.service(environment: environment), ClaudeAuthStore.baseKeychainServiceName(environment: environment))
+            route.service(environment: environment),
+            ClaudeAuthStore.baseKeychainServiceName(environment: environment)
+        )
     }
 
     func testMissingShellVariableUsesTheSystemLoginShell() throws {
         let files = FakeFiles([home.appendingPathComponent(".zshrc").path: zsh])
         let route = try ClaudeSharedLoginRoute.resolve(
-            homeDirectory: home, files: files, environment: FakeEnvironment(), loginShell: { "/opt/homebrew/bin/fish" })
+            homeDirectory: home,
+            files: files,
+            environment: FakeEnvironment(),
+            loginShell: { "/opt/homebrew/bin/fish" }
+        )
         XCTAssertEqual(route, .plain)
     }
 
@@ -65,12 +74,14 @@ final class ClaudeSharedLoginRouteTests: XCTestCase {
             zsh.replacingOccurrences(of: config, with: "/other"),
             zsh.replacingOccurrences(of: "# ", with: "  # "),
             String(zsh.split(separator: "\n").dropLast().joined(separator: "\n")),
-            zsh + "\n" + zsh, ClaudeLegacyShellProfile.endMarker
+            zsh + "\n" + zsh, ClaudeLegacyShellProfile.endMarker,
         ] {
             let files = FakeFiles([home.appendingPathComponent(".zshrc").path: block])
             XCTAssertThrowsError(
                 try ClaudeSharedLoginRoute.resolve(
-                    homeDirectory: home, files: files, environment: FakeEnvironment(["SHELL": "/bin/zsh"])
+                    homeDirectory: home,
+                    files: files,
+                    environment: FakeEnvironment(["SHELL": "/bin/zsh"])
                 )
             ) { XCTAssertTrue($0 is ClaudeSharedLoginRoute.UnrecognizedSetup) }
         }

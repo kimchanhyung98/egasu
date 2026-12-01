@@ -31,7 +31,11 @@ final class ModelPricing: Sendable {
         self.secondary = secondary
     }
 
-    static let empty = ModelPricing(supplement: PricingSupplement(), primary: PricingCatalog(), secondary: PricingCatalog())
+    static let empty = ModelPricing(
+        supplement: PricingSupplement(),
+        primary: PricingCatalog(),
+        secondary: PricingCatalog()
+    )
 
     /// 모델 단가 조회. 어느 출처에도 가격이 없으면 nil을 반환하여 토큰과 미확정 비용 구분.
     func resolve(model: String, source: Source = .api) -> ModelRates? {
@@ -62,7 +66,7 @@ final class ModelPricing: Sendable {
     private func cursorRates(model: String) -> ModelRates? {
         let scoped = "cursor/" + model
         if let canonical = supplement.canonicalName(for: scoped),
-           let rates = supplement.pricing[canonical]
+            let rates = supplement.pricing[canonical]
         {
             return rates
         }
@@ -117,7 +121,10 @@ final class ModelPricing: Sendable {
     private func fastVariant(_ name: String) -> ModelRates? {
         guard let base = Self.fastBaseName(name), !base.isEmpty else { return nil }
         let undatedBase = base.replacingOccurrences(
-            of: #"-\d{4}-?\d{2}-?\d{2}$"#, with: "", options: .regularExpression)
+            of: #"-\d{4}-?\d{2}-?\d{2}$"#,
+            with: "",
+            options: .regularExpression
+        )
         guard let (key, rates) = baseEntry(base) ?? baseEntry(undatedBase) else { return nil }
         let multiplier: Double
         if rates.fastMultiplier != 1 {

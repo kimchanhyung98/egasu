@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class AccountReadinessInteractionTests: XCTestCase {
@@ -11,7 +12,8 @@ final class AccountReadinessInteractionTests: XCTestCase {
         try await fixture.selectionSwitcher.switchAuthentication(to: fixture.b, in: fixture.store)
 
         XCTAssertFalse(
-            fixture.keychain.noninteractiveReadServices.dropFirst(initialReads).contains(fixture.baseService))
+            fixture.keychain.noninteractiveReadServices.dropFirst(initialReads).contains(fixture.baseService)
+        )
         XCTAssertEqual(fixture.store.preferredProfileID(family: "claude"), fixture.b.id)
         XCTAssertEqual(try fixture.switcher.loadSnapshot(for: fixture.a), rotated)
         XCTAssertNil(try fixture.journal.load())
@@ -37,11 +39,16 @@ final class AccountReadinessInteractionTests: XCTestCase {
         for allowInteraction in [false, true] {
             let keychain = PolicyRecordingKeychain(sharedService: service, sharedCredential: credential)
             try AccountCredentialVault(keychain: keychain).save(
-                .init(credential: credential, claudeOAuthAccount: account), profile: profile)
+                .init(credential: credential, claudeOAuthAccount: account),
+                profile: profile
+            )
             let importer = AccountCredentialImporter(
-                keychain: keychain, environment: environment, homeDirectory: home,
+                keychain: keychain,
+                environment: environment,
+                homeDirectory: home,
                 workspace: AccountSignInWorkspace(baseDirectory: home.appendingPathComponent("workspaces")),
-                httpClient: UnexpectedReadinessNetwork())
+                httpClient: UnexpectedReadinessNetwork()
+            )
 
             let initialWrites = keychain.writeCount
             let initialRegistry = defaults.data(forKey: AccountProfilesStore.storageKey)
@@ -54,7 +61,8 @@ final class AccountReadinessInteractionTests: XCTestCase {
             XCTAssertEqual(keychain.reads.map(\.service), [vault, service, service, vault, service, service])
             XCTAssertEqual(keychain.reads.map(\.forCurrentUser), [true, true, false, true, true, false])
             XCTAssertTrue(
-                keychain.reads.filter { $0.service == vault }.allSatisfy { $0.allowInteraction == allowInteraction })
+                keychain.reads.filter { $0.service == vault }.allSatisfy { $0.allowInteraction == allowInteraction }
+            )
             XCTAssertEqual(keychain.legacyReads, 4, "Claude Code 형식 공유 항목은 CLI 도구로 조회")
             XCTAssertEqual(keychain.writeCount, initialWrites)
             XCTAssertEqual(defaults.data(forKey: AccountProfilesStore.storageKey), initialRegistry)
@@ -72,14 +80,22 @@ final class AccountReadinessInteractionTests: XCTestCase {
         let credential = #"{"claudeAiOauth":{"accessToken":"fixture-token"}}"#
         let keychain = PolicyRecordingKeychain(
             sharedService: ClaudeAuthStore.baseKeychainServiceName(environment: environment),
-            sharedCredential: credential)
+            sharedCredential: credential
+        )
         let profile = AccountProfile(
-            id: "work", family: "claude", label: "Work", identityKey: "account|organization", createdAt: .distantPast)
+            id: "work",
+            family: "claude",
+            label: "Work",
+            identityKey: "account|organization",
+            createdAt: .distantPast
+        )
         try AccountCredentialVault(keychain: keychain).save(
             .init(
                 credential: credential,
-                claudeOAuthAccount: #"{"accountUuid":"account","organizationUuid":"organization"}"#),
-            profile: profile)
+                claudeOAuthAccount: #"{"accountUuid":"account","organizationUuid":"organization"}"#
+            ),
+            profile: profile
+        )
 
         let state = AccountSignInProbe(environment: environment, keychain: keychain, homeDirectory: { home })
             .state(for: profile, isSelected: true)
@@ -97,12 +113,19 @@ final class AccountReadinessInteractionTests: XCTestCase {
         let service = ClaudeAuthStore.baseKeychainServiceName(environment: environment)
         let credential = #"{"claudeAiOauth":{"accessToken":"fixture-token"}}"#
         let profile = AccountProfile(
-            id: "work", family: "claude", label: "Work", identityKey: "account|organization", createdAt: .distantPast)
+            id: "work",
+            family: "claude",
+            label: "Work",
+            identityKey: "account|organization",
+            createdAt: .distantPast
+        )
 
         for allowInteraction in [false, true] {
             let keychain = PolicyRecordingKeychain(sharedService: service, sharedCredential: credential)
             try AccountCredentialVault(keychain: keychain).save(
-                .init(credential: credential, claudeOAuthAccount: account), profile: profile)
+                .init(credential: credential, claudeOAuthAccount: account),
+                profile: profile
+            )
             let probe = AccountSignInProbe(environment: environment, keychain: keychain, homeDirectory: { home })
 
             XCTAssertTrue(probe.state(for: profile, isSelected: true, allowInteraction: allowInteraction).isReady)
@@ -112,7 +135,8 @@ final class AccountReadinessInteractionTests: XCTestCase {
             XCTAssertEqual(keychain.legacyReads, 2, "Claude Code 형식 항목은 승인 정책과 무관하게 CLI 도구로 조회")
             XCTAssertTrue(
                 keychain.reads.filter { $0.service != service }.allSatisfy { $0.allowInteraction == allowInteraction },
-                "저장 인증은 요청한 정책 사용")
+                "저장 인증은 요청한 정책 사용"
+            )
         }
     }
 }

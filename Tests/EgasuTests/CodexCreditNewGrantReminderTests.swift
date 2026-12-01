@@ -1,28 +1,43 @@
 import Foundation
 import Synchronization
 import XCTest
+
 @testable import Egasu
 
 extension CodexCreditExpiryReminderTests {
     func testCompletePreclaimAfterNewGrantKeepsSameExpiryCreditFollowingTwoSuccessfulClaims() async throws {
         try await checkSecondClaimAfterSameExpiryGrant(
-            initialIDs: ["a", "b"], grantedIDs: ["c"], completePreclaim: true)
+            initialIDs: ["a", "b"],
+            grantedIDs: ["c"],
+            completePreclaim: true
+        )
     }
 
     func testCompletePreclaimAfterNewGrantRestoresNewlyConfirmedReservations() async throws {
         try await checkSecondClaimAfterSameExpiryGrant(
-            initialIDs: ["a"], grantedIDs: ["b", "c"], completePreclaim: true)
+            initialIDs: ["a"],
+            grantedIDs: ["b", "c"],
+            completePreclaim: true
+        )
         try await checkSecondClaimAfterSameExpiryGrant(
-            initialIDs: ["a", "b"], grantedIDs: ["c", "d"], completePreclaim: true)
+            initialIDs: ["a", "b"],
+            grantedIDs: ["c", "d"],
+            completePreclaim: true
+        )
     }
 
     func testPartialPreclaimAfterNewGrantDoesNotRestoreSameExpiryReservations() async throws {
         try await checkSecondClaimAfterSameExpiryGrant(
-            initialIDs: ["a", "b"], grantedIDs: ["c"], completePreclaim: false)
+            initialIDs: ["a", "b"],
+            grantedIDs: ["c"],
+            completePreclaim: false
+        )
     }
 
     private func checkSecondClaimAfterSameExpiryGrant(
-        initialIDs: [String], grantedIDs: [String], completePreclaim: Bool
+        initialIDs: [String],
+        grantedIDs: [String],
+        completePreclaim: Bool
     ) async throws {
         let now = Date.now
         let expiry = Date(timeIntervalSince1970: floor(now.timeIntervalSince1970) + 172_800)
@@ -30,11 +45,16 @@ extension CodexCreditExpiryReminderTests {
         let state = try auth(subject: "alice", source: .keychain)
         let initialDates = Array(repeating: expiry, count: initialIDs.count)
         let reading = try verified(
-            snapshot(count: initialIDs.count, expiries: initialDates, observed: now), using: state)
+            snapshot(count: initialIDs.count, expiries: initialDates, observed: now),
+            using: state
+        )
         let provider = CodexProvider.makeProvider()
         let transient = ProviderSnapshot.error(provider: provider, message: "unavailable", category: .http5xx)
         let runtime = SequenceProviderRuntime(
-            provider: provider, descriptors: [], snapshots: [reading, transient, transient])
+            provider: provider,
+            descriptors: [],
+            snapshots: [reading, transient, transient]
+        )
         let store = claimStore([runtime], defaults: defaults(), center: center)
         let loaded = await store.refresh(providerID: "codex", force: true)
         XCTAssertEqual(loaded, .refreshed)
@@ -90,9 +110,14 @@ extension CodexCreditExpiryReminderTests {
         let state = try auth(subject: "alice", source: .keychain)
         let initial = try verified(snapshot(count: 2, expiries: [expiry], observed: now), using: state)
         let countOnly = try verified(
-            snapshot(count: 2, expiries: [], observed: now.addingTimeInterval(120)), using: state)
+            snapshot(count: 2, expiries: [], observed: now.addingTimeInterval(120)),
+            using: state
+        )
         let runtime = SequenceProviderRuntime(
-            provider: CodexProvider.makeProvider(), descriptors: [], snapshots: [initial, countOnly])
+            provider: CodexProvider.makeProvider(),
+            descriptors: [],
+            snapshots: [initial, countOnly]
+        )
         let store = claimStore([runtime], defaults: defaults(), center: center)
         let loaded = await store.refresh(providerID: "codex", force: true)
         XCTAssertEqual(loaded, .refreshed)
@@ -151,7 +176,10 @@ extension CodexCreditExpiryReminderTests {
         let provider = CodexProvider.makeProvider()
         let transient = ProviderSnapshot.error(provider: provider, message: "unavailable", category: .http5xx)
         let runtime = SequenceProviderRuntime(
-            provider: provider, descriptors: [], snapshots: [reading, transient, transient])
+            provider: provider,
+            descriptors: [],
+            snapshots: [reading, transient, transient]
+        )
         let store = claimStore([runtime], defaults: defaults(), center: center)
         let loaded = await store.refresh(providerID: "codex", force: true)
         XCTAssertEqual(loaded, .refreshed)
@@ -204,25 +232,31 @@ extension CodexCreditExpiryReminderTests {
     }
 
     private nonisolated static func creditList(
-        _ ids: [String], expiries: [Date], availableCount: Int? = nil
+        _ ids: [String],
+        expiries: [Date],
+        availableCount: Int? = nil
     ) throws -> Data {
         let credits = zip(ids, expiries).map { ["id": $0, "expires_at": $1.timeIntervalSince1970] as [String: Any] }
         return try JSONSerialization.data(withJSONObject: [
             "available_count": availableCount ?? ids.count,
-            "credits": credits
+            "credits": credits,
         ])
     }
 
     private func claimService(
-        http: any HTTPClient, state: CodexAuthState, store: WidgetDataStore,
+        http: any HTTPClient,
+        state: CodexAuthState,
+        store: WidgetDataStore,
         expectedRefresh: WidgetDataStore.RefreshOutcome
     ) -> CodexResetClaimService {
         let service = CodexResetClaimService(
-            usageClient: CodexUsageClient(http: http), credentialLoader: { _, _ in state },
+            usageClient: CodexUsageClient(http: http),
+            credentialLoader: { _, _ in state },
             refreshAfterClaim: { _ in
                 let refresh = await store.refresh(providerID: "codex", force: true)
                 XCTAssertEqual(refresh, expectedRefresh)
-            })
+            }
+        )
         service.onUnavailable = { store.codexCreditsUnavailable(cardID: "codex", credits: $0) }
         return service
     }

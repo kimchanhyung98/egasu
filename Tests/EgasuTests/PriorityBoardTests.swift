@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class PriorityLimitsTests: XCTestCase {
@@ -93,8 +94,9 @@ final class PriorityBoardTests: XCTestCase {
                 line("codex.weekly", used: 95, resetIn: 3 * 86_400),
                 line("codex.session", used: 75, resetIn: 3_600, period: 5 * 3_600_000),
                 line("codex.spark", used: 100, resetIn: 86_400),
-                line("codex.sparkWeekly", used: 10, resetIn: 3_600)
-            ])
+                line("codex.sparkWeekly", used: 10, resetIn: 3_600),
+            ]
+        )
         let board = PriorityBoard.make(accounts: [account], useItOrLoseIt: true, now: now)
 
         XCTAssertEqual(board.summary, .listed)
@@ -146,7 +148,10 @@ final class PriorityBoardTests: XCTestCase {
     func testHiddenThresholdCanStillQualifyForBurningFastWithoutChangingItsGauge() {
         let line = line("codex.fast", used: 95, resetIn: 3.5 * 86_400)
         let board = PriorityBoard.make(
-            accounts: [account("codex", lines: [line])], visibleLevels: [.warning], burningFast: BurningFast(), now: now
+            accounts: [account("codex", lines: [line])],
+            visibleLevels: [.warning],
+            burningFast: BurningFast(),
+            now: now
         )
         XCTAssertEqual(board.attention.map(\.id), [line.id])
         XCTAssertNotNil(board.attention.first?.runOutText(now: now))
@@ -163,7 +168,11 @@ final class PriorityBoardTests: XCTestCase {
         XCTAssertTrue(before.useItOrLoseIt.isEmpty)
         XCTAssertEqual(before.nextUseItOrLoseItChange, start)
         let during = PriorityBoard.make(
-            accounts: [account], visibleLevels: [.critical], useItOrLoseIt: true, now: start)
+            accounts: [account],
+            visibleLevels: [.critical],
+            useItOrLoseIt: true,
+            now: start
+        )
         XCTAssertEqual(during.useItOrLoseIt.map(\.id), [line.id])
         XCTAssertEqual(during.useItOrLoseIt.first?.severity, .warning)
         XCTAssertEqual(during.nextUseItOrLoseItChange, data.resetsAt)
@@ -175,19 +184,24 @@ final class PriorityBoardTests: XCTestCase {
             line("codex.low", used: 95, resetIn: 3 * 86_400),
             line("codex.fast", used: 60, resetIn: 3.5 * 86_400),
             line("codex.soon", used: 10, resetIn: 3_600),
-            line("codex.calm", used: 10, resetIn: 6 * 86_400)
+            line("codex.calm", used: 10, resetIn: 6 * 86_400),
         ]
         let other = account(
             "codex@work",
             lines: [
                 line("codex@work.low", used: 95, resetIn: 3 * 86_400),
                 line("codex@work.spent", used: 100, resetIn: 86_400),
-                line("codex@work.soon", used: 10, resetIn: 3_600)
-            ])
+                line("codex@work.soon", used: 10, resetIn: 3_600),
+            ]
+        )
         let accounts = [account("codex", lines: pinnedLines), other]
         let board = PriorityBoard.make(
-            accounts: accounts, pinned: Set(pinnedLines.map(\.id)),
-            burningFast: BurningFast(), useItOrLoseIt: true, now: now)
+            accounts: accounts,
+            pinned: Set(pinnedLines.map(\.id)),
+            burningFast: BurningFast(),
+            useItOrLoseIt: true,
+            now: now
+        )
         XCTAssertEqual(board.pinned.map(\.id), pinnedLines.map(\.id))
         XCTAssertEqual(board.attention.map(\.id), ["codex@work.low"])
         XCTAssertEqual(board.usedUp.map(\.id), ["codex@work.spent"])
@@ -219,7 +233,12 @@ final class PriorityBoardTests: XCTestCase {
 
     func testForecastChartAndPeriodRowsNeverEnterAutomaticSections() {
         var forecast = WidgetData(
-            title: "Reset Watch", icon: .providerMark("codex"), kind: .percent, used: 99, limit: 100)
+            title: "Reset Watch",
+            icon: .providerMark("codex"),
+            kind: .percent,
+            used: 99,
+            limit: 100
+        )
         forecast.forecast = .init()
         var chart = WidgetData(title: "Usage Trend", icon: .providerMark("codex"), kind: .count, used: 0, limit: nil)
         chart.isChart = true
@@ -227,8 +246,9 @@ final class PriorityBoardTests: XCTestCase {
             "codex",
             lines: [
                 DashboardLine(descriptor: descriptor("codex.resetWatch"), data: forecast),
-                DashboardLine(descriptor: descriptor("codex.trend"), data: chart)
-            ])
+                DashboardLine(descriptor: descriptor("codex.trend"), data: chart),
+            ]
+        )
         let board = PriorityBoard.make(accounts: [account], burningFast: BurningFast(), useItOrLoseIt: true, now: now)
         XCTAssertTrue(board.attention.isEmpty)
         XCTAssertTrue(board.usedUp.isEmpty)
@@ -241,20 +261,28 @@ final class PriorityBoardTests: XCTestCase {
         XCTAssertEqual(empty.summary, .noReportedLimits)
         XCTAssertFalse(empty.showsClearRow)
         let reported = PriorityBoard.make(
-            accounts: [account("codex", lines: [line("codex.weekly", used: 10, resetIn: 3 * 86_400)])], now: now)
+            accounts: [account("codex", lines: [line("codex.weekly", used: 10, resetIn: 3 * 86_400)])],
+            now: now
+        )
         XCTAssertEqual(reported.summary, .allClear)
         XCTAssertTrue(reported.showsClearRow)
         XCTAssertTrue(reported.offersAllUsage)
         let pinned = PriorityBoard.make(
             accounts: [account("codex", lines: [line("codex.weekly", used: 10, resetIn: 3 * 86_400)])],
-            pinned: ["codex.weekly"], now: now)
+            pinned: ["codex.weekly"],
+            now: now
+        )
         XCTAssertFalse(pinned.offersAllUsage)
     }
 
     func testWaitingAndNoticesDecideSummary() {
         let waiting = DashboardAccount(
-            provider: provider("cursor"), providerName: "Cursor", name: nil, lines: [],
-            waitingMetricIDs: ["cursor.usage"])
+            provider: provider("cursor"),
+            providerName: "Cursor",
+            name: nil,
+            lines: [],
+            waitingMetricIDs: ["cursor.usage"]
+        )
         XCTAssertEqual(PriorityBoard.make(accounts: [waiting], now: now).summary, .waitingForUsage)
 
         let failing = account("cursor", lines: [])
@@ -265,8 +293,13 @@ final class PriorityBoardTests: XCTestCase {
 
     func testAccountNameSwitchesToTheLoginEmailButShareImagesNeverShowIt() {
         let named = DashboardAccount(
-            provider: provider("codex"), providerName: "Codex", name: "work", email: "me@example.com", isInUse: true,
-            lines: [])
+            provider: provider("codex"),
+            providerName: "Codex",
+            name: "work",
+            email: "me@example.com",
+            isInUse: true,
+            lines: []
+        )
         XCTAssertEqual(named.showingEmail.subtitle, "me@example.com")
         XCTAssertTrue(named.showingEmail.isNamedByEmail, "긴 이메일은 가운데 생략")
         XCTAssertEqual(named.showingEmail.email, "me@example.com", "다시 눌러 계정명으로 돌아갈 수 있음")
@@ -277,7 +310,11 @@ final class PriorityBoardTests: XCTestCase {
         XCTAssertNil(named.showingEmail.hidingEmail.name, "이메일 보기 상태로 만들어도 공유 이미지에서는 제외")
 
         let unknown = DashboardAccount(
-            provider: provider("openrouter"), providerName: "OpenRouter", name: nil, lines: [])
+            provider: provider("openrouter"),
+            providerName: "OpenRouter",
+            name: nil,
+            lines: []
+        )
         XCTAssertEqual(unknown.showingEmail.subtitle, "OpenRouter", "이메일을 모르는 계정은 그대로")
         XCTAssertFalse(unknown.isInUse)
     }
@@ -285,15 +322,21 @@ final class PriorityBoardTests: XCTestCase {
     func testOnlyNonpositiveBalanceIsUsedUp() {
         for amount in [0.0, -3, 3] {
             var balance = WidgetData(
-                title: "Balance", icon: .providerMark("openrouter"), kind: .dollars, used: 0, limit: nil,
-                unboundedValueWord: "left")
+                title: "Balance",
+                icon: .providerMark("openrouter"),
+                kind: .dollars,
+                used: 0,
+                limit: nil,
+                unboundedValueWord: "left"
+            )
             balance.values = [MetricValue(number: amount, kind: .dollars)]
             let descriptor = descriptor("openrouter.balance")
                 .exportingLimit("balance", kind: .balance, unit: "usd", source: .value(kind: .dollars))
             let account = account("openrouter", lines: [DashboardLine(descriptor: descriptor, data: balance)])
             XCTAssertEqual(
                 PriorityBoard.make(accounts: [account], now: now).usedUp.map(\.id),
-                amount <= 0 ? ["openrouter.balance"] : [])
+                amount <= 0 ? ["openrouter.balance"] : []
+            )
             let pinned = PriorityBoard.make(accounts: [account], pinned: ["openrouter.balance"], now: now)
             XCTAssertEqual(pinned.pinned.map(\.id), ["openrouter.balance"])
             XCTAssertEqual(pinned.pinned.first?.item?.reason, amount <= 0 ? .emptyBalance : nil)
@@ -304,8 +347,13 @@ final class PriorityBoardTests: XCTestCase {
     func testZeroSpendWithoutABalanceResourceIsNotUsedUp() {
         // Copilot Org Spend처럼 지출 값이 $0이어도 잔액이 아니면 소진됨 아님.
         var spend = WidgetData(
-            title: "Org Spend", icon: .providerMark("copilot"), kind: .dollars, used: 0, limit: nil,
-            unboundedValueWord: "spent")
+            title: "Org Spend",
+            icon: .providerMark("copilot"),
+            kind: .dollars,
+            used: 0,
+            limit: nil,
+            unboundedValueWord: "spent"
+        )
         spend.values = [MetricValue(number: 0, kind: .dollars)]
         let descriptor = descriptor("copilot.orgSpend")
             .exportingLimit("orgSpend", unit: "usd", source: .value(kind: .dollars))
@@ -344,7 +392,9 @@ final class PriorityBoardTests: XCTestCase {
     private func descriptor(_ id: String) -> WidgetDescriptor {
         let providerID = String(id.split(separator: ".")[0])
         return WidgetDescriptor(
-            id: id, providerID: providerID, metricLabel: id,
+            id: id,
+            providerID: providerID,
+            metricLabel: id,
             sample: WidgetData(title: id, icon: .providerMark(providerID), kind: .percent, used: 0, limit: 100)
         )
     }
@@ -353,7 +403,8 @@ final class PriorityBoardTests: XCTestCase {
         XCTAssertEqual(AppContainer.loginEmail(fromAccountLabel: "me@example.com"), "me@example.com")
         XCTAssertEqual(
             AppContainer.loginEmail(fromAccountLabel: "me@example.com (me@example.com's Organization)"),
-            "me@example.com")
+            "me@example.com"
+        )
         XCTAssertEqual(AppContainer.loginEmail(fromAccountLabel: "me@example.com (Acme (US))"), "me@example.com")
         XCTAssertNil(AppContainer.loginEmail(fromAccountLabel: "Acme Team"), "이메일이 없는 라벨")
     }

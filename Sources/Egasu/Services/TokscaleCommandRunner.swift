@@ -68,7 +68,8 @@ struct TokscaleCommandResult: Sendable, Equatable {
     init(exitCode: Int32, output: String, observedLoginRequiredMarker: Bool = false) {
         self.exitCode = exitCode
         self.output = output
-        self.observedLoginRequiredMarker = observedLoginRequiredMarker
+        self.observedLoginRequiredMarker =
+            observedLoginRequiredMarker
             || output.contains(Self.loginRequiredMarker)
     }
 
@@ -190,8 +191,9 @@ struct TokscaleCommandRunner: TokscaleCommandRunning, Sendable {
         for value in values.compactMap({ $0 }) {
             for directory in value.split(separator: ":", omittingEmptySubsequences: false).map(String.init) {
                 guard (directory as NSString).isAbsolutePath,
-                      !directory.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }),
-                      !directories.contains(directory) else { continue }
+                    !directory.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }),
+                    !directories.contains(directory)
+                else { continue }
                 directories.append(directory)
             }
         }

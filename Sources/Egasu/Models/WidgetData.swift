@@ -8,15 +8,15 @@ struct WidgetData: Hashable {
     static let noDataHeadline = "—"
     static var noDataSubtitle: String { L10n.metrics("No data") }
 
-    let title: String          // 예: "Claude 5h"
+    let title: String  // 예: "Claude 5h"
     var localizedTitle: String { L10n.metrics(title) }
 
     let icon: IconSource
     let kind: MetricKind
     var used: Double
-    var limit: Double?         // nil이면 unbounded (number tile) — `.values` line resolve 시 해제
-    var countSuffix: String?   // 예: "credits"
-    var valuePrefix: String?   // 예: forecast의 "~"
+    var limit: Double?  // nil이면 unbounded (number tile) — `.values` line resolve 시 해제
+    var countSuffix: String?  // 예: "credits"
+    var valuePrefix: String?  // 예: forecast의 "~"
     var displayMode: WidgetDisplayMode = .used
     var priorityLimits: PriorityLimits = .standard
     var showsPaceMarks = false
@@ -45,7 +45,7 @@ struct WidgetData: Hashable {
     var periodDurationMs: Int?
     var valueTextOverride: String?
     var subtitleOverride: String?
-    var limitNoun: String?     // dollar limit 뒤 단어 (기본 "limit")
+    var limitNoun: String?  // dollar limit 뒤 단어 (기본 "limit")
     /// unbounded row의 고정 trailing word (예: "left", "spent") — 설정 시 전역 left/used mode 단어 대체.
     var unboundedValueWord: String?
     /// local 추정 tile의 source/disclaimer note — 값 쪽 hover에 렌더, label은 inert 유지.
@@ -250,7 +250,10 @@ struct WidgetData: Hashable {
         if let valueTextOverride { return L10n.metrics(valueTextOverride) }
         if let first = selectedValues.first {
             if let traySuffix, first.kind == .count {
-                return MetricFormatter.labelledValue(MetricFormatter.number(first.number, kind: .count, style: .tray), label: traySuffix)
+                return MetricFormatter.labelledValue(
+                    MetricFormatter.number(first.number, kind: .count, style: .tray),
+                    label: traySuffix
+                )
             }
             return MetricFormatter.string(for: first, style: .tray)
         }
@@ -281,7 +284,8 @@ struct WidgetData: Hashable {
         }
         // 정확한 reset 일시 없는 cycle형 metric은 reset 주기 표시.
         if showsPeriodWithoutResetDate, let periodDurationMs,
-           let duration = Formatters.compactDuration(TimeInterval(periodDurationMs) / 1000) {
+            let duration = Formatters.compactDuration(TimeInterval(periodDurationMs) / 1000)
+        {
             return L10n.metrics("Resets in %@", duration)
         }
         switch kind {
@@ -315,7 +319,10 @@ struct WidgetData: Hashable {
             if selected.count == 1 {
                 let value = selected[0]
                 if value.kind == .dollars, let word = unboundedValueWord {
-                    return MetricFormatter.usageValue(MetricFormatter.number(value.number, kind: .dollars, style: .row), word: word)
+                    return MetricFormatter.usageValue(
+                        MetricFormatter.number(value.number, kind: .dollars, style: .row),
+                        word: word
+                    )
                 }
                 return MetricFormatter.string(for: value, style: .row)
             }
@@ -432,7 +439,8 @@ extension WidgetData {
     /// nil이면 live pace 판정 생략 — bar는 절대 level band로 fallback.
     var paceContext: (limit: Double, resetsAt: Date, period: TimeInterval)? {
         guard hasData, !isForecast, let limit, limit > 0, let resetsAt,
-              let periodDurationMs, periodDurationMs > 0 else { return nil }
+            let periodDurationMs, periodDurationMs > 0
+        else { return nil }
         return (limit, resetsAt, TimeInterval(periodDurationMs) / 1000)
     }
 
@@ -447,8 +455,14 @@ extension WidgetData {
         if isFreshSessionWindow(now: now) { return absoluteLevelState(used: used, limit: limit) }
 
         if let ctx = paceContext,
-           let result = Pace.evaluate(used: used, limit: ctx.limit, resetsAt: ctx.resetsAt,
-                                      periodDuration: ctx.period, now: now) {
+            let result = Pace.evaluate(
+                used: used,
+                limit: ctx.limit,
+                resetsAt: ctx.resetsAt,
+                periodDuration: ctx.period,
+                now: now
+            )
+        {
             switch result.status {
             case .ahead:
                 return .healthy(projectedFraction: result.projectedUsage / ctx.limit)
@@ -462,10 +476,21 @@ extension WidgetData {
             case .behind:
                 // coarse whole-percent meter는 window 초반 허위 blow-out을 projection — used 5% 미만이면 projection 불신, 절대 level band 사용.
                 guard used / ctx.limit >= 0.05 else { return absoluteLevelState(used: used, limit: limit) }
-                let eta = Pace.secondsToRunOut(used: used, limit: ctx.limit, resetsAt: ctx.resetsAt,
-                                               periodDuration: ctx.period, now: now)
-                    .flatMap { Formatters.deadlineLabel("Limit", at: now.addingTimeInterval($0),
-                                                        mode: resetDisplayMode, now: now) }
+                let eta = Pace.secondsToRunOut(
+                    used: used,
+                    limit: ctx.limit,
+                    resetsAt: ctx.resetsAt,
+                    periodDuration: ctx.period,
+                    now: now
+                )
+                .flatMap {
+                    Formatters.deadlineLabel(
+                        "Limit",
+                        at: now.addingTimeInterval($0),
+                        mode: resetDisplayMode,
+                        now: now
+                    )
+                }
                 return .runningOut(eta: eta, projectedFraction: result.projectedUsage / ctx.limit)
             }
         }
@@ -511,7 +536,8 @@ extension WidgetData {
     /// session row는 rolling window 시작 전 "Not started" 표시.
     func boundedTrailingText(now: Date = Date()) -> String? {
         if forecast?.refreshFailed == true {
-            return hasData ? L10n.metrics("Cached forecast · Refresh failed") : L10n.metrics("Unavailable · Retry later")
+            return hasData
+                ? L10n.metrics("Cached forecast · Refresh failed") : L10n.metrics("Unavailable · Retry later")
         }
         guard hasData else { return Self.noDataSubtitle }
         if let subtitleOverride { return L10n.metrics(subtitleOverride) }
@@ -522,7 +548,7 @@ extension WidgetData {
                 ? Formatters.resetAbsoluteLabel(at: resetsAt, now: now)
                 : Formatters.resetRelativeLabel(until: resetsAt, now: now)
         }
-        return boundedSubtitle // 주기/limit/suffix context — flip 대상 아님
+        return boundedSubtitle  // 주기/limit/suffix context — flip 대상 아님
     }
 
     /// provider별 미시작 신호 판정 — Claude는 0%에도 활성 기간이 있으므로 reset 부재 사용.

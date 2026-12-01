@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -69,8 +70,11 @@ final class LayoutStoreTests: XCTestCase {
         XCTAssertNotEqual(store.orderedSupportedMetrics(for: "claude").map(\.id), orderBefore)
 
         XCTAssertTrue(store.undo())
-        XCTAssertEqual(store.orderedSupportedMetrics(for: "claude").map(\.id), orderBefore,
-                       "undo restores the exact prior metric order")
+        XCTAssertEqual(
+            store.orderedSupportedMetrics(for: "claude").map(\.id),
+            orderBefore,
+            "undo restores the exact prior metric order"
+        )
     }
 
     func testUndoReversesProviderReorder() {
@@ -81,8 +85,11 @@ final class LayoutStoreTests: XCTestCase {
         XCTAssertNotEqual(store.customizeGroups.map(\.provider.id), orderBefore)
 
         XCTAssertTrue(store.undo())
-        XCTAssertEqual(store.customizeGroups.map(\.provider.id), orderBefore,
-                       "undo restores the exact prior provider order")
+        XCTAssertEqual(
+            store.customizeGroups.map(\.provider.id),
+            orderBefore,
+            "undo restores the exact prior provider order"
+        )
     }
 
     func testUndoReversesPinAndUnpin() {
@@ -254,8 +261,11 @@ final class LayoutStoreTests: XCTestCase {
             descriptors: WidgetRegistry.mock.descriptors.filter { $0.id != "claude.today" }
         )
         _ = LayoutStore(
-            registry: oldRegistry, defaults: defaults, storageKey: "layout",
-            defaultMetricIDs: ["claude.session", "claude.weekly"], migrationBaselineMetricIDs: ["claude.session", "claude.weekly"]
+            registry: oldRegistry,
+            defaults: defaults,
+            storageKey: "layout",
+            defaultMetricIDs: ["claude.session", "claude.weekly"],
+            migrationBaselineMetricIDs: ["claude.session", "claude.weekly"]
         )
 
         let store = LayoutStore(
@@ -278,8 +288,11 @@ final class LayoutStoreTests: XCTestCase {
             descriptors: WidgetRegistry.mock.descriptors.filter { $0.id != "claude.today" }
         )
         _ = LayoutStore(
-            registry: oldRegistry, defaults: defaults, storageKey: "layout",
-            defaultMetricIDs: ["claude.session"], migrationBaselineMetricIDs: ["claude.session"]
+            registry: oldRegistry,
+            defaults: defaults,
+            storageKey: "layout",
+            defaultMetricIDs: ["claude.session"],
+            migrationBaselineMetricIDs: ["claude.session"]
         )
 
         let store = LayoutStore(
@@ -355,8 +368,10 @@ final class LayoutStoreTests: XCTestCase {
 
         reloaded.setMetricEnabled("cursor.requests", true)
 
-        XCTAssertTrue(LayoutStore(registry: .mock, defaults: defaults, storageKey: "layout")
-            .isMetricEnabled("cursor.requests"))
+        XCTAssertTrue(
+            LayoutStore(registry: .mock, defaults: defaults, storageKey: "layout")
+                .isMetricEnabled("cursor.requests")
+        )
     }
 
     func testNewMetricIsEnabledAfterRetiringOnDemandState() {
@@ -370,8 +385,11 @@ final class LayoutStoreTests: XCTestCase {
             descriptors: WidgetRegistry.mock.descriptors.filter { $0.id != "claude.today" }
         )
         _ = LayoutStore(
-            registry: oldRegistry, defaults: defaults, storageKey: "layout",
-            defaultMetricIDs: ["claude.session"], migrationBaselineMetricIDs: ["claude.session"]
+            registry: oldRegistry,
+            defaults: defaults,
+            storageKey: "layout",
+            defaultMetricIDs: ["claude.session"],
+            migrationBaselineMetricIDs: ["claude.session"]
         )
 
         let store = LayoutStore(
@@ -448,7 +466,7 @@ final class LayoutStoreTests: XCTestCase {
             DevinProvider(),
             GrokProvider(),
             CursorProvider(),
-            ZAIProvider()
+            ZAIProvider(),
         ])
         let store = LayoutStore(registry: registry, defaults: makeDefaults("FreshCustomizeOrder"), storageKey: "layout")
 
@@ -456,41 +474,50 @@ final class LayoutStoreTests: XCTestCase {
             store.orderedSupportedMetrics(for: "claude").map(\.id),
             [
                 "claude.session", "claude.weekly", "claude.fable", "claude.trend", "claude.extra",
-                "claude.sonnet", "claude.today", "claude.yesterday", "claude.last30"
-            ])
+                "claude.sonnet", "claude.today", "claude.yesterday", "claude.last30",
+            ]
+        )
         XCTAssertEqual(
             store.orderedSupportedMetrics(for: "codex").map(\.id),
             [
-                "codex.session", "codex.weekly", "codex.monthly", "codex.individualCredits", "codex.trend", "codex.resetWatch",
+                "codex.session", "codex.weekly", "codex.monthly", "codex.individualCredits", "codex.trend",
+                "codex.resetWatch",
                 "codex.rateLimitResets", "codex.spark", "codex.sparkWeekly", "codex.sparkMonthly", "codex.credits",
-                "codex.today", "codex.yesterday", "codex.last30"
-            ])
+                "codex.today", "codex.yesterday", "codex.last30",
+            ]
+        )
         XCTAssertEqual(
             store.orderedSupportedMetrics(for: "devin").map(\.id),
             [
-                "devin.daily", "devin.weekly", "devin.extra"
-            ])
+                "devin.daily", "devin.weekly", "devin.extra",
+            ]
+        )
         XCTAssertEqual(
             store.orderedSupportedMetrics(for: "grok").map(\.id),
             [
                 "grok.weekly", "grok.monthly", "grok.payAsYouGo",
-                "grok.trend", "grok.today", "grok.yesterday", "grok.last30"
-            ])
+                "grok.trend", "grok.today", "grok.yesterday", "grok.last30",
+            ]
+        )
         XCTAssertEqual(
             store.orderedSupportedMetrics(for: "zai").map(\.id),
             [
-                "zai.session", "zai.weekly", "zai.monthly", "zai.webSearches"
-            ])
+                "zai.session", "zai.weekly", "zai.monthly", "zai.webSearches",
+            ]
+        )
         // Cursor spend tile + usage trend 활성 — live meter 뒤에 선언 순서로 배치
-        XCTAssertEqual(store.orderedSupportedMetrics(for: "cursor").map(\.id), [
-            "cursor.usage", "cursor.auto", "cursor.api", "cursor.onDemand", "cursor.requests",
-            "cursor.credits", "cursor.trend", "cursor.today", "cursor.yesterday", "cursor.last30"
-        ])
+        XCTAssertEqual(
+            store.orderedSupportedMetrics(for: "cursor").map(\.id),
+            [
+                "cursor.usage", "cursor.auto", "cursor.api", "cursor.onDemand", "cursor.requests",
+                "cursor.credits", "cursor.trend", "cursor.today", "cursor.yesterday", "cursor.last30",
+            ]
+        )
     }
 
     func testFreshDefaultLayoutEnablesAllProviderMetrics() {
         let registry = WidgetRegistry.from([
-            ClaudeProvider(), CodexProvider(), DevinProvider(), GrokProvider(), CursorProvider()
+            ClaudeProvider(), CodexProvider(), DevinProvider(), GrokProvider(), CursorProvider(),
         ])
         let store = LayoutStore(registry: registry, defaults: makeDefaults("AllMetricDefaults"), storageKey: "layout")
 
@@ -506,7 +533,7 @@ final class LayoutStoreTests: XCTestCase {
         let persistence = LayoutPersistence(defaults: defaults, storageKey: "layout")
         persistence.savePlaced([
             PlacedWidget(descriptorID: "claude.session"),
-            PlacedWidget(descriptorID: "claude.weekly")
+            PlacedWidget(descriptorID: "claude.weekly"),
         ])
         persistence.saveMetricOrder(["claude": ["claude.weekly", "claude.session"]])
         persistence.saveSeededDefaults(Set(DefaultLayout.metricIDs(in: WidgetRegistry.from([ClaudeProvider()]))))
@@ -519,9 +546,12 @@ final class LayoutStoreTests: XCTestCase {
         )
 
         XCTAssertEqual(store.placed.map(\.descriptorID), ["claude.weekly", "claude.session"])
-        XCTAssertEqual(Array(store.orderedSupportedMetrics(for: "claude").map(\.id).prefix(2)), [
-            "claude.weekly", "claude.session"
-        ])
+        XCTAssertEqual(
+            Array(store.orderedSupportedMetrics(for: "claude").map(\.id).prefix(2)),
+            [
+                "claude.weekly", "claude.session",
+            ]
+        )
         XCTAssertTrue(store.priorityPinIDs.isEmpty)
     }
 
@@ -562,7 +592,9 @@ final class LayoutStoreTests: XCTestCase {
         let defaults = makeDefaults("PinsReload")
         let store = LayoutStore(registry: .mock, defaults: defaults, storageKey: "layout")
         store.setMetric("cursor.usage", pinned: true)
-        XCTAssertTrue(LayoutStore(registry: .mock, defaults: defaults, storageKey: "layout").isMetricPinned("cursor.usage"))
+        XCTAssertTrue(
+            LayoutStore(registry: .mock, defaults: defaults, storageKey: "layout").isMetricPinned("cursor.usage")
+        )
 
         store.setMetric("cursor.usage", pinned: false)
         let reloaded = LayoutStore(registry: .mock, defaults: defaults, storageKey: "layout")
@@ -691,19 +723,27 @@ final class LayoutStoreTests: XCTestCase {
         XCTAssertTrue(store.reorderMetric(dragged: "claude.weekly", target: "claude.session", in: "claude"))
 
         let group = store.displayGroups.first { $0.provider.id == "claude" }
-        XCTAssertEqual(group?.widgets.compactMap { store.descriptor(for: $0)?.id }, ["claude.weekly", "claude.session"])
+        XCTAssertEqual(
+            group?.widgets.compactMap { store.descriptor(for: $0)?.id },
+            ["claude.weekly", "claude.session"]
+        )
     }
 
     func testLegacyFoldedOnlyProviderStillShowsRows() {
         let defaults = makeDefaults("FoldedOnly")
-        saveStored([PlacedWidget(descriptorID: "claude.session"), PlacedWidget(descriptorID: "claude.weekly")],
-                   forKey: "layout", in: defaults)
+        saveStored(
+            [PlacedWidget(descriptorID: "claude.session"), PlacedWidget(descriptorID: "claude.weekly")],
+            forKey: "layout",
+            in: defaults
+        )
         defaults.set(["claude.session", "claude.weekly"], forKey: "layout.expandedMetrics")
 
         let store = LayoutStore(registry: .mock, defaults: defaults, storageKey: "layout")
 
-        XCTAssertEqual(store.displayGroups.first { $0.provider.id == "claude" }?.widgets.map(\.descriptorID),
-                       ["claude.session", "claude.weekly"])
+        XCTAssertEqual(
+            store.displayGroups.first { $0.provider.id == "claude" }?.widgets.map(\.descriptorID),
+            ["claude.session", "claude.weekly"]
+        )
         XCTAssertNil(defaults.object(forKey: "layout.expandedMetrics"))
     }
 
@@ -791,7 +831,10 @@ final class LayoutStoreTests: XCTestCase {
         )
         // customizeGroups는 disabled provider 제외, 지원 지표 목록은 유지
         XCTAssertNil(store.customizeGroups.first { $0.provider.id == "codex" })
-        XCTAssertEqual(store.orderedSupportedMetrics(for: "codex").map(\.id), MockData.descriptors(for: "codex").map(\.id))
+        XCTAssertEqual(
+            store.orderedSupportedMetrics(for: "codex").map(\.id),
+            MockData.descriptors(for: "codex").map(\.id)
+        )
     }
 
     func testAccountDetailListsMetricsInTheSavedFlatOrder() {

@@ -10,18 +10,25 @@ extension CursorProvider {
         if let percent = facts.totalPercentUsed {
             mapped.lines.append(
                 .progress(
-                    label: "Total usage", used: percent, limit: 100, format: .percent,
-                    resetsAt: cycle.resetsAt, periodDurationMs: cycle.periodDurationMs))
+                    label: "Total usage",
+                    used: percent,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: cycle.resetsAt,
+                    periodDurationMs: cycle.periodDurationMs
+                )
+            )
         } else {
             mapped.incompleteQuotaWindows.insert(.weekly)
             noteDegraded(.cursorPlan, category: .decoding, localContext: "unified weekly usage missing")
         }
         if let balance = await fetchOptionalJSONObject(
-            label: "unified-balance", operation: .cursorBalance,
+            label: "unified-balance",
+            operation: .cursorBalance,
             request: {
                 try await self.usageClient.fetchUnifiedBalance(accessToken: token)
-            })
-        {
+            }
+        ) {
             // Connect 응답은 잔액이 0이면 필드 자체를 생략.
             let cents = balance["usdRemainingCents"].map(ProviderParse.number) ?? 0
             if let cents, cents >= 0 {
@@ -30,17 +37,20 @@ extension CursorProvider {
                         label: "Credits",
                         values: [
                             MetricValue(number: ProviderParse.centsToDollars(cents), kind: .dollars)
-                        ]))
+                        ]
+                    )
+                )
             } else {
                 noteDegraded(.cursorBalance, category: .decoding, localContext: "invalid unified credit balance")
             }
         }
         if let status = await fetchOptionalJSONObject(
-            label: "usage-status", operation: .cursorFallback,
+            label: "usage-status",
+            operation: .cursorFallback,
             request: {
                 try await self.usageClient.fetchUsageStatus(accessToken: token)
-            })
-        {
+            }
+        ) {
             do {
                 if let line = try Self.additionalUsage(status) { mapped.lines.append(line) }
             } catch {
@@ -73,24 +83,33 @@ extension CursorProvider {
             reset.flatMap { Int(exactly: ($0.timeIntervalSince(start) * 1000).rounded()) }
         }
         return .progress(
-            label: "On-demand", used: dollars, limit: ProviderParse.centsToDollars(limit), format: .dollars,
-            resetsAt: reset, periodDurationMs: duration.flatMap { $0 > 0 ? $0 : nil })
+            label: "On-demand",
+            used: dollars,
+            limit: ProviderParse.centsToDollars(limit),
+            format: .dollars,
+            resetsAt: reset,
+            periodDurationMs: duration.flatMap { $0 > 0 ? $0 : nil }
+        )
     }
 
     func fetchCreditGrants(accessToken: String) async -> [String: Any]? {
         guard
             let body = await fetchOptionalJSONObject(
-                label: "credit-grants", operation: .cursorCredits,
+                label: "credit-grants",
+                operation: .cursorCredits,
                 request: {
                     try await self.usageClient.fetchCredits(accessToken: accessToken)
-                })
+                }
+            )
         else {
             return nil
         }
         guard let hasCreditGrants = body["hasCreditGrants"] as? Bool else {
             noteDegraded(
-                .cursorCredits, category: .decoding,
-                localContext: "optional credit-grants response contained invalid grant metadata")
+                .cursorCredits,
+                category: .decoding,
+                localContext: "optional credit-grants response contained invalid grant metadata"
+            )
             return nil
         }
         if hasCreditGrants {
@@ -98,8 +117,10 @@ extension CursorProvider {
                 let usedCents = ProviderParse.number(body["usedCents"]), usedCents >= 0
             else {
                 noteDegraded(
-                    .cursorCredits, category: .decoding,
-                    localContext: "optional credit-grants response contained invalid grant metadata")
+                    .cursorCredits,
+                    category: .decoding,
+                    localContext: "optional credit-grants response contained invalid grant metadata"
+                )
                 return nil
             }
         }
@@ -110,18 +131,22 @@ extension CursorProvider {
     func fetchStripeBilling(accessToken: String) async -> (balanceCents: Double, isMerged: Bool) {
         guard
             let body = await fetchOptionalJSONObject(
-                label: "prepaid-balance", operation: .cursorBalance,
+                label: "prepaid-balance",
+                operation: .cursorBalance,
                 request: {
                     try await self.usageClient.fetchStripeBalance(accessToken: accessToken)
-                })
+                }
+            )
         else {
             return (0, false)
         }
         let isMerged = (body["planAccess"] as? [String: Any])?["isMerged"] as? Bool == true
         guard ProviderParse.number(body["customerBalance"]) != nil else {
             noteDegraded(
-                .cursorBalance, category: .decoding,
-                localContext: "optional prepaid-balance response contained invalid balance metadata")
+                .cursorBalance,
+                category: .decoding,
+                localContext: "optional prepaid-balance response contained invalid balance metadata"
+            )
             return (0, isMerged)
         }
         AppDiagnostics.record(.cursorBalance, result: .success, providerID: provider.id)

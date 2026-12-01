@@ -1,5 +1,6 @@
-import os
 import XCTest
+import os
+
 @testable import Egasu
 
 @MainActor
@@ -12,8 +13,11 @@ final class ClaudeIdentityRecoveryEdgeTests: XCTestCase {
         for metadata in [nil, "invalid-json", "{}", #"{"accountUuid":""}"#] as [String?] {
             let keychain = ServiceKeychain()
             let profile = AccountProfile(
-                id: "saved-account", family: "claude", label: "Saved Account",
-                identityKey: "account-a|test-org", createdAt: .distantPast
+                id: "saved-account",
+                family: "claude",
+                label: "Saved Account",
+                identityKey: "account-a|test-org",
+                createdAt: .distantPast
             )
             let vault = AccountCredentialVault(keychain: keychain)
             let entry = AccountCredentialVault.Entry(credential: credentials(), claudeOAuthAccount: metadata)
@@ -24,11 +28,15 @@ final class ClaudeIdentityRecoveryEdgeTests: XCTestCase {
             let runtime = ClaudeProvider(
                 provider: ClaudeProvider.makeProvider(id: "claude@profile-saved-account"),
                 authStore: ClaudeAuthStore(
-                    environment: FakeEnvironment(), files: FakeFiles(), keychain: keychain,
+                    environment: FakeEnvironment(),
+                    files: FakeFiles(),
+                    keychain: keychain,
                     scope: .accountSnapshot(profileID: profile.id)
                 ),
-                usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: isolatedClaudeUsageStore(),
-                logUsageScanner: ClaudeLogFixture.scanner(home: nil), includeSharedUsage: false,
+                usageClient: ClaudeUsageClient(httpClient: http),
+                usageStateStore: isolatedClaudeUsageStore(),
+                logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+                includeSharedUsage: false,
                 pricing: { TestPricing.bundled }
             )
 
@@ -53,7 +61,10 @@ final class ClaudeIdentityRecoveryEdgeTests: XCTestCase {
                 return HTTPResponse(statusCode: 401, headers: [:], body: Data())
             }
             if request.url.path.hasSuffix("/profile") { return Self.profile(account: "ACCOUNT-A") }
-            let count = usageCount.withLock { $0 += 1; return $0 }
+            let count = usageCount.withLock {
+                $0 += 1
+                return $0
+            }
             return count == 1 ? Self.usage() : HTTPResponse(statusCode: 429, headers: [:], body: Data())
         }
         func makeProvider() -> ClaudeProvider {
@@ -73,14 +84,18 @@ final class ClaudeIdentityRecoveryEdgeTests: XCTestCase {
         XCTAssertEqual(restarted.line(label: "Session"), Self.session)
         XCTAssertNil(restarted.liveQuotaObservedAt)
         XCTAssertEqual(usageCount.withLock { $0 }, 2)
-        XCTAssertEqual(Array(http.requests.dropFirst(requestsBeforeRestart)).map(\.url.path), [
-            "/api/oauth/profile", "/api/oauth/profile"
-        ])
+        XCTAssertEqual(
+            Array(http.requests.dropFirst(requestsBeforeRestart)).map(\.url.path),
+            [
+                "/api/oauth/profile", "/api/oauth/profile",
+            ]
+        )
     }
 
     func testAccountOnlyFileFallbackRejectsAnotherAccount() async {
         await assertRejectedFallback(
-            metadata: accountOnlyMetadata, profile: Self.profile(account: "account-b"),
+            metadata: accountOnlyMetadata,
+            profile: Self.profile(account: "account-b"),
             primaryRequestPath: "/api/oauth/profile"
         )
     }
@@ -102,9 +117,16 @@ final class ClaudeIdentityRecoveryEdgeTests: XCTestCase {
                 return Self.profile(organization: isAnotherOrganization ? "another-org" : "test-org")
             }
             if isAnotherOrganization {
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":77}}"#.utf8))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(#"{"five_hour":{"utilization":77}}"#.utf8)
+                )
             }
-            let count = originalUsageCount.withLock { $0 += 1; return $0 }
+            let count = originalUsageCount.withLock {
+                $0 += 1
+                return $0
+            }
             return count == 1 ? Self.usage() : HTTPResponse(statusCode: 429, headers: [:], body: Data())
         }
         func makeProvider() -> ClaudeProvider {
@@ -122,31 +144,50 @@ final class ClaudeIdentityRecoveryEdgeTests: XCTestCase {
 
         XCTAssertEqual(first.line(label: "Session"), Self.session)
         XCTAssertNotNil(limited.usageRetryAfter)
-        XCTAssertEqual(otherOrganization.line(label: "Session"), .progress(
-            label: "Session", used: 77, limit: 100, format: .percent, periodDurationMs: MetricPeriod.sessionMs
-        ))
+        XCTAssertEqual(
+            otherOrganization.line(label: "Session"),
+            .progress(
+                label: "Session",
+                used: 77,
+                limit: 100,
+                format: .percent,
+                periodDurationMs: MetricPeriod.sessionMs
+            )
+        )
         XCTAssertNil(otherOrganization.usageRetryAfter)
         XCTAssertEqual(otherOrganization.quotaObservedAt, start.addingTimeInterval(2))
         XCTAssertEqual(originalOrganization.line(label: "Session"), Self.session)
         XCTAssertEqual(originalOrganization.usageRetryAfter, limited.usageRetryAfter)
         XCTAssertEqual(originalOrganization.quotaObservedAt, start)
         XCTAssertEqual(originalUsageCount.withLock { $0 }, 2)
-        XCTAssertEqual(http.requests.filter {
-            $0.url.path.hasSuffix("/usage") && $0.headers["Authorization"] == "Bearer other-org-token"
-        }.count, 1)
+        XCTAssertEqual(
+            http.requests.filter {
+                $0.url.path.hasSuffix("/usage") && $0.headers["Authorization"] == "Bearer other-org-token"
+            }.count,
+            1
+        )
         XCTAssertEqual(files.files[metadataPath], accountOnlyMetadata)
     }
 
     func testFileFallbackKeepsKnownOrganizationBoundary() async {
-        await assertRejectedFallback(metadata: claudeUsageTestIdentity(), profile: Self.profile(organization: "another-org"))
+        await assertRejectedFallback(
+            metadata: claudeUsageTestIdentity(),
+            profile: Self.profile(organization: "another-org")
+        )
     }
 
     func testProfileRefreshWithoutExpiryKeepsUsingFreshTokenAcrossRequests() async {
-        let files = FakeFiles([path: #"{"claudeAiOauth":{"accessToken":"old","refreshToken":"single-use","expiresAt":1,"scopes":["user:profile"]}}"#])
+        let files = FakeFiles([
+            path:
+                #"{"claudeAiOauth":{"accessToken":"old","refreshToken":"single-use","expiresAt":1,"scopes":["user:profile"]}}"#
+        ])
         let refreshCount = OSAllocatedUnfairLock(initialState: 0)
         let http = RoutingHTTPClient { request in
             if request.url.path.hasSuffix("/token") {
-                let count = refreshCount.withLock { $0 += 1; return $0 }
+                let count = refreshCount.withLock {
+                    $0 += 1
+                    return $0
+                }
                 return count == 1
                     ? HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"access_token":"fresh"}"#.utf8))
                     : HTTPResponse(statusCode: 400, headers: [:], body: Data(#"{"error":"invalid_grant"}"#.utf8))
@@ -161,9 +202,12 @@ final class ClaudeIdentityRecoveryEdgeTests: XCTestCase {
 
         XCTAssertEqual(result.line(label: "Session"), Self.session)
         XCTAssertEqual(refreshCount.withLock { $0 }, 1)
-        XCTAssertEqual(http.requests.map(\.url.path), [
-            "/api/oauth/profile", "/v1/oauth/token", "/api/oauth/profile", "/api/oauth/usage"
-        ])
+        XCTAssertEqual(
+            http.requests.map(\.url.path),
+            [
+                "/api/oauth/profile", "/v1/oauth/token", "/api/oauth/profile", "/api/oauth/usage",
+            ]
+        )
         let saved = ClaudeAuthStore.parseCredentials(files.files[path] ?? "")?.claudeAiOauth
         XCTAssertEqual(saved?.accessToken, "fresh")
         XCTAssertEqual(saved?.refreshToken, "single-use")
@@ -176,7 +220,10 @@ final class ClaudeIdentityRecoveryEdgeTests: XCTestCase {
     }
 
     func testVerifiedProfileStillRefreshesWhenUsageRejectsToken() async {
-        let files = FakeFiles([path: #"{"claudeAiOauth":{"accessToken":"old","refreshToken":"refresh","expiresAt":1,"scopes":["user:profile"]}}"#])
+        let files = FakeFiles([
+            path:
+                #"{"claudeAiOauth":{"accessToken":"old","refreshToken":"refresh","expiresAt":1,"scopes":["user:profile"]}}"#
+        ])
         let http = RoutingHTTPClient { request in
             if request.url.path.hasSuffix("/profile") { return Self.profile() }
             if request.url.path.hasSuffix("/token") {
@@ -191,13 +238,18 @@ final class ClaudeIdentityRecoveryEdgeTests: XCTestCase {
         let result = await provider(files: files, http: http).refresh()
 
         XCTAssertEqual(result.line(label: "Session"), Self.session)
-        XCTAssertEqual(http.requests.map(\.url.path), [
-            "/api/oauth/profile", "/api/oauth/usage", "/v1/oauth/token", "/api/oauth/usage"
-        ])
+        XCTAssertEqual(
+            http.requests.map(\.url.path),
+            [
+                "/api/oauth/profile", "/api/oauth/usage", "/v1/oauth/token", "/api/oauth/usage",
+            ]
+        )
     }
 
     private func assertRejectedFallback(
-        metadata: String, profile: HTTPResponse, primaryRequestPath: String = "/api/oauth/usage"
+        metadata: String,
+        profile: HTTPResponse,
+        primaryRequestPath: String = "/api/oauth/usage"
     ) async {
         let files = FakeFiles([path: credentials(), metadataPath: metadata])
         let keychain = staleKeychain(files: files)
@@ -225,25 +277,42 @@ final class ClaudeIdentityRecoveryEdgeTests: XCTestCase {
     }
 
     private func authStore(files: FakeFiles, keychain: KeychainAccessing) -> ClaudeAuthStore {
-        ClaudeAuthStore(environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/tmp/claude"]),
-                        files: files, keychain: keychain, allowsDesktopFallback: false)
-    }
-
-    private func provider(
-        files: FakeFiles, http: HTTPClient, keychain: KeychainAccessing = FakeKeychain(),
-        store: ClaudeUsageStateStore? = nil, now: @escaping @Sendable () -> Date = Date.init
-    ) -> ClaudeProvider {
-        ClaudeProvider(
-            authStore: authStore(files: files, keychain: keychain),
-            usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: store ?? isolatedClaudeUsageStore(),
-            logUsageScanner: ClaudeLogFixture.scanner(home: nil), now: now, pricing: { TestPricing.bundled }
+        ClaudeAuthStore(
+            environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/tmp/claude"]),
+            files: files,
+            keychain: keychain,
+            allowsDesktopFallback: false
         )
     }
 
-    private nonisolated static func profile(account: String = "account-a", organization: String = "test-org") -> HTTPResponse {
-        HTTPResponse(statusCode: 200, headers: [:], body: Data(
-            #"{"account":{"uuid":"\#(account)"},"organization":{"uuid":"\#(organization)"}}"#.utf8
-        ))
+    private func provider(
+        files: FakeFiles,
+        http: HTTPClient,
+        keychain: KeychainAccessing = FakeKeychain(),
+        store: ClaudeUsageStateStore? = nil,
+        now: @escaping @Sendable () -> Date = Date.init
+    ) -> ClaudeProvider {
+        ClaudeProvider(
+            authStore: authStore(files: files, keychain: keychain),
+            usageClient: ClaudeUsageClient(httpClient: http),
+            usageStateStore: store ?? isolatedClaudeUsageStore(),
+            logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+            now: now,
+            pricing: { TestPricing.bundled }
+        )
+    }
+
+    private nonisolated static func profile(
+        account: String = "account-a",
+        organization: String = "test-org"
+    ) -> HTTPResponse {
+        HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"account":{"uuid":"\#(account)"},"organization":{"uuid":"\#(organization)"}}"#.utf8
+            )
+        )
     }
 
     private nonisolated static func usage() -> HTTPResponse {
@@ -251,6 +320,10 @@ final class ClaudeIdentityRecoveryEdgeTests: XCTestCase {
     }
 
     private static let session = MetricLine.progress(
-        label: "Session", used: 42, limit: 100, format: .percent, periodDurationMs: MetricPeriod.sessionMs
+        label: "Session",
+        used: 42,
+        limit: 100,
+        format: .percent,
+        periodDurationMs: MetricPeriod.sessionMs
     )
 }

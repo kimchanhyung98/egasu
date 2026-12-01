@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class OpenCodeUsageScannerTests: XCTestCase {
@@ -10,13 +11,14 @@ final class OpenCodeUsageScannerTests: XCTestCase {
     private let now = EgasuISO8601.date(from: "2026-07-12T12:00:00.000Z")!
 
     private var db1: String {
-        "[" + [
-            row("2026-07-12T11:00:00.000Z", "2.0", 1000, "glm-5.2", "opencode-go"),  // 오늘·go·session 내
-            row("2026-07-12T10:00:00.000Z", "1.0", 500, "gpt-5.5", "opencode"),      // 오늘·zen
-            row("2026-07-11T10:00:00.000Z", "3.0", 2000, "kimi-k2.6", "opencode-go"),// 어제·go
-            row("2026-07-12T11:00:00.000Z", "null", 100, "x", "opencode-go"),        // 비용 null → 제외
-            "\"garbage\""                                                             // 배열 아님 → 제외
-        ].joined(separator: ",") + "]"
+        "["
+            + [
+                row("2026-07-12T11:00:00.000Z", "2.0", 1000, "glm-5.2", "opencode-go"),  // 오늘·go·session 내
+                row("2026-07-12T10:00:00.000Z", "1.0", 500, "gpt-5.5", "opencode"),  // 오늘·zen
+                row("2026-07-11T10:00:00.000Z", "3.0", 2000, "kimi-k2.6", "opencode-go"),  // 어제·go
+                row("2026-07-12T11:00:00.000Z", "null", 100, "x", "opencode-go"),  // 비용 null → 제외
+                "\"garbage\"",  // 배열 아님 → 제외
+            ].joined(separator: ",") + "]"
     }
     private var db2: String {
         "[" + row("2026-07-12T09:00:00.000Z", "4.0", 800, "deepseek-v4-pro", "opencode-go") + "]"
@@ -25,7 +27,7 @@ final class OpenCodeUsageScannerTests: XCTestCase {
     private func standardScanner() -> OpenCodeUsageScanner {
         let sqlite = FakeSQLite(data: [
             "/oc/opencode.db": db1,
-            "/oc/opencode-next.db": db2
+            "/oc/opencode-next.db": db2,
         ])
         return OpenCodeUsageScanner(sqlite: sqlite, databasePaths: { ["/oc/opencode.db", "/oc/opencode-next.db"] })
     }
@@ -36,7 +38,7 @@ final class OpenCodeUsageScannerTests: XCTestCase {
         let totalTokens = scan.logScan.series.daily.reduce(0) { $0 + $1.totalTokens }
         // opencode-go 2+3+4 + Zen 1 = 10 — null cost·"garbage" row 제외
         XCTAssertEqual(totalCost, 10.0, accuracy: 0.0001)
-        XCTAssertEqual(totalTokens, 4300) // 계산: 1000 + 500 + 2000 + 800
+        XCTAssertEqual(totalTokens, 4300)  // 계산: 1000 + 500 + 2000 + 800
     }
 
     func testSessionSumsOnlyGoAcrossDatabases() async throws {
@@ -47,11 +49,13 @@ final class OpenCodeUsageScannerTests: XCTestCase {
     }
 
     func testCostOverflowAcrossDaysAndGatewaysIsExcludedFromGoWindows() async throws {
-        let db = "[" + [
-            row("2026-07-10T10:00:00.000Z", "1e308", 1, "zen", "opencode"),
-            row("2026-07-12T11:00:00.000Z", "1e308", 2, "overflow", "opencode-go"),
-            row("2026-07-12T11:30:00.000Z", "1.23456", 3, "valid", "opencode-go")
-        ].joined(separator: ",") + "]"
+        let db =
+            "["
+            + [
+                row("2026-07-10T10:00:00.000Z", "1e308", 1, "zen", "opencode"),
+                row("2026-07-12T11:00:00.000Z", "1e308", 2, "overflow", "opencode-go"),
+                row("2026-07-12T11:30:00.000Z", "1.23456", 3, "valid", "opencode-go"),
+            ].joined(separator: ",") + "]"
         let scanner = OpenCodeUsageScanner(
             sqlite: FakeSQLite(data: ["/oc/opencode.db": db]),
             databasePaths: { ["/oc/opencode.db"] }
@@ -70,14 +74,16 @@ final class OpenCodeUsageScannerTests: XCTestCase {
     func testMonthlyOnlyCostsRejectOverflowingRecentUsageWithNilHistory() async throws {
         // UTC 월간 기간의 첫날이 로컬 타일 범위 밖에 머물도록 로컬 정오 시각 선택.
         let start = d("2026-08-01T00:00:00.000Z")
-        let now = try XCTUnwrap((0..<23).map { start.addingTimeInterval(Double($0) * 3600) }.first {
-            [12, 13].contains(Calendar.current.component(.hour, from: $0))
-        })
+        let now = try XCTUnwrap(
+            (0..<23).map { start.addingTimeInterval(Double($0) * 3600) }.first {
+                [12, 13].contains(Calendar.current.component(.hour, from: $0))
+            }
+        )
         let monthlyMs = Int(now.addingTimeInterval(-31 * 86_400 + 3600).timeIntervalSince1970 * 1000)
         let recentMs = Int(now.addingTimeInterval(-1800).timeIntervalSince1970 * 1000)
         let db = """
-        [[\(monthlyMs),1e308,{"total":1},"monthly","opencode-go"],[\(recentMs),1e308,{"total":2},"overflow","opencode-go"]]
-        """
+            [[\(monthlyMs),1e308,{"total":1},"monthly","opencode-go"],[\(recentMs),1e308,{"total":2},"overflow","opencode-go"]]
+            """
         let scanner = OpenCodeUsageScanner(
             sqlite: FakeSQLite(
                 data: ["/oc/opencode.db": db],
@@ -100,10 +106,14 @@ final class OpenCodeUsageScannerTests: XCTestCase {
         for provider in ["opencode", "opencode-go"] {
             for paths in [["/old.db", "/current.db"], ["/current.db", "/old.db"]] {
                 let scanner = OpenCodeUsageScanner(
-                    sqlite: FakeSQLite(data: [
-                        "/old.db": "[" + row("2026-06-10T11:00:00.000Z", "1e308", 1, "old", provider) + "]",
-                        "/current.db": "[" + row("2026-07-12T11:00:00.000Z", "1e308", 2, "current", "opencode-go") + "]"
-                    ], anchors: ["/old.db": String(oldMs)]),
+                    sqlite: FakeSQLite(
+                        data: [
+                            "/old.db": "[" + row("2026-06-10T11:00:00.000Z", "1e308", 1, "old", provider) + "]",
+                            "/current.db": "[" + row("2026-07-12T11:00:00.000Z", "1e308", 2, "current", "opencode-go")
+                                + "]",
+                        ],
+                        anchors: ["/old.db": String(oldMs)]
+                    ),
                     databasePaths: { paths }
                 )
                 let result = try await scanner.scan(now: now, hasGoKey: false)
@@ -124,15 +134,22 @@ final class OpenCodeUsageScannerTests: XCTestCase {
 
     func testZenOutsideTileWindowCannotConsumeActiveGoBudget() async throws {
         let start = d("2026-08-01T00:00:00.000Z")
-        let now = try XCTUnwrap((0..<23).map { start.addingTimeInterval(Double($0) * 3600) }.first {
-            [12, 13].contains(Calendar.current.component(.hour, from: $0))
-        })
+        let now = try XCTUnwrap(
+            (0..<23).map { start.addingTimeInterval(Double($0) * 3600) }.first {
+                [12, 13].contains(Calendar.current.component(.hour, from: $0))
+            }
+        )
         let oldMs = Int(now.addingTimeInterval(-31 * 86_400 + 3600).timeIntervalSince1970 * 1000)
         let currentMs = Int(now.addingTimeInterval(-1800).timeIntervalSince1970 * 1000)
         let scanner = OpenCodeUsageScanner(
-            sqlite: FakeSQLite(data: ["/oc/opencode.db": """
-                [[\(oldMs),1e308,{"total":1},"old-zen","opencode"],[\(currentMs),1e308,{"total":2},"current-go","opencode-go"]]
-                """], anchors: ["/oc/opencode.db": String(oldMs)]),
+            sqlite: FakeSQLite(
+                data: [
+                    "/oc/opencode.db": """
+                    [[\(oldMs),1e308,{"total":1},"old-zen","opencode"],[\(currentMs),1e308,{"total":2},"current-go","opencode-go"]]
+                    """
+                ],
+                anchors: ["/oc/opencode.db": String(oldMs)]
+            ),
             databasePaths: { ["/oc/opencode.db"] }
         )
         let result = try await scanner.scan(now: now)
@@ -153,7 +170,7 @@ final class OpenCodeUsageScannerTests: XCTestCase {
             databasePaths: { ["/oc/opencode.db"] }
         )
         guard let scan = try await scanner.scan(now: now) else { return XCTFail("expected a scan") }
-        XCTAssertNil(scan.goWindows) // Go footprint 없음 → 빈 cap meter 미생성
+        XCTAssertNil(scan.goWindows)  // Go footprint 없음 → 빈 cap meter 미생성
         XCTAssertEqual(scan.logScan.series.daily.compactMap(\.costUSD).reduce(0, +), 1.0, accuracy: 0.0001)
     }
 
@@ -200,7 +217,9 @@ final class OpenCodeUsageScannerTests: XCTestCase {
         let path = "/oc/opencode.db"
         let sqlite = FakeSQLite(failing: [path])
         let scanner = OpenCodeUsageScanner(
-            sqlite: sqlite, databasePaths: { [path] }, readFailureWarning: warnings.record
+            sqlite: sqlite,
+            databasePaths: { [path] },
+            readFailureWarning: warnings.record
         )
 
         for failing in [true, false, true] {
@@ -213,9 +232,12 @@ final class OpenCodeUsageScannerTests: XCTestCase {
             }
         }
         XCTAssertEqual(warnings.counts, [1])
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "opencode")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "opencode")
+            ]
+        )
 
         sqlite.failing = []
         sqlite.data[path] = "[]"
@@ -229,11 +251,14 @@ final class OpenCodeUsageScannerTests: XCTestCase {
             XCTAssertEqual(error as? OpenCodeUsageError, .databaseUnreadable)
         }
         XCTAssertEqual(warnings.counts, [1, 1])
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "opencode"),
-            DiagnosticEvent(.historyScan, result: .success, providerID: "opencode"),
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "opencode")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "opencode"),
+                DiagnosticEvent(.historyScan, result: .success, providerID: "opencode"),
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "opencode"),
+            ]
+        )
     }
 
     func testFailingDatabaseIsSkippedNotFatal() async throws {
@@ -336,11 +361,14 @@ final class OpenCodeUsageScannerTests: XCTestCase {
         }
 
         XCTAssertEqual(warnings.counts, [1, 1])
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "opencode"),
-            DiagnosticEvent(.historyScan, result: .success, providerID: "opencode"),
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "opencode")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "opencode"),
+                DiagnosticEvent(.historyScan, result: .success, providerID: "opencode"),
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "opencode"),
+            ]
+        )
     }
 
     func testDirectoryRecoveryDoesNotReportSuccessWhenAllDatabasesFail() async {
@@ -367,10 +395,13 @@ final class OpenCodeUsageScannerTests: XCTestCase {
         }
 
         XCTAssertEqual(warnings.counts, [1, 1])
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "opencode"),
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "opencode")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "opencode"),
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "opencode"),
+            ]
+        )
     }
 
     func testHasHostedUsageProbe() {

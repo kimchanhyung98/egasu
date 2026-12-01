@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -12,7 +13,8 @@ final class KimiQuotaTimerTests: XCTestCase {
         XCTAssertNil(snapshot.errorCategory)
         XCTAssertEqual(
             snapshot.lines.first { $0.label == "Total Usage" },
-            .progress(label: "Total Usage", used: 100, limit: 100, format: .percent))
+            .progress(label: "Total Usage", used: 100, limit: 100, format: .percent)
+        )
         XCTAssertTrue(provider.usageTimerObservations.isEmpty)
         XCTAssertNil(provider.usageTimerCredential)
     }
@@ -36,7 +38,8 @@ final class KimiQuotaTimerTests: XCTestCase {
         XCTAssertNil(snapshot.errorCategory)
         XCTAssertEqual(
             snapshot.lines.first { $0.label == "Extra Usage" },
-            .progress(label: "Extra Usage", used: 10, limit: 10, format: .dollars))
+            .progress(label: "Extra Usage", used: 10, limit: 10, format: .dollars)
+        )
         XCTAssertEqual(provider.usageTimerObservations.map(\.timerID), ["kimi.session"])
         XCTAssertNotNil(provider.usageTimerCredential)
     }
@@ -48,7 +51,9 @@ final class KimiQuotaTimerTests: XCTestCase {
         _ = await provider.quotaSnapshot()
         let expected = try XCTUnwrap(provider.usageTimerObservations.first)
         let prepared = try await provider.prepareUsageTimer(
-            expected, executors: .init(codex: UsageTimerRouterTests.Executor(), cli: UnexpectedUsageTimerCLI()))
+            expected,
+            executors: .init(codex: UsageTimerRouterTests.Executor(), cli: UnexpectedUsageTimerCLI())
+        )
         let session = try XCTUnwrap(prepared)
         await http.suspendNextQuotaRead()
         let timerRead = Task { try await session.verify() }
@@ -64,11 +69,14 @@ final class KimiQuotaTimerTests: XCTestCase {
     }
 
     private func makeProvider(
-        monthlyTotal: Double?, monthlyCode: Double, extraCapExhausted: Bool = false, http: (any HTTPClient)? = nil
+        monthlyTotal: Double?,
+        monthlyCode: Double,
+        extraCapExhausted: Bool = false,
+        http: (any HTTPClient)? = nil
     ) throws -> KimiProvider {
         var usages: [String: Any] = [
             "limit_5h": ["used_ratio": 0, "reset_time": "1970-01-01T05:00:00Z"],
-            "limit_month_code": ["used_ratio": monthlyCode]
+            "limit_month_code": ["used_ratio": monthlyCode],
         ]
         if let monthlyTotal { usages["limit_month_total"] = ["used_ratio": monthlyTotal] }
         var payload: [String: Any] = ["usages": usages]
@@ -77,11 +85,12 @@ final class KimiQuotaTimerTests: XCTestCase {
                 "balance": ["type": "BOOSTER", "amount": "1000000000", "amountLeft": "500000000"],
                 "monthlyChargeLimitEnabled": true,
                 "monthlyUsed": ["currency": "USD", "priceInCents": "1000"],
-                "monthlyChargeLimit": ["currency": "USD", "priceInCents": "1000"]
+                "monthlyChargeLimit": ["currency": "USD", "priceInCents": "1000"],
             ]
         }
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "KimiQuotaTimerTests-\(UUID().uuidString)")
+            "KimiQuotaTimerTests-\(UUID().uuidString)"
+        )
         let jwt = "e30." + Data(#"{"sub":"test-account"}"#.utf8).base64EncodedString() + ".signature"
         let files = FakeFiles([
             root.appendingPathComponent("credentials/kimi-code.json").path:
@@ -90,9 +99,13 @@ final class KimiQuotaTimerTests: XCTestCase {
         let client = try http ?? KimiQuotaTimerHTTP(body: JSONSerialization.data(withJSONObject: payload))
         return KimiProvider(
             authStore: KimiAuthStore(
-                files: files, environment: FakeEnvironment(["KIMI_CODE_HOME": root.path]), homeDirectory: { root }),
+                files: files,
+                environment: FakeEnvironment(["KIMI_CODE_HOME": root.path]),
+                homeDirectory: { root }
+            ),
             usageClient: KimiUsageClient(http: client),
-            now: { Date(timeIntervalSince1970: 2_000) }, pricing: { .empty }
+            now: { Date(timeIntervalSince1970: 2_000) },
+            pricing: { .empty }
         )
     }
 }

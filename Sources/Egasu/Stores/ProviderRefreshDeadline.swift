@@ -41,8 +41,7 @@ enum ProviderRefreshDeadline {
                 race.timer = Task {
                     // 프로바이더의 동기 실행 구간과 타이머 실행 대기도 최초 호출의 제한 시간에 포함.
                     let remaining = max(.zero, clock.now.duration(to: deadline))
-                    do { try await sleep(remaining) }
-                    catch { return }
+                    do { try await sleep(remaining) } catch { return }
                     guard !Task.isCancelled else { return }
                     race.finish(.timedOut)
                 }

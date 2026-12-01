@@ -1,6 +1,7 @@
 import Foundation
-import os
 import XCTest
+import os
+
 @testable import Egasu
 
 @MainActor
@@ -40,12 +41,15 @@ final class KimiConfiguredProviderTests: XCTestCase {
                 XCTAssertTrue(
                     FileManager.default.fileExists(
                         atPath: fixture.home.appendingPathComponent("oauth/kimi-code-env-0e4f99c69cc27850.lock").path
-                ))
+                    )
+                )
                 return HTTPResponse(
-                    statusCode: 200, headers: [:],
+                    statusCode: 200,
+                    headers: [:],
                     body: Data(
                         #"{"access_token":"rotated","refresh_token":"rotated-refresh","expires_in":3600}"#.utf8
-                ))
+                    )
+                )
             }
             XCTAssertEqual(request.url.absoluteString, "https://api.kimi.ai/coding/v1/usages")
             XCTAssertEqual(request.headers["Authorization"], "Bearer rotated")
@@ -62,7 +66,8 @@ final class KimiConfiguredProviderTests: XCTestCase {
         XCTAssertFalse(
             FileManager.default.fileExists(
                 atPath: fixture.home.appendingPathComponent("oauth/\(globalSlot).lock").path
-        ))
+            )
+        )
     }
 
     func testCodeAPIKeyUsesEachConfiguredServerWithoutRefreshingOrWriting() async throws {
@@ -103,8 +108,10 @@ final class KimiConfiguredProviderTests: XCTestCase {
             snapshot.lines.first,
             .badge(
                 label: MetricLine.errorBadgeLabel,
-                text: "Kimi API key was rejected. Check the CLI provider settings.", colorHex: "#EF4444"
-        ))
+                text: "Kimi API key was rejected. Check the CLI provider settings.",
+                colorHex: "#EF4444"
+            )
+        )
         XCTAssertEqual(fixture.files.files, before)
     }
 
@@ -130,7 +137,8 @@ final class KimiConfiguredProviderTests: XCTestCase {
                 snapshot.lines.first,
                 .badge(
                     label: MetricLine.errorBadgeLabel,
-                    text: "Kimi API key is missing. Check the CLI provider settings.", colorHex: "#EF4444"
+                    text: "Kimi API key is missing. Check the CLI provider settings.",
+                    colorHex: "#EF4444"
                 )
             )
             XCTAssertTrue(http.requests.isEmpty)
@@ -168,10 +176,12 @@ final class KimiConfiguredProviderTests: XCTestCase {
             if request.method == "POST" {
                 XCTAssertEqual(request.url.absoluteString, "https://auth.kimi.ai/api/oauth/token")
                 return HTTPResponse(
-                    statusCode: 200, headers: [:],
+                    statusCode: 200,
+                    headers: [:],
                     body: Data(
                         #"{"access_token":"rotated","refresh_token":"rotated-refresh","expires_in":3600}"#.utf8
-                ))
+                    )
+                )
             }
             XCTAssertEqual(request.url.absoluteString, "https://api.kimi.ai/coding/v1/usages")
             return request.headers["Authorization"] == "Bearer rotated"
@@ -195,7 +205,9 @@ final class KimiConfiguredProviderTests: XCTestCase {
         let now = now
         let provider = KimiProvider(
             authStore: KimiAuthStore(files: files, environment: FakeEnvironment(["KIMI_CODE_HOME": fixture.home.path])),
-            usageClient: KimiUsageClient(http: http, now: { now }), now: { now }, pricing: { .empty }
+            usageClient: KimiUsageClient(http: http, now: { now }),
+            now: { now },
+            pricing: { .empty }
         )
 
         let snapshot = await provider.refresh()
@@ -214,7 +226,8 @@ final class KimiConfiguredProviderTests: XCTestCase {
         let observation = try XCTUnwrap(provider.usageTimerObservations.first)
         let cli = ConfigCaptureCLI()
         let session = try await provider.prepareUsageTimer(
-            observation, executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli)
+            observation,
+            executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli)
         )
 
         _ = await session?.send { true }
@@ -248,7 +261,8 @@ final class KimiConfiguredProviderTests: XCTestCase {
         let provider = KimiProvider(
             authStore: KimiAuthStore(files: files, environment: FakeEnvironment(), homeDirectory: { fixture.home }),
             usageClient: KimiUsageClient(http: RoutingHTTPClient { _ in Self.usageResponse }),
-            now: { now }, pricing: { .empty }
+            now: { now },
+            pricing: { .empty }
         )
 
         let snapshot = await provider.quotaSnapshot()
@@ -263,9 +277,13 @@ final class KimiConfiguredProviderTests: XCTestCase {
         let rotated = Self.jwt + "-rotated"
         let http = RoutingHTTPClient { request in
             if request.method == "POST" {
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"access_token":"\#(rotated)","refresh_token":"rotated-refresh","expires_in":3600}"#.utf8
-                ))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(
+                        #"{"access_token":"\#(rotated)","refresh_token":"rotated-refresh","expires_in":3600}"#.utf8
+                    )
+                )
             }
             return Self.usageResponse
         }
@@ -276,7 +294,8 @@ final class KimiConfiguredProviderTests: XCTestCase {
         let cli = ConfigCaptureCLI()
 
         let session = try await provider.prepareUsageTimer(
-            observation, executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli)
+            observation,
+            executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli)
         )
         _ = await session?.send { true }
 
@@ -304,21 +323,29 @@ final class KimiConfiguredProviderTests: XCTestCase {
             }
             let provider = KimiProvider(
                 authStore: KimiAuthStore(
-                    files: fixture.files, environment: FakeEnvironment(["KIMI_CODE_HOME": fixture.home.path])),
+                    files: fixture.files,
+                    environment: FakeEnvironment(["KIMI_CODE_HOME": fixture.home.path])
+                ),
                 usageClient: KimiUsageClient(http: http, now: { clock.withLock { $0 } }),
-                now: { clock.withLock { $0 } }, pricing: { .empty })
+                now: { clock.withLock { $0 } },
+                pricing: { .empty }
+            )
             _ = await provider.quotaSnapshot()
             let expected = try XCTUnwrap(provider.usageTimerObservations.first)
             let cli = ConfigCaptureCLI()
             let prepared = try await provider.prepareUsageTimer(
-                expected, executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli))
+                expected,
+                executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli)
+            )
             let session = try XCTUnwrap(prepared)
             clock.withLock { $0.addTimeInterval(2) }
 
             let result = await session.send { true }
 
             XCTAssertEqual(
-                result.failureDescription, accepted ? nil : UsageTimerError.usageUnavailable.errorDescription)
+                result.failureDescription,
+                accepted ? nil : UsageTimerError.usageUnavailable.errorDescription
+            )
             XCTAssertEqual(cli.request?.environment["EGASU_KIMI_TOKEN"], accepted ? token : nil)
             XCTAssertFalse(http.requests.contains { $0.method == "POST" })
             let verified = try await session.verify()
@@ -335,12 +362,18 @@ final class KimiConfiguredProviderTests: XCTestCase {
         let observation = try XCTUnwrap(provider.usageTimerObservations.first)
         let cli = ConfigCaptureCLI()
         let session = try await provider.prepareUsageTimer(
-            observation, executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli)
+            observation,
+            executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli)
         )
         let configPath = fixture.home.appendingPathComponent("config.toml").path
-        fixture.files.files[configPath] = fixture.files.files[configPath]?.replacingOccurrences(of: ".kimi.ai", with: ".kimi.com")
-        fixture.files.files[fixture.home.appendingPathComponent("credentials/kimi-code.json").path]
-            = Self.credential(Self.jwt, expiresAt: 9_000)
+        fixture.files.files[configPath] = fixture.files.files[configPath]?.replacingOccurrences(
+            of: ".kimi.ai",
+            with: ".kimi.com"
+        )
+        fixture.files.files[fixture.home.appendingPathComponent("credentials/kimi-code.json").path] = Self.credential(
+            Self.jwt,
+            expiresAt: 9_000
+        )
 
         _ = await session?.send { true }
 
@@ -355,14 +388,18 @@ final class KimiConfiguredProviderTests: XCTestCase {
             var body: [String: Any] = ["access_token": Self.jwt]
             if let expiry { body["expires_at"] = expiry }
             fixture.files.files[fixture.credential.path] = String(
-                decoding: try JSONSerialization.data(withJSONObject: body), as: UTF8.self)
+                decoding: try JSONSerialization.data(withJSONObject: body),
+                as: UTF8.self
+            )
             let provider = provider(fixture, http: RoutingHTTPClient { _ in Self.usageResponse })
             _ = await provider.quotaSnapshot()
             let observation = try XCTUnwrap(provider.usageTimerObservations.first)
             let cli = ConfigCaptureCLI()
             do {
                 let prepared = try await provider.prepareUsageTimer(
-                    observation, executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli))
+                    observation,
+                    executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli)
+                )
                 let session = try XCTUnwrap(prepared)
                 _ = await session.send { true }
                 XCTAssertNotNil(cli.request)
@@ -381,14 +418,24 @@ final class KimiConfiguredProviderTests: XCTestCase {
             .replacingOccurrences(of: #","refresh_token":"test-refresh""#, with: "")
         let clock = OSAllocatedUnfairLock(initialState: now)
         let provider = KimiProvider(
-            authStore: KimiAuthStore(files: fixture.files, environment: FakeEnvironment(["KIMI_CODE_HOME": fixture.home.path])),
-            usageClient: KimiUsageClient(http: RoutingHTTPClient { _ in Self.usageResponse }, now: { clock.withLock { $0 } }),
-            now: { clock.withLock { $0 } }, pricing: { .empty })
+            authStore: KimiAuthStore(
+                files: fixture.files,
+                environment: FakeEnvironment(["KIMI_CODE_HOME": fixture.home.path])
+            ),
+            usageClient: KimiUsageClient(
+                http: RoutingHTTPClient { _ in Self.usageResponse },
+                now: { clock.withLock { $0 } }
+            ),
+            now: { clock.withLock { $0 } },
+            pricing: { .empty }
+        )
         _ = await provider.quotaSnapshot()
         let observation = try XCTUnwrap(provider.usageTimerObservations.first)
         let cli = ConfigCaptureCLI()
         let prepared = try await provider.prepareUsageTimer(
-            observation, executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli))
+            observation,
+            executors: .init(codex: UsageTimerRouterTests.Executor(), cli: cli)
+        )
         let session = try XCTUnwrap(prepared)
         clock.withLock { $0.addTimeInterval(122) }
 
@@ -399,34 +446,39 @@ final class KimiConfiguredProviderTests: XCTestCase {
     }
 
     private func fixture(
-        domain: String, token: String = "scoped-token", expiresAt: Double = 9_000, apiKey: String? = nil
+        domain: String,
+        token: String = "scoped-token",
+        expiresAt: Double = 9_000,
+        apiKey: String? = nil
     ) throws -> Fixture {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("kimi-config-test-\(UUID())")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         let slot = domain == "com" ? "kimi-code" : globalSlot
         let credential = home.appendingPathComponent("credentials/\(slot).json")
         var config = """
-        [providers."managed:kimi-code"]
-        type = "kimi"
-        base_url = "https://api.kimi.\(domain)/coding/v1"
-        """
+            [providers."managed:kimi-code"]
+            type = "kimi"
+            base_url = "https://api.kimi.\(domain)/coding/v1"
+            """
         if let apiKey {
             config += "\napi_key = \"\(apiKey)\"\n"
         } else {
             config += """
 
-            [providers."managed:kimi-code".oauth]
-            storage = "file"
-            key = "oauth/\(slot)"
-            oauth_host = "https://auth.kimi.\(domain)"
-            """
+                [providers."managed:kimi-code".oauth]
+                storage = "file"
+                key = "oauth/\(slot)"
+                oauth_host = "https://auth.kimi.\(domain)"
+                """
         }
         return Fixture(
-            home: home, credential: credential,
+            home: home,
+            credential: credential,
             files: FakeFiles([
                 home.appendingPathComponent("config.toml").path: config,
-                credential.path: Self.credential(token, expiresAt: expiresAt)
-        ]))
+                credential.path: Self.credential(token, expiresAt: expiresAt),
+            ])
+        )
     }
 
     private func provider(_ fixture: Fixture, http: any HTTPClient) -> KimiProvider {
@@ -434,8 +486,11 @@ final class KimiConfiguredProviderTests: XCTestCase {
         return KimiProvider(
             authStore: KimiAuthStore(
                 files: fixture.files,
-                environment: FakeEnvironment(["KIMI_CODE_HOME": fixture.home.path])),
-            usageClient: KimiUsageClient(http: http, now: { now }), now: { now }, pricing: { .empty }
+                environment: FakeEnvironment(["KIMI_CODE_HOME": fixture.home.path])
+            ),
+            usageClient: KimiUsageClient(http: http, now: { now }),
+            now: { now },
+            pricing: { .empty }
         )
     }
 
@@ -445,11 +500,14 @@ final class KimiConfiguredProviderTests: XCTestCase {
 
     private static let jwt = "e30." + Data(#"{"sub":"same-subject"}"#.utf8).base64EncodedString() + ".signature"
     private nonisolated static let usageResponse = HTTPResponse(
-        statusCode: 200, headers: [:],
+        statusCode: 200,
+        headers: [:],
         body: Data(
             #"""
-    {"usages":{"limit_5h":{"used_ratio":0,"reset_time":"2099-01-01T00:00:00Z"},"limit_7d":{"used_ratio":0.2}}}
-    """#.utf8))
+            {"usages":{"limit_5h":{"used_ratio":0,"reset_time":"2099-01-01T00:00:00Z"},"limit_7d":{"used_ratio":0.2}}}
+            """#.utf8
+        )
+    )
 
     private struct Fixture: Sendable {
         var home: URL
@@ -468,10 +526,10 @@ final class KimiConfiguredProviderTests: XCTestCase {
                 configurationReads += 1
                 if configurationReads > 1 {
                     return """
-                    [providers."managed:kimi-code"]
-                    base_url = "https://api.kimi.com/coding/v1"
-                    api_key = "new-account-key"
-                    """
+                        [providers."managed:kimi-code"]
+                        base_url = "https://api.kimi.com/coding/v1"
+                        api_key = "new-account-key"
+                        """
                 }
             }
             return try base.readText(path)
@@ -485,7 +543,8 @@ final class KimiConfiguredProviderTests: XCTestCase {
         var request: StreamingProcessRequest?
 
         func execute(
-            _ configuration: UsageTimerCLIConfiguration, canLaunch: @escaping @MainActor () async -> Bool
+            _ configuration: UsageTimerCLIConfiguration,
+            canLaunch: @escaping @MainActor () async -> Bool
         ) async -> UsageTimerExecutionResult {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent("kimi-timer-test-\(UUID())")
             defer { try? FileManager.default.removeItem(at: directory) }
@@ -493,7 +552,9 @@ final class KimiConfiguredProviderTests: XCTestCase {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                 guard await canLaunch() else { return .init(launched: false, completed: false) }
                 request = try UsageTimerCLIExecutor().makeRequest(
-                    configuration, executable: URL(fileURLWithPath: "/test/kimi"), directory: directory
+                    configuration,
+                    executable: URL(fileURLWithPath: "/test/kimi"),
+                    directory: directory
                 )
                 config = try String(contentsOf: directory.appendingPathComponent("config.toml"), encoding: .utf8)
                 return .init(launched: false, completed: false)

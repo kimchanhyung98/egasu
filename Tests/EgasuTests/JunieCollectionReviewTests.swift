@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class JunieCollectionReviewTests: XCTestCase {
@@ -38,13 +39,19 @@ final class JunieCollectionReviewTests: XCTestCase {
         let third = try event(["inputTokens": 20, "outputTokens": 10], timestamp: 1_793_494_802_000)
         try UsageRecordFixture.write(first, to: root.appendingPathComponent("main/events.jsonl"))
         try UsageRecordFixture.write(first + "\n" + second, to: root.appendingPathComponent("branch/events.jsonl"))
-        try UsageRecordFixture.write(first + "\n" + second + "\n" + third,
-                                     to: root.appendingPathComponent("leaf/events.jsonl"))
+        try UsageRecordFixture.write(
+            first + "\n" + second + "\n" + third,
+            to: root.appendingPathComponent("leaf/events.jsonl")
+        )
         try UsageRecordFixture.write(first, to: root.appendingPathComponent("independent/events.jsonl"))
-        try UsageRecordFixture.write(#"{"forkedFrom":"main"}"#,
-                                     to: root.appendingPathComponent("branch/session_metadata.json"))
-        try UsageRecordFixture.write(#"{"forkedFrom":"branch"}"#,
-                                     to: root.appendingPathComponent("leaf/session_metadata.json"))
+        try UsageRecordFixture.write(
+            #"{"forkedFrom":"main"}"#,
+            to: root.appendingPathComponent("branch/session_metadata.json")
+        )
+        try UsageRecordFixture.write(
+            #"{"forkedFrom":"branch"}"#,
+            to: root.appendingPathComponent("leaf/session_metadata.json")
+        )
 
         let result = try await collect(JunieUsageCollector(root: root, scanner: IncrementalJSONLScanner()))
 
@@ -88,10 +95,14 @@ final class JunieCollectionReviewTests: XCTestCase {
     func testForkWithMissingParentKeepsItsRecordedUsage() async throws {
         let root = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
-        try UsageRecordFixture.write(try event(["inputTokens": 100, "outputTokens": 20]),
-                                     to: root.appendingPathComponent("branch/events.jsonl"))
-        try UsageRecordFixture.write(#"{"forkedFrom":"missing-parent"}"#,
-                                     to: root.appendingPathComponent("branch/session_metadata.json"))
+        try UsageRecordFixture.write(
+            try event(["inputTokens": 100, "outputTokens": 20]),
+            to: root.appendingPathComponent("branch/events.jsonl")
+        )
+        try UsageRecordFixture.write(
+            #"{"forkedFrom":"missing-parent"}"#,
+            to: root.appendingPathComponent("branch/session_metadata.json")
+        )
 
         let result = try await collect(JunieUsageCollector(root: root, scanner: IncrementalJSONLScanner()))
 
@@ -104,10 +115,14 @@ final class JunieCollectionReviewTests: XCTestCase {
     func testInvalidForkMetadataKeepsRawRecordsAndReportsFailure() async throws {
         let root = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
-        try UsageRecordFixture.write(try event(["inputTokens": 100, "outputTokens": 20]),
-                                     to: root.appendingPathComponent("branch/events.jsonl"))
-        try UsageRecordFixture.write(#"{"forkedFrom":17}"#,
-                                     to: root.appendingPathComponent("branch/session_metadata.json"))
+        try UsageRecordFixture.write(
+            try event(["inputTokens": 100, "outputTokens": 20]),
+            to: root.appendingPathComponent("branch/events.jsonl")
+        )
+        try UsageRecordFixture.write(
+            #"{"forkedFrom":17}"#,
+            to: root.appendingPathComponent("branch/session_metadata.json")
+        )
         let diagnostics = DiagnosticEventRecorder()
 
         let result = try await collect(JunieUsageCollector(root: root, scanner: IncrementalJSONLScanner()))
@@ -125,7 +140,10 @@ final class JunieCollectionReviewTests: XCTestCase {
     func testSamePromptCanContainMultipleUsageResponses() throws {
         let first = try event(["inputTokens": 100, "outputTokens": 20])
         let second = try event(["inputTokens": 50, "outputTokens": 10], timestamp: 1_793_494_801_000)
-        let parsed = try JunieSessionParser.parse(Data((first + "\n" + second).utf8), path: "/fixture/session/events.jsonl")
+        let parsed = try JunieSessionParser.parse(
+            Data((first + "\n" + second).utf8),
+            path: "/fixture/session/events.jsonl"
+        )
         let result = UsageRecordDeduplicator.records(parsed)
 
         XCTAssertEqual(result.count, 2)
@@ -137,7 +155,10 @@ final class JunieCollectionReviewTests: XCTestCase {
         let values: [String: Any] = ["inputTokens": 100, "outputTokens": 20]
         let first = try event(values)
         let second = try event(values, timestamp: 1_793_494_801_000)
-        let parsed = try JunieSessionParser.parse(Data((first + "\n" + second).utf8), path: "/fixture/session/events.jsonl")
+        let parsed = try JunieSessionParser.parse(
+            Data((first + "\n" + second).utf8),
+            path: "/fixture/session/events.jsonl"
+        )
         let result = UsageRecordDeduplicator.records(parsed)
 
         XCTAssertEqual(result.count, 2)
@@ -153,7 +174,7 @@ final class JunieCollectionReviewTests: XCTestCase {
         let usages: [Any] = [usage, NSNull(), "broken", usage]
         let object: [String: Any] = [
             "kind": "SessionA2uxEvent", "timestampMs": 1_793_494_800_000,
-            "event": ["agentEvent": ["kind": "LlmResponseMetadataEvent", "modelUsage": usages]]
+            "event": ["agentEvent": ["kind": "LlmResponseMetadataEvent", "modelUsage": usages]],
         ]
         let row = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
         try UsageRecordFixture.write(row, to: root.appendingPathComponent("session/events.jsonl"))
@@ -180,7 +201,7 @@ final class JunieCollectionReviewTests: XCTestCase {
             event(["inputTokens": 100, "outputTokens": 20, "cost": 0.12]),
             event(["inputTokens": 100, "outputTokens": 20, "cost": 0], timestamp: 1_793_494_801_000),
             event(["inputTokens": 100, "outputTokens": 20], timestamp: 1_793_494_802_000),
-            event(["inputTokens": 100, "outputTokens": 20, "cost": NSNull()], timestamp: 1_793_494_803_000)
+            event(["inputTokens": 100, "outputTokens": 20, "cost": NSNull()], timestamp: 1_793_494_803_000),
         ].joined(separator: "\n")
         let records = try JunieSessionParser.parse(Data(rows.utf8), path: "/fixture/session/events.jsonl")
 
@@ -190,19 +211,29 @@ final class JunieCollectionReviewTests: XCTestCase {
 
         var estimated = try XCTUnwrap(records.first)
         estimated.providerID = "anthropic"
-        let reportedOnly = try XCTUnwrap(UsageHistoryBuilder.scan(
-            .init(records: [estimated]), providerID: "claude", since: .distantPast,
-            pricing: .empty, allowEstimates: false
-        ))
+        let reportedOnly = try XCTUnwrap(
+            UsageHistoryBuilder.scan(
+                .init(records: [estimated]),
+                providerID: "claude",
+                since: .distantPast,
+                pricing: .empty,
+                allowEstimates: false
+            )
+        )
         XCTAssertEqual(reportedOnly.series.daily.first?.totalTokens, 120)
         XCTAssertNil(reportedOnly.series.daily.first?.costUSD)
 
         var zero = records[1]
         zero.providerID = "anthropic"
-        let repriced = try XCTUnwrap(UsageHistoryBuilder.scan(
-            .init(records: [zero]), providerID: "claude", since: .distantPast, pricing: .empty,
-            costEstimator: { _, _ in .priced(2) }
-        ))
+        let repriced = try XCTUnwrap(
+            UsageHistoryBuilder.scan(
+                .init(records: [zero]),
+                providerID: "claude",
+                since: .distantPast,
+                pricing: .empty,
+                costEstimator: { _, _ in .priced(2) }
+            )
+        )
         XCTAssertEqual(zero.recordedCostUSD, 0)
         XCTAssertEqual(repriced.series.daily.first?.costUSD, 2)
     }
@@ -212,11 +243,18 @@ final class JunieCollectionReviewTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let rows = try [
             event(["cost": 0.12]),
-            event(["inputTokens": NSNull(), "outputTokens": NSNull(), "cacheInputTokens": NSNull(),
-                   "cacheCreateTokens": NSNull()], timestamp: 1_793_494_801_000),
-            event(["inputTokens": 0, "outputTokens": 0, "cacheInputTokens": 0, "cacheCreateTokens": 0],
-                  timestamp: 1_793_494_802_000),
-            event(["inputTokens": NSNull(), "cacheInputTokens": 30], timestamp: 1_793_494_803_000)
+            event(
+                [
+                    "inputTokens": NSNull(), "outputTokens": NSNull(), "cacheInputTokens": NSNull(),
+                    "cacheCreateTokens": NSNull(),
+                ],
+                timestamp: 1_793_494_801_000
+            ),
+            event(
+                ["inputTokens": 0, "outputTokens": 0, "cacheInputTokens": 0, "cacheCreateTokens": 0],
+                timestamp: 1_793_494_802_000
+            ),
+            event(["inputTokens": NSNull(), "cacheInputTokens": 30], timestamp: 1_793_494_803_000),
         ].joined(separator: "\n")
         try UsageRecordFixture.write(rows, to: root.appendingPathComponent("session/events.jsonl"))
         let diagnostics = DiagnosticEventRecorder()
@@ -240,13 +278,18 @@ final class JunieCollectionReviewTests: XCTestCase {
     func testJunieHomeNormalizesTildeAndBlankOverride() async throws {
         let home = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: home) }
-        try UsageRecordFixture.write(try event(["inputTokens": 10, "outputTokens": 1]),
-                                     to: home.appendingPathComponent(".junie/sessions/default/events.jsonl"))
-        try UsageRecordFixture.write(try event(["inputTokens": 20, "outputTokens": 2]),
-                                     to: home.appendingPathComponent("custom/sessions/override/events.jsonl"))
+        try UsageRecordFixture.write(
+            try event(["inputTokens": 10, "outputTokens": 1]),
+            to: home.appendingPathComponent(".junie/sessions/default/events.jsonl")
+        )
+        try UsageRecordFixture.write(
+            try event(["inputTokens": 20, "outputTokens": 2]),
+            to: home.appendingPathComponent("custom/sessions/override/events.jsonl")
+        )
         for (value, session) in [("  ~/custom  ", "override"), ("  ", "default")] {
             let collector = UsageSourceCollectors.junieCollector(
-                environment: FakeEnvironment(["JUNIE_HOME": value]), home: home,
+                environment: FakeEnvironment(["JUNIE_HOME": value]),
+                home: home,
                 scanner: IncrementalJSONLScanner()
             )
             let result = try await collect(collector)
@@ -260,9 +303,11 @@ final class JunieCollectionReviewTests: XCTestCase {
             "outputTokens": NSNull(), "output": 20,
             "cacheInputTokens": NSNull(), "cacheRead": 30,
             "cacheCreateTokens": NSNull(), "cacheWrite": 10,
-            "reasoningTokens": NSNull()
+            "reasoningTokens": NSNull(),
         ])
-        let record = try XCTUnwrap(JunieSessionParser.parse(Data(row.utf8), path: "/fixture/session/events.jsonl").first)
+        let record = try XCTUnwrap(
+            JunieSessionParser.parse(Data(row.utf8), path: "/fixture/session/events.jsonl").first
+        )
         XCTAssertEqual(record.totalTokens, 160)
         XCTAssertEqual(record.tokens?.cacheRead, 30)
         XCTAssertNil(record.reasoningTokens)
@@ -289,9 +334,11 @@ final class JunieCollectionReviewTests: XCTestCase {
         usage["model"] = "fixture-model"
         let object: [String: Any] = [
             "kind": "SessionA2uxEvent", "timestampMs": timestamp,
-            "event": ["agentEvent": [
-                "kind": "LlmResponseMetadataEvent", "requestId": "prompt-1", "modelUsage": [usage]
-            ]]
+            "event": [
+                "agentEvent": [
+                    "kind": "LlmResponseMetadataEvent", "requestId": "prompt-1", "modelUsage": [usage],
+                ]
+            ],
         ]
         return String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
     }

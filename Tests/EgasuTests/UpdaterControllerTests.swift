@@ -1,6 +1,7 @@
 import AppKit
 import Sparkle
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -12,7 +13,9 @@ final class UpdaterLabsTests: XCTestCase {
         let updater = UpdaterController(defaults: defaults)
         let settings = SoftLimitSettingsStore(defaults: defaults, labsAvailable: updater.betaChannelEnabled)
         let recommendations = AccountRecommendationSettingsStore(
-            defaults: defaults, labsAvailable: updater.betaChannelEnabled)
+            defaults: defaults,
+            labsAvailable: updater.betaChannelEnabled
+        )
         let revoked = expectation(description: "External beta change revokes consent")
         updater.onBetaChannelChange = { available in
             settings.setLabsAvailable(available)
@@ -146,8 +149,11 @@ final class UpdaterChannelDelegateTests: XCTestCase {
 
     private func makeUpdater(delegate: UpdaterChannelDelegate) -> SPUUpdater {
         SPUUpdater(
-            hostBundle: .main, applicationBundle: .main,
-            userDriver: SPUStandardUserDriver(hostBundle: .main, delegate: nil), delegate: delegate)
+            hostBundle: .main,
+            applicationBundle: .main,
+            userDriver: SPUStandardUserDriver(hostBundle: .main, delegate: nil),
+            delegate: delegate
+        )
     }
 }
 
@@ -161,8 +167,14 @@ final class UpdaterCycleDiagnosticsTests: XCTestCase {
             UpdaterController.recordUpdateCycle(error: error)
         }
 
-        XCTAssertEqual(diagnostics.events, Array(repeating:
-            DiagnosticEvent(.updateCheck, result: .cancelled), count: 2))
+        XCTAssertEqual(
+            diagnostics.events,
+            Array(
+                repeating:
+                    DiagnosticEvent(.updateCheck, result: .cancelled),
+                count: 2
+            )
+        )
     }
 
     func testUnsupportedWrappersDoNotExposeInnerCancellation() {
@@ -170,14 +182,20 @@ final class UpdaterCycleDiagnosticsTests: XCTestCase {
         let errors: [Error] = [
             NSError(domain: "OtherDomain", code: 2001, userInfo: [NSUnderlyingErrorKey: cancelled]),
             NSError(domain: SUSparkleErrorDomain, code: 9999, userInfo: [NSUnderlyingErrorKey: cancelled]),
-            downloadError(underlying: downloadError(underlying: downloadError(underlying: cancelled)))
+            downloadError(underlying: downloadError(underlying: downloadError(underlying: cancelled))),
         ]
         let diagnostics = DiagnosticEventRecorder()
 
         for error in errors { UpdaterController.recordUpdateCycle(error: error) }
 
-        XCTAssertEqual(diagnostics.events, Array(repeating:
-            DiagnosticEvent(.updateCheck, result: .failure, category: .other), count: errors.count))
+        XCTAssertEqual(
+            diagnostics.events,
+            Array(
+                repeating:
+                    DiagnosticEvent(.updateCheck, result: .failure, category: .other),
+                count: errors.count
+            )
+        )
     }
 
     func testWrappedDownloadNetworkFailuresKeepOriginalLocalContext() throws {
@@ -194,16 +212,26 @@ final class UpdaterCycleDiagnosticsTests: XCTestCase {
         let diagnostics = DiagnosticEventRecorder()
         for code in [URLError.notConnectedToInternet, .timedOut] {
             for depth in 1...2 {
-                var error: Error = URLError(code, userInfo: [
-                    NSURLErrorFailingURLErrorKey: URL(string: "https://example.invalid/PRIVATE_URL")!
-                ]) as NSError
+                var error: Error =
+                    URLError(
+                        code,
+                        userInfo: [
+                            NSURLErrorFailingURLErrorKey: URL(string: "https://example.invalid/PRIVATE_URL")!
+                        ]
+                    ) as NSError
                 for _ in 0..<depth { error = downloadError(underlying: error) }
                 UpdaterController.recordUpdateCycle(error: error)
             }
         }
 
-        XCTAssertEqual(diagnostics.events, Array(repeating:
-            DiagnosticEvent(.updateCheck, result: .failure, category: .network), count: 4))
+        XCTAssertEqual(
+            diagnostics.events,
+            Array(
+                repeating:
+                    DiagnosticEvent(.updateCheck, result: .failure, category: .network),
+                count: 4
+            )
+        )
         let lines = try String(contentsOf: root.appendingPathComponent("diagnostics.log"), encoding: .utf8)
             .split(separator: "\n")
         XCTAssertEqual(lines.count, 4)
@@ -221,39 +249,53 @@ final class UpdaterCycleDiagnosticsTests: XCTestCase {
             (downloadError(underlying: CocoaError(.fileReadNoPermission)), .other),
             (NSError(domain: SUSparkleErrorDomain, code: 2001), .other),
             (downloadError(underlying: downloadError(underlying: downloadError(underlying: network))), .other),
-            (NSError(domain: "OtherDomain", code: 9999), .other)
+            (NSError(domain: "OtherDomain", code: 9999), .other),
         ]
         let diagnostics = DiagnosticEventRecorder()
 
         for (error, _) in cases { UpdaterController.recordUpdateCycle(error: error) }
 
-        XCTAssertEqual(diagnostics.events, cases.map {
-            DiagnosticEvent(.updateCheck, result: .failure, category: $0.1)
-        })
+        XCTAssertEqual(
+            diagnostics.events,
+            cases.map {
+                DiagnosticEvent(.updateCheck, result: .failure, category: $0.1)
+            }
+        )
         XCTAssertEqual(ErrorCategory.classify(downloadError(underlying: network)), .other)
     }
 
     func testSuccessNoUpdateAndCancellationKeepExistingResults() {
         let diagnostics = DiagnosticEventRecorder()
         UpdaterController.recordUpdateCycle(error: nil)
-        UpdaterController.recordUpdateCycle(error:
-            NSError(domain: SUSparkleErrorDomain, code: Int(SUError.noUpdateError.rawValue)))
-        UpdaterController.recordUpdateCycle(error:
-            NSError(domain: SUSparkleErrorDomain, code: Int(SUError.installationCanceledError.rawValue)))
+        UpdaterController.recordUpdateCycle(
+            error:
+                NSError(domain: SUSparkleErrorDomain, code: Int(SUError.noUpdateError.rawValue))
+        )
+        UpdaterController.recordUpdateCycle(
+            error:
+                NSError(domain: SUSparkleErrorDomain, code: Int(SUError.installationCanceledError.rawValue))
+        )
         UpdaterController.recordUpdateCycle(error: URLError(.cancelled))
 
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.updateCheck, result: .success),
-            DiagnosticEvent(.updateCheck, result: .success),
-            DiagnosticEvent(.updateCheck, result: .cancelled),
-            DiagnosticEvent(.updateCheck, result: .cancelled)
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.updateCheck, result: .success),
+                DiagnosticEvent(.updateCheck, result: .success),
+                DiagnosticEvent(.updateCheck, result: .cancelled),
+                DiagnosticEvent(.updateCheck, result: .cancelled),
+            ]
+        )
     }
 
     private func downloadError(underlying: Error) -> NSError {
-        NSError(domain: SUSparkleErrorDomain, code: Int(SUError.downloadError.rawValue), userInfo: [
-            NSLocalizedDescriptionKey: "PRIVATE_DOWNLOAD_DESCRIPTION",
-            NSUnderlyingErrorKey: underlying
-        ])
+        NSError(
+            domain: SUSparkleErrorDomain,
+            code: Int(SUError.downloadError.rawValue),
+            userInfo: [
+                NSLocalizedDescriptionKey: "PRIVATE_DOWNLOAD_DESCRIPTION",
+                NSUnderlyingErrorKey: underlying,
+            ]
+        )
     }
 }

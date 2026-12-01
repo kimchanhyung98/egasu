@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 /// never-log-secrets 회귀 방지 — 원본 Rust test vector를 그대로 이식해 regex 미세 divergence 검출
@@ -39,7 +40,8 @@ final class LogRedactionTests: XCTestCase {
     }
 
     func testRedactURLProfileArn() {
-        let url = "https://q.us-east-1.amazonaws.com/getUsageLimits?profileArn=arn:aws:codewhisperer:us-east-1:699475941385:profile/EHGA3GRVQMUK&origin=AI_EDITOR"
+        let url =
+            "https://q.us-east-1.amazonaws.com/getUsageLimits?profileArn=arn:aws:codewhisperer:us-east-1:699475941385:profile/EHGA3GRVQMUK&origin=AI_EDITOR"
         let redacted = LogRedaction.redactURL(url)
         XCTAssertFalse(redacted.contains("699475941385"), redacted)
         XCTAssertTrue(redacted.contains("origin=AI_EDITOR"), redacted)
@@ -47,8 +49,8 @@ final class LogRedactionTests: XCTestCase {
 
     func testRedactURLPreservesNameCaseAndSkipsEmptyValue() {
         let redacted = LogRedaction.redactURL("https://x.com/a?Api_Key=&Token=secretsecretsecret")
-        XCTAssertTrue(redacted.contains("Api_Key="), redacted) // 빈 값은 그대로
-        XCTAssertTrue(redacted.contains("Token=secr...cret"), redacted) // 이름 casing 보존
+        XCTAssertTrue(redacted.contains("Api_Key="), redacted)  // 빈 값은 그대로
+        XCTAssertTrue(redacted.contains("Token=secr...cret"), redacted)  // 이름 casing 보존
     }
 
     func testRedactURLNoQueryUnchanged() {
@@ -64,7 +66,8 @@ final class LogRedactionTests: XCTestCase {
     // MARK: - redactLogMessage
 
     func testRedactLogMessageJWTAndBareApiKey() {
-        let msg = "token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U key=sk-1234567890abcdef"
+        let msg =
+            "token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U key=sk-1234567890abcdef"
         let redacted = LogRedaction.redactLogMessage(msg)
         XCTAssertFalse(redacted.contains("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"), redacted)
         XCTAssertFalse(redacted.contains("sk-1234567890abcdef"), redacted)
@@ -78,7 +81,8 @@ final class LogRedactionTests: XCTestCase {
     }
 
     func testRedactLogMessageAccountEqAndPaths() {
-        let msg = "keychain read: service=Claude Code-credentials, account=rebers path=/opt/homebrew/bin/bunx home=/Users/rebers/.claude"
+        let msg =
+            "keychain read: service=Claude Code-credentials, account=rebers path=/opt/homebrew/bin/bunx home=/Users/rebers/.claude"
         let redacted = LogRedaction.redactLogMessage(msg)
         XCTAssertFalse(redacted.contains("account=rebers"), redacted)
         XCTAssertFalse(redacted.contains("/opt/homebrew/bin/bunx"), redacted)

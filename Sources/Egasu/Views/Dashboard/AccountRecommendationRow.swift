@@ -31,7 +31,8 @@ struct AccountRecommendationRow: View {
             }
         }
         .accountSwitchConfirmation(
-            selection: $selection, onError: onError,
+            selection: $selection,
+            onError: onError,
             validateTarget: { [pending] entry in
                 guard let pending else { throw AccountSwitchRecommendation.NoLongerAvailable() }
                 try pending.validateTarget(entry)
@@ -40,14 +41,19 @@ struct AccountRecommendationRow: View {
                 guard let pending else { throw AccountSwitchRecommendation.NoLongerAvailable() }
                 try pending.validate(
                     departure: identity,
-                    latest: container.accountRecommendation(for: family, at: .now, confirming: pending.target.id))
-            })
+                    latest: container.accountRecommendation(for: family, at: .now, confirming: pending.target.id)
+                )
+            }
+        )
     }
 
     private func controls(for suggestion: AccountSwitchRecommendation) -> some View {
         let target = suggestion.target
         let name = AccountNamePrivacy.displayName(
-            target.label, email: container.accountLoginEmail(for: target), conceals: concealsNames)
+            target.label,
+            email: container.accountLoginEmail(for: target),
+            conceals: concealsNames
+        )
         return AccountRecommendationControls(name: name) {
             guard container.accountRecommendation(for: family, at: .now) == suggestion else { return }
             pending = suggestion

@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class JSONLScannerCancellationTests: XCTestCase {
@@ -11,7 +12,10 @@ final class JSONLScannerCancellationTests: XCTestCase {
         let blockingParser = BlockingParser()
         let firstTask = Task {
             await scanner.items(
-                from: [file], since: .distantPast, cacheIdentity: "shared-home", parse: blockingParser.parse
+                from: [file],
+                since: .distantPast,
+                cacheIdentity: "shared-home",
+                parse: blockingParser.parse
             )
         }
         guard await waitUntil({ blockingParser.hasStarted }) else {
@@ -24,7 +28,10 @@ final class JSONLScannerCancellationTests: XCTestCase {
         let queuedParser = ParseCounter()
         let queuedTask = Task {
             await scanner.items(
-                from: [file], since: .distantPast, cacheIdentity: "shared-home", parse: queuedParser.parse
+                from: [file],
+                since: .distantPast,
+                cacheIdentity: "shared-home",
+                parse: queuedParser.parse
             )
         }
         guard await waitUntil({ await scanner.queuedScanCountForTesting(identity: "shared-home") > 0 }) else {
@@ -102,7 +109,9 @@ final class JSONLScannerCancellationTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: base) }
         let files = try [1, 2, 3].map { try makeIntegerFile(named: "\($0).jsonl", value: $0, in: base) }
         let persistence = JSONLScanCachePersistence(
-            namespace: "test", schemaVersion: 1, directory: base.appendingPathComponent("cache"),
+            namespace: "test",
+            schemaVersion: 1,
+            directory: base.appendingPathComponent("cache"),
             writeDebounce: .milliseconds(1)
         )
         let scanner = IncrementalJSONLScanner<Int>(persistence: persistence)
@@ -147,9 +156,12 @@ final class JSONLScannerCancellationTests: XCTestCase {
         let scanner = IncrementalJSONLScanner<Int>(logTag: "plugin:codex")
         let counter = ParseCounter()
         _ = await scanner.items(from: [unreadable], since: .distantPast, parse: counter.parse)
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex")
+            ]
+        )
 
         try FileManager.default.removeItem(at: recoveredURL)
         let recovered = try makeIntegerFile(named: "first.jsonl", value: 1, in: base)
@@ -171,10 +183,13 @@ final class JSONLScannerCancellationTests: XCTestCase {
         blocker.unblock()
         let cancelled = await task.value
         XCTAssertNil(cancelled)
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex"),
-            DiagnosticEvent(.historyScan, result: .success, providerID: "codex")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex"),
+                DiagnosticEvent(.historyScan, result: .success, providerID: "codex"),
+            ]
+        )
         let retry = await scanner.items(from: [recovered], since: .distantPast, parse: counter.parse)
         XCTAssertEqual(retry, [1])
         XCTAssertEqual(counter.count, 1, "the recovered file must be served from the cancellation cache")
@@ -184,11 +199,14 @@ final class JSONLScannerCancellationTests: XCTestCase {
         var failedAgain = recovered
         failedAgain.mtime.addTimeInterval(1)
         _ = await scanner.items(from: [failedAgain], since: .distantPast, parse: counter.parse)
-        XCTAssertEqual(diagnostics.events, [
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex"),
-            DiagnosticEvent(.historyScan, result: .success, providerID: "codex"),
-            DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex")
-        ])
+        XCTAssertEqual(
+            diagnostics.events,
+            [
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex"),
+                DiagnosticEvent(.historyScan, result: .success, providerID: "codex"),
+                DiagnosticEvent(.historyScan, result: .degraded, category: .storage, providerID: "codex"),
+            ]
+        )
     }
 
     func testCancellationDuringParseReturnsNilWithoutPersistingPartialCache() async throws {
@@ -241,21 +259,36 @@ final class JSONLScannerCancellationTests: XCTestCase {
         let base = try makeDirectory("ReuseCheck")
         defer { try? FileManager.default.removeItem(at: base) }
         let file = try makeIntegerFile(in: base)
-        let persistence = JSONLScanCachePersistence(namespace: "test", schemaVersion: 1,
-                                                     directory: base.appendingPathComponent("cache"),
-                                                     writeDebounce: .milliseconds(1))
+        let persistence = JSONLScanCachePersistence(
+            namespace: "test",
+            schemaVersion: 1,
+            directory: base.appendingPathComponent("cache"),
+            writeDebounce: .milliseconds(1)
+        )
         let scanner = IncrementalJSONLScanner<Int>(persistence: persistence)
         let counter = ParseCounter()
-        let initial = await scanner.items(from: [file], since: .distantPast, cacheIdentity: "home", parse: counter.parse)
+        let initial = await scanner.items(
+            from: [file],
+            since: .distantPast,
+            cacheIdentity: "home",
+            parse: counter.parse
+        )
         XCTAssertEqual(initial, [7])
         await scanner.flushPendingWrites()
         let predicate = BlockingReuseCheck()
         let task = Task {
-            await scanner.scan(from: [file], since: .distantPast, cacheIdentity: "home",
-                               canReuseCachedFile: predicate.check, parse: { data, _ in counter.parse(data) })
+            await scanner.scan(
+                from: [file],
+                since: .distantPast,
+                cacheIdentity: "home",
+                canReuseCachedFile: predicate.check,
+                parse: { data, _ in counter.parse(data) }
+            )
         }
         guard await waitUntil({ predicate.hasStarted }) else {
-            task.cancel(); predicate.unblock(); _ = await task.value
+            task.cancel()
+            predicate.unblock()
+            _ = await task.value
             return XCTFail("the cache reuse check did not start")
         }
         task.cancel()
@@ -279,7 +312,9 @@ final class JSONLScannerCancellationTests: XCTestCase {
             defer { try? FileManager.default.removeItem(at: base) }
             let initialFile = try makeIntegerFile(in: base)
             let persistence = JSONLScanCachePersistence(
-                namespace: "test", schemaVersion: 1, directory: base.appendingPathComponent("cache"),
+                namespace: "test",
+                schemaVersion: 1,
+                directory: base.appendingPathComponent("cache"),
                 writeDebounce: .seconds(3_600)
             )
             let scanner = IncrementalJSONLScanner<Int>(persistence: persistence)
@@ -289,7 +324,9 @@ final class JSONLScannerCancellationTests: XCTestCase {
             await scanner.flushPendingWrites()
             let file = changed ? try makeIntegerFile(value: 18, in: base) : initialFile
             let cancelled = await scanner.scan(
-                from: [file], since: .distantPast, canReuseCachedFile: { _ in false },
+                from: [file],
+                since: .distantPast,
+                canReuseCachedFile: { _ in false },
                 parse: { _, _ in
                     if scenario.cancelAfterParsing {
                         withUnsafeCurrentTask { $0?.cancel() }
@@ -320,21 +357,35 @@ final class JSONLScannerCancellationTests: XCTestCase {
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: sessions.path) }
         try XCTSkipIf(FileManager.default.isReadableFile(atPath: sessions.path), "Requires an unreadable directory")
         let incremental = IncrementalJSONLScanner<CodexLogUsageScanner.Event>()
-        let scanner = CodexLogUsageScanner(incrementalScanner: incremental,
-                                            cacheIdentityOverride: "shared-home", rootsOverride: [home])
+        let scanner = CodexLogUsageScanner(
+            incrementalScanner: incremental,
+            cacheIdentityOverride: "shared-home",
+            rootsOverride: [home]
+        )
         let failed = await scanner.scan(pricing: .empty)
         XCTAssertEqual(failed?.readFailureCount, 1)
         let blockerFile = try makeIntegerFile(in: home)
         let blocker = BlockingCodexParser()
-        let first = Task { await incremental.items(from: [blockerFile], since: .distantPast,
-                                                    cacheIdentity: "shared-home", parse: blocker.parse) }
+        let first = Task {
+            await incremental.items(
+                from: [blockerFile],
+                since: .distantPast,
+                cacheIdentity: "shared-home",
+                parse: blocker.parse
+            )
+        }
         guard await waitUntil({ blocker.hasStarted }) else {
-            blocker.unblock(); first.cancel(); _ = await first.value
+            blocker.unblock()
+            first.cancel()
+            _ = await first.value
             return XCTFail("the first parser did not start")
         }
         let cancelled = Task { await scanner.scan(pricing: .empty) }
         guard await waitUntil({ await incremental.queuedScanCountForTesting(identity: "shared-home") > 0 }) else {
-            cancelled.cancel(); blocker.unblock(); _ = await first.value; _ = await cancelled.value
+            cancelled.cancel()
+            blocker.unblock()
+            _ = await first.value
+            _ = await cancelled.value
             return XCTFail("the Codex scan did not queue")
         }
         cancelled.cancel()

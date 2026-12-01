@@ -21,22 +21,31 @@ enum UsageJSON {
     }
 
     static func tokens(
-        into record: inout UsageRecord, input: Any?, output: Any?, cacheRead: Any? = nil,
-        cacheWrite: Any? = nil, cacheWrite1h: Any? = nil, total: Any? = nil
+        into record: inout UsageRecord,
+        input: Any?,
+        output: Any?,
+        cacheRead: Any? = nil,
+        cacheWrite: Any? = nil,
+        cacheWrite1h: Any? = nil,
+        total: Any? = nil
     ) {
         guard let input = UsageLogNumbers.count(input, missing: 0),
-              let output = UsageLogNumbers.count(output, missing: 0),
-              let read = UsageLogNumbers.count(cacheRead, missing: 0),
-              let write = UsageLogNumbers.count(cacheWrite, missing: 0),
-              let write1h = UsageLogNumbers.count(cacheWrite1h, missing: 0),
-              let sum = UsageLogNumbers.sum(input, output, read, max(write, write1h)),
-              let total = UsageLogNumbers.count(total, missing: sum) else {
+            let output = UsageLogNumbers.count(output, missing: 0),
+            let read = UsageLogNumbers.count(cacheRead, missing: 0),
+            let write = UsageLogNumbers.count(cacheWrite, missing: 0),
+            let write1h = UsageLogNumbers.count(cacheWrite1h, missing: 0),
+            let sum = UsageLogNumbers.sum(input, output, read, max(write, write1h)),
+            let total = UsageLogNumbers.count(total, missing: sum)
+        else {
             record.issues.insert(.invalidNumbers)
             return
         }
         record.tokens = TokenBreakdown(
-            input: input, cacheWrite5m: max(write - write1h, 0), cacheWrite1h: write1h,
-            cacheRead: read, output: output
+            input: input,
+            cacheWrite5m: max(write - write1h, 0),
+            cacheWrite1h: write1h,
+            cacheRead: read,
+            output: output
         )
         record.totalTokens = total
     }

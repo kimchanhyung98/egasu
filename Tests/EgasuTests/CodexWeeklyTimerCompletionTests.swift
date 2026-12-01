@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -14,8 +15,11 @@ final class CodexWeeklyTimerCompletionTests: XCTestCase {
         var refreshFinished = false
         var waitFinished = false
         let router = UsageTimerRouter(
-            providers: [account.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store, report: { _, warning in XCTAssertNil(warning) },
+            providers: [account.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
+            report: { _, warning in XCTAssertNil(warning) },
             refresh: { providerID, isCurrent in
                 XCTAssertEqual(providerID, "codex")
                 XCTAssertTrue(isCurrent())
@@ -26,7 +30,8 @@ final class CodexWeeklyTimerCompletionTests: XCTestCase {
                 XCTAssertTrue(isCurrent())
                 refreshFinished = true
             },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
         router.receive(try await fixture.changedRefresh(account, router: router), trigger: .accountChange)
         await fulfillment(of: [refreshStarted], timeout: 3)
@@ -67,8 +72,11 @@ final class CodexWeeklyTimerCompletionTests: XCTestCase {
         var finished: Set<String> = []
         var waitFinished = false
         let router = UsageTimerRouter(
-            providers: [first.provider, second.provider], isProviderEnabled: { _ in true },
-            executor: executor, store: fixture.store, report: { _, warning in XCTAssertNil(warning) },
+            providers: [first.provider, second.provider],
+            isProviderEnabled: { _ in true },
+            executor: executor,
+            store: fixture.store,
+            report: { _, warning in XCTAssertNil(warning) },
             refresh: { providerID, _ in
                 await withCheckedContinuation {
                     releases[providerID] = $0
@@ -77,7 +85,8 @@ final class CodexWeeklyTimerCompletionTests: XCTestCase {
                 XCTAssertFalse(Task.isCancelled)
                 finished.insert(providerID)
             },
-            now: { fixture.clock.current() }, wait: { fixture.clock.advance($0) }
+            now: { fixture.clock.current() },
+            wait: { fixture.clock.advance($0) }
         )
         let firstSnapshot = try await fixture.changedRefresh(first, router: router)
         let secondSnapshot = try await fixture.changedRefresh(second, router: router)

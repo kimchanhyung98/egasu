@@ -1,5 +1,6 @@
 import Darwin
 import XCTest
+
 @testable import Egasu
 
 final class AntigravityProviderTests: XCTestCase {
@@ -17,11 +18,13 @@ final class AntigravityProviderTests: XCTestCase {
     }
 
     func testGoogleRefreshFormEncodesReservedCharactersInRequestBody() async throws {
-        let http = FakeHTTPClient(response: HTTPResponse(
-            statusCode: 200,
-            headers: [:],
-            body: Data(#"{"access_token":"new-token","expires_in":3600}"#.utf8)
-        ))
+        let http = FakeHTTPClient(
+            response: HTTPResponse(
+                statusCode: 200,
+                headers: [:],
+                body: Data(#"{"access_token":"new-token","expires_in":3600}"#.utf8)
+            )
+        )
         let client = AntigravityUsageClient(lsHTTP: http, http: http)
 
         _ = await client.refreshGoogleToken("refresh token&=+/?%")
@@ -31,10 +34,9 @@ final class AntigravityProviderTests: XCTestCase {
         XCTAssertEqual(request.headers["Content-Type"], "application/x-www-form-urlencoded")
         XCTAssertEqual(
             String(data: try XCTUnwrap(request.body), encoding: .utf8),
-            "client_id=\(AntigravityUsageClient.googleClientID)" +
-                "&client_secret=\(AntigravityUsageClient.googleClientSecret)" +
-                "&refresh_token=refresh%20token%26%3D%2B%2F%3F%25" +
-                "&grant_type=refresh_token"
+            "client_id=\(AntigravityUsageClient.googleClientID)"
+                + "&client_secret=\(AntigravityUsageClient.googleClientSecret)"
+                + "&refresh_token=refresh%20token%26%3D%2B%2F%3F%25" + "&grant_type=refresh_token"
         )
     }
 
@@ -44,9 +46,24 @@ final class AntigravityProviderTests: XCTestCase {
         let configs = [
             AntigravityModelConfig(label: "Gemini 3 Pro (High)", modelID: "a", remainingFraction: 0.8, resetTime: nil),
             AntigravityModelConfig(label: "Gemini 3 Pro (Low)", modelID: "b", remainingFraction: 0.5, resetTime: nil),
-            AntigravityModelConfig(label: "Gemini 3.5 Flash (Medium)", modelID: "c", remainingFraction: 1.0, resetTime: nil),
-            AntigravityModelConfig(label: "Claude Sonnet 4.6 (Thinking)", modelID: "d", remainingFraction: 0.3, resetTime: nil),
-            AntigravityModelConfig(label: "GPT-OSS 120B (Medium)", modelID: "e", remainingFraction: 0.9, resetTime: nil)
+            AntigravityModelConfig(
+                label: "Gemini 3.5 Flash (Medium)",
+                modelID: "c",
+                remainingFraction: 1.0,
+                resetTime: nil
+            ),
+            AntigravityModelConfig(
+                label: "Claude Sonnet 4.6 (Thinking)",
+                modelID: "d",
+                remainingFraction: 0.3,
+                resetTime: nil
+            ),
+            AntigravityModelConfig(
+                label: "GPT-OSS 120B (Medium)",
+                modelID: "e",
+                remainingFraction: 0.9,
+                resetTime: nil
+            ),
         ]
         let lines = AntigravityUsageMapper.buildLines(configs)
 
@@ -60,20 +77,40 @@ final class AntigravityProviderTests: XCTestCase {
         let earlier = Date(timeIntervalSince1970: 1_000)
         let later = Date(timeIntervalSince1970: 2_000)
         let configs = [
-            AntigravityModelConfig(label: "Gemini 3 Pro (High)", modelID: "a", remainingFraction: 0.9, resetTime: later),
-            AntigravityModelConfig(label: "Gemini 3 Pro (Low)", modelID: "b", remainingFraction: 0.2, resetTime: earlier)
+            AntigravityModelConfig(
+                label: "Gemini 3 Pro (High)",
+                modelID: "a",
+                remainingFraction: 0.9,
+                resetTime: later
+            ),
+            AntigravityModelConfig(
+                label: "Gemini 3 Pro (Low)",
+                modelID: "b",
+                remainingFraction: 0.2,
+                resetTime: earlier
+            ),
         ]
         let lines = AntigravityUsageMapper.buildLines(configs)
         XCTAssertEqual(lines.count, 1)
-        XCTAssertEqual(used(lines[0]), 80)              // 최악 fraction 0.2
-        XCTAssertEqual(resetsAt(lines[0]), earlier)     // 유지된(최악) entry의 reset
+        XCTAssertEqual(used(lines[0]), 80)  // 최악 fraction 0.2
+        XCTAssertEqual(resetsAt(lines[0]), earlier)  // 유지된(최악) entry의 reset
     }
 
     func testBuildLinesDropsBlacklistedAndEmptyLabels() {
         let configs = [
-            AntigravityModelConfig(label: "Gemini 2.5 Pro", modelID: "MODEL_GOOGLE_GEMINI_2_5_PRO", remainingFraction: 1, resetTime: nil),
+            AntigravityModelConfig(
+                label: "Gemini 2.5 Pro",
+                modelID: "MODEL_GOOGLE_GEMINI_2_5_PRO",
+                remainingFraction: 1,
+                resetTime: nil
+            ),
             AntigravityModelConfig(label: "   ", modelID: "x", remainingFraction: 1, resetTime: nil),
-            AntigravityModelConfig(label: "Gemini 3.1 Pro (High)", modelID: "ok", remainingFraction: 0.6, resetTime: nil)
+            AntigravityModelConfig(
+                label: "Gemini 3.1 Pro (High)",
+                modelID: "ok",
+                remainingFraction: 0.6,
+                resetTime: nil
+            ),
         ]
         let lines = AntigravityUsageMapper.buildLines(configs)
         XCTAssertEqual(lines.map(\.label), ["Session"])
@@ -83,10 +120,10 @@ final class AntigravityProviderTests: XCTestCase {
     func testBuildLinesClampsOutOfRangeFractions() {
         let configs = [
             AntigravityModelConfig(label: "Gemini 3 Pro", modelID: "a", remainingFraction: 1.5, resetTime: nil),
-            AntigravityModelConfig(label: "Claude Opus", modelID: "b", remainingFraction: -0.2, resetTime: nil)
+            AntigravityModelConfig(label: "Claude Opus", modelID: "b", remainingFraction: -0.2, resetTime: nil),
         ]
         let lines = AntigravityUsageMapper.buildLines(configs)
-        XCTAssertEqual(used(lines.first { $0.label == "Session" }), 0)   // full로 clamp
+        XCTAssertEqual(used(lines.first { $0.label == "Session" }), 0)  // full로 clamp
         XCTAssertEqual(used(lines.first { $0.label == "Claude" }), 100)  // empty로 clamp
     }
 
@@ -122,15 +159,15 @@ final class AntigravityProviderTests: XCTestCase {
 
     func testParseUserStatusPrefersUserTier() {
         let json = """
-        {"userStatus":{"userTier":{"name":"Google AI Pro"},
-        "planStatus":{"planInfo":{"planName":"Pro"}},
-        "cascadeModelConfigData":{"clientModelConfigs":[
-          {"label":"Gemini 3.1 Pro (High)","modelOrAlias":{"model":"MODEL_PLACEHOLDER_M16"},
-           "quotaInfo":{"remainingFraction":0.5,"resetTime":"2026-06-26T09:37:05Z"}},
-          {"label":"Claude Sonnet 4.6 (Thinking)","modelOrAlias":{"model":"MODEL_PLACEHOLDER_M35"},
-           "quotaInfo":{"remainingFraction":1,"resetTime":"2026-06-26T09:47:54Z"}}
-        ]}}}
-        """
+            {"userStatus":{"userTier":{"name":"Google AI Pro"},
+            "planStatus":{"planInfo":{"planName":"Pro"}},
+            "cascadeModelConfigData":{"clientModelConfigs":[
+              {"label":"Gemini 3.1 Pro (High)","modelOrAlias":{"model":"MODEL_PLACEHOLDER_M16"},
+               "quotaInfo":{"remainingFraction":0.5,"resetTime":"2026-06-26T09:37:05Z"}},
+              {"label":"Claude Sonnet 4.6 (Thinking)","modelOrAlias":{"model":"MODEL_PLACEHOLDER_M35"},
+               "quotaInfo":{"remainingFraction":1,"resetTime":"2026-06-26T09:47:54Z"}}
+            ]}}}
+            """
         let parsed = AntigravityUsageMapper.parseUserStatus(Data(json.utf8))
         XCTAssertEqual(parsed?.plan, "Pro")
         let lines = AntigravityUsageMapper.buildLines(parsed?.configs ?? [])
@@ -146,13 +183,13 @@ final class AntigravityProviderTests: XCTestCase {
 
     func testParseCloudCodeModelsDropsInternalAndEmptyLabel() {
         let json = """
-        {"models":{
-          "a":{"model":"MODEL_OK","displayName":"Gemini 3.1 Pro (High)","quotaInfo":{"remainingFraction":1}},
-          "b":{"model":"MODEL_CHAT_23310","displayName":"chat_23310","isInternal":true,"quotaInfo":{"remainingFraction":1}},
-          "c":{"model":"MODEL_GOOGLE_GEMINI_2_5_PRO","displayName":"Gemini 2.5 Pro","quotaInfo":{"remainingFraction":1}},
-          "d":{"model":"MODEL_EMPTY","displayName":"","quotaInfo":{"remainingFraction":1}}
-        }}
-        """
+            {"models":{
+              "a":{"model":"MODEL_OK","displayName":"Gemini 3.1 Pro (High)","quotaInfo":{"remainingFraction":1}},
+              "b":{"model":"MODEL_CHAT_23310","displayName":"chat_23310","isInternal":true,"quotaInfo":{"remainingFraction":1}},
+              "c":{"model":"MODEL_GOOGLE_GEMINI_2_5_PRO","displayName":"Gemini 2.5 Pro","quotaInfo":{"remainingFraction":1}},
+              "d":{"model":"MODEL_EMPTY","displayName":"","quotaInfo":{"remainingFraction":1}}
+            }}
+            """
         let configs = AntigravityUsageMapper.parseCloudCodeModels(Data(json.utf8))
         // isInternal(b)·빈 displayName(d)은 파싱에서 제외, blacklist(c)는 buildLines까지 생존
         XCTAssertEqual(configs.count, 2)
@@ -162,24 +199,24 @@ final class AntigravityProviderTests: XCTestCase {
 
     func testParseCloudCodeModelsTreatsMissingQuotaAsDepleted() {
         let json = """
-        {"models":{"a":{"model":"MODEL_OK","displayName":"Gemini 3.1 Pro (High)"}}}
-        """
+            {"models":{"a":{"model":"MODEL_OK","displayName":"Gemini 3.1 Pro (High)"}}}
+            """
         let lines = AntigravityUsageMapper.buildLines(AntigravityUsageMapper.parseCloudCodeModels(Data(json.utf8)))
         XCTAssertEqual(used(lines.first), 100)  // quotaInfo 없음 -> 전량 사용
     }
 
     func testParseLoadCodeAssistPlan() {
         let json = """
-        {"currentTier":{"name":"Gemini Code Assist"},"paidTier":{"name":"Gemini Code Assist in Google One AI Pro"}}
-        """
+            {"currentTier":{"name":"Gemini Code Assist"},"paidTier":{"name":"Gemini Code Assist in Google One AI Pro"}}
+            """
         XCTAssertEqual(AntigravityUsageMapper.parseLoadCodeAssistPlan(Data(json.utf8)), "Pro")
     }
 
     func testParseQuotaBuckets() {
         let json = """
-        {"buckets":[{"modelId":"gemini-3-pro-preview","remainingFraction":0.5,"resetTime":"2026-06-27T04:44:01Z"},
-                    {"modelId":"gemini-3-flash-preview","remainingFraction":1}]}
-        """
+            {"buckets":[{"modelId":"gemini-3-pro-preview","remainingFraction":0.5,"resetTime":"2026-06-27T04:44:01Z"},
+                        {"modelId":"gemini-3-flash-preview","remainingFraction":1}]}
+            """
         let lines = AntigravityUsageMapper.buildLines(AntigravityUsageMapper.parseQuotaBuckets(Data(json.utf8)))
         // Pro·Flash bucket이 하나의 "Session" 미터로 pool — 최악 fraction(0.5) 승
         XCTAssertEqual(lines.map(\.label), ["Session"])
@@ -197,10 +234,10 @@ final class AntigravityProviderTests: XCTestCase {
 
     func testParseListeningPorts() {
         let lsof = """
-        COMMAND    PID   USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
-        language_ 4276 rebers    6u  IPv4 0xb01a07fcc634a8e1      0t0  TCP 127.0.0.1:52168 (LISTEN)
-        language_ 4276 rebers    7u  IPv4 0x7eb2d525b7317601      0t0  TCP 127.0.0.1:52169 (LISTEN)
-        """
+            COMMAND    PID   USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+            language_ 4276 rebers    6u  IPv4 0xb01a07fcc634a8e1      0t0  TCP 127.0.0.1:52168 (LISTEN)
+            language_ 4276 rebers    7u  IPv4 0x7eb2d525b7317601      0t0  TCP 127.0.0.1:52169 (LISTEN)
+            """
         XCTAssertEqual(LanguageServerDiscovery.parseListeningPorts(lsof), [52168, 52169])
     }
 
@@ -227,10 +264,10 @@ final class AntigravityProviderTests: XCTestCase {
 
     func testRankedCandidatesFindsLanguageServer() {
         let ps = """
-        4221 /Applications/Antigravity.app/Contents/MacOS/Antigravity
-        4276 /Applications/Antigravity.app/Contents/Resources/bin/language_server --standalone --override_ide_name antigravity --csrf_token tok --app_data_dir antigravity
-        4278 /Applications/Antigravity.app/Contents/Frameworks/Antigravity Helper (Renderer).app/Contents/MacOS/Antigravity Helper (Renderer) --type=renderer
-        """
+            4221 /Applications/Antigravity.app/Contents/MacOS/Antigravity
+            4276 /Applications/Antigravity.app/Contents/Resources/bin/language_server --standalone --override_ide_name antigravity --csrf_token tok --app_data_dir antigravity
+            4278 /Applications/Antigravity.app/Contents/Frameworks/Antigravity Helper (Renderer).app/Contents/MacOS/Antigravity Helper (Renderer) --type=renderer
+            """
         let options = LanguageServerDiscovery.Options(
             processName: "language_server",
             markers: ["antigravity", "antigravity-ide"],
@@ -258,8 +295,8 @@ final class AntigravityProviderTests: XCTestCase {
 
     func testExtractTokenFromGoKeyringWrappedJSON() {
         let inner = """
-        {"token":{"access_token":"ya29.test","refresh_token":"1//refresh","expiry":"2099-01-01T00:00:00Z","token_type":"Bearer"},"auth_method":"consumer"}
-        """
+            {"token":{"access_token":"ya29.test","refresh_token":"1//refresh","expiry":"2099-01-01T00:00:00Z","token_type":"Bearer"},"auth_method":"consumer"}
+            """
         let wrapped = "go-keyring-base64:" + Data(inner.utf8).base64EncodedString()
         let token = AntigravityAuthStore.extractToken(fromKeychainRaw: wrapped)
         XCTAssertEqual(token?.accessToken, "ya29.test")
@@ -305,12 +342,12 @@ final class AntigravityProviderTests: XCTestCase {
     @MainActor
     func testRefreshUsesCloudCodeWhenNoLanguageServer() async {
         let modelsJSON = """
-        {"models":{
-          "p":{"model":"MODEL_P","displayName":"Gemini 3.1 Pro (High)","quotaInfo":{"remainingFraction":0.4,"resetTime":"2026-06-26T09:37:05Z"}},
-          "f":{"model":"MODEL_F","displayName":"Gemini 3.5 Flash (Low)","quotaInfo":{"remainingFraction":1,"resetTime":"2026-06-26T09:37:05Z"}},
-          "c":{"model":"MODEL_C","displayName":"Claude Opus 4.6 (Thinking)","quotaInfo":{"remainingFraction":0.7,"resetTime":"2026-06-26T09:44:00Z"}}
-        }}
-        """
+            {"models":{
+              "p":{"model":"MODEL_P","displayName":"Gemini 3.1 Pro (High)","quotaInfo":{"remainingFraction":0.4,"resetTime":"2026-06-26T09:37:05Z"}},
+              "f":{"model":"MODEL_F","displayName":"Gemini 3.5 Flash (Low)","quotaInfo":{"remainingFraction":1,"resetTime":"2026-06-26T09:37:05Z"}},
+              "c":{"model":"MODEL_C","displayName":"Claude Opus 4.6 (Thinking)","quotaInfo":{"remainingFraction":0.7,"resetTime":"2026-06-26T09:44:00Z"}}
+            }}
+            """
         let planJSON = #"{"paidTier":{"name":"Google AI Pro"}}"#
 
         let routing = RoutingHTTPClient { request in
@@ -452,8 +489,11 @@ final class AntigravityProviderTests: XCTestCase {
         let fetchCount = Counter()
         let routing = RoutingHTTPClient { request in
             if request.url.host == "oauth2.googleapis.com" {
-                return HTTPResponse(statusCode: 200, headers: [:],
-                                    body: Data(#"{"access_token":"ya29.new","expires_in":3600}"#.utf8))
+                return HTTPResponse(
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(#"{"access_token":"ya29.new","expires_in":3600}"#.utf8)
+                )
             }
             if request.url.path.contains("fetchAvailableModels") {
                 return HTTPResponse(statusCode: fetchCount.next() == 0 ? 401 : 503, headers: [:], body: Data())
@@ -476,7 +516,12 @@ final class AntigravityProviderTests: XCTestCase {
 
 /// 모든 subprocess에 빈 출력 반환 — LS discovery가 아무것도 못 찾아 Cloud Code 경로를 결정적으로 검증
 private struct EmptyProcessRunner: ProcessRunning {
-    func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) throws -> ProcessResult {
+    func run(
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
+    ) throws -> ProcessResult {
         ProcessResult(exitCode: 0, stdout: "", stderr: "")
     }
 }
@@ -486,7 +531,8 @@ private final class Counter: @unchecked Sendable {
     private let lock = NSLock()
     private var value = 0
     func next() -> Int {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
+        defer { lock.unlock() }
         defer { value += 1 }
         return value
     }

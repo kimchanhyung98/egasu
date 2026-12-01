@@ -44,10 +44,11 @@ struct CopilotOrgBillingClient: Sendable {
                     "Authorization": "token \(token)",
                     "Accept": "application/vnd.github+json",
                     "User-Agent": "egasu",
-                    "X-GitHub-Api-Version": "2022-11-28"
+                    "X-GitHub-Api-Version": "2022-11-28",
                 ],
                 timeout: 15,
                 logEndpoint: logEndpoint
-            ))
+            )
+        )
     }
 }

@@ -9,7 +9,10 @@ extension WidgetDataStore {
     /// Priority 보드 — 대시보드와 메뉴 막대가 같은 입력·규칙을 공유.
     /// `hidingEmails`는 공유 이미지용: 계정 공지에 계정 정보가 섞일 수 있어 상태 문구로 대체.
     func priorityBoard(
-        accounts: [DashboardAccount], pinned: Set<String>, now: Date, hidingEmails: Bool = false,
+        accounts: [DashboardAccount],
+        pinned: Set<String>,
+        now: Date,
+        hidingEmails: Bool = false,
         awaitingIdentity: Set<String> = []
     )
         -> PriorityBoard

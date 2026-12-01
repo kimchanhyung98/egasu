@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 extension ClaudeDesktopAuthStoreTests {
@@ -9,10 +10,11 @@ extension ClaudeDesktopAuthStoreTests {
         let path = "/tmp/claude"
         let other = "22222222-2222-4222-8222-222222222222"
         for (desktopAccount, allowed, expectedUsage) in [
-            (account, true, true), (other, true, false), (account, false, false)
+            (account, true, true), (other, true, false), (account, false, false),
         ] {
             let fixture = try makeFixture(
-                activeOrganization: organization, activeAccountUUID: desktopAccount,
+                activeOrganization: organization,
+                activeAccountUUID: desktopAccount,
                 v2: [cacheKey(organization: organization): tokenEntry("desktop-token", expiresIn: 3_600)]
             )
             fixture.files.files["\(path)/.claude.json"] = """
@@ -28,16 +30,27 @@ extension ClaudeDesktopAuthStoreTests {
                 XCTAssertEqual(request.headers["Authorization"], "Bearer desktop-token")
                 XCTAssertEqual(request.url.path, "/api/oauth/usage")
                 return HTTPResponse(
-                    statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":25}}"#.utf8))
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(#"{"five_hour":{"utilization":25}}"#.utf8)
+                )
             }
             let runtime = ClaudeProvider(
                 authStore: ClaudeAuthStore(
                     environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": path]),
-                    files: fixture.files, keychain: FakeKeychain(restricted),
-                    desktop: fixture.store, allowsDesktopFallback: allowed, now: { now }),
-                usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: isolatedClaudeUsageStore(),
-                logUsageScanner: ClaudeLogFixture.scanner(home: nil), includeSharedUsage: false,
-                now: { now }, pricing: { TestPricing.bundled })
+                    files: fixture.files,
+                    keychain: FakeKeychain(restricted),
+                    desktop: fixture.store,
+                    allowsDesktopFallback: allowed,
+                    now: { now }
+                ),
+                usageClient: ClaudeUsageClient(httpClient: http),
+                usageStateStore: isolatedClaudeUsageStore(),
+                logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+                includeSharedUsage: false,
+                now: { now },
+                pricing: { TestPricing.bundled }
+            )
             let snapshot = await ProviderRefreshContext.$isManual.withValue(true) { await runtime.refresh() }
             let paths = ["/api/oauth/profile"] + (expectedUsage ? ["/api/oauth/usage"] : [])
             XCTAssertEqual(http.requests.map(\.url.path), paths)
@@ -57,8 +70,10 @@ extension ClaudeDesktopAuthStoreTests {
         }
         for switchPoint in [SwitchPoint.fileResponse, .desktopKeyRead, .desktopResponse] {
             let fixture = try makeFixture(
-                activeOrganization: organization, activeAccountUUID: switchPoint == .desktopResponse ? account : other,
-                v2: [cacheKey(organization: organization): tokenEntry("desktop", expiresIn: 3_600)])
+                activeOrganization: organization,
+                activeAccountUUID: switchPoint == .desktopResponse ? account : other,
+                v2: [cacheKey(organization: organization): tokenEntry("desktop", expiresIn: 3_600)]
+            )
             fixture.files.files["/tmp/claude/.claude.json"] = """
                 {"oauthAccount":{"accountUuid":"\(account)","organizationUuid":"\(organization)"}}
                 """
@@ -77,20 +92,34 @@ extension ClaudeDesktopAuthStoreTests {
                 case "Bearer desktop":
                     keychain.value = fresh
                     return HTTPResponse(
-                        statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":5}}"#.utf8))
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data(#"{"five_hour":{"utilization":5}}"#.utf8)
+                    )
                 default:
                     XCTAssertEqual(request.headers["Authorization"], "Bearer new-cli")
                     return HTTPResponse(
-                        statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":70}}"#.utf8))
+                        statusCode: 200,
+                        headers: [:],
+                        body: Data(#"{"five_hour":{"utilization":70}}"#.utf8)
+                    )
                 }
             }
             let provider = ClaudeProvider(
                 authStore: ClaudeAuthStore(
-                    environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/tmp/claude"]), files: fixture.files,
-                    keychain: keychain, desktop: fixture.store, now: { now }),
-                usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: isolatedClaudeUsageStore(),
-                logUsageScanner: ClaudeLogFixture.scanner(home: nil), includeSharedUsage: false,
-                now: { now }, pricing: { TestPricing.bundled })
+                    environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/tmp/claude"]),
+                    files: fixture.files,
+                    keychain: keychain,
+                    desktop: fixture.store,
+                    now: { now }
+                ),
+                usageClient: ClaudeUsageClient(httpClient: http),
+                usageStateStore: isolatedClaudeUsageStore(),
+                logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+                includeSharedUsage: false,
+                now: { now },
+                pricing: { TestPricing.bundled }
+            )
 
             let snapshot = await provider.refresh()
 
@@ -100,7 +129,13 @@ extension ClaudeDesktopAuthStoreTests {
             XCTAssertEqual(
                 snapshot.line(label: "Session"),
                 .progress(
-                    label: "Session", used: 70, limit: 100, format: .percent, periodDurationMs: MetricPeriod.sessionMs))
+                    label: "Session",
+                    used: 70,
+                    limit: 100,
+                    format: .percent,
+                    periodDurationMs: MetricPeriod.sessionMs
+                )
+            )
         }
     }
 
@@ -131,10 +166,18 @@ extension ClaudeDesktopAuthStoreTests {
         let runtime = ClaudeProvider(
             authStore: ClaudeAuthStore(
                 environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/tmp/claude"]),
-                files: fixture.files, keychain: FakeKeychain(), desktop: fixture.store, now: { now }),
-            usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: isolatedClaudeUsageStore(),
-            logUsageScanner: ClaudeLogFixture.scanner(home: nil), includeSharedUsage: false,
-            now: { now }, pricing: { TestPricing.bundled })
+                files: fixture.files,
+                keychain: FakeKeychain(),
+                desktop: fixture.store,
+                now: { now }
+            ),
+            usageClient: ClaudeUsageClient(httpClient: http),
+            usageStateStore: isolatedClaudeUsageStore(),
+            logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+            includeSharedUsage: false,
+            now: { now },
+            pricing: { TestPricing.bundled }
+        )
 
         let snapshot = await runtime.refresh()
 
@@ -157,23 +200,39 @@ extension ClaudeDesktopAuthStoreTests {
         let organization = organization
         let http = RoutingHTTPClient { request in
             XCTAssertEqual(request.headers["Authorization"], "Bearer desktop-token")
-            let body = request.url.path.hasSuffix("/profile")
+            let body =
+                request.url.path.hasSuffix("/profile")
                 ? #"{"account":{"uuid":"11111111-1111-4111-8111-111111111111"},"organization":{"uuid":"\#(organization)"}}"#
                 : #"{"five_hour":{"utilization":42}}"#
             return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
         }
         let now = now
         let provider = ClaudeProvider(
-            authStore: ClaudeAuthStore(environment: FakeEnvironment(), files: fixture.files, keychain: keychain,
-                                       desktop: fixture.store, now: { now }),
-            usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: isolatedClaudeUsageStore(),
-            logUsageScanner: ClaudeLogFixture.scanner(home: nil), now: { now }, pricing: { TestPricing.bundled }
+            authStore: ClaudeAuthStore(
+                environment: FakeEnvironment(),
+                files: fixture.files,
+                keychain: keychain,
+                desktop: fixture.store,
+                now: { now }
+            ),
+            usageClient: ClaudeUsageClient(httpClient: http),
+            usageStateStore: isolatedClaudeUsageStore(),
+            logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+            now: { now },
+            pricing: { TestPricing.bundled }
         )
         let result = await provider.refresh()
 
-        XCTAssertEqual(result.line(label: "Session"), .progress(
-            label: "Session", used: 42, limit: 100, format: .percent, periodDurationMs: MetricPeriod.sessionMs
-        ))
+        XCTAssertEqual(
+            result.line(label: "Session"),
+            .progress(
+                label: "Session",
+                used: 42,
+                limit: 100,
+                format: .percent,
+                periodDurationMs: MetricPeriod.sessionMs
+            )
+        )
         XCTAssertEqual(http.requests.map(\.url.path), ["/api/oauth/profile", "/api/oauth/usage"])
         XCTAssertEqual(fixture.files.files, originalFiles)
         XCTAssertNil(keychain.value)
@@ -189,10 +248,18 @@ extension ClaudeDesktopAuthStoreTests {
         let http = FakeHTTPClient(response: HTTPResponse(statusCode: 401, headers: [:], body: Data()))
         let now = now
         let provider = ClaudeProvider(
-            authStore: ClaudeAuthStore(environment: FakeEnvironment(), files: fixture.files, keychain: FakeKeychain(),
-                                       desktop: fixture.store, now: { now }),
-            usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: isolatedClaudeUsageStore(),
-            logUsageScanner: ClaudeLogFixture.scanner(home: nil), now: { now }, pricing: { TestPricing.bundled }
+            authStore: ClaudeAuthStore(
+                environment: FakeEnvironment(),
+                files: fixture.files,
+                keychain: FakeKeychain(),
+                desktop: fixture.store,
+                now: { now }
+            ),
+            usageClient: ClaudeUsageClient(httpClient: http),
+            usageStateStore: isolatedClaudeUsageStore(),
+            logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+            now: { now },
+            pricing: { TestPricing.bundled }
         )
         let result = await provider.refresh()
 
@@ -211,21 +278,25 @@ extension ClaudeDesktopAuthStoreTests {
             (organization, account, otherOrganization, false),
             (nil, account, organization, true),
             (nil, account, otherOrganization, true),
-            (nil, otherAccount, organization, false)
+            (nil, otherAccount, organization, false),
         ]
         for testCase in cases {
             let primaryRequestPath = testCase.homeOrganization == nil ? "/api/oauth/profile" : "/api/oauth/usage"
             let fixture = try makeFixture(
                 activeOrganization: testCase.profileOrganization,
-                v2: [cacheKey(organization: testCase.profileOrganization): tokenEntry("desktop-token", expiresIn: 3_600)]
+                v2: [
+                    cacheKey(organization: testCase.profileOrganization): tokenEntry("desktop-token", expiresIn: 3_600)
+                ]
             )
             var homeIdentity = ["accountUuid": account]
             if let organization = testCase.homeOrganization { homeIdentity["organizationUuid"] = organization }
             fixture.files.files["/tmp/claude/.claude.json"] = String(
-                decoding: try JSONSerialization.data(withJSONObject: ["oauthAccount": homeIdentity]), as: UTF8.self
+                decoding: try JSONSerialization.data(withJSONObject: ["oauthAccount": homeIdentity]),
+                as: UTF8.self
             )
             let originalFiles = fixture.files.files
-            let credentials = #"{"claudeAiOauth":{"accessToken":"revoked-cli","expiresAt":4102444800000,"scopes":["user:profile"]}}"#
+            let credentials =
+                #"{"claudeAiOauth":{"accessToken":"revoked-cli","expiresAt":4102444800000,"scopes":["user:profile"]}}"#
             let keychain = FakeKeychain(credentials)
             let http = RoutingHTTPClient { request in
                 if request.headers["Authorization"] == "Bearer revoked-cli" {
@@ -233,7 +304,8 @@ extension ClaudeDesktopAuthStoreTests {
                     return HTTPResponse(statusCode: 401, headers: [:], body: Data())
                 }
                 XCTAssertEqual(request.headers["Authorization"], "Bearer desktop-token")
-                let body = request.url.path.hasSuffix("/profile")
+                let body =
+                    request.url.path.hasSuffix("/profile")
                     ? #"{"account":{"uuid":"\#(testCase.profileAccount)"},"organization":{"uuid":"\#(testCase.profileOrganization)"}}"#
                     : #"{"five_hour":{"utilization":42}}"#
                 return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
@@ -242,23 +314,42 @@ extension ClaudeDesktopAuthStoreTests {
             let provider = ClaudeProvider(
                 authStore: ClaudeAuthStore(
                     environment: FakeEnvironment(["CLAUDE_CONFIG_DIR": "/tmp/claude"]),
-                    files: fixture.files, keychain: keychain, desktop: fixture.store, now: { now }
+                    files: fixture.files,
+                    keychain: keychain,
+                    desktop: fixture.store,
+                    now: { now }
                 ),
-                usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: isolatedClaudeUsageStore(),
-                logUsageScanner: ClaudeLogFixture.scanner(home: nil), now: { now }, pricing: { TestPricing.bundled }
+                usageClient: ClaudeUsageClient(httpClient: http),
+                usageStateStore: isolatedClaudeUsageStore(),
+                logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+                now: { now },
+                pricing: { TestPricing.bundled }
             )
 
             let result = await provider.refresh()
 
             if testCase.allowed {
-                XCTAssertEqual(result.line(label: "Session"), .progress(
-                    label: "Session", used: 42, limit: 100, format: .percent, periodDurationMs: MetricPeriod.sessionMs
-                ))
-                XCTAssertEqual(http.requests.map(\.url.path), [
-                    primaryRequestPath, "/api/oauth/profile", "/api/oauth/usage"
-                ])
+                XCTAssertEqual(
+                    result.line(label: "Session"),
+                    .progress(
+                        label: "Session",
+                        used: 42,
+                        limit: 100,
+                        format: .percent,
+                        periodDurationMs: MetricPeriod.sessionMs
+                    )
+                )
+                XCTAssertEqual(
+                    http.requests.map(\.url.path),
+                    [
+                        primaryRequestPath, "/api/oauth/profile", "/api/oauth/usage",
+                    ]
+                )
             } else {
-                XCTAssertEqual(badge(result.lines, "Error"), ClaudeUsageStateStore.StoreError.identityUnavailable.localizedDescription)
+                XCTAssertEqual(
+                    badge(result.lines, "Error"),
+                    ClaudeUsageStateStore.StoreError.identityUnavailable.localizedDescription
+                )
                 XCTAssertNil(result.line(label: "Session"))
                 XCTAssertEqual(http.requests.map(\.url.path), [primaryRequestPath, "/api/oauth/profile"])
             }

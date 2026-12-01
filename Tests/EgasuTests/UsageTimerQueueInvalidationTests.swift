@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -25,13 +26,19 @@ final class UsageTimerQueueInvalidationTests: XCTestCase {
             }
             var followUps: [String] = []
             let router = UsageTimerRouter(
-                providers: [provider], isProviderEnabled: { _ in true }, usageTimerSetting: setting,
-                executor: fixture.executor(), store: fixture.store, report: { _, _ in },
+                providers: [provider],
+                isProviderEnabled: { _ in true },
+                usageTimerSetting: setting,
+                executor: fixture.executor(),
+                store: fixture.store,
+                report: { _, _ in },
                 refresh: { id, isCurrent in if isCurrent() { followUps.append(id) } },
-                now: { fixture.clock.current() }, workQueue: queue)
+                now: { fixture.clock.current() },
+                workQueue: queue
+            )
             router.receive(await provider.refresh(), trigger: .manual)
             let deadline = ContinuousClock.now + .seconds(3)
-            while (blocker == nil || queue.pendingCount == 0), ContinuousClock.now < deadline { await Task.yield() }
+            while blocker == nil || queue.pendingCount == 0, ContinuousClock.now < deadline { await Task.yield() }
             XCTAssertEqual(queue.pendingCount, 1)
             setting.isEnabled = false
             setting.isEnabled = true
@@ -58,8 +65,12 @@ final class UsageTimerQueueInvalidationTests: XCTestCase {
         let provider = UsageTimerRouterRevalidationTests.ProviderStub(observedAt: Date())
         let queue = BackgroundWorkQueue()
         let store = WidgetDataStore(
-            registry: .from([provider]), providers: [provider], cache: ProviderSnapshotCache(userDefaults: defaults),
-            defaults: defaults, workQueue: queue)
+            registry: .from([provider]),
+            providers: [provider],
+            cache: ProviderSnapshotCache(userDefaults: defaults),
+            defaults: defaults,
+            workQueue: queue
+        )
         let ticket = await queue.acquire("hold-follow-up")
         var current = true
         let task = Task { await store.refreshAfterWeeklyTimer(providerID: provider.provider.id) { current } }

@@ -83,7 +83,10 @@ final class CodexResetClaimService {
                         return try authStore.loadKeychainAuth(allowInteraction: allowInteraction)
                     case .accountSnapshot(let profileID):
                         guard authStore.scope == .accountSnapshot(profileID: profileID) else { return nil }
-                        return try authStore.loadAccountSnapshot(profileID: profileID, allowInteraction: allowInteraction)
+                        return try authStore.loadAccountSnapshot(
+                            profileID: profileID,
+                            allowInteraction: allowInteraction
+                        )
                     }
                 }
             },
@@ -106,7 +109,8 @@ final class CodexResetClaimService {
         guard let ticket = await workQueue.acquire("reset-credit") else { return .failed }
         defer { workQueue.finish(ticket) }
         if let previous = requestState.matchedCredits[redeemRequestID],
-           previous.binding != binding || previous.expiry != expiry {
+            previous.binding != binding || previous.expiry != expiry
+        {
             return bindingFailure()
         }
         guard let initial = await loadCredential(for: binding, allowInteraction: true) else { return .failed }
@@ -119,16 +123,22 @@ final class CodexResetClaimService {
             let list: HTTPResponse
             do {
                 list = try await usageClient.fetchResetCredits(
-                    accessToken: initial.auth.tokens!.accessToken!, accountID: initial.auth.tokens?.accountID
+                    accessToken: initial.auth.tokens!.accessToken!,
+                    accountID: initial.auth.tokens?.accountID
                 )
             } catch {
-                AppDiagnostics.failure(.resetClaim, error: error, providerID: "codex",
-                                       localContext: "Reset claim credit list request failed")
+                AppDiagnostics.failure(
+                    .resetClaim,
+                    error: error,
+                    providerID: "codex",
+                    localContext: "Reset claim credit list request failed"
+                )
                 return .failed
             }
             guard !Task.isCancelled, isCurrent() else { return bindingFailure() }
             guard (200..<300).contains(list.statusCode),
-                  let body = (try? JSONSerialization.jsonObject(with: list.body)) as? [String: Any] else {
+                let body = (try? JSONSerialization.jsonObject(with: list.body)) as? [String: Any]
+            else {
                 return responseFailure(list, context: "credit list")
             }
             let selection = Self.creditSelection(in: body, expiringAt: expiry)
@@ -139,7 +149,8 @@ final class CodexResetClaimService {
                 onUnavailable?(
                     selection == .emptyInventory
                         ? .emptyInventory(binding: binding, selectedExpiry: expiry)
-                        : .expiry(binding: binding, date: expiry))
+                        : .expiry(binding: binding, date: expiry)
+                )
                 AppDiagnostics.record(.resetClaim, result: .success, category: .notAvailable, providerID: "codex")
                 await refreshIfBound(to: binding, ticket: ticket)
                 return .noCredit
@@ -153,28 +164,43 @@ final class CodexResetClaimService {
                     confirmedExpiries = available.compactMap(\.expiry)
                 }
                 requestState.matchedCredits[redeemRequestID] = MatchedCredit(
-                    binding: binding, expiry: expiry, creditID: id, remainingAtExpiry: remaining)
+                    binding: binding,
+                    expiry: expiry,
+                    creditID: id,
+                    remainingAtExpiry: remaining
+                )
             }
         }
 
         // GET 대기 중의 재로그인·로그아웃 확인. 같은 출처·주체의 정상 토큰 회전만 허용.
-        guard let current = await loadCredential(for: binding, allowInteraction: false), !Task.isCancelled, isCurrent() else { return .failed }
+        guard let current = await loadCredential(for: binding, allowInteraction: false), !Task.isCancelled, isCurrent()
+        else { return .failed }
         let response: HTTPResponse
         do {
             response = try await usageClient.consumeResetCredit(
-                accessToken: current.auth.tokens!.accessToken!, accountID: current.auth.tokens?.accountID,
-                creditID: creditID, redeemRequestID: redeemRequestID
+                accessToken: current.auth.tokens!.accessToken!,
+                accountID: current.auth.tokens?.accountID,
+                creditID: creditID,
+                redeemRequestID: redeemRequestID
             )
         } catch {
-            AppDiagnostics.failure(.resetClaim, error: error, providerID: "codex",
-                                   localContext: "Reset claim consume request failed")
+            AppDiagnostics.failure(
+                .resetClaim,
+                error: error,
+                providerID: "codex",
+                localContext: "Reset claim consume request failed"
+            )
             return .failed
         }
         let result = Self.consumeResult(response)
         let outcome = result.outcome
         guard outcome != .failed else { return responseFailure(response, context: "consume") }
-        AppDiagnostics.record(.resetClaim, result: .success, category: outcome == .success ? nil : .notAvailable,
-                              providerID: "codex")
+        AppDiagnostics.record(
+            .resetClaim,
+            result: .success,
+            category: outcome == .success ? nil : .notAvailable,
+            providerID: "codex"
+        )
         if outcome == .success || outcome == .noCredit, let matched = requestState.matchedCredits[redeemRequestID],
             let onUnavailable
         {
@@ -185,7 +211,9 @@ final class CodexResetClaimService {
                 onUnavailable(
                     .credit(
                         matched,
-                        confirmedExpiries: outcome == .success && !result.alreadyRedeemed ? confirmedExpiries : nil))
+                        confirmedExpiries: outcome == .success && !result.alreadyRedeemed ? confirmedExpiries : nil
+                    )
+                )
             }
         }
         await refreshIfBound(to: binding, ticket: ticket)
@@ -203,10 +231,16 @@ final class CodexResetClaimService {
                 return nil
             }
             let response = try await usageClient.fetchResetCredits(
-                accessToken: token, accountID: login.auth.tokens?.accountID)
+                accessToken: token,
+                accountID: login.auth.tokens?.accountID
+            )
             guard (200..<300).contains(response.statusCode) else {
                 AppDiagnostics.record(
-                    .resetCreditFetch, result: .degraded, category: .http(response.statusCode), providerID: "codex")
+                    .resetCreditFetch,
+                    result: .degraded,
+                    category: .http(response.statusCode),
+                    providerID: "codex"
+                )
                 return nil
             }
             guard let body = ProviderParse.jsonObject(response.body), let available = Self.availableCredits(in: body),
@@ -224,8 +258,12 @@ final class CodexResetClaimService {
             return dates
         } catch {
             AppDiagnostics.record(
-                .resetCreditFetch, result: .degraded, providerID: "codex", error: error,
-                localContext: "Post-replay credit inventory unavailable")
+                .resetCreditFetch,
+                result: .degraded,
+                providerID: "codex",
+                error: error,
+                localContext: "Post-replay credit inventory unavailable"
+            )
             return nil
         }
     }
@@ -234,8 +272,9 @@ final class CodexResetClaimService {
         // 완료된 요청의 인증만 재확인. 무관한 카탈로그 변경의 후속 조회 허용 여부는 router에서 판단.
         do {
             guard !Task.isCancelled,
-                  let current = try await credentialLoader(binding.source, false),
-                  binding.matches(current), !Task.isCancelled else {
+                let current = try await credentialLoader(binding.source, false),
+                binding.matches(current), !Task.isCancelled
+            else {
                 AppLog.info(LogTag.plugin("codex"), "post-claim refresh skipped: credential binding changed")
                 AppDiagnostics.record(.postClaimRefresh, result: .bindingChanged, providerID: "codex")
                 return
@@ -243,8 +282,12 @@ final class CodexResetClaimService {
             workQueue.finish(ticket)
             await refreshAfterClaim(binding)
         } catch {
-            AppDiagnostics.failure(.postClaimRefresh, error: error, providerID: "codex",
-                                   localContext: "Post-claim credential verification failed")
+            AppDiagnostics.failure(
+                .postClaimRefresh,
+                error: error,
+                providerID: "codex",
+                localContext: "Post-claim credential verification failed"
+            )
         }
     }
 
@@ -264,22 +307,35 @@ final class CodexResetClaimService {
             }
             return state
         } catch {
-            AppDiagnostics.failure(.resetClaim, error: error, providerID: "codex",
-                                   localContext: "Reset claim credential read failed")
+            AppDiagnostics.failure(
+                .resetClaim,
+                error: error,
+                providerID: "codex",
+                localContext: "Reset claim credential read failed"
+            )
             return nil
         }
     }
 
     private func bindingFailure() -> ResetClaimOutcome {
-        AppDiagnostics.record(.resetClaim, result: .failure, category: .authInvalid, providerID: "codex",
-                              localContext: "Reset claim stopped because its account confirmation changed")
+        AppDiagnostics.record(
+            .resetClaim,
+            result: .failure,
+            category: .authInvalid,
+            providerID: "codex",
+            localContext: "Reset claim stopped because its account confirmation changed"
+        )
         return .failed
     }
 
     private func responseFailure(_ response: HTTPResponse, context: String) -> ResetClaimOutcome {
-        AppDiagnostics.record(.resetClaim, result: .failure,
-                              category: (200..<300).contains(response.statusCode) ? .decoding : .http(response.statusCode),
-                              providerID: "codex", localContext: "Reset claim \(context) failed (HTTP \(response.statusCode))")
+        AppDiagnostics.record(
+            .resetClaim,
+            result: .failure,
+            category: (200..<300).contains(response.statusCode) ? .decoding : .http(response.statusCode),
+            providerID: "codex",
+            localContext: "Reset claim \(context) failed (HTTP \(response.statusCode))"
+        )
         return .failed
     }
 
@@ -314,8 +370,8 @@ final class CodexResetClaimService {
 
     private static func consumeResult(_ response: HTTPResponse) -> (outcome: ResetClaimOutcome, alreadyRedeemed: Bool) {
         guard (200..<300).contains(response.statusCode),
-              let body = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any],
-              let code = body["code"] as? String
+            let body = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any],
+            let code = body["code"] as? String
         else {
             return (.failed, false)
         }

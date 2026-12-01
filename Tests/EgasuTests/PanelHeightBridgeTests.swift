@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -55,9 +56,9 @@ final class PanelHeightBridgeTests: XCTestCase {
             openingApply.fulfill()
         }
 
-        PanelHeightBridge.push(480) // 이전 session 대기값
+        PanelHeightBridge.push(480)  // 이전 session 대기값
         PanelHeightBridge.invalidate()
-        PanelHeightBridge.push(760) // 현재 열린 display 측정값
+        PanelHeightBridge.push(760)  // 현재 열린 display 측정값
 
         await fulfillment(of: [openingApply], timeout: 1)
         XCTAssertEqual(applied, [760])
@@ -75,8 +76,10 @@ final class PanelHeightBridgeTests: XCTestCase {
         }
 
         let modifier = PanelHeightModifier(
-            path: PanelHeightPath(start: 400, end: 700), progress: 0.8,
-            motion: 0, presentation: PanelHeightPresentation()
+            path: PanelHeightPath(start: 400, end: 700),
+            progress: 0.8,
+            motion: 0,
+            presentation: PanelHeightPresentation()
         )
         _ = modifier.effectValue(size: CGSize(width: 320, height: 640))
 

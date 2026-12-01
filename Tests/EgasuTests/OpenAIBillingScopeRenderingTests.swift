@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -9,14 +10,14 @@ final class OpenAIBillingScopeRenderingTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
     private let projectIDs = [
         "proj_abcdefghijklmnopqrstuvwx", "proj_ABCDEFGHIJKLMNOPQRSTUVWX",
-        "proj_123456789012345678901234", "proj_zyxwvutsrqponmlkjihgfedcb"
+        "proj_123456789012345678901234", "proj_zyxwvutsrqponmlkjihgfedcb",
     ]
 
     private var scopes: [(name: String, value: String)] {
         [
             ("organization", "Organization"),
             ("one-project", projectIDs[0]),
-            ("four-projects", projectIDs.joined(separator: ", "))
+            ("four-projects", projectIDs.joined(separator: ", ")),
         ]
     }
 
@@ -35,11 +36,14 @@ final class OpenAIBillingScopeRenderingTests: XCTestCase {
                         let account = account([
                             line,
                             makeLine("updated", title: "Last Updated", value: "2026-11-28 01:23:45 UTC"),
-                            makeLine("costs", title: "Last 30 Days", value: "EUR 123.45 · USD 123.45")
+                            makeLine("costs", title: "Last 30 Days", value: "EUR 123.45 · USD 123.45"),
                         ])
                         let family = DashboardFamily(
-                            id: provider.id, provider: provider, displayName: provider.displayName,
-                            accounts: [account])
+                            id: provider.id,
+                            provider: provider,
+                            displayName: provider.displayName,
+                            accounts: [account]
+                        )
                         let card = DashboardProviderSection(family: family, layoutStyle: style) { entry in
                             DashboardAccountRows(account: entry, layoutStyle: style)
                         }
@@ -91,16 +95,24 @@ final class OpenAIBillingScopeRenderingTests: XCTestCase {
                     if scope.name == "organization" {
                         let control = MenuBarContent(items: [
                             MenuBarContent.Item(
-                                id: "openai-api.control", icon: item.icon, providerName: item.providerName,
-                                label: item.label, shortLabel: item.shortLabel, value: item.value)
+                                id: "openai-api.control",
+                                icon: item.icon,
+                                providerName: item.providerName,
+                                label: item.label,
+                                shortLabel: item.shortLabel,
+                                value: item.value
+                            )
                         ])
                         XCTAssertEqual(
-                            image.size, try XCTUnwrap(MenuBarStripRenderer.textImage(for: control)).size,
-                            "짧은 값의 기존 크기 유지")
+                            image.size,
+                            try XCTUnwrap(MenuBarStripRenderer.textImage(for: control)).size,
+                            "짧은 값의 기존 크기 유지"
+                        )
                     }
                     _ = try render(
                         MenuBarTextStrip(content: content).background(Color.white),
-                        export: "menubar-\(language.rawValue)-\(scope.name)")
+                        export: "menubar-\(language.rawValue)-\(scope.name)"
+                    )
                 }
             }
         }
@@ -115,7 +127,9 @@ final class OpenAIBillingScopeRenderingTests: XCTestCase {
             XCTAssertEqual(scope.dashboardRow(now: now).mark, .value(fullScope))
             XCTAssertEqual(scope.data.amountText, fullScope)
             XCTAssertEqual(
-                costs.dashboardRow(now: now).mark, .value("EUR -1.2", detail: "USD 0.008000000000000004"))
+                costs.dashboardRow(now: now).mark,
+                .value("EUR -1.2", detail: "USD 0.008000000000000004")
+            )
             let content = menuBarContent([scope, costs])
             XCTAssertEqual(content.items.map(\.value), [fullScope, preciseCosts])
             XCTAssertTrue(content.accessibilityText.contains(fullScope))
@@ -130,7 +144,11 @@ final class OpenAIBillingScopeRenderingTests: XCTestCase {
             XCTAssertEqual(costMetric.detail, "USD 0.008000000000000004")
             let card = account([scope, costs])
             let sources = DesktopWidgetSource.make(
-                card: card, profile: nil, descriptors: [scope.descriptor, costs.descriptor], hasSharedMetrics: false)
+                card: card,
+                profile: nil,
+                descriptors: [scope.descriptor, costs.descriptor],
+                hasSharedMetrics: false
+            )
             let board = PriorityBoard.make(accounts: [card], pinned: [scope.id, costs.id], now: now)
             let priority = DesktopWidgetProjection.priority(board, enabled: true, sources: sources, now: now)
             XCTAssertEqual(priority.rows.map(\.value), [fullScope, preciseCosts])
@@ -140,7 +158,11 @@ final class OpenAIBillingScopeRenderingTests: XCTestCase {
     private func makeLine(_ id: String, title: String, value: String) -> DashboardLine {
         let descriptor = WidgetDescriptor.badge(id: "openai-api.\(id)", provider: provider, title: title)
         let snapshot = ProviderSnapshot.make(
-            provider: provider, plan: nil, lines: [.badge(label: title, text: value)], refreshedAt: now)
+            provider: provider,
+            plan: nil,
+            lines: [.badge(label: title, text: value)],
+            refreshedAt: now
+        )
         let data = WidgetDataResolver.resolve(descriptor, snapshot: snapshot, codexResetWatch: .init())
         return DashboardLine(descriptor: descriptor, data: data)
     }
@@ -155,7 +177,11 @@ final class OpenAIBillingScopeRenderingTests: XCTestCase {
     }
 
     private func assertFitsPanel<Content: View>(
-        _ view: Content, name: String, inset: CGFloat = 0, file: StaticString = #filePath, line: UInt = #line
+        _ view: Content,
+        name: String,
+        inset: CGFloat = 0,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) throws {
         let canvasWidth: CGFloat = 1_400
         let image = try render(view.frame(width: canvasWidth))
@@ -172,7 +198,8 @@ final class OpenAIBillingScopeRenderingTests: XCTestCase {
                 view
                 .environment(\.locale, L10n.locale)
                 .environment(\.colorScheme, .light)
-                .environment(\.hoverTooltipsDisabled, true))
+                .environment(\.hoverTooltipsDisabled, true)
+        )
         renderer.scale = 2
         let image = try XCTUnwrap(renderer.cgImage)
         if let name {

@@ -23,11 +23,17 @@ final class ClaudeManagedRotationSwitchTests: XCTestCase {
         }
         let provider = ClaudeProvider(
             authStore: ClaudeAuthStore(
-                environment: FakeEnvironment(), files: FakeFiles(), keychain: fixture.keychain,
-                scope: .accountSnapshot(profileID: fixture.b.id)),
-            usageClient: ClaudeUsageClient(httpClient: http), usageStateStore: isolatedClaudeUsageStore(),
-            logUsageScanner: ClaudeLogFixture.scanner(home: nil), includeSharedUsage: false,
-            pricing: { TestPricing.bundled })
+                environment: FakeEnvironment(),
+                files: FakeFiles(),
+                keychain: fixture.keychain,
+                scope: .accountSnapshot(profileID: fixture.b.id)
+            ),
+            usageClient: ClaudeUsageClient(httpClient: http),
+            usageStateStore: isolatedClaudeUsageStore(),
+            logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+            includeSharedUsage: false,
+            pricing: { TestPricing.bundled }
+        )
 
         let result = await provider.refresh()
         XCTAssertNil(result.liveQuotaObservedAt)
@@ -60,18 +66,28 @@ final class ClaudeManagedRotationSwitchTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             if request.url.path.hasSuffix("/profile") {
                 return HTTPResponse(
-                    statusCode: 200, headers: [:],
-                    body: Data(#"{"account":{"uuid":"acct-a"},"organization":{"uuid":"org-a"}}"#.utf8))
+                    statusCode: 200,
+                    headers: [:],
+                    body: Data(#"{"account":{"uuid":"acct-a"},"organization":{"uuid":"org-a"}}"#.utf8)
+                )
             }
             return HTTPResponse(statusCode: 401, headers: [:], body: Data())
         }
         let auth = ClaudeAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles(), keychain: fixture.keychain,
-            allowsDesktopFallback: false, sharedLoginHome: fixture.root)
+            environment: FakeEnvironment(),
+            files: FakeFiles(),
+            keychain: fixture.keychain,
+            allowsDesktopFallback: false,
+            sharedLoginHome: fixture.root
+        )
         let provider = ClaudeProvider(
-            authStore: auth, usageClient: ClaudeUsageClient(httpClient: http),
-            usageStateStore: isolatedClaudeUsageStore(), logUsageScanner: ClaudeLogFixture.scanner(home: nil),
-            includeSharedUsage: false, pricing: { TestPricing.bundled })
+            authStore: auth,
+            usageClient: ClaudeUsageClient(httpClient: http),
+            usageStateStore: isolatedClaudeUsageStore(),
+            logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+            includeSharedUsage: false,
+            pricing: { TestPricing.bundled }
+        )
 
         let result = await provider.refresh()
         XCTAssertNil(result.liveQuotaObservedAt)
@@ -87,16 +103,24 @@ final class ClaudeManagedRotationSwitchTests: XCTestCase {
         let statePath = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude.json").path
         let accountState = try XCTUnwrap(fixture.entryA.claudeOAuthAccount)
         let auth = ClaudeAuthStore(
-            environment: FakeEnvironment(), files: FakeFiles([statePath: #"{"oauthAccount":\#(accountState)}"#]),
-            keychain: fixture.keychain, scope: scope, allowsDesktopFallback: false, pinsSharedHome: rotateShared)
+            environment: FakeEnvironment(),
+            files: FakeFiles([statePath: #"{"oauthAccount":\#(accountState)}"#]),
+            keychain: fixture.keychain,
+            scope: scope,
+            allowsDesktopFallback: false,
+            pinsSharedHome: rotateShared
+        )
         let http = RoutingHTTPClient { request in
             if request.url.path.hasSuffix("/token") {
                 await Self.switchWhileRefreshing(fixture)
                 return HTTPResponse(
-                    statusCode: 200, headers: [:],
+                    statusCode: 200,
+                    headers: [:],
                     body: Data(
                         #"{"access_token":"rotated-access-\#(account)","refresh_token":"rotated-refresh-\#(account)","expires_in":3600}"#
-                            .utf8))
+                            .utf8
+                    )
+                )
             }
             if request.headers["Authorization"] == "Bearer token-\(account)" {
                 return HTTPResponse(statusCode: 401, headers: [:], body: Data())
@@ -104,19 +128,29 @@ final class ClaudeManagedRotationSwitchTests: XCTestCase {
             XCTAssertEqual(request.headers["Authorization"], "Bearer rotated-access-\(account)")
             if request.url.path.hasSuffix("/profile") {
                 return HTTPResponse(
-                    statusCode: 200, headers: [:],
+                    statusCode: 200,
+                    headers: [:],
                     body: Data(
-                        #"{"account":{"uuid":"acct-\#(account)"},"organization":{"uuid":"org-\#(account)"}}"#.utf8))
+                        #"{"account":{"uuid":"acct-\#(account)"},"organization":{"uuid":"org-\#(account)"}}"#.utf8
+                    )
+                )
             }
             return HTTPResponse(
-                statusCode: 200, headers: [:],
+                statusCode: 200,
+                headers: [:],
                 body: Data(
-                    #"{"five_hour":{"utilization":25,"resets_at":"2099-01-01T00:00:00Z"}}"#.utf8))
+                    #"{"five_hour":{"utilization":25,"resets_at":"2099-01-01T00:00:00Z"}}"#.utf8
+                )
+            )
         }
         let provider = ClaudeProvider(
-            authStore: auth, usageClient: ClaudeUsageClient(httpClient: http),
-            usageStateStore: isolatedClaudeUsageStore(), logUsageScanner: ClaudeLogFixture.scanner(home: nil),
-            includeSharedUsage: false, pricing: { TestPricing.bundled })
+            authStore: auth,
+            usageClient: ClaudeUsageClient(httpClient: http),
+            usageStateStore: isolatedClaudeUsageStore(),
+            logUsageScanner: ClaudeLogFixture.scanner(home: nil),
+            includeSharedUsage: false,
+            pricing: { TestPricing.bundled }
+        )
 
         let result = await provider.refresh()
         XCTAssertNotNil(result.liveQuotaObservedAt)

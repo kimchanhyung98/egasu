@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 private actor CursorRecoveryResponses {
@@ -73,7 +74,8 @@ private actor CursorRecoveryResponses {
 
 extension CursorOptionalEndpointTests {
     private func makeRecoveryStore(
-        _ scenario: CursorRecoveryResponses.Scenario, metrics: Set<String>,
+        _ scenario: CursorRecoveryResponses.Scenario,
+        metrics: Set<String>,
         post: @escaping QuotaNotificationEvaluator.Post
     ) throws -> WidgetDataStore {
         let responses = CursorRecoveryResponses(scenario)
@@ -85,16 +87,25 @@ extension CursorOptionalEndpointTests {
         settings.quotaRecovered = true
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         return WidgetDataStore(
-            registry: .from([provider]), providers: [provider],
-            cache: ProviderSnapshotCache(userDefaults: defaults, now: { now }), defaults: defaults,
+            registry: .from([provider]),
+            providers: [provider],
+            cache: ProviderSnapshotCache(userDefaults: defaults, now: { now }),
+            defaults: defaults,
             orderedDescriptors: { provider.widgetDescriptors.filter { metrics.contains($0.id) } },
-            now: { now }, notificationSettings: { settings }, postNotification: post)
+            now: { now },
+            notificationSettings: { settings },
+            postNotification: post
+        )
     }
 
     func testRequestFallbackPreservesWeeklyRecoveryAndTracksRequestsSeparately() async throws {
         var posts: [String] = []
         let store = try makeRecoveryStore(.enterprise, metrics: ["cursor.usage", "cursor.requests"]) {
-            id, _, _, _, current in
+            id,
+            _,
+            _,
+            _,
+            current in
             guard current() else { return false }
             posts.append(id)
             return true
@@ -130,7 +141,11 @@ extension CursorOptionalEndpointTests {
             let label = onDemand ? "On-demand" : "Total usage"
             var posts: [String] = []
             let store = try makeRecoveryStore(.scopeChange(onDemand: onDemand), metrics: [metric]) {
-                id, _, _, _, current in
+                id,
+                _,
+                _,
+                _,
+                current in
                 guard current() else { return false }
                 posts.append(id)
                 return true
@@ -148,10 +163,14 @@ extension CursorOptionalEndpointTests {
 
     func testTeamSubscriptionKeepsItsScopeWhenOnlyPercentageIsAvailable() throws {
         for plan: [String: Any] in [
-            ["limit": 10000, "totalSpend": 10000, "totalPercentUsed": 100], ["totalPercentUsed": 20]
+            ["limit": 10000, "totalSpend": 10000, "totalPercentUsed": 100], ["totalPercentUsed": 20],
         ] {
             let mapped = try CursorUsageMapper.mapUsage(
-                usage: ["planUsage": plan], planName: "team", creditGrants: nil, stripeBalanceCents: 0)
+                usage: ["planUsage": plan],
+                planName: "team",
+                creditGrants: nil,
+                stripeBalanceCents: 0
+            )
             XCTAssertNotNil(progress(mapped.lines, "Total usage"))
             XCTAssertEqual(mapped.recoveryScopes["Total usage"], .team)
         }
@@ -161,9 +180,12 @@ extension CursorOptionalEndpointTests {
         let mapped = try CursorUsageMapper.mapUsage(
             usage: [
                 "planUsage": ["totalPercentUsed": 30],
-                "spendLimitUsage": ["individualLimit": 10000, "pooledUsed": 2000]
+                "spendLimitUsage": ["individualLimit": 10000, "pooledUsed": 2000],
             ],
-            planName: "team", creditGrants: nil, stripeBalanceCents: 0)
+            planName: "team",
+            creditGrants: nil,
+            stripeBalanceCents: 0
+        )
         XCTAssertNil(progress(mapped.lines, "On-demand"))
         guard case .values(_, let values, _, _, _, _) = mapped.lines.first(where: { $0.label == "On-demand" }) else {
             return XCTFail("Expected team usage without a matching team limit")
@@ -175,7 +197,11 @@ extension CursorOptionalEndpointTests {
         for hasWeekly in [false, true] {
             var posts: [String] = []
             let store = try makeRecoveryStore(.unified(hasWeekly: hasWeekly), metrics: ["cursor.onDemand"]) {
-                id, _, _, _, current in
+                id,
+                _,
+                _,
+                _,
+                current in
                 guard current() else { return false }
                 posts.append(id)
                 return true
@@ -189,8 +215,11 @@ extension CursorOptionalEndpointTests {
                 XCTAssertEqual(snapshot.line(label: "Total usage") != nil, hasWeekly)
                 let observed = try XCTUnwrap(snapshot.liveQuotaObservedAt)
                 let softLimit = SoftLimitObservation.project(
-                    snapshot: snapshot, descriptors: store.limitDescriptorsByProvider["cursor"] ?? [],
-                    window: .all, now: observed)
+                    snapshot: snapshot,
+                    descriptors: store.limitDescriptorsByProvider["cursor"] ?? [],
+                    window: .all,
+                    now: observed
+                )
                 XCTAssertEqual(softLimit?.maximumUsedFraction(at: observed), hasWeekly ? 0.2 : nil)
                 if expectedSpent == 100 { XCTAssertTrue(posts.isEmpty) }
             }

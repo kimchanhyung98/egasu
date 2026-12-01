@@ -1,5 +1,6 @@
 import Darwin
 import XCTest
+
 @testable import Egasu
 
 final class JSONLScanCachePruneTests: XCTestCase {

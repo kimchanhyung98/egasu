@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class MenuBarBarsTests: XCTestCase {
@@ -18,7 +19,7 @@ final class MenuBarBarsTests: XCTestCase {
         // 0.97은 track을 다 채우지 않음 — quantization + 최소 가시 remainder로 꼬리 유지
         let fill = MenuBarBarGeometry.fill(trackW: 100, fraction: 0.97)
         XCTAssertLessThan(fill.fillW, 100)
-        XCTAssertGreaterThanOrEqual(fill.remainderW, 20)   // 계산: minVisible = max(4, 100 * 0.2)
+        XCTAssertGreaterThanOrEqual(fill.remainderW, 20)  // 계산: minVisible = max(4, 100 * 0.2)
         XCTAssertEqual(fill.dividerX, fill.fillW)
     }
 

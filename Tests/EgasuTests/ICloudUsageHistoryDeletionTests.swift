@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -52,7 +53,7 @@ final class ICloudUsageHistoryDeletionTests: XCTestCase {
         let invalidFiles = [
             Data("not json".utf8), Data("{}".utf8), Data(#"{"deviceID":"not-a-uuid"}"#.utf8),
             Data("{\"deviceID\":\"\(document().deviceID)\",\"providers\":".utf8),
-            Data(#"{"deviceID":42}"#.utf8), try encoded(unsupported), try encoded(invalid)
+            Data(#"{"deviceID":42}"#.utf8), try encoded(unsupported), try encoded(invalid),
         ]
         for invalidData in invalidFiles {
             let (root, store) = try makeFixture()
@@ -86,8 +87,8 @@ final class ICloudUsageHistoryDeletionTests: XCTestCase {
         let invalidFiles = [
             try encoded(unsupported), try encoded(invalid),
             try JSONSerialization.data(withJSONObject: [
-                "deviceID": invalid.deviceID.uppercased(), "providers": "unreadable-history"
-            ])
+                "deviceID": invalid.deviceID.uppercased(), "providers": "unreadable-history",
+            ]),
         ]
         for invalidData in invalidFiles {
             let (root, store) = try makeFixture()
@@ -160,7 +161,9 @@ final class ICloudUsageHistoryDeletionTests: XCTestCase {
             let locations = directories(root)
             let blocked = locations[blockedIndex]
             try FileManager.default.createDirectory(
-                at: blocked.deletingLastPathComponent(), withIntermediateDirectories: true)
+                at: blocked.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
             let marker = Data("not a directory".utf8)
             try marker.write(to: blocked)
             let readable = locations[1 - blockedIndex].appendingPathComponent("own-copy.json")
@@ -230,7 +233,8 @@ final class ICloudUsageHistoryDeletionTests: XCTestCase {
 
     private func makeFixture() throws -> (URL, ICloudUsageHistoryFileStore) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "ICloudHistoryDeletionTests-\(UUID().uuidString)")
+            "ICloudHistoryDeletionTests-\(UUID().uuidString)"
+        )
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         addTeardownBlock { try FileManager.default.removeItem(at: root) }
         return (root, ICloudUsageHistoryFileStore(containerURL: { root }))
@@ -238,8 +242,11 @@ final class ICloudUsageHistoryDeletionTests: XCTestCase {
 
     private func document() -> UsageHistoryDocument {
         UsageHistoryDocument(
-            deviceID: UUID().uuidString.lowercased(), deviceName: "Test Mac",
-            updatedAt: Date(timeIntervalSince1970: 100), providers: [:])
+            deviceID: UUID().uuidString.lowercased(),
+            deviceName: "Test Mac",
+            updatedAt: Date(timeIntervalSince1970: 100),
+            providers: [:]
+        )
     }
 
     private func directories(_ root: URL) -> [URL] {
@@ -266,7 +273,9 @@ final class ICloudUsageHistoryDeletionTests: XCTestCase {
     private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
 
     private func assertFailure(
-        _ operation: () async throws -> Void, file: StaticString = #filePath, line: UInt = #line
+        _ operation: () async throws -> Void,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) async -> Error? {
         do {
             try await operation()
@@ -278,14 +287,23 @@ final class ICloudUsageHistoryDeletionTests: XCTestCase {
     }
 
     private func makeSync(
-        defaults: UserDefaults, fileStore: ICloudUsageHistoryFileStore, deviceID: String
+        defaults: UserDefaults,
+        fileStore: ICloudUsageHistoryFileStore,
+        deviceID: String
     ) -> ICloudUsageSyncStore {
         let dataStore = WidgetDataStore(
-            registry: WidgetRegistry(providers: [], descriptors: []), providers: [],
-            cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"), defaults: defaults)
+            registry: WidgetRegistry(providers: [], descriptors: []),
+            providers: [],
+            cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
+            defaults: defaults
+        )
         return ICloudUsageSyncStore(
-            dataStore: dataStore, defaults: defaults, fileStore: fileStore,
-            deviceIDStore: DeletionDeviceIDStore(deviceID: deviceID), observesMetadataChanges: false)
+            dataStore: dataStore,
+            defaults: defaults,
+            fileStore: fileStore,
+            deviceIDStore: DeletionDeviceIDStore(deviceID: deviceID),
+            observesMetadataChanges: false
+        )
     }
 
     private func waitUntil(_ condition: () -> Bool) async throws {

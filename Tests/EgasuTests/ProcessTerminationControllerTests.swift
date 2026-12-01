@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class ProcessTerminationControllerTests: XCTestCase {
@@ -33,7 +34,9 @@ final class ProcessTerminationControllerTests: XCTestCase {
     func testPermissionFailureWithALiveProcessGroupRemainsAnError() throws {
         let logs = try captureLogs {
             let leader = try StreamingProcessRunner.spawn(
-                executable: "/bin/sleep", arguments: ["30"], environment: [:]
+                executable: "/bin/sleep",
+                arguments: ["30"],
+                environment: [:]
             )
             let controller = ProcessTerminationController {}
             controller.didLaunch(processGroupID: leader)
@@ -64,7 +67,7 @@ final class ProcessTerminationControllerTests: XCTestCase {
             [member(pid: 43, group: leader, status: SZOMB)],
             [member(pid: leader, group: leader, status: SRUN)],
             [zombie, member(pid: 43, group: leader, status: SRUN)],
-            [zombie, member(pid: 43, group: 44, status: SZOMB)]
+            [zombie, member(pid: 43, group: 44, status: SZOMB)],
         ]
 
         for snapshot in snapshots {
@@ -87,7 +90,7 @@ final class ProcessTerminationControllerTests: XCTestCase {
             ProcessTerminationController.reportTerminationFailure(EPERM, processGroupID: leader) { _ in
                 [
                     self.member(pid: leader, group: leader, status: SZOMB),
-                    self.member(pid: 43, group: leader, status: SZOMB)
+                    self.member(pid: 43, group: leader, status: SZOMB),
                 ]
             }
         }
@@ -116,7 +119,9 @@ final class ProcessTerminationControllerTests: XCTestCase {
 
     private func withExitedLeader(_ operation: (pid_t) -> Void) throws {
         let leader = try StreamingProcessRunner.spawn(
-            executable: "/usr/bin/true", arguments: [], environment: [:]
+            executable: "/usr/bin/true",
+            arguments: [],
+            environment: [:]
         )
         defer {
             var status: Int32 = 0
@@ -149,7 +154,9 @@ final class ProcessTerminationControllerTests: XCTestCase {
 
     private func captureLogs(_ operation: () throws -> Void) throws -> String {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "EgasuTests.ProcessTermination.\(UUID().uuidString)", isDirectory: true)
+            "EgasuTests.ProcessTermination.\(UUID().uuidString)",
+            isDirectory: true
+        )
         let sink = LogFile(directory: directory, fileName: "egasu.log")
         sink.open()
         let previous = AppLog.sink

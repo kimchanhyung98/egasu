@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class LocalUsageAPITests: XCTestCase {
@@ -9,13 +10,21 @@ final class LocalUsageAPITests: XCTestCase {
             displayName: "Claude",
             plan: "Pro",
             lines: [
-                .progress(label: "Session", used: 42, limit: 100, format: .percent,
-                          resetsAt: EgasuISO8601.date(from: "2026-03-26T13:00:00.161Z"),
-                          periodDurationMs: 18_000_000),
-                .values(label: "Today", values: [
-                    MetricValue(number: 5.17, kind: .dollars),
-                    MetricValue(number: 9_200_000, kind: .count, label: "tokens")
-                ])
+                .progress(
+                    label: "Session",
+                    used: 42,
+                    limit: 100,
+                    format: .percent,
+                    resetsAt: EgasuISO8601.date(from: "2026-03-26T13:00:00.161Z"),
+                    periodDurationMs: 18_000_000
+                ),
+                .values(
+                    label: "Today",
+                    values: [
+                        MetricValue(number: 5.17, kind: .dollars),
+                        MetricValue(number: 9_200_000, kind: .count, label: "tokens"),
+                    ]
+                ),
             ],
             refreshedAt: refreshedAt
         )
@@ -26,7 +35,7 @@ final class LocalUsageAPITests: XCTestCase {
             refreshedAt: refreshedAt
         )
         return LocalUsageAPI.State(
-            enabledOrderedIDs: ["cursor", "claude"],          // 사용자 순서, devin 비활성
+            enabledOrderedIDs: ["cursor", "claude"],  // 사용자 순서, devin 비활성
             knownIDs: ["claude", "cursor", "devin"],
             snapshots: ["claude": claude, "cursor": cursor]
         )
@@ -64,7 +73,7 @@ final class LocalUsageAPITests: XCTestCase {
         XCTAssertEqual((progress["format"] as? [String: Any])?["kind"] as? String, "percent")
         XCTAssertEqual(progress["resetsAt"] as? String, "2026-03-26T13:00:00.161Z")
         XCTAssertEqual(progress["periodDurationMs"] as? Int, 18_000_000)
-        XCTAssertTrue(progress.keys.contains("color"))        // 원본과 동일한 explicit null
+        XCTAssertTrue(progress.keys.contains("color"))  // 원본과 동일한 explicit null
 
         let text = try XCTUnwrap(lines.first { $0["type"] as? String == "text" })
         XCTAssertEqual(text["value"] as? String, "$5.17 · 9.2M tokens")
@@ -146,7 +155,10 @@ final class LocalUsageAPITests: XCTestCase {
         let usage = server.route(head: "GET /v1/usage HTTP/1.1\r\nHost: localhost\r\n")
         let array = try XCTUnwrap(try json(usage.body) as? [[String: Any]])
         XCTAssertEqual(array.first { $0["providerId"] as? String == "claude" }?["displayName"] as? String, "Claude")
-        XCTAssertEqual(array.first { $0["providerId"] as? String == "claude@ab12cd34" }?["displayName"] as? String, "Claude")
+        XCTAssertEqual(
+            array.first { $0["providerId"] as? String == "claude@ab12cd34" }?["displayName"] as? String,
+            "Claude"
+        )
         XCTAssertEqual(
             array.first { $0["providerId"] as? String == "cursor" }?["displayName"] as? String,
             "Cursor",
@@ -201,7 +213,8 @@ final class LocalUsageAPITests: XCTestCase {
             XCTAssertEqual(response.status, 200, path)
             XCTAssertEqual(
                 try XCTUnwrap(try json(response.body) as? NSObject),
-                try XCTUnwrap(try json(expected.body) as? NSObject), path
+                try XCTUnwrap(try json(expected.body) as? NSObject),
+                path
             )
         }
     }

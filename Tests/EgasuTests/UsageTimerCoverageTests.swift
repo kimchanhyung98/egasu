@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -11,30 +12,51 @@ final class UsageTimerCoverageTests: XCTestCase {
         let start = fixture.now
         XCTAssertNotNil(
             try fixture.store.begin(
-                accountKey: observation.storageKey, resetBefore: nil,
-                now: start, budgetWindow: observation.budgetWindow))
+                accountKey: observation.storageKey,
+                resetBefore: nil,
+                now: start,
+                budgetWindow: observation.budgetWindow
+            )
+        )
         XCTAssertNil(
             try fixture.store.begin(
-                accountKey: observation.storageKey, resetBefore: nil,
-                now: start.addingTimeInterval(299), budgetWindow: observation.budgetWindow))
+                accountKey: observation.storageKey,
+                resetBefore: nil,
+                now: start.addingTimeInterval(299),
+                budgetWindow: observation.budgetWindow
+            )
+        )
         XCTAssertNotNil(
             try fixture.store.begin(
-                accountKey: observation.storageKey, resetBefore: nil,
-                now: start.addingTimeInterval(300), budgetWindow: observation.budgetWindow))
+                accountKey: observation.storageKey,
+                resetBefore: nil,
+                now: start.addingTimeInterval(300),
+                budgetWindow: observation.budgetWindow
+            )
+        )
         let reloaded = UsageTimerAttemptStore(fileURL: fixture.store.fileURL)
         XCTAssertFalse(
             try reloaded.canAttempt(
                 accountKey: observation.storageKey,
-                now: start.addingTimeInterval(900), budgetWindow: observation.budgetWindow))
+                now: start.addingTimeInterval(900),
+                budgetWindow: observation.budgetWindow
+            )
+        )
         XCTAssertTrue(
             try reloaded.canAttempt(
                 accountKey: observation.storageKey,
-                now: start.addingTimeInterval(18_000), budgetWindow: observation.budgetWindow))
+                now: start.addingTimeInterval(18_000),
+                budgetWindow: observation.budgetWindow
+            )
+        )
         observation.timerID = "kimi.session"
         XCTAssertTrue(
             try reloaded.canAttempt(
-                accountKey: observation.storageKey, now: start,
-                budgetWindow: observation.budgetWindow))
+                accountKey: observation.storageKey,
+                now: start,
+                budgetWindow: observation.budgetWindow
+            )
+        )
     }
 
     func testMissingResetStartsOnceAndServerConfirmationSurvivesRestart() async throws {
@@ -69,8 +91,13 @@ final class UsageTimerCoverageTests: XCTestCase {
         XCTAssertEqual(fixture.sends, 0)
         XCTAssertNil(
             UsageTimerObservation.from(
-                lines: [], accountKey: "a", timerID: "claude.session",
-                observedAt: fixture.now, startRule: .missingReset))
+                lines: [],
+                accountKey: "a",
+                timerID: "claude.session",
+                observedAt: fixture.now,
+                startRule: .missingReset
+            )
+        )
     }
 
     func testPreparationErrorNeverReservesOrExecutesAndFreshObservationCanRecover() async throws {
@@ -99,7 +126,9 @@ final class UsageTimerCoverageTests: XCTestCase {
             await coordinator.waitForPendingWork(providerIDs: ["claude"])
             let key = fixture.observation().storageKey
             XCTAssertNotNil(
-                try fixture.store.attempt(for: key), "Keep the cooldown after a confirmed prelaunch failure")
+                try fixture.store.attempt(for: key),
+                "Keep the cooldown after a confirmed prelaunch failure"
+            )
             XCTAssertNil(try fixture.store.sendLimitResetsAt(accountKey: key, now: fixture.now))
             XCTAssertFalse(try fixture.store.canAttempt(accountKey: key, now: fixture.now))
             fixture.now.addTimeInterval(301)
@@ -127,22 +156,38 @@ final class UsageTimerCoverageTests: XCTestCase {
         let provider = AntigravityProvider()
         let lines: [MetricLine] = [
             .progress(
-                label: "Session", used: 0, limit: 100, format: .percent, periodDurationMs: MetricPeriod.sessionMs),
+                label: "Session",
+                used: 0,
+                limit: 100,
+                format: .percent,
+                periodDurationMs: MetricPeriod.sessionMs
+            ),
             .progress(label: "Weekly", used: 0, limit: 100, format: .percent, periodDurationMs: MetricPeriod.weekMs),
             .progress(label: "Claude", used: 0, limit: 100, format: .percent, periodDurationMs: MetricPeriod.sessionMs),
             .progress(
-                label: "Claude Weekly", used: 0, limit: 100, format: .percent, periodDurationMs: MetricPeriod.weekMs)
+                label: "Claude Weekly",
+                used: 0,
+                limit: 100,
+                format: .percent,
+                periodDurationMs: MetricPeriod.weekMs
+            ),
         ]
         let credentials = AntigravityKeychainToken(accessToken: "test", refreshToken: "identity", expiry: nil)
         provider.recordUsageTimer(lines: lines, credentials: credentials)
         XCTAssertEqual(provider.usageTimerObservations.count, 4)
         var exhausted = lines
         exhausted[1] = .progress(
-            label: "Weekly", used: 100, limit: 100, format: .percent, periodDurationMs: MetricPeriod.weekMs)
+            label: "Weekly",
+            used: 100,
+            limit: 100,
+            format: .percent,
+            periodDurationMs: MetricPeriod.weekMs
+        )
         provider.recordUsageTimer(lines: exhausted, credentials: credentials)
         XCTAssertEqual(
             Set(provider.usageTimerObservations.map(\.timerID)),
-            ["antigravity.other.weekly", "antigravity.other.session"])
+            ["antigravity.other.weekly", "antigravity.other.session"]
+        )
     }
 
     func testZAIWeeklyPeriodNeverBecomesMessageCandidate() {
@@ -150,9 +195,23 @@ final class UsageTimerCoverageTests: XCTestCase {
         provider.recordUsageTimer(
             lines: [
                 .progress(
-                    label: "Session", used: 0, limit: 100, format: .percent, periodDurationMs: MetricPeriod.sessionMs),
-                .progress(label: "Weekly", used: 0, limit: 100, format: .percent, periodDurationMs: MetricPeriod.weekMs)
-            ], apiKey: "test-key", observedAt: Date())
+                    label: "Session",
+                    used: 0,
+                    limit: 100,
+                    format: .percent,
+                    periodDurationMs: MetricPeriod.sessionMs
+                ),
+                .progress(
+                    label: "Weekly",
+                    used: 0,
+                    limit: 100,
+                    format: .percent,
+                    periodDurationMs: MetricPeriod.weekMs
+                ),
+            ],
+            apiKey: "test-key",
+            observedAt: Date()
+        )
         XCTAssertEqual(provider.usageTimerObservations.map(\.timerID), ["zai.session"])
     }
 
@@ -177,8 +236,14 @@ final class UsageTimerCoverageTests: XCTestCase {
         func remove() { try? FileManager.default.removeItem(at: directory) }
         func observation() -> UsageTimerObservation {
             .init(
-                accountKey: "account", usedPercent: 0, resetsAt: nil, observedAt: now,
-                timerID: "claude.session", duration: 18_000, startRule: .missingReset)
+                accountKey: "account",
+                usedPercent: 0,
+                resetsAt: nil,
+                observedAt: now,
+                timerID: "claude.session",
+                duration: 18_000,
+                startRule: .missingReset
+            )
         }
         func receive(_ coordinator: UsageTimerCoordinator<Session>) {
             now.addTimeInterval(1)
@@ -190,7 +255,8 @@ final class UsageTimerCoverageTests: XCTestCase {
                 isCurrent: { _, binding, account in self.current && binding == self.binding && account == "account" },
                 prepare: { _, _, _ in
                     if self.preparationFails { throw UsageTimerError.usageUnavailable }
-                    self.now.addTimeInterval(1); return Session(observation: self.observation())
+                    self.now.addTimeInterval(1)
+                    return Session(observation: self.observation())
                 },
                 execute: { _, _, _, canLaunch in
                     self.executions += 1
@@ -206,7 +272,9 @@ final class UsageTimerCoverageTests: XCTestCase {
                     var observation = self.observation()
                     observation.rawResetAt = self.now.addingTimeInterval(18_000)
                     return observation
-                }, report: { _, _, _, message in self.reports.append(message) }, now: { self.now },
+                },
+                report: { _, _, _, message in self.reports.append(message) },
+                now: { self.now },
                 wait: { self.now.addTimeInterval(Double($0.components.seconds)) }
             )
         }

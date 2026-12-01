@@ -1,6 +1,7 @@
 import Foundation
-import os
 import XCTest
+import os
+
 @testable import Egasu
 
 @MainActor
@@ -21,14 +22,17 @@ final class KimiTotalSpendTests: XCTestCase {
         XCTAssertEqual(
             provider.widgetDescriptors.map(\.id),
             [
-                "kimi.session", "kimi.weekly", "kimi.total", "kimi.extra", "kimi.extraBalance"
-        ])
+                "kimi.session", "kimi.weekly", "kimi.total", "kimi.extra", "kimi.extraBalance",
+            ]
+        )
         XCTAssertEqual(snapshot.lines.map(\.label), ["Session", "Weekly"])
         XCTAssertEqual(snapshot.plan, "Allegro")
         XCTAssertTrue(provider.provider.usesDedicatedSpendLines)
         XCTAssertNil(snapshot.usageHistory)
         let total = TotalSpendAggregator.total(
-            for: .today, providers: [provider.provider], snapshots: ["kimi": snapshot]
+            for: .today,
+            providers: [provider.provider],
+            snapshots: ["kimi": snapshot]
         )
         XCTAssertEqual(total.totalTokens, 190)
         XCTAssertTrue(total.projection(for: .cost).isEmpty)
@@ -41,9 +45,12 @@ final class KimiTotalSpendTests: XCTestCase {
         let root = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }
         try writeHistory(root: root)
-        let provider = makeProvider(root: root, usageJSON: #"""
-        {"goods_version":2,"usages":{"limit_5h":{"used_ratio":0.3},"limit_7d":{"used_ratio":"0.2"}}}
-        """#)
+        let provider = makeProvider(
+            root: root,
+            usageJSON: #"""
+                {"goods_version":2,"usages":{"limit_5h":{"used_ratio":0.3},"limit_7d":{"used_ratio":"0.2"}}}
+                """#
+        )
 
         let snapshot = await provider.refresh()
 
@@ -60,13 +67,13 @@ final class KimiTotalSpendTests: XCTestCase {
         let timestamp = Int(now.timeIntervalSince1970 * 1_000)
         var rows: [[String: Any]] = [["type": "metadata", "protocol_version": "1.5", "created_at": timestamp]]
         let bucketTotals = [
-            "inputOther": 253_227, "output": 38_432, "inputCacheRead": 12_847_872, "inputCacheCreation": 0
+            "inputOther": 253_227, "output": 38_432, "inputCacheRead": 12_847_872, "inputCacheCreation": 0,
         ]
         for index in 0..<64 {
             rows.append([
                 "type": "usage.record", "agentId": "main", "model": "kimi-code/k3.1-pro",
                 "usageScope": "turn", "time": timestamp,
-                "usage": bucketTotals.mapValues { $0 / 64 + (index < $0 % 64 ? 1 : 0) }
+                "usage": bucketTotals.mapValues { $0 / 64 + (index < $0 % 64 ? 1 : 0) },
             ])
         }
         var wire = Data()
@@ -76,17 +83,24 @@ final class KimiTotalSpendTests: XCTestCase {
         }
         try UsageRecordFixture.write(wire, to: path)
         let provider = makeProvider(
-            root: root, pricing: TestPricing.bundled,
+            root: root,
+            pricing: TestPricing.bundled,
             usageJSON: #"""
-        {"goods_version":2,"usages":{"limit_5h":{"used_ratio":0.3},"limit_7d":{"used_ratio":"0.2"}}}
-        """#)
+                {"goods_version":2,"usages":{"limit_5h":{"used_ratio":0.3},"limit_7d":{"used_ratio":"0.2"}}}
+                """#
+        )
         let suite = "KimiTotalSpendTests.requestless.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let fixedNow = now
         let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", now: { fixedNow })
-        let store = WidgetDataStore(registry: .from([provider]), providers: [provider], cache: cache,
-            defaults: defaults, now: { fixedNow })
+        let store = WidgetDataStore(
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults,
+            now: { fixedNow }
+        )
 
         await store.refreshAll(force: true)
 
@@ -97,7 +111,10 @@ final class KimiTotalSpendTests: XCTestCase {
         XCTAssertNotNil(snapshot.totalSpendLines)
         for period: TotalSpendPeriod in [.today, .last30] {
             let total = TotalSpendAggregator.total(
-                for: period, providers: [provider.provider], snapshots: store.snapshots)
+                for: period,
+                providers: [provider.provider],
+                snapshots: store.snapshots
+            )
             XCTAssertEqual(total.totalTokens, 13_139_531, period.rawValue)
             XCTAssertEqual(total.projection(for: .tokens).centerValue, 13_139_531, period.rawValue)
             XCTAssertFalse(total.projection(for: .tokens).isEmpty, period.rawValue)
@@ -105,8 +122,11 @@ final class KimiTotalSpendTests: XCTestCase {
             XCTAssertFalse(total.projection(for: .cost).isEmpty, period.rawValue)
             XCTAssertFalse(total.projection(for: .costPerMtok).isEmpty, period.rawValue)
             XCTAssertEqual(
-                total.projection(for: .costPerMtok).centerValue, 3.4603484 / 13.139531,
-                accuracy: 0.0000001, period.rawValue)
+                total.projection(for: .costPerMtok).centerValue,
+                3.4603484 / 13.139531,
+                accuracy: 0.0000001,
+                period.rawValue
+            )
             XCTAssertTrue(total.isEstimated, period.rawValue)
         }
     }
@@ -120,9 +140,18 @@ final class KimiTotalSpendTests: XCTestCase {
         let suite = "KimiTotalSpendTests.retention.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots", now: { clock.withLock { $0 } })
-        let store = WidgetDataStore(registry: .from([provider]), providers: [provider], cache: cache,
-                                    defaults: defaults, now: { clock.withLock { $0 } })
+        let cache = ProviderSnapshotCache(
+            userDefaults: defaults,
+            storageKey: "snapshots",
+            now: { clock.withLock { $0 } }
+        )
+        let store = WidgetDataStore(
+            registry: .from([provider]),
+            providers: [provider],
+            cache: cache,
+            defaults: defaults,
+            now: { clock.withLock { $0 } }
+        )
         var partialCategories: [ErrorCategory?] = []
         store.onRefreshOutcome = { _, _, category, _, degraded in
             if degraded { partialCategories.append(category) }
@@ -202,12 +231,23 @@ final class KimiTotalSpendTests: XCTestCase {
         try writeHistory(root: root, protocolName: "anthropic", effort: "high", cacheWrites: 0)
         let pricing = ModelPricing(
             supplement: PricingSupplement(pricing: [
-                "kimi-k3": ModelRates(inputPerMillion: 1, outputPerMillion: 2, cacheWritePerMillion: 1, cacheReadPerMillion: 0.1)
-            ]), primary: PricingCatalog(), secondary: PricingCatalog()
+                "kimi-k3": ModelRates(
+                    inputPerMillion: 1,
+                    outputPerMillion: 2,
+                    cacheWritePerMillion: 1,
+                    cacheReadPerMillion: 0.1
+                )
+            ]),
+            primary: PricingCatalog(),
+            secondary: PricingCatalog()
         )
         let provider = makeProvider(root: root, pricing: pricing)
         let snapshot = await provider.refresh()
-        let total = TotalSpendAggregator.total(for: .today, providers: [provider.provider], snapshots: ["kimi": snapshot])
+        let total = TotalSpendAggregator.total(
+            for: .today,
+            providers: [provider.provider],
+            snapshots: ["kimi": snapshot]
+        )
 
         XCTAssertNil(snapshot.warning)
         XCTAssertEqual(total.totalTokens, 150)
@@ -236,7 +276,9 @@ final class KimiTotalSpendTests: XCTestCase {
 
         for (period, expected): (TotalSpendPeriod, Double) in [(.today, 190), (.yesterday, 17), (.last30, 236)] {
             let total = TotalSpendAggregator.total(
-                for: period, providers: [provider.provider], snapshots: ["kimi": snapshot]
+                for: period,
+                providers: [provider.provider],
+                snapshots: ["kimi": snapshot]
             )
             XCTAssertEqual(total.totalTokens, expected, period.rawValue)
             XCTAssertTrue(total.projection(for: .cost).isEmpty)
@@ -252,9 +294,9 @@ final class KimiTotalSpendTests: XCTestCase {
         let after = midnight.addingTimeInterval(1)
         let clock = OSAllocatedUnfairLock(initialState: before)
         let suffix = """
-        {"type":"usage.record","agentId":"main","model":"kimi-code/k3","time":\(Int(after.timeIntervalSince1970 * 1_000)),"usage":{"inputOther":13,"output":0,"inputCacheRead":0,"inputCacheCreation":0}}
+            {"type":"usage.record","agentId":"main","model":"kimi-code/k3","time":\(Int(after.timeIntervalSince1970 * 1_000)),"usage":{"inputOther":13,"output":0,"inputCacheRead":0,"inputCacheCreation":0}}
 
-        """
+            """
         try writeHistory(root: root, suffix: suffix, date: before)
         let http = RoutingHTTPClient { _ in
             clock.withLock { $0 = after }
@@ -262,10 +304,15 @@ final class KimiTotalSpendTests: XCTestCase {
         }
         let provider = KimiProvider(
             authStore: KimiAuthStore(
-                files: FakeFiles([root.appendingPathComponent("credentials/kimi-code.json").path: #"{"access_token":"fake-access"}"#]),
-                environment: FakeEnvironment(["KIMI_CODE_HOME": root.path]), homeDirectory: { root }
+                files: FakeFiles([
+                    root.appendingPathComponent("credentials/kimi-code.json").path: #"{"access_token":"fake-access"}"#
+                ]),
+                environment: FakeEnvironment(["KIMI_CODE_HOME": root.path]),
+                homeDirectory: { root }
             ),
-            usageClient: KimiUsageClient(http: http), now: { clock.withLock { $0 } }, pricing: { .empty }
+            usageClient: KimiUsageClient(http: http),
+            now: { clock.withLock { $0 } },
+            pricing: { .empty }
         )
 
         let snapshot = await provider.refresh()
@@ -274,7 +321,9 @@ final class KimiTotalSpendTests: XCTestCase {
         XCTAssertEqual(snapshot.refreshedAt, after)
         for (period, expected): (TotalSpendPeriod, Double) in [(.today, 13), (.yesterday, 190), (.last30, 203)] {
             let total = TotalSpendAggregator.total(
-                for: period, providers: [provider.provider], snapshots: ["kimi": snapshot]
+                for: period,
+                providers: [provider.provider],
+                snapshots: ["kimi": snapshot]
             )
             XCTAssertEqual(total.totalTokens, expected, period.rawValue)
         }
@@ -365,12 +414,18 @@ final class KimiTotalSpendTests: XCTestCase {
             if hasDefaultHistory {
                 try writeHistory(root: root.appendingPathComponent(".kimi-code"), cacheWrites: 0)
             }
-            let shell = LoginShellEnvironment(runner: KimiHistoryShellRunner(stdout: [
-                "__EGASU_ENV_BEGIN__", "KIMI_CODE_HOME=\(customHome.path)",
-                "PATH=/usr/bin", "__EGASU_ENV_END__"
-            ].joined(separator: "\0")))
+            let shell = LoginShellEnvironment(
+                runner: KimiHistoryShellRunner(
+                    stdout: [
+                        "__EGASU_ENV_BEGIN__", "KIMI_CODE_HOME=\(customHome.path)",
+                        "PATH=/usr/bin", "__EGASU_ENV_END__",
+                    ].joined(separator: "\0")
+                )
+            )
             let environment = ProcessEnvironmentReader(
-                processEnvironment: [:], shellEnvironment: shell, launchSnapshot: { nil }
+                processEnvironment: [:],
+                shellEnvironment: shell,
+                launchSnapshot: { nil }
             )
             XCTAssertTrue(Thread.isMainThread)
             XCTAssertNil(environment.value(for: "KIMI_CODE_HOME"))
@@ -381,11 +436,20 @@ final class KimiTotalSpendTests: XCTestCase {
                         customHome.appendingPathComponent("credentials/kimi-code.json").path:
                             #"{"access_token":"fake-access"}"#
                     ]),
-                    environment: environment, homeDirectory: { root }
+                    environment: environment,
+                    homeDirectory: { root }
                 ),
-                usageClient: KimiUsageClient(http: FakeHTTPClient(response: HTTPResponse(
-                    statusCode: 200, headers: [:], body: Data(#"{"usage":{"limit":100,"used":60}}"#.utf8)
-                ))), now: { fixedNow }, pricing: { .empty }
+                usageClient: KimiUsageClient(
+                    http: FakeHTTPClient(
+                        response: HTTPResponse(
+                            statusCode: 200,
+                            headers: [:],
+                            body: Data(#"{"usage":{"limit":100,"used":60}}"#.utf8)
+                        )
+                    )
+                ),
+                now: { fixedNow },
+                pricing: { .empty }
             )
             XCTAssertFalse(shell.capturedSuccessfully)
 
@@ -409,7 +473,9 @@ final class KimiTotalSpendTests: XCTestCase {
         let enablement = ProviderEnablementStore(defaults: defaults)
         enablement.setEnabled(true, for: "kimi")
         let layout = LayoutStore(
-            registry: registry, defaults: defaults, storageKey: "layout",
+            registry: registry,
+            defaults: defaults,
+            storageKey: "layout",
             isProviderEnabled: { enablement.isEnabled($0) }
         )
         for descriptor in registry.descriptors { layout.setMetricEnabled(descriptor.id, false) }
@@ -423,12 +489,17 @@ final class KimiTotalSpendTests: XCTestCase {
 
     private func tokens(_ snapshot: ProviderSnapshot) -> Double {
         TotalSpendAggregator.total(
-            for: .today, providers: [KimiProvider().provider], snapshots: ["kimi": snapshot]
+            for: .today,
+            providers: [KimiProvider().provider],
+            snapshots: ["kimi": snapshot]
         ).totalTokens
     }
 
     private func makeProvider(
-        root: URL, status: Int = 200, pricing: ModelPricing = .empty, usageJSON: String? = nil,
+        root: URL,
+        status: Int = 200,
+        pricing: ModelPricing = .empty,
+        usageJSON: String? = nil,
         clock: OSAllocatedUnfairLock<Date>? = nil
     ) -> KimiProvider {
         let fixedNow = now
@@ -436,40 +507,52 @@ final class KimiTotalSpendTests: XCTestCase {
         let files = FakeFiles([
             root.appendingPathComponent("credentials/kimi-code.json").path: #"{"access_token":"fake-access"}"#
         ])
-        let body = usageJSON ?? #"""
-        {"user":{"membership":{"level":"LEVEL_ADVANCED"}},
-        "limits":[{"window":{"duration":300,"timeUnit":"TIME_UNIT_MINUTE"},"detail":{"limit":100,"used":25}}],
-        "usage":{"limit":100,"used":60}}
-        """#
+        let body =
+            usageJSON ?? #"""
+                {"user":{"membership":{"level":"LEVEL_ADVANCED"}},
+                "limits":[{"window":{"duration":300,"timeUnit":"TIME_UNIT_MINUTE"},"detail":{"limit":100,"used":25}}],
+                "usage":{"limit":100,"used":60}}
+                """#
         let http = FakeHTTPClient(response: HTTPResponse(statusCode: status, headers: [:], body: Data(body.utf8)))
         return KimiProvider(
             authStore: KimiAuthStore(
-                files: files, environment: FakeEnvironment(["KIMI_CODE_HOME": root.path]), homeDirectory: { root }
+                files: files,
+                environment: FakeEnvironment(["KIMI_CODE_HOME": root.path]),
+                homeDirectory: { root }
             ),
-            usageClient: KimiUsageClient(http: http, now: currentNow), now: currentNow, pricing: { pricing }
+            usageClient: KimiUsageClient(http: http, now: currentNow),
+            now: currentNow,
+            pricing: { pricing }
         )
     }
 
     private func fixture() throws -> URL {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("kimi-total-spend-\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "kimi-total-spend-\(UUID().uuidString)"
+        )
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }
 
     private func writeHistory(
-        root: URL, suffix: String = "", protocolName: String = "openai", effort: String? = nil, cacheWrites: Int = 40,
-        date: Date? = nil, version: String = "1.5"
+        root: URL,
+        suffix: String = "",
+        protocolName: String = "openai",
+        effort: String? = nil,
+        cacheWrites: Int = 40,
+        date: Date? = nil,
+        version: String = "1.5"
     ) throws {
         let path = root.appendingPathComponent("sessions/workspace/session/agents/main/wire.jsonl")
         try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
         let thinking = effort.map { ",\"thinkingEffort\":\"\($0)\"" } ?? ""
         let timestamp = Int((date ?? now).timeIntervalSince1970 * 1_000)
         let text = """
-        {"type":"metadata","protocol_version":"\(version)","created_at":\(timestamp)}
-        {"type":"llm.request","agentId":"main","kind":"loop","provider":"\(protocolName)","modelAlias":"kimi-code/k3","model":"k3"\(thinking)}
-        {"type":"usage.record","agentId":"main","model":"kimi-code/k3","usageScope":"turn","time":\(timestamp),"usage":{"inputOther":100,"output":20,"inputCacheRead":30,"inputCacheCreation":\(cacheWrites)}}
+            {"type":"metadata","protocol_version":"\(version)","created_at":\(timestamp)}
+            {"type":"llm.request","agentId":"main","kind":"loop","provider":"\(protocolName)","modelAlias":"kimi-code/k3","model":"k3"\(thinking)}
+            {"type":"usage.record","agentId":"main","model":"kimi-code/k3","usageScope":"turn","time":\(timestamp),"usage":{"inputOther":100,"output":20,"inputCacheRead":30,"inputCacheCreation":\(cacheWrites)}}
 
-        """
+            """
         try Data((text + suffix).utf8).write(to: path)
     }
 }
@@ -477,7 +560,12 @@ final class KimiTotalSpendTests: XCTestCase {
 private struct KimiHistoryShellRunner: ProcessRunning {
     let stdout: String
 
-    func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) throws -> ProcessResult {
+    func run(
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval
+    ) throws -> ProcessResult {
         ProcessResult(exitCode: 0, stdout: stdout, stderr: "")
     }
 }

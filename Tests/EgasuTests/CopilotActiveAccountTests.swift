@@ -1,17 +1,18 @@
 import XCTest
+
 @testable import Egasu
 
 final class CopilotActiveAccountTests: XCTestCase {
     func testActiveHostTokenWinsOverInactiveNestedTokenRegardlessOfFieldOrder() {
         for indentation in ["  ", "    "] {
             let nested = """
-            \(indentation)users:
-            \(indentation)\(indentation)old-user:
-            \(indentation)\(indentation)\(indentation)oauth_token: fixture-old-token
-            """
+                \(indentation)users:
+                \(indentation)\(indentation)old-user:
+                \(indentation)\(indentation)\(indentation)oauth_token: fixture-old-token
+                """
             let activeFields = [
                 "\(indentation)user: active-user\n\(indentation)oauth_token: fixture-active-token",
-                "\(indentation)oauth_token: fixture-active-token\n\(indentation)user: active-user"
+                "\(indentation)oauth_token: fixture-active-token\n\(indentation)user: active-user",
             ]
             for active in activeFields {
                 for fields in [nested + "\n" + active, active + "\n" + nested] {
@@ -31,14 +32,17 @@ final class CopilotActiveAccountTests: XCTestCase {
             accounts: ["active-user": wrapped("fixture-active-token")],
             serviceOnlyValue: wrapped("fixture-old-token")
         )
-        let store = makeStore(hosts: """
-        github.com:
-            users:
-                old-user:
-                    oauth_token: fixture-old-token
-                active-user:
-            user: active-user
-        """, keychain: keychain)
+        let store = makeStore(
+            hosts: """
+                github.com:
+                    users:
+                        old-user:
+                            oauth_token: fixture-old-token
+                        active-user:
+                    user: active-user
+                """,
+            keychain: keychain
+        )
 
         XCTAssertEqual(store.loadToken()?.value, "fixture-active-token")
         XCTAssertEqual(keychain.requestedAccounts, ["active-user"])
@@ -57,7 +61,7 @@ final class CopilotActiveAccountTests: XCTestCase {
             "            oauth_token: fixture-old-token",
             "# The active fields still belong to github.com.",
             "    user: active-user",
-            "    oauth_token: fixture-active-token"
+            "    oauth_token: fixture-active-token",
         ].joined(separator: "\n")
         let store = makeStore(hosts: hosts, keychain: keychain)
 
@@ -74,7 +78,7 @@ final class CopilotActiveAccountTests: XCTestCase {
             github.com:
                 user: active-user
                 oauth_token: fixture-gh-token
-            """
+            """,
         ])
         let store = CopilotAuthStore(files: files, keychain: keychain)
 
@@ -88,10 +92,13 @@ final class CopilotActiveAccountTests: XCTestCase {
             accounts: ["": wrapped("fixture-active-token")],
             serviceOnlyValue: wrapped("fixture-old-token")
         )
-        let store = makeStore(hosts: """
-        github.com:
-            user: active-user
-        """, keychain: keychain)
+        let store = makeStore(
+            hosts: """
+                github.com:
+                    user: active-user
+                """,
+            keychain: keychain
+        )
 
         XCTAssertEqual(store.loadToken()?.value, "fixture-active-token")
         XCTAssertEqual(keychain.requestedAccounts, ["active-user", ""])
@@ -103,12 +110,15 @@ final class CopilotActiveAccountTests: XCTestCase {
             accounts: ["": wrapped("fixture-active-token")],
             serviceOnlyValue: wrapped("fixture-old-token")
         )
-        let store = makeStore(hosts: """
-        github.com:
-            users:
-                old-user:
-                    oauth_token: fixture-old-token
-        """, keychain: keychain)
+        let store = makeStore(
+            hosts: """
+                github.com:
+                    users:
+                        old-user:
+                            oauth_token: fixture-old-token
+                """,
+            keychain: keychain
+        )
 
         XCTAssertEqual(store.loadToken()?.value, "fixture-active-token")
         XCTAssertEqual(keychain.requestedAccounts, [""])
@@ -160,15 +170,15 @@ final class CopilotActiveAccountTests: XCTestCase {
         let store = CopilotAuthStore(files: files, keychain: keychain)
         for account in ["first", "second"] {
             files.files[CopilotAuthStore.ghHostsPath] = """
-            github.com:
-                users:
-                    first:
-                        oauth_token: fixture-first-token
-                    second:
-                        oauth_token: fixture-second-token
-                user: \(account)
-                oauth_token: fixture-\(account)-token
-            """
+                github.com:
+                    users:
+                        first:
+                            oauth_token: fixture-first-token
+                        second:
+                            oauth_token: fixture-second-token
+                    user: \(account)
+                    oauth_token: fixture-\(account)-token
+                """
 
             XCTAssertEqual(store.loadToken()?.value, "fixture-\(account)-token")
         }

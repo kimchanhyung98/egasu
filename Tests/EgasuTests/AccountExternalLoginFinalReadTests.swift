@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -17,12 +18,16 @@ final class AccountExternalLoginFinalReadTests: XCTestCase {
         http.identities["rotated-access-a"] = "acct-a|org-a"
         http.beforeResponse = { files.arm() }
         let importer = AccountCredentialImporter(
-            keychain: keychain, fileManager: files, environment: FakeEnvironment(),
-            homeDirectory: fixture.root, workspace: fixture.workspace, httpClient: http
+            keychain: keychain,
+            fileManager: files,
+            environment: FakeEnvironment(),
+            homeDirectory: fixture.root,
+            workspace: fixture.workspace,
+            httpClient: http
         )
         let cliFiles = [
             rootState, fixture.root.appendingPathComponent(".claude/.claude.json"),
-            fixture.root.appendingPathComponent(".claude/.credentials.json")
+            fixture.root.appendingPathComponent(".claude/.credentials.json"),
         ]
         let beforeFiles = try cliFiles.map(readIfPresent)
         let registry = fixture.defaults.data(forKey: AccountProfilesStore.storageKey)

@@ -55,8 +55,11 @@ enum UsageHistoryAggregator {
             guard let nextBudget = budget.adding(history, includedDays: includedDays) else {
                 rejected = true
                 AppDiagnostics.record(
-                    .historyScan, result: .degraded, category: .decoding,
-                    localContext: "source=icloud; history contribution exceeds token range")
+                    .historyScan,
+                    result: .degraded,
+                    category: .decoding,
+                    localContext: "source=icloud; history contribution exceeds token range"
+                )
                 continue
             }
             budget = nextBudget
@@ -73,12 +76,15 @@ enum UsageHistoryAggregator {
                     totalTokens: value.tokens,
                     costUSD: value.cost.value
                 )
-            }.sorted { $0.date > $1.date })
+            }.sorted { $0.date > $1.date }
+        )
 
         let modelDays = budget.models.map { date, byName in
             DailyModelUsageEntry(
                 date: date,
-                models: byName.values.map(\.entry).sorted { $0.model.localizedStandardCompare($1.model) == .orderedAscending }
+                models: byName.values.map(\.entry).sorted {
+                    $0.model.localizedStandardCompare($1.model) == .orderedAscending
+                }
             )
         }.sorted { $0.date > $1.date }
 
@@ -145,7 +151,8 @@ enum UsageHistoryAggregator {
                         let slug = variant.model.lowercased()
                         guard
                             let total = UsageLogNumbers.sum(
-                                variants[key]?[slug] ?? 0, variant.totalTokens
+                                variants[key]?[slug] ?? 0,
+                                variant.totalTokens
                             )
                         else { return false }
                         variants[key, default: [:]][slug] = total

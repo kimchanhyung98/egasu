@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 final class ModelPricingStoreTests: XCTestCase {
@@ -26,11 +27,16 @@ final class ModelPricingStoreTests: XCTestCase {
         await store.refreshNow()
 
         XCTAssertEqual(http.requests.count, 3)
-        let failures = diagnostics.events.filter { $0.operation == .pricingLiteLLM || $0.operation == .pricingModelsDev }
-        XCTAssertEqual(failures, [
-            DiagnosticEvent(.pricingLiteLLM, result: .failure, category: .decoding),
-            DiagnosticEvent(.pricingModelsDev, result: .failure, category: .decoding)
-        ])
+        let failures = diagnostics.events.filter {
+            $0.operation == .pricingLiteLLM || $0.operation == .pricingModelsDev
+        }
+        XCTAssertEqual(
+            failures,
+            [
+                DiagnosticEvent(.pricingLiteLLM, result: .failure, category: .decoding),
+                DiagnosticEvent(.pricingModelsDev, result: .failure, category: .decoding),
+            ]
+        )
     }
 
     func testStructurallyInvalidCatalogsAreDecodingFailuresAndKeepCachedPrices() async throws {
@@ -47,21 +53,30 @@ final class ModelPricingStoreTests: XCTestCase {
                 XCTAssertThrowsError(try parse(data)) { XCTAssertEqual($0 as? PricingCodecError, expectedError) }
             }
             let diagnostics = DiagnosticEventRecorder()
-            let (aged, http) = makeStore(handler: { request in
-                if request.url.absoluteString.contains("litellm") || request.url.host() == "models.dev" {
-                    return HTTPResponse(statusCode: 200, headers: [:], body: data)
-                }
-                return Self.respond(to: request)
-            }, now: { later }, cacheDirectory: cacheDirectory)
+            let (aged, http) = makeStore(
+                handler: { request in
+                    if request.url.absoluteString.contains("litellm") || request.url.host() == "models.dev" {
+                        return HTTPResponse(statusCode: 200, headers: [:], body: data)
+                    }
+                    return Self.respond(to: request)
+                },
+                now: { later },
+                cacheDirectory: cacheDirectory
+            )
 
             await aged.refreshNow()
 
             XCTAssertEqual(http.requests.count, 3)
-            let failures = diagnostics.events.filter { $0.operation == .pricingLiteLLM || $0.operation == .pricingModelsDev }
-            XCTAssertEqual(failures, [
-                DiagnosticEvent(.pricingLiteLLM, result: .failure, category: .decoding),
-                DiagnosticEvent(.pricingModelsDev, result: .failure, category: .decoding)
-            ])
+            let failures = diagnostics.events.filter {
+                $0.operation == .pricingLiteLLM || $0.operation == .pricingModelsDev
+            }
+            XCTAssertEqual(
+                failures,
+                [
+                    DiagnosticEvent(.pricingLiteLLM, result: .failure, category: .decoding),
+                    DiagnosticEvent(.pricingModelsDev, result: .failure, category: .decoding),
+                ]
+            )
             let pricing = await aged.current()
             XCTAssertEqual(pricing.resolve(model: "fetched-model")?.inputPerMillion, 5)
             XCTAssertEqual(pricing.resolve(model: "fetched-dev-model")?.inputPerMillion, 1)
@@ -72,11 +87,13 @@ final class ModelPricingStoreTests: XCTestCase {
         let diagnostics = DiagnosticEventRecorder()
         let (store, _) = makeStore { request in
             if request.url.absoluteString.contains("litellm") {
-                let body = #"{"good-model":{"input_cost_per_token":0.000005,"output_cost_per_token":0.00001},"bad-model":{}}"#
+                let body =
+                    #"{"good-model":{"input_cost_per_token":0.000005,"output_cost_per_token":0.00001},"bad-model":{}}"#
                 return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
             }
             if request.url.host() == "models.dev" {
-                let body = #"{"provider":{"models":{"good-dev-model":{"cost":{"input":1,"output":2}},"bad-dev-model":{}}}}"#
+                let body =
+                    #"{"provider":{"models":{"good-dev-model":{"cost":{"input":1,"output":2}},"bad-dev-model":{}}}}"#
                 return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
             }
             return Self.respond(to: request)
@@ -90,19 +107,24 @@ final class ModelPricingStoreTests: XCTestCase {
         XCTAssertNil(pricing.resolve(model: "bad-model"))
         XCTAssertNil(pricing.resolve(model: "bad-dev-model"))
         let events = diagnostics.events.filter { $0.operation == .pricingLiteLLM || $0.operation == .pricingModelsDev }
-        XCTAssertEqual(events, [
-            DiagnosticEvent(.pricingLiteLLM, result: .success),
-            DiagnosticEvent(.pricingModelsDev, result: .success)
-        ])
+        XCTAssertEqual(
+            events,
+            [
+                DiagnosticEvent(.pricingLiteLLM, result: .success),
+                DiagnosticEvent(.pricingModelsDev, result: .success),
+            ]
+        )
     }
 
     private static let bundledFixtures: @Sendable (String) -> Data? = { name in
         switch name {
         case "pricing_supplement":
-            return Data("""
-            {"pricing": {"auto": {"input_per_million": 1.25, "output_per_million": 6.0}},
-             "fast_multipliers": {}, "alias_rules": []}
-            """.utf8)
+            return Data(
+                """
+                {"pricing": {"auto": {"input_per_million": 1.25, "output_per_million": 6.0}},
+                 "fast_multipliers": {}, "alias_rules": []}
+                """.utf8
+            )
         case "pricing_litellm_snapshot":
             return Data(#"{"models": {"bundled-model": {"i": 1, "o": 2, "cw": 1, "cr": 0.1}}}"#.utf8)
         case "pricing_models_dev_snapshot":
@@ -113,18 +135,18 @@ final class ModelPricingStoreTests: XCTestCase {
     }
 
     private static let litellmFeed = """
-    {"fetched-model": {"input_cost_per_token": 5e-06, "output_cost_per_token": 1e-05,
-                       "cache_read_input_token_cost": 5e-07}}
-    """
+        {"fetched-model": {"input_cost_per_token": 5e-06, "output_cost_per_token": 1e-05,
+                           "cache_read_input_token_cost": 5e-07}}
+        """
 
     private static let modelsDevFeed = """
-    {"xai": {"models": {"fetched-dev-model": {"cost": {"input": 1, "output": 2, "cache_read": 0.2}}}}}
-    """
+        {"xai": {"models": {"fetched-dev-model": {"cost": {"input": 1, "output": 2, "cache_read": 0.2}}}}}
+        """
 
     private static let supplementFeed = """
-    {"pricing": {"auto": {"input_per_million": 9.0, "output_per_million": 9.0}},
-     "fast_multipliers": {}, "alias_rules": []}
-    """
+        {"pricing": {"auto": {"input_per_million": 9.0, "output_per_million": 9.0}},
+         "fast_multipliers": {}, "alias_rules": []}
+        """
 
     private func makeStore(
         handler: @escaping @Sendable (HTTPRequest) async throws -> HTTPResponse,
@@ -264,7 +286,9 @@ final class ModelPricingStoreTests: XCTestCase {
                     return Self.respond(to: request)
                 }
                 return HTTPResponse(statusCode: 304, headers: [:], body: Data())
-            }, now: { later })
+            },
+            now: { later }
+        )
         await aged.refreshNow()
         await aged.refreshNow()
         XCTAssertEqual(http.requests.count, 3)
@@ -277,12 +301,15 @@ final class ModelPricingStoreTests: XCTestCase {
             handler: { request in
                 XCTAssertNil(request.headers["If-None-Match"])
                 return Self.respond(to: request)
-            }, now: { later.addingTimeInterval(1801) })
+            },
+            now: { later.addingTimeInterval(1801) }
+        )
         await retry.refreshNow()
         XCTAssertEqual(retryHTTP.requests.count, 2)
         let (reloaded, _) = makeStore(
             handler: { _ in throw URLError(.notConnectedToInternet) },
-            now: { later.addingTimeInterval(1801) })
+            now: { later.addingTimeInterval(1801) }
+        )
         let repaired = await reloaded.current()
         XCTAssertEqual(repaired.resolve(model: "fetched-model")?.inputPerMillion, 5)
         XCTAssertEqual(repaired.resolve(model: "fetched-dev-model")?.inputPerMillion, 1)
@@ -293,9 +320,12 @@ final class ModelPricingStoreTests: XCTestCase {
         await store.refreshNow()
 
         let later = Date().addingTimeInterval(2 * 60 * 60)
-        let (aged, _) = makeStore(handler: { _ in
-            HTTPResponse(statusCode: 500, headers: [:], body: Data())
-        }, now: { later })
+        let (aged, _) = makeStore(
+            handler: { _ in
+                HTTPResponse(statusCode: 500, headers: [:], body: Data())
+            },
+            now: { later }
+        )
         await aged.refreshNow()
         let pricing = await aged.current()
         XCTAssertEqual(pricing.resolve(model: "fetched-model")?.inputPerMillion, 5)
@@ -307,9 +337,12 @@ final class ModelPricingStoreTests: XCTestCase {
         await store.refreshNow()
 
         let later = Date().addingTimeInterval(2 * 60 * 60)
-        let (aged, _) = makeStore(handler: { _ in
-            HTTPResponse(statusCode: 200, headers: [:], body: Data("not json".utf8))
-        }, now: { later })
+        let (aged, _) = makeStore(
+            handler: { _ in
+                HTTPResponse(statusCode: 200, headers: [:], body: Data("not json".utf8))
+            },
+            now: { later }
+        )
         await aged.refreshNow()
         let pricing = await aged.current()
         XCTAssertEqual(pricing.resolve(model: "fetched-model")?.inputPerMillion, 5)

@@ -72,14 +72,16 @@ actor DevinUsageScanner {
     var directory: URL {
         func configured(_ key: String) -> URL? {
             guard let path = environment.value(for: key)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !path.isEmpty else { return nil }
+                !path.isEmpty
+            else { return nil }
             if path == "~" { return homeDirectory }
             if path.hasPrefix("~/") { return homeDirectory.appendingPathComponent(String(path.dropFirst(2))) }
             return URL(fileURLWithPath: path, isDirectory: true)
         }
-        let root = configured("DEVIN_SESSIONS_DIR")
+        let root =
+            configured("DEVIN_SESSIONS_DIR")
             ?? (configured("XDG_DATA_HOME") ?? homeDirectory.appendingPathComponent(".local/share"))
-                .appendingPathComponent("devin")
+            .appendingPathComponent("devin")
         return root.appendingPathComponent("cli", isDirectory: true)
     }
 
@@ -93,13 +95,13 @@ actor DevinUsageScanner {
             if try Self.exists(database) {
                 foundStore = true
                 guard let json = try sqlite.queryValue(path: database.path, sql: Self.dataSQL),
-                      let data = json.data(using: .utf8),
-                      let rows = try JSONSerialization.jsonObject(with: data) as? [[Any]]
+                    let data = json.data(using: .utf8),
+                    let rows = try JSONSerialization.jsonObject(with: data) as? [[Any]]
                 else { throw DevinHistoryError.unreadable }
                 for row in rows {
                     try Task.checkCancellation()
                     guard row.count == 5, let session = row[0] as? String,
-                          let node = UsageLogNumbers.count(row[1])
+                        let node = UsageLogNumbers.count(row[1])
                     else {
                         parsed.invalidRows += 1
                         continue
@@ -110,8 +112,13 @@ actor DevinUsageScanner {
                         continue
                     }
                     if metadata["metrics"] == nil || metadata["metrics"] is NSNull { continue }
-                    Self.append(metadata: metadata, messageID: row[3] as? String,
-                                fallbackID: "\(session):\(node)", fallbackDate: row[2], to: &parsed)
+                    Self.append(
+                        metadata: metadata,
+                        messageID: row[3] as? String,
+                        fallbackID: "\(session):\(node)",
+                        fallbackDate: row[2],
+                        to: &parsed
+                    )
                 }
             }
         } catch is CancellationError {
@@ -119,8 +126,13 @@ actor DevinUsageScanner {
         } catch {
             foundStore = true
             parsed.unreadableStores += 1
-            AppDiagnostics.record(.historyScan, result: .degraded, providerID: "devin", error: error,
-                                  localContext: "SQLite history")
+            AppDiagnostics.record(
+                .historyScan,
+                result: .degraded,
+                providerID: "devin",
+                error: error,
+                localContext: "SQLite history"
+            )
         }
         do {
             let sessions = directory.appendingPathComponent("sessions", isDirectory: true)
@@ -128,15 +140,22 @@ actor DevinUsageScanner {
                 foundStore = true
                 var scanned: Set<String> = []
                 for session in try FileManager.default.contentsOfDirectory(
-                    at: sessions, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
+                    at: sessions,
+                    includingPropertiesForKeys: [.isDirectoryKey],
+                    options: [.skipsHiddenFiles]
                 ) {
                     try Task.checkCancellation()
                     do {
-                        guard try session.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { continue }
+                        guard try session.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else {
+                            continue
+                        }
                         let log = session.appendingPathComponent("log.jsonl").resolvingSymlinksInPath()
                         guard try Self.exists(log), scanned.insert(log.path).inserted else { continue }
-                        guard let meta = ProviderParse.jsonObject(try Data(contentsOf: session.appendingPathComponent("meta.json"))),
-                              UsageLogNumbers.count(meta["v"]) == 1, let id = meta["id"] as? String
+                        guard
+                            let meta = ProviderParse.jsonObject(
+                                try Data(contentsOf: session.appendingPathComponent("meta.json"))
+                            ),
+                            UsageLogNumbers.count(meta["v"]) == 1, let id = meta["id"] as? String
                         else { throw DevinHistoryError.unreadable }
                         let file = try Self.parseLog(try Data(contentsOf: log), sessionID: id)
                         parsed.records += file.records
@@ -147,8 +166,13 @@ actor DevinUsageScanner {
                         parsed.invalidRows += 1
                     } catch {
                         parsed.unreadableStores += 1
-                        AppDiagnostics.record(.historyScan, result: .degraded, providerID: "devin", error: error,
-                                              localContext: "file history session")
+                        AppDiagnostics.record(
+                            .historyScan,
+                            result: .degraded,
+                            providerID: "devin",
+                            error: error,
+                            localContext: "file history session"
+                        )
                     }
                 }
             }
@@ -157,20 +181,31 @@ actor DevinUsageScanner {
         } catch {
             foundStore = true
             parsed.unreadableStores += 1
-            AppDiagnostics.record(.historyScan, result: .degraded, providerID: "devin", error: error,
-                                  localContext: "file history")
+            AppDiagnostics.record(
+                .historyScan,
+                result: .degraded,
+                providerID: "devin",
+                error: error,
+                localContext: "file history"
+            )
         }
-        guard let desktop = await desktopCollector.collect(since: .distantPast), !Task.isCancelled else { throw CancellationError() }
-        let malformedLines = desktop.records.filter { $0.kind == "invalid-line" && $0.issues.contains(.invalidMetadata) }.count
+        guard let desktop = await desktopCollector.collect(since: .distantPast), !Task.isCancelled else {
+            throw CancellationError()
+        }
+        let malformedLines = desktop.records.filter {
+            $0.kind == "invalid-line" && $0.issues.contains(.invalidMetadata)
+        }.count
         let desktopRecords = desktop.records.filter { $0.providerID == "devin" }
         foundStore = foundStore || malformedLines > 0 || !desktopRecords.isEmpty || desktop.readFailureCount > 0
         parsed.unreadableStores += desktop.readFailureCount
         // 요청 단위가 미확인인 ACP 관찰값은 현재 조회 기간의 불완전 행으로만 집계.
         let days = UsageHistoryWindow.dayKeys(through: now)
-        parsed.invalidRows += malformedLines + desktopRecords.filter { record in
-            guard let date = record.timestamp else { return true }
-            return date <= now && days.contains(DailyUsageAccumulator.dayKey(from: date))
-        }.count
+        parsed.invalidRows +=
+            malformedLines
+            + desktopRecords.filter { record in
+                guard let date = record.timestamp else { return true }
+                return date <= now && days.contains(DailyUsageAccumulator.dayKey(from: date))
+            }.count
         guard foundStore else { return nil }
         return Self.aggregate(parsed, now: now, pricing: pricing)
     }
@@ -205,14 +240,23 @@ actor DevinUsageScanner {
                 continue
             }
             if metadata["metrics"] == nil || metadata["metrics"] is NSNull { continue }
-            append(metadata: metadata, messageID: message["message_id"] as? String,
-                   fallbackID: "\(sessionID):\(id)", fallbackDate: value.date, to: &parsed)
+            append(
+                metadata: metadata,
+                messageID: message["message_id"] as? String,
+                fallbackID: "\(sessionID):\(id)",
+                fallbackDate: value.date,
+                to: &parsed
+            )
         }
         return parsed
     }
 
     private static func append(
-        metadata: [String: Any], messageID: String?, fallbackID: String, fallbackDate: Any?, to parsed: inout Parsed
+        metadata: [String: Any],
+        messageID: String?,
+        fallbackID: String,
+        fallbackDate: Any?,
+        to parsed: inout Parsed
     ) {
         let timestamp: Date?
         if let raw = metadata["created_at"] as? String {
@@ -221,27 +265,41 @@ actor DevinUsageScanner {
             timestamp = UsageLogNumbers.count(fallbackDate).map { Date(timeIntervalSince1970: Double($0)) }
         }
         guard let timestamp, let metrics = metadata["metrics"] as? [String: Any],
-              let input = UsageLogNumbers.count(metrics["input_tokens"]),
-              let output = UsageLogNumbers.count(metrics["output_tokens"]),
-              let read = UsageLogNumbers.count(metrics["cache_read_tokens"] is NSNull ? nil : metrics["cache_read_tokens"], missing: 0),
-              let write = UsageLogNumbers.count(metrics["cache_creation_tokens"] is NSNull ? nil : metrics["cache_creation_tokens"], missing: 0),
-              UsageLogNumbers.sum(input, output, read, write) != nil
+            let input = UsageLogNumbers.count(metrics["input_tokens"]),
+            let output = UsageLogNumbers.count(metrics["output_tokens"]),
+            let read = UsageLogNumbers.count(
+                metrics["cache_read_tokens"] is NSNull ? nil : metrics["cache_read_tokens"],
+                missing: 0
+            ),
+            let write = UsageLogNumbers.count(
+                metrics["cache_creation_tokens"] is NSNull ? nil : metrics["cache_creation_tokens"],
+                missing: 0
+            ),
+            UsageLogNumbers.sum(input, output, read, write) != nil
         else {
             parsed.invalidRows += 1
             return
         }
         let requestID = (metadata["request_id"] as? String)?.nilIfEmpty
-        let id = requestID.map { "request:\($0)" }
+        let id =
+            requestID.map { "request:\($0)" }
             ?? messageID?.nilIfEmpty.map { "message:\($0)" }
             ?? "node:\(fallbackID)"
-        parsed.records.append(Record(
-            id: id, timestamp: timestamp, model: (metadata["generation_model"] as? String)?.nilIfEmpty,
-            tokens: TokenBreakdown(input: input, cacheWrite5m: write, cacheRead: read, output: output)
-        ))
+        parsed.records.append(
+            Record(
+                id: id,
+                timestamp: timestamp,
+                model: (metadata["generation_model"] as? String)?.nilIfEmpty,
+                tokens: TokenBreakdown(input: input, cacheWrite5m: write, cacheRead: read, output: output)
+            )
+        )
     }
 
     static func aggregate(
-        _ parsed: Parsed, now: Date, pricing: ModelPricing, calendar: Calendar = .current
+        _ parsed: Parsed,
+        now: Date,
+        pricing: ModelPricing,
+        calendar: Calendar = .current
     ) -> Result {
         var requests: [String: Record] = [:]
         for record in parsed.records {
@@ -259,8 +317,8 @@ actor DevinUsageScanner {
             guard record.timestamp <= now, days.contains(day), record.tokens.totalTokens > 0 else { continue }
             let cost = record.model.flatMap { pricing.estimatedCostDollars(model: $0, tokens: record.tokens) }
             guard let nextTokens = UsageLogNumbers.sum(totalTokens, record.tokens.totalTokens),
-                  cost.map({ $0.isFinite && $0 >= 0 }) ?? true,
-                  (totalCost + (cost ?? 0)).isFinite
+                cost.map({ $0.isFinite && $0 >= 0 }) ?? true,
+                (totalCost + (cost ?? 0)).isFinite
             else {
                 invalidRows += 1
                 continue
@@ -273,9 +331,15 @@ actor DevinUsageScanner {
             value.unpriced = value.unpriced || cost == nil
             totals[day] = value
         }
-        return Result(series: DailyUsageSeries(daily: totals.map { day, value in
-            DailyUsageEntry(date: day, totalTokens: value.tokens, costUSD: value.unpriced ? nil : value.cost)
-        }.sorted { $0.date > $1.date }), invalidRows: invalidRows, unreadableStores: parsed.unreadableStores)
+        return Result(
+            series: DailyUsageSeries(
+                daily: totals.map { day, value in
+                    DailyUsageEntry(date: day, totalTokens: value.tokens, costUSD: value.unpriced ? nil : value.cost)
+                }.sorted { $0.date > $1.date }
+            ),
+            invalidRows: invalidRows,
+            unreadableStores: parsed.unreadableStores
+        )
     }
 
     private static func exists(_ url: URL) throws -> Bool {

@@ -11,7 +11,9 @@ struct CodexUsageClient: Sendable {
     static let refreshURL = URL(string: "https://auth.openai.com/oauth/token")!
     static let usageURL = URL(string: "https://chatgpt.com/backend-api/wham/usage")!
     static let resetCreditsURL = URL(string: "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits")!
-    static let consumeResetCreditURL = URL(string: "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits/consume")!
+    static let consumeResetCreditURL = URL(
+        string: "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits/consume"
+    )!
 
     var http: any HTTPClient
 
@@ -21,26 +23,28 @@ struct CodexUsageClient: Sendable {
 
     func refreshToken(_ refreshToken: String) async throws -> CodexRefreshResponse {
         let body =
-            "grant_type=refresh_token" +
-            "&client_id=\(Self.clientID.urlFormEncoded)" +
-            "&refresh_token=\(refreshToken.urlFormEncoded)"
+            "grant_type=refresh_token" + "&client_id=\(Self.clientID.urlFormEncoded)"
+            + "&refresh_token=\(refreshToken.urlFormEncoded)"
 
-        let response = try await http.send(HTTPRequest(
-            method: "POST",
-            url: Self.refreshURL,
-            headers: ["Content-Type": "application/x-www-form-urlencoded"],
-            body: Data(body.utf8),
-            timeout: 15
-        ))
+        let response = try await http.send(
+            HTTPRequest(
+                method: "POST",
+                url: Self.refreshURL,
+                headers: ["Content-Type": "application/x-www-form-urlencoded"],
+                body: Data(body.utf8),
+                timeout: 15
+            )
+        )
 
         if response.statusCode == 400 || response.statusCode == 401 {
             let errorBody = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any]
-            let code = errorBody?["error"].flatMap { errorValue -> String? in
-                if let error = errorValue as? [String: Any] {
-                    return error["code"] as? String ?? error["error"] as? String
-                }
-                return errorValue as? String
-            } ?? errorBody?["code"] as? String
+            let code =
+                errorBody?["error"].flatMap { errorValue -> String? in
+                    if let error = errorValue as? [String: Any] {
+                        return error["code"] as? String ?? error["error"] as? String
+                    }
+                    return errorValue as? String
+                } ?? errorBody?["code"] as? String
 
             switch code {
             case "refresh_token_expired":
@@ -61,8 +65,8 @@ struct CodexUsageClient: Sendable {
             throw CodexUsageError.requestFailed(response.statusCode)
         }
         guard let body = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any],
-              let accessToken = body["access_token"] as? String,
-              !accessToken.isEmpty
+            let accessToken = body["access_token"] as? String,
+            !accessToken.isEmpty
         else {
             throw CodexAuthError.tokenExpired
         }
@@ -78,18 +82,20 @@ struct CodexUsageClient: Sendable {
         var headers = [
             "Authorization": "Bearer \(accessToken)",
             "Accept": "application/json",
-            "User-Agent": "egasu"
+            "User-Agent": "egasu",
         ]
         if let accountID, !accountID.isEmpty {
             headers["ChatGPT-Account-Id"] = accountID
         }
 
-        return try await http.send(HTTPRequest(
-            method: "GET",
-            url: Self.usageURL,
-            headers: headers,
-            timeout: 10
-        ))
+        return try await http.send(
+            HTTPRequest(
+                method: "GET",
+                url: Self.usageURL,
+                headers: headers,
+                timeout: 10
+            )
+        )
     }
 
     /// On-demand rate-limit reset credit 목록 조회 — per-credit expiry 포함 (usage body의 `rate_limit_reset_credits`는 count만 제공하는 별개 필드).
@@ -100,18 +106,20 @@ struct CodexUsageClient: Sendable {
             "Accept": "application/json",
             "User-Agent": "egasu",
             "OpenAI-Beta": "codex-1",
-            "originator": "Codex Desktop"
+            "originator": "Codex Desktop",
         ]
         if let accountID, !accountID.isEmpty {
             headers["ChatGPT-Account-Id"] = accountID
         }
 
-        return try await http.send(HTTPRequest(
-            method: "GET",
-            url: Self.resetCreditsURL,
-            headers: headers,
-            timeout: 10
-        ))
+        return try await http.send(
+            HTTPRequest(
+                method: "GET",
+                url: Self.resetCreditsURL,
+                headers: headers,
+                timeout: 10
+            )
+        )
     }
 
     /// Rate-limit reset credit 1개 consume — Codex CLI와 실계정에서 검증한 계약.
@@ -129,7 +137,7 @@ struct CodexUsageClient: Sendable {
             "Content-Type": "application/json",
             "User-Agent": "egasu",
             "OpenAI-Beta": "codex-1",
-            "originator": "Codex Desktop"
+            "originator": "Codex Desktop",
         ]
         if let accountID, !accountID.isEmpty {
             headers["ChatGPT-Account-Id"] = accountID
@@ -137,13 +145,15 @@ struct CodexUsageClient: Sendable {
 
         let payload = ["redeem_request_id": redeemRequestID, "credit_id": creditID]
         let body = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
-        return try await http.send(HTTPRequest(
-            method: "POST",
-            url: Self.consumeResetCreditURL,
-            headers: headers,
-            body: body,
-            timeout: 15
-        ))
+        return try await http.send(
+            HTTPRequest(
+                method: "POST",
+                url: Self.consumeResetCreditURL,
+                headers: headers,
+                body: body,
+                timeout: 15
+            )
+        )
     }
 
 }

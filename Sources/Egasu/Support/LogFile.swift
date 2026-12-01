@@ -42,7 +42,8 @@ final class LogFile: @unchecked Sendable {
     }
 
     static func defaultDirectory() -> URL {
-        let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
+        let library =
+            FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         return library.appendingPathComponent("Logs/egasu", isDirectory: true)
     }
@@ -89,6 +90,7 @@ final class LogFile: @unchecked Sendable {
         guard lockFD >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
     }
 
+    /// 인스턴스 잠금을 보유한 호출자가 로그 회전과 기록을 프로세스 간 직렬화.
     private func withProcessLock(_ body: () throws -> Void) throws {
         while flock(lockFD, LOCK_EX) != 0 {
             guard errno == EINTR else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
@@ -113,6 +115,7 @@ final class LogFile: @unchecked Sendable {
         try appendHandle().close()
     }
 
+    /// 파일 기록 실패가 반복되지 않도록 시스템 로그에 오류를 남기고 기록기 비활성화.
     private func failLocked(_ operation: String, error: Error) {
         fallbackLogger.error("File log sink disabled: \(operation, privacy: .public), code=\((error as NSError).code)")
         disabled = true

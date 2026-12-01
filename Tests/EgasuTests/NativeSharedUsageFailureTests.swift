@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -8,12 +9,21 @@ final class NativeSharedUsageFailureTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: home) }
         let now = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
         let path = home.appendingPathComponent(".claude/projects/fixture/usage.jsonl")
-        try UsageRecordFixture.write(ClaudeLogFixture.usageLine(
-            timestamp: EgasuISO8601.string(from: now), input: 3, output: 2,
-            messageID: "message", requestID: "request"
-        ) + "\n", to: path)
-        let scanner = ClaudeLogUsageScanner(environment: FakeEnvironment(), homeDirectory: { home },
-                                            incrementalScanner: IncrementalJSONLScanner())
+        try UsageRecordFixture.write(
+            ClaudeLogFixture.usageLine(
+                timestamp: EgasuISO8601.string(from: now),
+                input: 3,
+                output: 2,
+                messageID: "message",
+                requestID: "request"
+            ) + "\n",
+            to: path
+        )
+        let scanner = ClaudeLogUsageScanner(
+            environment: FakeEnvironment(),
+            homeDirectory: { home },
+            incrementalScanner: IncrementalJSONLScanner()
+        )
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path.path) }
         XCTAssertFalse(FileManager.default.isReadableFile(atPath: path.path))
@@ -33,12 +43,19 @@ final class NativeSharedUsageFailureTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: home) }
         let now = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
         let path = home.appendingPathComponent(".codex/sessions/fixture/rollout.jsonl")
-        try UsageRecordFixture.write(CodexLogFixture.tokenCount(
-            timestamp: EgasuISO8601.string(from: now),
-            last: CodexLogFixture.usage(input: 3, output: 2), model: "fixture-model"
-        ) + "\n", to: path)
-        let scanner = CodexLogUsageScanner(environment: FakeEnvironment(), homeDirectory: { home },
-                                           incrementalScanner: IncrementalJSONLScanner())
+        try UsageRecordFixture.write(
+            CodexLogFixture.tokenCount(
+                timestamp: EgasuISO8601.string(from: now),
+                last: CodexLogFixture.usage(input: 3, output: 2),
+                model: "fixture-model"
+            ) + "\n",
+            to: path
+        )
+        let scanner = CodexLogUsageScanner(
+            environment: FakeEnvironment(),
+            homeDirectory: { home },
+            incrementalScanner: IncrementalJSONLScanner()
+        )
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path.path) }
         XCTAssertFalse(FileManager.default.isReadableFile(atPath: path.path))
@@ -57,9 +74,14 @@ final class NativeSharedUsageFailureTests: XCTestCase {
         let native = try XCTUnwrap(native)
         XCTAssertEqual(native.readFailureCount, 1)
         let completed = UsageCollection(records: [], sources: [.init(sourceID: "pi", completedStores: 1)])
-        let shared = try XCTUnwrap(UsageHistoryBuilder.scan(
-            completed, providerID: providerID, since: .distantPast, pricing: .empty
-        ))
+        let shared = try XCTUnwrap(
+            UsageHistoryBuilder.scan(
+                completed,
+                providerID: providerID,
+                since: .distantPast,
+                pricing: .empty
+            )
+        )
         XCTAssertNotNil(shared.usageHistory)
         let merged = try XCTUnwrap(DailyUsageAccumulator.merged([native, shared]))
         XCTAssertEqual(merged.readFailureCount, 1)

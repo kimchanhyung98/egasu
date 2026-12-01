@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -9,12 +10,18 @@ final class ProviderCatalogTests: XCTestCase {
             let codex = CodexProvider(includeSharedUsage: includeShared)
             let claudeHistory = try XCTUnwrap(claude.widgetDescriptors.compactMap(\.historyResource).first)
             let codexHistory = try XCTUnwrap(codex.widgetDescriptors.compactMap(\.historyResource).first)
-            XCTAssertEqual(claudeHistory.sourceNote, includeShared
-                ? "From your Claude usage history and local tools (estimated)"
-                : "From your Claude usage history (estimated)")
-            XCTAssertEqual(codexHistory.sourceNote, includeShared
-                ? "From your Codex logs and local tools (estimated)"
-                : "From your Codex logs (estimated)")
+            XCTAssertEqual(
+                claudeHistory.sourceNote,
+                includeShared
+                    ? "From your Claude usage history and local tools (estimated)"
+                    : "From your Claude usage history (estimated)"
+            )
+            XCTAssertEqual(
+                codexHistory.sourceNote,
+                includeShared
+                    ? "From your Codex logs and local tools (estimated)"
+                    : "From your Codex logs (estimated)"
+            )
         }
         let grok = try XCTUnwrap(GrokProvider().widgetDescriptors.compactMap(\.historyResource).first)
         XCTAssertEqual(grok.sourceNote, "From your Grok usage files, logs, and local tools (estimated)")
@@ -77,14 +84,23 @@ final class ProviderCatalogTests: XCTestCase {
         let pending = try profiles.add(family: "codex", label: "Pending", identityKey: "workspace", id: "pending")
         let other = try profiles.add(family: "codex", label: "Other", identityKey: "other-workspace", id: "other")
         let transaction = try profiles.beginIdentityReplacement(
-            profileID: pending.id, with: pending.identityKey, replacesSharedAuthentication: true)
+            profileID: pending.id,
+            with: pending.identityKey,
+            replacesSharedAuthentication: true
+        )
         let cards = [pending, other].map {
-            AccountUsageSnapshotCard(id: AccountUsageCardPlanner.cardID(family: "codex", profileID: $0.id),
-                                     profileID: $0.id, family: "codex")
+            AccountUsageSnapshotCard(
+                id: AccountUsageCardPlanner.cardID(family: "codex", profileID: $0.id),
+                profileID: $0.id,
+                family: "codex"
+            )
         }
         let runtimes = ProviderCatalog.make(
-            defaults: defaults, snapshotCards: cards, codexSharedAuthHome: "/fixture/.codex",
-            codexSharedSnapshotProfileID: pending.id).compactMap { $0 as? CodexProvider }
+            defaults: defaults,
+            snapshotCards: cards,
+            codexSharedAuthHome: "/fixture/.codex",
+            codexSharedSnapshotProfileID: pending.id
+        ).compactMap { $0 as? CodexProvider }
         for runtime in runtimes {
             XCTAssertEqual(try runtime.allowsCredentialRefresh(), runtime.provider.id == cards[1].id)
         }
@@ -107,10 +123,13 @@ final class ProviderCatalogTests: XCTestCase {
 
     func testCodexIdentityBindingKeepsManagedSnapshotOwnership() throws {
         let binding = CodexAccountBinding(home: "/Users/x/.codex", identityKey: "account-a")
-        let provider = try XCTUnwrap(ProviderCatalog.make(
-            codexSharedAuthHome: binding.home, codexSharedSnapshotProfileID: "p1",
-            codexAccountBinding: binding
-        ).compactMap { $0 as? CodexProvider }.first)
+        let provider = try XCTUnwrap(
+            ProviderCatalog.make(
+                codexSharedAuthHome: binding.home,
+                codexSharedSnapshotProfileID: "p1",
+                codexAccountBinding: binding
+            ).compactMap { $0 as? CodexProvider }.first
+        )
 
         XCTAssertEqual(provider.authStore.scope, .home(path: binding.home))
         XCTAssertEqual(provider.authStore.expectedIdentityKey, binding.identityKey)
@@ -119,9 +138,12 @@ final class ProviderCatalogTests: XCTestCase {
 
     func testCodexIdentityBindingWithoutManagedHomeDoesNotAcquireSnapshotOwnership() throws {
         let binding = CodexAccountBinding(home: "/Users/x/.config/codex", identityKey: "account-a")
-        let provider = try XCTUnwrap(ProviderCatalog.make(
-            codexSharedSnapshotProfileID: "p1", codexAccountBinding: binding
-        ).compactMap { $0 as? CodexProvider }.first)
+        let provider = try XCTUnwrap(
+            ProviderCatalog.make(
+                codexSharedSnapshotProfileID: "p1",
+                codexAccountBinding: binding
+            ).compactMap { $0 as? CodexProvider }.first
+        )
 
         XCTAssertEqual(provider.authStore.scope, .home(path: binding.home))
         XCTAssertEqual(provider.authStore.expectedIdentityKey, binding.identityKey)
@@ -133,8 +155,8 @@ final class ProviderCatalogTests: XCTestCase {
             codexSharedAuthHome: "/Users/x/.codex",
             codexSharedSnapshotProfileID: "p1"
         )
-            .compactMap { $0 as? CodexProvider }
-            .first { $0.provider.id == "codex" }
+        .compactMap { $0 as? CodexProvider }
+        .first { $0.provider.id == "codex" }
         XCTAssertEqual(pinned?.authStore.scope, .home(path: "/Users/x/.codex"))
         XCTAssertEqual(pinned?.authStore.managedSnapshotProfileID, "p1")
 
@@ -176,7 +198,8 @@ final class ProviderCatalogTests: XCTestCase {
     func testClaudeDesktopFallbackCanBeDisabledForTerminalQuotaChecks() throws {
         let provider = try XCTUnwrap(
             ProviderCatalog.make(allowsClaudeDesktopFallback: false)
-                .compactMap { $0 as? ClaudeProvider }.first)
+                .compactMap { $0 as? ClaudeProvider }.first
+        )
         XCTAssertFalse(provider.authStore.allowsDesktopFallback)
         XCTAssertFalse(provider.authStore.pinsSharedHome)
         XCTAssertTrue(provider.includeSharedUsage)

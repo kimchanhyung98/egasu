@@ -30,6 +30,9 @@ struct BalancedLines: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let size = sizeThatFits(proposal: ProposedViewSize(bounds.size), subviews: subviews, cache: &cache)
         subviews.first?.place(
-            at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(size))
+            at: CGPoint(x: bounds.midX, y: bounds.midY),
+            anchor: .center,
+            proposal: ProposedViewSize(size)
+        )
     }
 }

@@ -1,48 +1,50 @@
 import XCTest
+
 @testable import Egasu
 
 final class ProviderStatusSourceTests: XCTestCase {
     func testCatalogPinsOfficialComponentEndpointsAndRelevantComponents() throws {
-        let expectations: [(
-            family: String,
-            endpoint: String,
-            vocabulary: ComponentStatusVocabulary,
-            selectors: [ProviderStatusComponentSelector]
-        )] = [
-            (
-                "claude",
-                "https://status.claude.com/api/v2/components.json",
-                .atlassian,
-                [
-                    .init(id: "k8w3r06qmzrp", exactName: "Claude API (api.anthropic.com)"),
-                    .init(id: "yyzkbfz2thpt", exactName: "Claude Code"),
-                ]
-            ),
-            (
-                "codex",
-                "https://status.openai.com/api/v2/components.json",
-                .incidentIO,
-                [
-                    .init(id: "01JVCV8YSWZFRSM1G5CVP253SK", exactName: "Codex Web"),
-                    .init(id: "01KMKFAMWKNQ84Z1766MV08ZDE", exactName: "CLI"),
-                ]
-            ),
-            (
-                "cursor",
-                "https://status.cursor.com/api/v2/components.json",
-                .atlassian,
-                [
-                    .init(id: "rflc60xp5jp2", exactName: "IDE"),
-                    .init(id: "jh0714rgjgt4", exactName: "cursor.com"),
-                ]
-            ),
-            (
-                "copilot",
-                "https://www.githubstatus.com/api/v2/components.json",
-                .atlassian,
-                [.init(id: "pjmpxvq2cmr2", exactName: "Copilot")]
-            ),
-        ]
+        let expectations:
+            [(
+                family: String,
+                endpoint: String,
+                vocabulary: ComponentStatusVocabulary,
+                selectors: [ProviderStatusComponentSelector]
+            )] = [
+                (
+                    "claude",
+                    "https://status.claude.com/api/v2/components.json",
+                    .atlassian,
+                    [
+                        .init(id: "k8w3r06qmzrp", exactName: "Claude API (api.anthropic.com)"),
+                        .init(id: "yyzkbfz2thpt", exactName: "Claude Code"),
+                    ]
+                ),
+                (
+                    "codex",
+                    "https://status.openai.com/api/v2/components.json",
+                    .incidentIO,
+                    [
+                        .init(id: "01JVCV8YSWZFRSM1G5CVP253SK", exactName: "Codex Web"),
+                        .init(id: "01KMKFAMWKNQ84Z1766MV08ZDE", exactName: "CLI"),
+                    ]
+                ),
+                (
+                    "cursor",
+                    "https://status.cursor.com/api/v2/components.json",
+                    .atlassian,
+                    [
+                        .init(id: "rflc60xp5jp2", exactName: "IDE"),
+                        .init(id: "jh0714rgjgt4", exactName: "cursor.com"),
+                    ]
+                ),
+                (
+                    "copilot",
+                    "https://www.githubstatus.com/api/v2/components.json",
+                    .atlassian,
+                    [.init(id: "pjmpxvq2cmr2", exactName: "Copilot")]
+                ),
+            ]
 
         XCTAssertEqual(ProviderStatusSourceCatalog.supportedFamilyIDs, Set(expectations.map(\.family)))
         for expectation in expectations {
@@ -59,7 +61,7 @@ final class ProviderStatusSourceTests: XCTestCase {
         let supported: Set<String> = ["claude", "codex", "copilot", "cursor"]
         let explicitlyUnsupported: Set<String> = [
             "antigravity", "deepseek", "devin", "grok", "kimi", "kiro", "openai-api", "opencode", "openrouter",
-            "qwencloud", "zai"
+            "qwencloud", "zai",
         ]
         let installed = Set(ProviderCatalog.make().map { ProviderAccountID.family(of: $0.provider.id) })
 
@@ -73,7 +75,10 @@ final class ProviderStatusSourceTests: XCTestCase {
         let response = HTTPResponse(
             statusCode: 200,
             headers: ["content-type": "application/json; charset=utf-8"],
-            body: Data(#"{"components":[{"id":"k8w3r06qmzrp","name":"Claude API (api.anthropic.com)","status":"partial_outage"},{"id":"yyzkbfz2thpt","name":"Claude Code","status":"operational"}]}"#.utf8)
+            body: Data(
+                #"{"components":[{"id":"k8w3r06qmzrp","name":"Claude API (api.anthropic.com)","status":"partial_outage"},{"id":"yyzkbfz2thpt","name":"Claude Code","status":"operational"}]}"#
+                    .utf8
+            )
         )
 
         let status = try XCTUnwrap(ProviderStatusSourceCatalog.source(for: "claude"))
@@ -81,11 +86,13 @@ final class ProviderStatusSourceTests: XCTestCase {
 
         XCTAssertEqual(
             status,
-            .disrupted(ProviderServiceIssue(
-                severity: .partial,
-                componentName: "Claude API (api.anthropic.com)",
-                checkedAt: checkedAt
-            ))
+            .disrupted(
+                ProviderServiceIssue(
+                    severity: .partial,
+                    componentName: "Claude API (api.anthropic.com)",
+                    checkedAt: checkedAt
+                )
+            )
         )
     }
 
@@ -100,11 +107,13 @@ final class ProviderStatusSourceTests: XCTestCase {
 
         XCTAssertEqual(
             status,
-            .disrupted(ProviderServiceIssue(
-                severity: .major,
-                componentName: "CLI",
-                checkedAt: checkedAt
-            ))
+            .disrupted(
+                ProviderServiceIssue(
+                    severity: .major,
+                    componentName: "CLI",
+                    checkedAt: checkedAt
+                )
+            )
         )
     }
 
@@ -238,26 +247,32 @@ final class ProviderStatusSourceTests: XCTestCase {
         let source = try XCTUnwrap(ProviderStatusSourceCatalog.source(for: "copilot"))
         let validBody = Data(#"{"components":[]}"#.utf8)
 
-        XCTAssertThrowsError(try source.decode(
-            HTTPResponse(statusCode: 429, headers: ["retry-after": "120"], body: validBody),
-            checkedAt: .distantPast
-        )) { error in
+        XCTAssertThrowsError(
+            try source.decode(
+                HTTPResponse(statusCode: 429, headers: ["retry-after": "120"], body: validBody),
+                checkedAt: .distantPast
+            )
+        ) { error in
             XCTAssertEqual(error as? ProviderStatusSourceError, .httpStatus(429, retryAfter: "120"))
         }
-        XCTAssertThrowsError(try source.decode(
-            HTTPResponse(statusCode: 200, headers: ["content-type": "text/html"], body: validBody),
-            checkedAt: .distantPast
-        )) { error in
+        XCTAssertThrowsError(
+            try source.decode(
+                HTTPResponse(statusCode: 200, headers: ["content-type": "text/html"], body: validBody),
+                checkedAt: .distantPast
+            )
+        ) { error in
             XCTAssertEqual(error as? ProviderStatusSourceError, .invalidContentType)
         }
-        XCTAssertThrowsError(try source.decode(
-            HTTPResponse(
-                statusCode: 200,
-                headers: ["content-type": "application/json"],
-                body: Data(repeating: 0, count: ProviderStatusSource.maximumBodySize + 1)
-            ),
-            checkedAt: .distantPast
-        )) { error in
+        XCTAssertThrowsError(
+            try source.decode(
+                HTTPResponse(
+                    statusCode: 200,
+                    headers: ["content-type": "application/json"],
+                    body: Data(repeating: 0, count: ProviderStatusSource.maximumBodySize + 1)
+                ),
+                checkedAt: .distantPast
+            )
+        ) { error in
             XCTAssertEqual(error as? ProviderStatusSourceError, .bodyTooLarge)
         }
     }

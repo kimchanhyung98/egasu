@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -13,7 +14,7 @@ final class AccountRecommendationSettingsConfirmationTests: XCTestCase {
     func testChangedSettingsRejectThePendingRecommendationBeforeAuthenticationWrites() async throws {
         for family in ["claude", "codex"] {
             for change in [
-                Change.disabled, .betaDisabled, .triggerIncreased, .candidateLimitReduced, .dismissed
+                Change.disabled, .betaDisabled, .triggerIncreased, .candidateLimitReduced, .dismissed,
             ] {
                 try await check(change, family: family)
             }
@@ -56,13 +57,15 @@ final class AccountRecommendationSettingsConfirmationTests: XCTestCase {
         let settings = AccountRecommendationSettingsStore(defaults: fixture.defaults, labsAvailable: true)
         settings.enabled = true
         func quota(_ profile: AccountProfile) -> AccountSwitchQuota? {
-                .init(
-                    windows: [
-                        .weekly: .init(percent: profile.id == current.id ? 96 : 20, reset: now.addingTimeInterval(7200))
-                    ],
-                    codexAccountKey: family == "codex"
-                        ? CodexResetClaimBinding.verifiedAccountKey(
-                            for: profile.id == current.id ? currentEntry.credential : targetEntry.credential) : nil)
+            .init(
+                windows: [
+                    .weekly: .init(percent: profile.id == current.id ? 96 : 20, reset: now.addingTimeInterval(7200))
+                ],
+                codexAccountKey: family == "codex"
+                    ? CodexResetClaimBinding.verifiedAccountKey(
+                        for: profile.id == current.id ? currentEntry.credential : targetEntry.credential
+                    ) : nil
+            )
         }
         func recommendation() -> AccountSwitchRecommendation? {
             settings.recommendation(current: current, profiles: [current, target], at: now, quota: quota)
@@ -82,8 +85,11 @@ final class AccountRecommendationSettingsConfirmationTests: XCTestCase {
         let writes = fixture.keychain.writeCount
         do {
             try await fixture.selectionSwitcher.switchAuthentication(
-                to: pending.target, in: fixture.store, validateTarget: pending.validateTarget,
-                validateDeparture: { try pending.validate(departure: $0, latest: recommendation()) })
+                to: pending.target,
+                in: fixture.store,
+                validateTarget: pending.validateTarget,
+                validateDeparture: { try pending.validate(departure: $0, latest: recommendation()) }
+            )
             XCTAssertTrue(change.succeeds, "Unavailable recommendation: \(family) \(change)")
         } catch is AccountSwitchRecommendation.NoLongerAvailable {
             XCTAssertFalse(change.succeeds, "Valid recommendation: \(family) \(change)")
@@ -91,13 +97,17 @@ final class AccountRecommendationSettingsConfirmationTests: XCTestCase {
         if !change.succeeds { XCTAssertEqual(fixture.keychain.writeCount, writes) }
         XCTAssertNil(try fixture.journal.load())
         XCTAssertEqual(
-            try fixture.switcher.readSharedAuthentication(family: family), change.succeeds ? targetEntry : currentEntry)
+            try fixture.switcher.readSharedAuthentication(family: family),
+            change.succeeds ? targetEntry : currentEntry
+        )
         for (profile, entry) in [(current, currentEntry), (target, targetEntry)] {
             XCTAssertEqual(try fixture.switcher.loadSnapshot(for: profile), entry)
             let home = try fixture.workspace.directory(family: family, profileID: profile.id).path
             XCTAssertEqual(try fixture.switcher.readAuthentication(family: family, home: home), entry)
         }
         XCTAssertEqual(
-            try fixture.freshStore().preferredProfileID(family: family), change.succeeds ? target.id : current.id)
+            try fixture.freshStore().preferredProfileID(family: family),
+            change.succeeds ? target.id : current.id
+        )
     }
 }

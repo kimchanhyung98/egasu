@@ -54,7 +54,8 @@ final class ProviderStatusStore {
     func refresh(providerIDs: [String], force: Bool = false) async {
         guard !Task.isCancelled else { return }
         var seenFamilies: Set<String> = []
-        let families = providerIDs
+        let families =
+            providerIDs
             .map(ProviderAccountID.family(of:))
             .filter { seenFamilies.insert($0).inserted }
         var tasks: [Task<Void, Never>] = []
@@ -107,13 +108,15 @@ final class ProviderStatusStore {
             return false
         }
         if !force,
-           let nextAutomaticAttemptAt = entry.nextAutomaticAttemptAt,
-           currentDate < nextAutomaticAttemptAt {
+            let nextAutomaticAttemptAt = entry.nextAutomaticAttemptAt,
+            currentDate < nextAutomaticAttemptAt
+        {
             return false
         }
         if !force,
-           let lastSuccessfulAt = entry.lastSuccessfulAt,
-           currentDate.timeIntervalSince(lastSuccessfulAt) < Self.successTTL {
+            let lastSuccessfulAt = entry.lastSuccessfulAt,
+            currentDate.timeIntervalSince(lastSuccessfulAt) < Self.successTTL
+        {
             return false
         }
         return true
@@ -154,14 +157,19 @@ final class ProviderStatusStore {
     }
 
     private func recordFailure(_ error: Error, source: ProviderStatusSource) {
-        AppDiagnostics.failure(.providerStatus, error: error, providerID: source.familyID,
-                               localContext: "Public provider status request failed (\(Self.errorCategory(error)))")
+        AppDiagnostics.failure(
+            .providerStatus,
+            error: error,
+            providerID: source.familyID,
+            localContext: "Public provider status request failed (\(Self.errorCategory(error)))"
+        )
         let failedAt = now()
         var entry = entries[source.familyID] ?? Entry()
         entry.nextAutomaticAttemptAt = failedAt.addingTimeInterval(Self.failureRetryDelay)
         if case ProviderStatusSourceError.httpStatus(429, let rawRetryAfter) = error,
-           let rawRetryAfter,
-           let retryDate = Self.retryAfterDate(rawRetryAfter, relativeTo: failedAt) {
+            let rawRetryAfter,
+            let retryDate = Self.retryAfterDate(rawRetryAfter, relativeTo: failedAt)
+        {
             entry.retryAfterUntil = retryDate
         }
         entries[source.familyID] = entry
@@ -170,9 +178,9 @@ final class ProviderStatusStore {
 
     private func expireStaleStatus(for family: String) {
         guard var entry = entries[family],
-              let lastSuccessfulAt = entry.lastSuccessfulAt,
-              now().timeIntervalSince(lastSuccessfulAt) >= Self.staleGracePeriod,
-              entry.status != .unknown
+            let lastSuccessfulAt = entry.lastSuccessfulAt,
+            now().timeIntervalSince(lastSuccessfulAt) >= Self.staleGracePeriod,
+            entry.status != .unknown
         else { return }
         entry.status = .unknown
         entries[family] = entry

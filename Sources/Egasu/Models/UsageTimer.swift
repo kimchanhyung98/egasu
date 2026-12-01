@@ -54,17 +54,29 @@ struct UsageTimerObservation: Equatable, Sendable {
     }
 
     static func from(
-        lines: [MetricLine], label: String = "Session", accountKey: String,
-        timerID: String, duration: TimeInterval = 18_000, observedAt: Date,
+        lines: [MetricLine],
+        label: String = "Session",
+        accountKey: String,
+        timerID: String,
+        duration: TimeInterval = 18_000,
+        observedAt: Date,
         startRule: StartRule = .movingReset
     ) -> UsageTimerObservation? {
         guard let line = lines.first(where: { $0.label == label }),
-              case .progress(_, let used, let limit, .percent, let reset, let period, _) = line,
-              used.isFinite, limit.isFinite, limit > 0, used >= 0, used < limit,
-              period == Int(duration * 1000) else { return nil }
-        return .init(accountKey: accountKey, usedPercent: used / limit * 100, resetsAt: reset,
-                     observedAt: observedAt, rawResetAt: reset, timerID: timerID,
-                     duration: duration, startRule: startRule)
+            case .progress(_, let used, let limit, .percent, let reset, let period, _) = line,
+            used.isFinite, limit.isFinite, limit > 0, used >= 0, used < limit,
+            period == Int(duration * 1000)
+        else { return nil }
+        return .init(
+            accountKey: accountKey,
+            usedPercent: used / limit * 100,
+            resetsAt: reset,
+            observedAt: observedAt,
+            rawResetAt: reset,
+            timerID: timerID,
+            duration: duration,
+            startRule: startRule
+        )
     }
 
     static func accountKey(family: String, identity: String) -> String {
@@ -102,7 +114,8 @@ struct UsageTimerSession: UsageTimerPreparedSession {
 protocol UsageTimerProviding: ProviderRuntime {
     var usageTimerObservations: [UsageTimerObservation] { get }
     func prepareUsageTimer(
-        _ observation: UsageTimerObservation, executors: UsageTimerExecutors
+        _ observation: UsageTimerObservation,
+        executors: UsageTimerExecutors
     ) async throws -> UsageTimerSession?
 }
 

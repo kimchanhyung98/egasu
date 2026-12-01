@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -12,18 +13,24 @@ final class UpstreamLayoutImportTests: XCTestCase {
         let registry = WidgetRegistry(
             providers: [provider],
             descriptors: [
-                ("session", true), ("weekly", true), ("trend", false)
+                ("session", true), ("weekly", true), ("trend", false),
             ].map { suffix, pinnable in
                 WidgetDescriptor(
-                    id: "\(cardID).\(suffix)", providerID: cardID, metricLabel: suffix,
+                    id: "\(cardID).\(suffix)",
+                    providerID: cardID,
+                    metricLabel: suffix,
                     sample: WidgetData(title: suffix, icon: provider.icon, kind: .percent, used: 0, limit: 100),
-                    pinnable: pinnable)
-            })
+                    pinnable: pinnable
+                )
+            }
+        )
         let pins = ["claude.weekly", "claude@unknown.session", "claude.trend"]
         fixture.defaults.setPersistentDomain(
             [
                 "openusage.layout.v2": try v2Data(hidden: [], pins: pins, providers: [cardID], order: [:])
-            ], forName: fixture.source)
+            ],
+            forName: fixture.source
+        )
 
         XCTAssertTrue(importLayout(fixture))
         for _ in 0..<2 {
@@ -38,24 +45,31 @@ final class UpstreamLayoutImportTests: XCTestCase {
     func testV1ImportAppliesResetWatchPlacementAfterFreshSchemaStamp() throws {
         let fixture = makeDefaults()
         SettingsMigrator.migrate(
-            defaults: fixture.defaults, domainName: fixture.target, capturedFreshInstall: true)
+            defaults: fixture.defaults,
+            domainName: fixture.target,
+            capturedFreshInstall: true
+        )
         XCTAssertEqual(fixture.defaults.integer(forKey: SettingsMigrator.schemaVersionKey), 3)
         let order = ["codex": ["codex.session", "codex.rateLimitResets", "codex.weekly"]]
         fixture.defaults.setPersistentDomain(
             [
                 layoutKey: try JSONEncoder().encode([PlacedWidget(descriptorID: "codex.session")]),
                 "\(layoutKey).metricOrderByProvider": try JSONEncoder().encode(order),
-                "\(layoutKey).expandedMetrics": ["codex.weekly"]
-            ], forName: fixture.source)
+                "\(layoutKey).expandedMetrics": ["codex.weekly"],
+            ],
+            forName: fixture.source
+        )
 
         XCTAssertTrue(importLayout(fixture))
         XCTAssertEqual(
             fixture.defaults.stringArray(forKey: "\(layoutKey).expandedMetrics"),
-            ["codex.weekly", "codex.resetWatch"])
+            ["codex.weekly", "codex.resetWatch"]
+        )
         let saved = try XCTUnwrap(fixture.defaults.data(forKey: "\(layoutKey).metricOrderByProvider"))
         XCTAssertEqual(
             try JSONDecoder().decode([String: [String]].self, from: saved)["codex"],
-            ["codex.session", "codex.resetWatch", "codex.rateLimitResets", "codex.weekly"])
+            ["codex.session", "codex.resetWatch", "codex.rateLimitResets", "codex.weekly"]
+        )
         XCTAssertEqual(fixture.defaults.integer(forKey: SettingsMigrator.schemaVersionKey), 3)
         XCTAssertNil(fixture.defaults.object(forKey: "openusage.enabledProviders.v1"))
     }
@@ -70,7 +84,7 @@ final class UpstreamLayoutImportTests: XCTestCase {
             "\(layoutKey).menuBarPins": ["claude.session"],
             "\(layoutKey).expandedMetrics": ["claude.weekly"],
             "openusage.enabledProviders.v1": ["claude"],
-            "accounts.v1": Data("private account metadata".utf8)
+            "accounts.v1": Data("private account metadata".utf8),
         ]
         fixture.defaults.setPersistentDomain(source, forName: fixture.source)
         fixture.defaults.set("keep", forKey: "unrelated")
@@ -83,7 +97,8 @@ final class UpstreamLayoutImportTests: XCTestCase {
         XCTAssertNil(fixture.defaults.object(forKey: "openusage.enabledProviders.v1"))
         XCTAssertNil(fixture.defaults.object(forKey: "accounts.v1"))
         XCTAssertTrue(
-            NSDictionary(dictionary: source).isEqual(to: fixture.defaults.persistentDomain(forName: fixture.source)!))
+            NSDictionary(dictionary: source).isEqual(to: fixture.defaults.persistentDomain(forName: fixture.source)!)
+        )
 
         let store = LayoutStore(registry: .mock, defaults: fixture.defaults)
         XCTAssertTrue(store.isMetricEnabled("claude.session"))
@@ -101,13 +116,17 @@ final class UpstreamLayoutImportTests: XCTestCase {
             fixture.defaults.setPersistentDomain(
                 [
                     layoutKey: try JSONEncoder().encode([PlacedWidget(descriptorID: "claude.session")])
-                ], forName: fixture.source)
+                ],
+                forName: fixture.source
+            )
             let targetBefore = fixture.defaults.persistentDomain(forName: fixture.target)!
 
             XCTAssertFalse(importLayout(fixture), existingKey)
             XCTAssertTrue(
                 NSDictionary(dictionary: targetBefore).isEqual(
-                    to: fixture.defaults.persistentDomain(forName: fixture.target)!))
+                    to: fixture.defaults.persistentDomain(forName: fixture.target)!
+                )
+            )
         }
     }
 
@@ -116,14 +135,17 @@ final class UpstreamLayoutImportTests: XCTestCase {
         fixture.defaults.setPersistentDomain(
             [
                 "openusage.layout.v2": try v2Data(
-                    hidden: ["claude.weekly"], pins: ["claude.session"],
+                    hidden: ["claude.weekly"],
+                    pins: ["claude.session"],
                     providers: ["cursor", "claude"],
                     order: ["claude": ["claude.extra", "claude.session", "claude.weekly"]]
                 ),
                 layoutKey: try JSONEncoder().encode([PlacedWidget(descriptorID: "claude.weekly")]),
                 "\(layoutKey).menuBarPins": ["claude.weekly"],
-                "\(layoutKey).expandedMetrics": ["claude.extra"]
-            ], forName: fixture.source)
+                "\(layoutKey).expandedMetrics": ["claude.extra"],
+            ],
+            forName: fixture.source
+        )
 
         XCTAssertTrue(importLayout(fixture))
         XCTAssertNil(fixture.defaults.object(forKey: layoutKey), "옛 v1 켜짐 목록은 가져오지 않음")
@@ -148,7 +170,9 @@ final class UpstreamLayoutImportTests: XCTestCase {
         fixture.defaults.setPersistentDomain(
             [
                 "openusage.layout.v2": try v2Data(hidden: hidden, pins: pins, providers: [unknownCard], order: order)
-            ], forName: fixture.source)
+            ],
+            forName: fixture.source
+        )
 
         XCTAssertTrue(importLayout(fixture))
         let store = LayoutStore(registry: .mock, defaults: fixture.defaults)
@@ -161,7 +185,8 @@ final class UpstreamLayoutImportTests: XCTestCase {
 
         let reloaded = LayoutStore(registry: .mock, defaults: fixture.defaults)
         XCTAssertTrue(
-            Set(hidden).isSubset(of: Set(fixture.defaults.stringArray(forKey: "\(layoutKey).disabledMetrics") ?? [])))
+            Set(hidden).isSubset(of: Set(fixture.defaults.stringArray(forKey: "\(layoutKey).disabledMetrics") ?? []))
+        )
         XCTAssertTrue(Set(pins).isSubset(of: storedPriorityPins(fixture)))
         XCTAssertEqual(reloaded.metricOrderByProvider[unknownCard], order[unknownCard])
         XCTAssertTrue(reloaded.providerOrder.contains(unknownCard))
@@ -179,18 +204,25 @@ final class UpstreamLayoutImportTests: XCTestCase {
             descriptors: providers.flatMap { provider in
                 ["session", "weekly"].map { suffix in
                     WidgetDescriptor(
-                        id: "\(provider.id).\(suffix)", providerID: provider.id, metricLabel: suffix,
+                        id: "\(provider.id).\(suffix)",
+                        providerID: provider.id,
+                        metricLabel: suffix,
                         sample: WidgetData(title: suffix, icon: provider.icon, kind: .percent, used: 0, limit: 100)
                     )
                 }
-            })
+            }
+        )
         fixture.defaults.setPersistentDomain(
             [
                 "openusage.layout.v2": try v2Data(
-                    hidden: ["\(card).session"], pins: ["\(card).weekly"], providers: [card, "claude"],
+                    hidden: ["\(card).session"],
+                    pins: ["\(card).weekly"],
+                    providers: [card, "claude"],
                     order: [card: ["\(card).weekly", "\(card).session"]]
                 )
-            ], forName: fixture.source)
+            ],
+            forName: fixture.source
+        )
 
         XCTAssertTrue(importLayout(fixture))
         let store = LayoutStore(registry: registry, defaults: fixture.defaults)
@@ -207,7 +239,7 @@ final class UpstreamLayoutImportTests: XCTestCase {
         let fixture = makeDefaults()
         let source: [String: Any] = [
             "openusage.layout.v2": Data("not JSON".utf8),
-            layoutKey: try JSONEncoder().encode([PlacedWidget(descriptorID: "claude.session")])
+            layoutKey: try JSONEncoder().encode([PlacedWidget(descriptorID: "claude.session")]),
         ]
         fixture.defaults.setPersistentDomain(source, forName: fixture.source)
 
@@ -215,7 +247,8 @@ final class UpstreamLayoutImportTests: XCTestCase {
         XCTAssertNil(fixture.defaults.object(forKey: layoutKey))
         XCTAssertNil(fixture.defaults.object(forKey: "\(layoutKey).disabledMetrics"))
         XCTAssertTrue(
-            NSDictionary(dictionary: source).isEqual(to: fixture.defaults.persistentDomain(forName: fixture.source)!))
+            NSDictionary(dictionary: source).isEqual(to: fixture.defaults.persistentDomain(forName: fixture.source)!)
+        )
     }
 
     func testEmptySourceAndExistingTargetV2DoNotImport() throws {
@@ -226,7 +259,9 @@ final class UpstreamLayoutImportTests: XCTestCase {
         fixture.defaults.setPersistentDomain(
             [
                 "openusage.layout.v2": try v2Data(hidden: ["claude.weekly"])
-            ], forName: fixture.source)
+            ],
+            forName: fixture.source
+        )
         XCTAssertFalse(importLayout(fixture))
         XCTAssertNil(fixture.defaults.object(forKey: "\(layoutKey).disabledMetrics"))
     }
@@ -243,10 +278,13 @@ final class UpstreamLayoutImportTests: XCTestCase {
         XCTAssertFalse(
             (fixture.defaults.persistentDomain(forName: fixture.target) ?? [:]).keys.contains {
                 $0.hasPrefix("openusage.layout.")
-            })
+            }
+        )
 
         fixture.defaults.setPersistentDomain(
-            ["openusage.layout.v2": try v2Data(hidden: ["claude.weekly"])], forName: fixture.source)
+            ["openusage.layout.v2": try v2Data(hidden: ["claude.weekly"])],
+            forName: fixture.source
+        )
         XCTAssertTrue(importLayout(fixture))
         let recovered = LayoutStore(registry: .mock, defaults: fixture.defaults)
         XCTAssertFalse(recovered.isMetricEnabled("claude.weekly"))
@@ -260,7 +298,9 @@ final class UpstreamLayoutImportTests: XCTestCase {
         let temporary = LayoutStore(registry: .mock, defaults: fixture.defaults)
         temporary.setMetricEnabled("claude.extra", false)
         fixture.defaults.setPersistentDomain(
-            ["openusage.layout.v2": try v2Data(hidden: ["claude.weekly"])], forName: fixture.source)
+            ["openusage.layout.v2": try v2Data(hidden: ["claude.weekly"])],
+            forName: fixture.source
+        )
 
         XCTAssertFalse(importLayout(fixture))
         let reloaded = LayoutStore(registry: .mock, defaults: fixture.defaults)
@@ -282,7 +322,9 @@ final class UpstreamLayoutImportTests: XCTestCase {
             fixture.defaults.setPersistentDomain(
                 [
                     "openusage.layout.v2": try v2Data(hidden: ["claude.weekly"], pins: ["claude.weekly"])
-                ], forName: fixture.source)
+                ],
+                forName: fixture.source
+            )
 
             XCTAssertFalse(importLayout(fixture))
             let reloaded = LayoutStore(registry: .mock, defaults: fixture.defaults)
@@ -297,7 +339,9 @@ final class UpstreamLayoutImportTests: XCTestCase {
         fixture.defaults.set(true, forKey: SettingsMigrator.upstreamLayoutImportPendingKey)
         fixture.defaults.set(["claude.extra"], forKey: "\(layoutKey).disabledMetrics")
         fixture.defaults.setPersistentDomain(
-            ["openusage.layout.v2": try v2Data(hidden: ["claude.weekly"])], forName: fixture.source)
+            ["openusage.layout.v2": try v2Data(hidden: ["claude.weekly"])],
+            forName: fixture.source
+        )
 
         XCTAssertFalse(importLayout(fixture))
         XCTAssertNil(fixture.defaults.object(forKey: SettingsMigrator.upstreamLayoutImportPendingKey))
@@ -312,12 +356,17 @@ final class UpstreamLayoutImportTests: XCTestCase {
 
     private func importLayout(_ fixture: Fixture) -> Bool {
         SettingsMigrator.importUpstreamLayoutIfNeeded(
-            defaults: fixture.defaults, domainName: fixture.target, sourceDomainName: fixture.source
+            defaults: fixture.defaults,
+            domainName: fixture.target,
+            sourceDomainName: fixture.source
         )
     }
 
     private func v2Data(
-        hidden: [String] = [], pins: [String] = [], providers: [String] = [], order: [String: [String]] = [:]
+        hidden: [String] = [],
+        pins: [String] = [],
+        providers: [String] = [],
+        order: [String: [String]] = [:]
     ) throws -> Data {
         try JSONSerialization.data(withJSONObject: [
             "hiddenMetricIDs": hidden,
@@ -325,7 +374,7 @@ final class UpstreamLayoutImportTests: XCTestCase {
             "providerOrder": providers,
             "metricOrderByProvider": order,
             "seededProviderIDs": providers,
-            "unifiedProviderKinds": []
+            "unifiedProviderKinds": [],
         ])
     }
 

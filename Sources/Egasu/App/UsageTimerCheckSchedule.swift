@@ -32,12 +32,17 @@ enum UsageTimerCheckSchedule {
         AppLog.info(.refresh, "Checking usage timer reset times (every 15 minutes)")
         await refreshAccounts(providerIDs, isCurrent: isCurrent) { providerID in
             await dataStore.refresh(
-                providerID: providerID, force: true, trigger: .weeklyTimerCheck, isCurrent: isCurrent)
+                providerID: providerID,
+                force: true,
+                trigger: .weeklyTimerCheck,
+                isCurrent: isCurrent
+            )
         }
     }
 
     static func refreshAccounts(
-        _ providerIDs: [String], isCurrent: @MainActor () -> Bool = { true },
+        _ providerIDs: [String],
+        isCurrent: @MainActor () -> Bool = { true },
         using refresh: @escaping @MainActor (String) async -> Void
     ) async {
         guard !Task.isCancelled else { return }
@@ -112,7 +117,8 @@ private final class UsageTimerCheckSignal {
         self.continuation = continuation
         self.workspaceCenter = workspaceCenter
         self.systemCenter = systemCenter
-        wakeObserver = workspaceCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: nil) { _ in
+        wakeObserver = workspaceCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: nil) {
+            _ in
             continuation.yield(.wake)
         }
         clockObserver = systemCenter.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: nil) { _ in

@@ -7,8 +7,10 @@ extension ZAIProvider: UsageTimerProviding {
             ? []
             : [
                 UsageTimerObservation.from(
-                    lines: lines, accountKey: UsageTimerObservation.accountKey(family: "zai", identity: apiKey),
-                    timerID: "zai.session", observedAt: observedAt
+                    lines: lines,
+                    accountKey: UsageTimerObservation.accountKey(family: "zai", identity: apiKey),
+                    timerID: "zai.session",
+                    observedAt: observedAt
                 )
             ].compactMap { $0 }
     }
@@ -25,15 +27,19 @@ extension ZAIProvider: UsageTimerProviding {
     }
 
     func prepareUsageTimer(
-        _ expected: UsageTimerObservation, executors: UsageTimerExecutors
+        _ expected: UsageTimerObservation,
+        executors: UsageTimerExecutors
     ) async throws -> UsageTimerSession? {
         let (observation, apiKey) = try await timerQuota(expected: expected)
         guard let observation else { throw UsageTimerError.usageUnavailable }
         return executors.cli.session(
-            observation: observation, configuration: .zai(apiKey: apiKey), now: now,
+            observation: observation,
+            configuration: .zai(apiKey: apiKey),
+            now: now,
             validateLogin: { [authStore] in
                 await loadOffMainActor { authStore.loadAPIKey()?.apiKey == apiKey }
             },
-            readQuota: { [self] in try await timerQuota(expected: expected).0 })
+            readQuota: { [self] in try await timerQuota(expected: expected).0 }
+        )
     }
 }

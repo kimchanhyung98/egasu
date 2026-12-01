@@ -76,7 +76,8 @@ struct DashboardMetricRow: View {
                             resetText(reset, isUsedUp: isUsedUp)
                                 .frame(
                                     width: model.showsClockTimes
-                                        ? DashboardGrid.clockResetWidth : DashboardGrid.resetWidth, alignment: .trailing
+                                        ? DashboardGrid.clockResetWidth : DashboardGrid.resetWidth,
+                                    alignment: .trailing
                                 )
                         }
                     }
@@ -103,7 +104,8 @@ struct DashboardMetricRow: View {
                             .fixedSize(horizontal: !model.truncatesValue, vertical: true)
                             .hoverTooltip(valueTooltip)
                             .accessibilityValue(Self.expiryAccessibilityValue(severity) ?? "")
-                        ))
+                        )
+                    )
                 }
             case .chart:
                 if layoutStyle == .cards {
@@ -120,7 +122,8 @@ struct DashboardMetricRow: View {
                             AnyView(
                                 trend
                                     .frame(maxWidth: .infinity)
-                            ))
+                            )
+                        )
                     }
                 }
             }
@@ -157,13 +160,19 @@ struct DashboardMetricRow: View {
         else { return "" }
         return L10n.dashboard(
             "%d days, %@ to %@, peak %@.",
-            chartPoints.count, first.localizedLabel, last.localizedLabel, peak.localizedReadout
+            chartPoints.count,
+            first.localizedLabel,
+            last.localizedLabel,
+            peak.localizedReadout
         )
     }
 
     private func level(fill: Double, severity: WidgetData.MeterSeverity) -> some View {
         LevelIndicator(
-            fill: fill, severity: severity, paceMark: model.paceMark, isFaded: model.isFaded,
+            fill: fill,
+            severity: severity,
+            paceMark: model.paceMark,
+            isFaded: model.isFaded,
             softLimitMark: model.softLimitMark
         )
         .hoverTooltip(paceTooltip)

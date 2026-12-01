@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -14,7 +15,8 @@ final class RefreshWakeSignalTests: XCTestCase {
         let start = Date()
         await signal.waitForWake(timeout: 60)
         XCTAssertLessThan(
-            Date().timeIntervalSince(start), 5,
+            Date().timeIntervalSince(start),
+            5,
             "a wake posted before the wait began must be buffered, not lost"
         )
     }
@@ -55,7 +57,8 @@ final class RefreshWakeSignalTests: XCTestCase {
         let start = Date()
         await signal.waitForWake(timeout: 0.1)
         XCTAssertGreaterThanOrEqual(
-            Date().timeIntervalSince(start), 0.09,
+            Date().timeIntervalSince(start),
+            0.09,
             "a burst of wakes must coalesce into one, not queue up extra refresh passes"
         )
     }

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -33,8 +34,10 @@ final class CodexSnapshotSharedCredentialTests: XCTestCase {
             XCTAssertNotEqual(failure?.savedState.sourceText, state.sourceText)
         }
         XCTAssertEqual(try fixture.sharedCredential(), fixture.originalA)
-        XCTAssertEqual(try fixture.snapshot()?.codexStaleSharedCredentialFingerprints,
-                       [CodexAuthStore.credentialFingerprint(fixture.originalA)])
+        XCTAssertEqual(
+            try fixture.snapshot()?.codexStaleSharedCredentialFingerprints,
+            [CodexAuthStore.credentialFingerprint(fixture.originalA)]
+        )
 
         try fixture.switcher.switchAuthentication(to: fixture.profileB, from: fixture.profileA)
 
@@ -78,8 +81,10 @@ final class CodexSnapshotSharedCredentialTests: XCTestCase {
 
         XCTAssertThrowsError(try fixture.authStore(files: FailingSharedReadFiles()).save(state))
 
-        XCTAssertEqual(try fixture.snapshot()?.codexStaleSharedCredentialFingerprints,
-                       [CodexAuthStore.credentialFingerprint(selected)])
+        XCTAssertEqual(
+            try fixture.snapshot()?.codexStaleSharedCredentialFingerprints,
+            [CodexAuthStore.credentialFingerprint(selected)]
+        )
         try fixture.switcher.switchAuthentication(to: fixture.profileB, from: fixture.profileA)
         XCTAssertEqual(try fixture.snapshotToken(), "rotated-2")
     }
@@ -122,7 +127,10 @@ final class CodexSnapshotSharedCredentialTests: XCTestCase {
         let store = fixture.authStore()
         var state = try XCTUnwrap(store.loadAccountSnapshot(profileID: fixture.profileA.id))
         state.auth.tokens?.refreshToken = "late-a"
-        let changed = fixture.originalA.replacingOccurrences(of: "\"last_refresh\"", with: "\"cli_metadata\":true,\"last_refresh\"")
+        let changed = fixture.originalA.replacingOccurrences(
+            of: "\"last_refresh\"",
+            with: "\"cli_metadata\":true,\"last_refresh\""
+        )
         try LocalTextFileAccessor().writeText(fixture.sharedFile.path, changed)
 
         _ = try store.save(state)
@@ -186,8 +194,10 @@ final class CodexSnapshotSharedCredentialTests: XCTestCase {
         keychain.failAtWrite = keychain.writeCount + 2
 
         XCTAssertThrowsError(try store.save(state)) { error in
-            XCTAssertEqual((error as? CodexSharedCredentialSynchronizationError)?.savedState.auth.tokens?.refreshToken,
-                           "rotated-a")
+            XCTAssertEqual(
+                (error as? CodexSharedCredentialSynchronizationError)?.savedState.auth.tokens?.refreshToken,
+                "rotated-a"
+            )
         }
 
         XCTAssertEqual(try fixture.sharedCredential(), try fixture.snapshot()?.credential)
@@ -209,10 +219,13 @@ final class CodexSnapshotSharedCredentialTests: XCTestCase {
             authStore: fixture.authStore(files: FailingSharedWriteFiles()),
             usageClient: CodexUsageClient(http: http),
             logUsageScanner: CodexLogUsageScanner(
-                environment: FakeEnvironment(), incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>(),
-                cacheIdentityOverride: UUID().uuidString, rootsOverride: []
+                environment: FakeEnvironment(),
+                incrementalScanner: IncrementalJSONLScanner<CodexLogUsageScanner.Event>(),
+                cacheIdentityOverride: UUID().uuidString,
+                rootsOverride: []
             ),
-            includeSharedUsage: false, pricing: { .empty }
+            includeSharedUsage: false,
+            pricing: { .empty }
         )
 
         let result = await provider.refresh()
@@ -229,16 +242,38 @@ final class CodexSnapshotSharedCredentialTests: XCTestCase {
     }
 
     private struct Fixture {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("CodexSnapshotSync.\(UUID().uuidString)")
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "CodexSnapshotSync.\(UUID().uuidString)"
+        )
         let keychain: any KeychainAccessing
-        let profileA = AccountProfile(id: "a", family: "codex", label: "A", identityKey: "account-a", createdAt: .distantPast)
-        let profileB = AccountProfile(id: "b", family: "codex", label: "B", identityKey: "account-b", createdAt: .distantPast)
-        let originalA = #"{"tokens":{"access_token":"access-a","refresh_token":"refresh-a","account_id":"account-a"},"last_refresh":"2020-01-01T00:00:00Z"}"#
+        let profileA = AccountProfile(
+            id: "a",
+            family: "codex",
+            label: "A",
+            identityKey: "account-a",
+            createdAt: .distantPast
+        )
+        let profileB = AccountProfile(
+            id: "b",
+            family: "codex",
+            label: "B",
+            identityKey: "account-b",
+            createdAt: .distantPast
+        )
+        let originalA =
+            #"{"tokens":{"access_token":"access-a","refresh_token":"refresh-a","account_id":"account-a"},"last_refresh":"2020-01-01T00:00:00Z"}"#
         var sharedFile: URL { home.appendingPathComponent(".codex/auth.json") }
-        var workspace: AccountSignInWorkspace { AccountSignInWorkspace(baseDirectory: home.appendingPathComponent("sign-in")) }
+        var workspace: AccountSignInWorkspace {
+            AccountSignInWorkspace(baseDirectory: home.appendingPathComponent("sign-in"))
+        }
         var vault: AccountCredentialVault { AccountCredentialVault(keychain: keychain) }
         var switcher: AccountCredentialSwitcher {
-            AccountCredentialSwitcher(keychain: keychain, environment: FakeEnvironment(), homeDirectory: home, workspace: workspace)
+            AccountCredentialSwitcher(
+                keychain: keychain,
+                environment: FakeEnvironment(),
+                homeDirectory: home,
+                workspace: workspace
+            )
         }
 
         init(keychain: any KeychainAccessing = ServiceKeychain()) throws {
@@ -248,13 +283,19 @@ final class CodexSnapshotSharedCredentialTests: XCTestCase {
         }
 
         func authStore(files: any TextFileAccessing = LocalTextFileAccessor()) -> CodexAuthStore {
-            CodexAuthStore(environment: FakeEnvironment(), files: files, keychain: keychain,
-                           scope: .accountSnapshot(profileID: profileA.id),
-                           managedSharedAuthHome: sharedFile.deletingLastPathComponent().path)
+            CodexAuthStore(
+                environment: FakeEnvironment(),
+                files: files,
+                keychain: keychain,
+                scope: .accountSnapshot(profileID: profileA.id),
+                managedSharedAuthHome: sharedFile.deletingLastPathComponent().path
+            )
         }
 
         func snapshot() throws -> AccountCredentialVault.Entry? { try vault.load(profile: profileA) }
-        func snapshotToken() throws -> String? { try snapshot().flatMap { CodexAuthStore.parseAuth($0.credential)?.tokens?.refreshToken } }
+        func snapshotToken() throws -> String? {
+            try snapshot().flatMap { CodexAuthStore.parseAuth($0.credential)?.tokens?.refreshToken }
+        }
         func sharedCredential() throws -> String { try String(contentsOf: sharedFile, encoding: .utf8) }
         func cleanUp() { try? FileManager.default.removeItem(at: home) }
     }
@@ -284,15 +325,24 @@ private actor RetryAfterSharedFailureHTTP: HTTPClient {
             let body = String(decoding: request.body ?? Data(), as: UTF8.self)
             let token = body.components(separatedBy: "&refresh_token=").last?.removingPercentEncoding
             refreshTokens.append(token ?? "missing")
-            return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                "{\"access_token\":\"rotated-access-\(refreshTokens.count)\",\"refresh_token\":\"rotated-refresh-\(refreshTokens.count)\"}".utf8
-            ))
+            return HTTPResponse(
+                statusCode: 200,
+                headers: [:],
+                body: Data(
+                    "{\"access_token\":\"rotated-access-\(refreshTokens.count)\",\"refresh_token\":\"rotated-refresh-\(refreshTokens.count)\"}"
+                        .utf8
+                )
+            )
         }
         usageRequests += 1
         if usageRequests == 1 { return HTTPResponse(statusCode: 401, headers: [:], body: Data()) }
-        return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-            #"{"rate_limit":{"primary_window":{"used_percent":10,"limit_window_seconds":18000}},"credits":[]}"#.utf8
-        ))
+        return HTTPResponse(
+            statusCode: 200,
+            headers: [:],
+            body: Data(
+                #"{"rate_limit":{"primary_window":{"used_percent":10,"limit_window_seconds":18000}},"credits":[]}"#.utf8
+            )
+        )
     }
 }
 
@@ -302,7 +352,9 @@ private final class SnapshotWriteFailureKeychain: KeychainAccessing, @unchecked 
     private(set) var writeCount = 0
 
     func readGenericPassword(service: String) throws -> String? { try base.readGenericPassword(service: service) }
-    func writeGenericPassword(service: String, value: String) throws { try base.writeGenericPassword(service: service, value: value) }
+    func writeGenericPassword(service: String, value: String) throws {
+        try base.writeGenericPassword(service: service, value: value)
+    }
     func readGenericPasswordForCurrentUser(service: String) throws -> String? {
         try base.readGenericPasswordForCurrentUser(service: service)
     }

@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Vision
 import XCTest
+
 @testable import Egasu
 
 @MainActor
@@ -21,7 +22,7 @@ final class AccountRecommendationSettingsSectionTests: XCTestCase {
                 ["Recommend At", "Candidate Usage Below"]
             ),
             (.korean, "계정 전환 추천", ["추천 시작 사용률", "후보 사용률 제한"]),
-            (.japanese, "アカウント切り替えの提案", ["提案開始使用率", "候補の使用率上限"])
+            (.japanese, "アカウント切り替えの提案", ["提案開始使用率", "候補の使用率上限"]),
         ]
         for (language, heading, controlLabels) in labels {
             for scheme in [ColorScheme.light, .dark] {
@@ -37,7 +38,10 @@ final class AccountRecommendationSettingsSectionTests: XCTestCase {
                         let host = NSHostingView(rootView: view)
                         let window = NSWindow(
                             contentRect: .init(origin: .zero, size: host.fittingSize),
-                            styleMask: .borderless, backing: .buffered, defer: false)
+                            styleMask: .borderless,
+                            backing: .buffered,
+                            defer: false
+                        )
                         window.isReleasedWhenClosed = false
                         window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
                         window.contentView = host
@@ -55,16 +59,20 @@ final class AccountRecommendationSettingsSectionTests: XCTestCase {
                     }.value
                     XCTAssertTrue(
                         text.contains { $0.hasPrefix(heading.filter(\.isLetter).lowercased()) },
-                        "\(language) \(scheme) \(enabled): \(text)")
+                        "\(language) \(scheme) \(enabled): \(text)"
+                    )
                     for label in controlLabels {
                         XCTAssertEqual(
-                            text.contains { $0.hasPrefix(label.filter(\.isLetter).lowercased()) }, enabled,
-                            "\(language) \(scheme) \(enabled) \(label): \(text)")
+                            text.contains { $0.hasPrefix(label.filter(\.isLetter).lowercased()) },
+                            enabled,
+                            "\(language) \(scheme) \(enabled) \(label): \(text)"
+                        )
                     }
                     XCTAssertFalse(
                         text.contains {
                             $0.contains("showagainafter") || $0.contains("추천재표시대기") || $0.contains("再表示までの待機時間")
-                        })
+                        }
+                    )
                     if let output {
                         let name = "account-recommendations-\(language.rawValue)-\(scheme)-\(enabled).png"
                         try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
@@ -84,10 +92,14 @@ final class AccountRecommendationSettingsSectionTests: XCTestCase {
             settings.enabled = true
             let host = NSHostingView(
                 rootView: Form { AccountRecommendationSettingsSection(settings: settings) }
-                    .formStyle(.grouped).frame(width: PanelMetrics.width, height: 360).defaultAppStorage(defaults))
+                    .formStyle(.grouped).frame(width: PanelMetrics.width, height: 360).defaultAppStorage(defaults)
+            )
             let window = NSWindow(
                 contentRect: .init(origin: .zero, size: host.fittingSize),
-                styleMask: .borderless, backing: .buffered, defer: false)
+                styleMask: .borderless,
+                backing: .buffered,
+                defer: false
+            )
             window.isReleasedWhenClosed = false
             window.contentView = host
             defer { window.close() }

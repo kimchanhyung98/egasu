@@ -1,16 +1,21 @@
 import Foundation
 import XCTest
+
 @testable import Egasu
 
 final class KimiUsageMapperTests: XCTestCase {
     func testMapsCurrentQuotaRatiosAndResetTimesWithoutGuessingPlan() throws {
-        let mapped = try KimiUsageMapper.map(Data(#"""
-        {"goods_version":2,"usages":{
-          "limit_5h":{"used_ratio":0.3,"reset_time":"2026-08-02T08:00:00Z"},
-          "limit_7d":{"used_ratio":"0.2","reset_time":"2026-08-09T00:00:00.123Z"},
-          "limit_month_total":{"used_ratio":0.9}
-        }}
-        """#.utf8))
+        let mapped = try KimiUsageMapper.map(
+            Data(
+                #"""
+                {"goods_version":2,"usages":{
+                  "limit_5h":{"used_ratio":0.3,"reset_time":"2026-08-02T08:00:00Z"},
+                  "limit_7d":{"used_ratio":"0.2","reset_time":"2026-08-09T00:00:00.123Z"},
+                  "limit_month_total":{"used_ratio":0.9}
+                }}
+                """#.utf8
+            )
+        )
 
         XCTAssertNil(mapped.plan)
         XCTAssertEqual(mapped.lines.map(\.label), ["Session", "Weekly", "Total Usage"])
@@ -31,7 +36,7 @@ final class KimiUsageMapperTests: XCTestCase {
     func testCurrentZeroAndOverageRatiosRemainValidAndTakePrecedenceOverLegacyQuota() throws {
         let mapped = try KimiUsageMapper.map([
             "usages": ["limit_5h": ["used_ratio": 0], "limit_7d": ["used_ratio": "1.25"]],
-            "usage": ["limit": 100, "used": 99]
+            "usage": ["limit": 100, "used": 99],
         ])
 
         XCTAssertEqual(mapped.lines.map(\.label), ["Session", "Weekly"])
@@ -41,10 +46,12 @@ final class KimiUsageMapperTests: XCTestCase {
 
     func testCurrentQuotaRejectsInvalidRatiosAndDoesNotFallBackToLegacyQuota() {
         for ratio: Any in [true, -0.01, "NaN", Double.infinity, Double.greatestFiniteMagnitude, NSNull()] {
-            XCTAssertThrowsError(try KimiUsageMapper.map([
-                "usages": ["limit_5h": ["used_ratio": ratio]],
-                "usage": ["limit": 100, "used": 50]
-            ])) { error in
+            XCTAssertThrowsError(
+                try KimiUsageMapper.map([
+                    "usages": ["limit_5h": ["used_ratio": ratio]],
+                    "usage": ["limit": 100, "used": 50],
+                ])
+            ) { error in
                 XCTAssertEqual(error as? KimiUsageError, .invalidResponse)
             }
         }
@@ -60,8 +67,8 @@ final class KimiUsageMapperTests: XCTestCase {
             "goods_version": 2,
             "usages": [
                 "limit_month_total": ["used_ratio": 0.25, "reset_time": "2026-12-14T00:00:00Z"],
-                "limit_month_code": ["used_ratio": 0.15, "reset_time": "2026-12-14T00:00:00Z"]
-            ]
+                "limit_month_code": ["used_ratio": 0.15, "reset_time": "2026-12-14T00:00:00Z"],
+            ],
         ])
 
         XCTAssertEqual(mapped.lines.map(\.label), ["Total Usage"])
@@ -74,9 +81,11 @@ final class KimiUsageMapperTests: XCTestCase {
     }
 
     func testCodeContributionAloneDoesNotReplaceMonthlyTotal() {
-        XCTAssertThrowsError(try KimiUsageMapper.map([
-            "usages": ["limit_month_code": ["used_ratio": 1.25]]
-        ])) { error in
+        XCTAssertThrowsError(
+            try KimiUsageMapper.map([
+                "usages": ["limit_month_code": ["used_ratio": 1.25]]
+            ])
+        ) { error in
             XCTAssertEqual(error as? KimiUsageError, .quotaUnavailable)
         }
     }
@@ -112,9 +121,11 @@ final class KimiUsageMapperTests: XCTestCase {
 
     func testMalformedMonthlyRatiosAreNotReportedAsZero() {
         for value: Any in [true, -1, "NaN", Double.infinity, Double.greatestFiniteMagnitude, NSNull()] {
-            XCTAssertThrowsError(try KimiUsageMapper.map([
+            XCTAssertThrowsError(
+                try KimiUsageMapper.map([
                     "usages": ["limit_5h": ["used_ratio": 0], "limit_month_total": ["used_ratio": value]]
-            ])) { error in
+                ])
+            ) { error in
                 XCTAssertEqual(error as? KimiUsageError, .invalidResponse)
             }
         }
@@ -144,12 +155,12 @@ final class KimiUsageMapperTests: XCTestCase {
             "limits": [
                 [
                     "window": ["duration": 1, "timeUnit": "TIME_UNIT_DAY"],
-                    "detail": ["limit": 100, "used": 99]
+                    "detail": ["limit": 100, "used": 99],
                 ],
                 [
                     "window": ["duration": 5, "timeUnit": "TIME_UNIT_HOUR"],
-                    "detail": ["limit": 20, "used": 4]
-                ]
+                    "detail": ["limit": 20, "used": 4],
+                ],
             ]
         ]
 
@@ -161,15 +172,17 @@ final class KimiUsageMapperTests: XCTestCase {
 
     func testParsesStringCountsAndDerivesUsedFromRemaining() throws {
         let root: [String: Any] = [
-            "limits": [[
-                "window": ["duration": "300", "timeUnit": "TIME_UNIT_MINUTE"],
-                "detail": [
-                    "limit": "80",
-                    "remaining": "60",
-                    "resetTime": "2026-08-02T08:00:00.123Z"
+            "limits": [
+                [
+                    "window": ["duration": "300", "timeUnit": "TIME_UNIT_MINUTE"],
+                    "detail": [
+                        "limit": "80",
+                        "remaining": "60",
+                        "resetTime": "2026-08-02T08:00:00.123Z",
+                    ],
                 ]
-            ]],
-            "usage": ["limit": "200", "remaining": "50"]
+            ],
+            "usage": ["limit": "200", "remaining": "50"],
         ]
 
         let mapped = try KimiUsageMapper.map(root)
@@ -193,7 +206,7 @@ final class KimiUsageMapperTests: XCTestCase {
     func testRejectsDuplicateSessionCandidates() {
         let session: [String: Any] = [
             "window": ["duration": 300, "timeUnit": "TIME_UNIT_MINUTE"],
-            "detail": ["limit": 100, "used": 10]
+            "detail": ["limit": 100, "used": 10],
         ]
 
         XCTAssertThrowsError(try KimiUsageMapper.map(["limits": [session, session]])) { error in
@@ -208,7 +221,7 @@ final class KimiUsageMapperTests: XCTestCase {
             ["usage": ["limit": 0, "used": 0]],
             ["usage": ["limit": 100, "used": -1]],
             ["usage": ["limit": true, "used": 1]],
-            ["limits": [["window": ["duration": 300, "timeUnit": "TIME_UNIT_MINUTE"], "detail": "wrong"]]]
+            ["limits": [["window": ["duration": 300, "timeUnit": "TIME_UNIT_MINUTE"], "detail": "wrong"]]],
         ]
 
         for root in invalidRoots {
@@ -224,13 +237,13 @@ final class KimiUsageMapperTests: XCTestCase {
             ("LEVEL_BASIC", "Moderato"),
             ("LEVEL_INTERMEDIATE", "Allegretto"),
             ("LEVEL_ADVANCED", "Allegro"),
-            ("LEVEL_STANDARD", "Vivace")
+            ("LEVEL_STANDARD", "Vivace"),
         ]
 
         for (level, expected) in cases {
             let mapped = try KimiUsageMapper.map([
                 "user": ["membership": ["level": level]],
-                "usage": ["limit": 100, "used": 1]
+                "usage": ["limit": 100, "used": 1],
             ])
             XCTAssertEqual(mapped.plan, expected)
         }
@@ -241,13 +254,13 @@ final class KimiUsageMapperTests: XCTestCase {
             ("LEVEL_TEAM_PRO", "Team Pro"),
             ("level_team_pro", "Team Pro"),
             ("enterprise-custom", "Enterprise Custom"),
-            ("UNKNOWN_FUTURE_TIER", "Unknown Future Tier")
+            ("UNKNOWN_FUTURE_TIER", "Unknown Future Tier"),
         ]
 
         for (level, expected) in cases {
             let mapped = try KimiUsageMapper.map([
                 "user": ["membership": ["level": level]],
-                "usage": ["limit": 100, "used": 1]
+                "usage": ["limit": 100, "used": 1],
             ])
             XCTAssertEqual(mapped.plan, expected)
         }
@@ -256,7 +269,7 @@ final class KimiUsageMapperTests: XCTestCase {
     func testUnspecifiedMembershipLevelHasNoPlan() throws {
         let mapped = try KimiUsageMapper.map([
             "user": ["membership": ["level": "LEVEL_UNSPECIFIED"]],
-            "usage": ["limit": 100, "used": 1]
+            "usage": ["limit": 100, "used": 1],
         ])
 
         XCTAssertNil(mapped.plan)
@@ -265,7 +278,7 @@ final class KimiUsageMapperTests: XCTestCase {
     func testNonBoosterWalletIsIgnoredWithoutChangingQuota() throws {
         let root: [String: Any] = [
             "boosterWallet": ["balance": ["type": "SUBSCRIPTION", "amountLeft": 9_999]],
-            "usage": ["limit": 100, "used": 20]
+            "usage": ["limit": 100, "used": 20],
         ]
 
         let mapped = try KimiUsageMapper.map(root)
@@ -278,10 +291,14 @@ final class KimiUsageMapperTests: XCTestCase {
         let roots: [[String: Any]] = [
             [:],
             ["user": ["membership": ["level": "LEVEL_TEAM"]]],
-            ["limits": [[
-                "window": ["duration": 1, "timeUnit": "TIME_UNIT_DAY"],
-                "detail": ["limit": 100, "used": 1]
-            ]]]
+            [
+                "limits": [
+                    [
+                        "window": ["duration": 1, "timeUnit": "TIME_UNIT_DAY"],
+                        "detail": ["limit": 100, "used": 1],
+                    ]
+                ]
+            ],
         ]
 
         for root in roots {
@@ -298,25 +315,26 @@ final class KimiUsageMapperTests: XCTestCase {
     }
 
     private let fullUsageJSON = #"""
-    {
-      "user": {"membership": {"level": "LEVEL_ADVANCED"}},
-      "limits": [
         {
-          "window": {"duration": 300, "timeUnit": "TIME_UNIT_MINUTE"},
-          "detail": {"limit": 400, "used": 100, "resetTime": "2026-08-02T08:00:00Z"}
+          "user": {"membership": {"level": "LEVEL_ADVANCED"}},
+          "limits": [
+            {
+              "window": {"duration": 300, "timeUnit": "TIME_UNIT_MINUTE"},
+              "detail": {"limit": 400, "used": 100, "resetTime": "2026-08-02T08:00:00Z"}
+            }
+          ],
+          "usage": {"limit": 1000, "used": 600, "resetTime": "2026-08-09T00:00:00Z"}
         }
-      ],
-      "usage": {"limit": 1000, "used": 600, "resetTime": "2026-08-09T00:00:00Z"}
-    }
-    """#
+        """#
 }
 
 private func kimiProgress(
     _ lines: [MetricLine],
     _ label: String
 ) -> (used: Double, limit: Double, format: ProgressFormat, resetsAt: Date?, periodDurationMs: Int?)? {
-    guard case .progress(_, let used, let limit, let format, let resetsAt, let periodDurationMs, _) =
-        lines.first(where: { $0.label == label })
+    guard
+        case .progress(_, let used, let limit, let format, let resetsAt, let periodDurationMs, _) =
+            lines.first(where: { $0.label == label })
     else {
         return nil
     }

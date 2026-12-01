@@ -1,11 +1,13 @@
 import XCTest
+
 @testable import Egasu
 
 @MainActor
 final class StorageMigrationCopyTests: XCTestCase {
     func testPartialDirectoryCopyFailureRetriesAllFiles() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "StorageMigrationCopy-\(UUID().uuidString)")
+            "StorageMigrationCopy-\(UUID().uuidString)"
+        )
         let domain = "StorageMigrationCopyTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
         defer {
@@ -20,15 +22,20 @@ final class StorageMigrationCopyTests: XCTestCase {
         let files = PartialCopyFileManager()
         let environment = StorageMigration.Environment(
             namespace: StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage.dev"),
-            applicationSupportRoot: support, configRoot: root.appendingPathComponent("config"), defaults: defaults,
-            pending: PendingKeychainMigration(defaults: defaults), fileManager: files)
+            applicationSupportRoot: support,
+            configRoot: root.appendingPathComponent("config"),
+            defaults: defaults,
+            pending: PendingKeychainMigration(defaults: defaults),
+            fileManager: files
+        )
 
         XCTAssertThrowsError(try StorageMigration.runIfNeeded(environment))
         XCTAssertFalse(defaults.bool(forKey: StorageMigration.completedKey))
         let target = support.appendingPathComponent("egasu.dev/AccountSignIn")
         XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
         XCTAssertTrue(
-            try FileManager.default.contentsOfDirectory(atPath: target.deletingLastPathComponent().path).isEmpty)
+            try FileManager.default.contentsOfDirectory(atPath: target.deletingLastPathComponent().path).isEmpty
+        )
         XCTAssertTrue(try StorageMigration.runIfNeeded(environment))
         XCTAssertEqual(try String(contentsOf: target.appendingPathComponent("first"), encoding: .utf8), "first")
         XCTAssertEqual(try String(contentsOf: target.appendingPathComponent("second"), encoding: .utf8), "second")
@@ -37,7 +44,8 @@ final class StorageMigrationCopyTests: XCTestCase {
     func testPartialFileCopiesRemainRetryable() throws {
         for path in ["config/openusage/openrouter.json", "support/OpenUsage/claude-usage-state/record.json"] {
             let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-                "StorageCopyFile-\(UUID().uuidString)")
+                "StorageCopyFile-\(UUID().uuidString)"
+            )
             let domain = "StorageMigrationCopyTests.\(UUID().uuidString)"
             let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
             defer {
@@ -46,14 +54,19 @@ final class StorageMigrationCopyTests: XCTestCase {
             }
             let source = root.appendingPathComponent(path)
             try FileManager.default.createDirectory(
-                at: source.deletingLastPathComponent(), withIntermediateDirectories: true)
+                at: source.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
             try Data("complete".utf8).write(to: source)
             let files = PartialCopyFileManager(failingName: source.lastPathComponent)
             let environment = StorageMigration.Environment(
                 namespace: StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage.dev"),
                 applicationSupportRoot: root.appendingPathComponent("support"),
-                configRoot: root.appendingPathComponent("config"), defaults: defaults,
-                pending: PendingKeychainMigration(defaults: defaults), fileManager: files)
+                configRoot: root.appendingPathComponent("config"),
+                defaults: defaults,
+                pending: PendingKeychainMigration(defaults: defaults),
+                fileManager: files
+            )
             let destination =
                 path.hasPrefix("config/")
                 ? root.appendingPathComponent("config/egasu.dev/openrouter.json")
@@ -61,7 +74,8 @@ final class StorageMigrationCopyTests: XCTestCase {
             XCTAssertThrowsError(try StorageMigration.runForCLI(environment))
             XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
             let remaining = try FileManager.default.contentsOfDirectory(
-                atPath: destination.deletingLastPathComponent().path)
+                atPath: destination.deletingLastPathComponent().path
+            )
             XCTAssertFalse(remaining.contains { $0.hasSuffix(".tmp") })
             try StorageMigration.runForCLI(environment)
             XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "complete")
@@ -80,23 +94,32 @@ final class StorageMigrationCopyTests: XCTestCase {
         let config = root.appendingPathComponent("config")
         let source = config.appendingPathComponent("openusage/openrouter.json")
         try FileManager.default.createDirectory(
-            at: source.deletingLastPathComponent(), withIntermediateDirectories: true)
+            at: source.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try Data("legacy".utf8).write(to: source)
         let environment = StorageMigration.Environment(
             namespace: StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage.dev"),
-            applicationSupportRoot: root.appendingPathComponent("support"), configRoot: config, defaults: defaults,
-            pending: PendingKeychainMigration(defaults: defaults), fileManager: WinningPublisherFileManager())
+            applicationSupportRoot: root.appendingPathComponent("support"),
+            configRoot: config,
+            defaults: defaults,
+            pending: PendingKeychainMigration(defaults: defaults),
+            fileManager: WinningPublisherFileManager()
+        )
         try StorageMigration.runForCLI(environment)
         let directory = config.appendingPathComponent("egasu.dev")
         XCTAssertEqual(
-            try String(contentsOf: directory.appendingPathComponent("openrouter.json"), encoding: .utf8), "winner")
+            try String(contentsOf: directory.appendingPathComponent("openrouter.json"), encoding: .utf8),
+            "winner"
+        )
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["openrouter.json"])
         XCTAssertEqual(try String(contentsOf: source, encoding: .utf8), "legacy")
     }
 
     func testCleanupFailureStopsMigrationWithoutRemovingOtherFiles() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "StorageCopyCleanup-\(UUID().uuidString)")
+            "StorageCopyCleanup-\(UUID().uuidString)"
+        )
         let domain = "StorageMigrationCopyTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
         defer {
@@ -109,8 +132,11 @@ final class StorageMigrationCopyTests: XCTestCase {
         let environment = StorageMigration.Environment(
             namespace: StorageNamespace(bundleIdentifier: "com.kimchanhyung98.openusage.dev"),
             applicationSupportRoot: root.appendingPathComponent("support"),
-            configRoot: root.appendingPathComponent("config"), defaults: defaults,
-            pending: PendingKeychainMigration(defaults: defaults), fileManager: files)
+            configRoot: root.appendingPathComponent("config"),
+            defaults: defaults,
+            pending: PendingKeychainMigration(defaults: defaults),
+            fileManager: files
+        )
         XCTAssertThrowsError(try StorageMigration.runIfNeeded(environment))
         XCTAssertFalse(defaults.bool(forKey: StorageMigration.completedKey))
         XCTAssertTrue(files.cleanupAttempted)

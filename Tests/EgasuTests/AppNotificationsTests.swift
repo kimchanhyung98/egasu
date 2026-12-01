@@ -1,5 +1,6 @@
-import XCTest
 import UserNotifications
+import XCTest
+
 @testable import Egasu
 
 /// 시스템 center 접근 차단과 주입된 권한·예약·제거 경계에서 계정 교체 검증.
@@ -23,7 +24,12 @@ final class AppNotificationsTests: XCTestCase {
             probe.touched = true
             return UNUserNotificationCenter.current()
         })
-        _ = await notifications.post(idPrefix: "claude.session.healthyToClose", title: "Warning", subtitle: "Claude Session", body: "x")
+        _ = await notifications.post(
+            idPrefix: "claude.session.healthyToClose",
+            title: "Warning",
+            subtitle: "Claude Session",
+            body: "x"
+        )
         notifications.registerAsDelegate()
         XCTAssertFalse(probe.touched, "Under tests, no notification path should reach the center provider")
     }
@@ -36,7 +42,10 @@ final class AppNotificationsTests: XCTestCase {
         let delivered = try await AppNotifications.deliver(
             request,
             isCurrent: { current },
-            authorize: { current = false; return true },
+            authorize: {
+                current = false
+                return true
+            },
             add: { submitted.append($0.identifier) },
             remove: { removed.append($0) }
         )
@@ -101,8 +110,12 @@ final class AppNotificationsTests: XCTestCase {
                     isCurrent: { true },
                     authorize: {
                         await AppNotifications.isAuthorizedForDelivery(
-                            idPrefix: "test", authorization: authorization,
-                            authorizationStatus: { statusReads += 1; return status }
+                            idPrefix: "test",
+                            authorization: authorization,
+                            authorizationStatus: {
+                                statusReads += 1
+                                return status
+                            }
                         )
                     },
                     add: { _ in submitted += 1 },
@@ -124,8 +137,12 @@ final class AppNotificationsTests: XCTestCase {
             isCurrent: { current },
             authorize: {
                 await AppNotifications.isAuthorizedForDelivery(
-                    idPrefix: "test", authorization: Task { true },
-                    authorizationStatus: { current = false; return .authorized }
+                    idPrefix: "test",
+                    authorization: Task { true },
+                    authorizationStatus: {
+                        current = false
+                        return .authorized
+                    }
                 )
             },
             add: { _ in XCTFail("현재 권한을 읽는 동안 교체된 계정은 제출하지 않음") },
