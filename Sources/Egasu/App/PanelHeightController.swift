@@ -31,12 +31,26 @@ final class PanelHeightController {
     static let defaultHeight: CGFloat = 800
 
     private let panel: MenuBarPanel
+    private let displaySettings: DisplaySettingsStore
     private let currentScreen: () -> PopoverScreen
     private let currentTab: () -> DashboardTab
     private let defaults: UserDefaults
 
     private var anchorScreen: NSScreen?
-    private var anchorTopLeft: NSPoint?
+    private var buttonRect: NSRect?
+
+    private var panelWidth: CGFloat {
+        let preferred = PanelMetrics.width * displaySettings.panelScale
+        guard let anchorScreen else { return preferred }
+        return min(preferred, max(1, anchorScreen.visibleFrame.width - 2 * PanelGeometry.screenMargin))
+    }
+
+    private var scale: CGFloat { panelWidth / PanelMetrics.width }
+
+    private var presentedContentHeight: CGFloat {
+        panel.frame.height * PanelMetrics.width / panel.frame.width
+    }
+
     private var morphSettleTask: Task<Void, Never>?
     private(set) var isMorphing = false
     private var contentHeight: CGFloat?
@@ -45,26 +59,29 @@ final class PanelHeightController {
     init(
         panel: MenuBarPanel,
         defaults: UserDefaults = .standard,
+        displaySettings: DisplaySettingsStore,
         currentScreen: @escaping () -> PopoverScreen,
         currentTab: @escaping () -> DashboardTab
     ) {
         self.panel = panel
         self.defaults = defaults
+        self.displaySettings = displaySettings
         self.currentScreen = currentScreen
         self.currentTab = currentTab
     }
 
     /// SwiftUI 측정 콜백과 시트 크기 추적 설치 — 시트가 패널보다 크면 패널 확장.
     func installBridge() {
-        MenuBarPopover.presentedHeight = { [weak panel] in
-            guard let panel, panel.isVisible else { return nil }
-            return panel.frame.height
+        MenuBarPopover.presentedHeight = { [weak self] in
+            guard let self, panel.isVisible else { return nil }
+            return presentedContentHeight
         }
         MenuBarPopover.applyHeight = { [weak self] height in
             self?.applyMorphHeight(height)
         }
         MenuBarPopover.clampHeight = { [weak self] rawHeight in
-            self?.clampedHeight(rawHeight) ?? rawHeight
+            guard let self else { return rawHeight }
+            return PanelGeometry.clampedHeight(rawHeight, maximum: maximumHeight() / scale)
         }
         let center = NotificationCenter.default
         sheetObservers = [NSWindow.willBeginSheetNotification, NSWindow.didEndSheetNotification].map { name in
@@ -93,33 +110,23 @@ final class PanelHeightController {
         isMorphing = false
         PanelHeightBridge.invalidate()
 
-        let screen = NSScreen.screens.first { $0.frame.intersects(buttonRect) } ?? NSScreen.main
-        anchorScreen = screen
-        let topLeft = PanelGeometry.clampedTopLeft(
-            below: buttonRect,
-            width: PanelMetrics.width,
-            visibleFrame: screen?.visibleFrame
-        )
-        anchorTopLeft = topLeft
+        anchorScreen = NSScreen.screens.first { $0.frame.intersects(buttonRect) } ?? NSScreen.main
+        self.buttonRect = buttonRect
 
         let remembered = loadHeight(for: currentScreen(), tab: tab) ?? Self.defaultHeight
-        let height = clampedHeight(remembered)
-        panel.setFrame(
-            PanelGeometry.frame(topLeft: topLeft, width: PanelMetrics.width, height: height),
-            display: false
-        )
+        panel.setFrame(frame(for: remembered, below: buttonRect), display: false)
         panel.invalidateShadow()
     }
 
     /// 시트 때문에 임시로 늘어난 높이는 제외하고 본문 높이 저장.
     func saveBeforeClosing() {
         guard panel.isVisible else { return }
-        saveHeight(contentHeight ?? panel.frame.height, for: currentScreen(), tab: currentTab())
+        saveHeight(contentHeight ?? presentedContentHeight, for: currentScreen(), tab: currentTab())
     }
 
     /// 닫힌 패널에 이전 표시 세션의 측정값이 반영되지 않도록 작업과 연결 무효화.
     func finishClosing() {
-        anchorTopLeft = nil
+        buttonRect = nil
         anchorScreen = nil
         contentHeight = nil
         morphSettleTask?.cancel()
@@ -128,24 +135,19 @@ final class PanelHeightController {
     }
 
     private func fitAttachedSheet() {
-        applyMorphHeight(contentHeight ?? panel.frame.height)
+        applyMorphHeight(contentHeight ?? presentedContentHeight)
     }
 
     private func applyMorphHeight(_ rawHeight: CGFloat) {
         guard rawHeight > 1, panel.isVisible else { return }
-        guard let anchorTopLeft else {
+        guard let buttonRect else {
             AppLog.error(.statusItem, "Morph height while visible but no anchor; frame not applied")
             return
         }
         contentHeight = rawHeight
-        let height = clampedHeight(
-            PanelGeometry.height(content: rawHeight, attachedSheet: panel.attachedSheet?.frame.height)
-        )
-        guard abs(panel.frame.height - height) > 1 else { return }
-        panel.setFrame(
-            PanelGeometry.frame(topLeft: anchorTopLeft, width: PanelMetrics.width, height: height),
-            display: false
-        )
+        let frame = frame(for: rawHeight, below: buttonRect)
+        guard panel.frame.width != frame.width || abs(panel.frame.height - frame.height) > 1 else { return }
+        panel.setFrame(frame, display: false)
         isMorphing = true
         scheduleMorphSettle()
     }
@@ -158,22 +160,36 @@ final class PanelHeightController {
             self.isMorphing = false
             self.panel.invalidateShadow()
             self.saveHeight(
-                self.contentHeight ?? self.panel.frame.height,
+                self.contentHeight ?? self.presentedContentHeight,
                 for: self.currentScreen(),
                 tab: self.currentTab()
             )
         }
     }
 
-    private func clampedHeight(_ rawHeight: CGFloat) -> CGFloat {
-        PanelGeometry.clampedHeight(rawHeight, maximum: maximumHeight())
+    /// SwiftUI의 측정값과 저장 높이는 기본 배율 기준. 창과 시트는 화면 좌표 기준.
+    private func frame(for contentHeight: CGFloat, below buttonRect: NSRect) -> NSRect {
+        let topLeft = PanelGeometry.clampedTopLeft(
+            below: buttonRect,
+            width: panelWidth,
+            visibleFrame: anchorScreen?.visibleFrame
+        )
+        let height = PanelGeometry.height(
+            content: contentHeight * scale,
+            attachedSheet: panel.attachedSheet?.frame.height
+        )
+        return PanelGeometry.frame(
+            topLeft: topLeft,
+            width: panelWidth,
+            height: PanelGeometry.clampedHeight(height, maximum: maximumHeight())
+        )
     }
 
     private func maximumHeight() -> CGFloat {
-        guard let anchorTopLeft, let visibleFrame = (anchorScreen ?? NSScreen.main)?.visibleFrame else {
+        guard let buttonRect, let visibleFrame = anchorScreen?.visibleFrame else {
             return Self.defaultHeight
         }
-        return PanelGeometry.maximumHeight(topLeft: anchorTopLeft, visibleFrame: visibleFrame)
+        return PanelGeometry.maximumHeight(below: buttonRect, visibleFrame: visibleFrame)
     }
 
     private func loadHeight(for screen: PopoverScreen, tab: DashboardTab) -> CGFloat? {
@@ -212,8 +228,8 @@ enum PanelGeometry {
         return NSPoint(x: x, y: buttonRect.minY - topGap)
     }
 
-    static func maximumHeight(topLeft: NSPoint, visibleFrame: NSRect) -> CGFloat {
-        let roomBelowAnchor = topLeft.y - visibleFrame.minY - screenMargin
+    static func maximumHeight(below buttonRect: NSRect, visibleFrame: NSRect) -> CGFloat {
+        let roomBelowAnchor = buttonRect.minY - topGap - visibleFrame.minY - screenMargin
         let aestheticCap = floor(visibleFrame.height * 0.85)
         return max(1, min(roomBelowAnchor, aestheticCap))
     }

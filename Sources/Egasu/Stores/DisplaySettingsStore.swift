@@ -17,6 +17,7 @@ enum DashboardLayoutStyle: String, CaseIterable, Sendable {
 @MainActor
 @Observable
 final class DisplaySettingsStore {
+    static let panelZoomKey = "panelZoom"
     static let dashboardLayoutKey = "allUsageLayout"
     static let menuBarStyleKey = "openusage.layout.v1.menuBarStyle"
     static let menuBarLimitKey = "menuBarLimit"
@@ -37,6 +38,12 @@ final class DisplaySettingsStore {
     static let legacyAlwaysShowPacingKey = "alwaysShowPacing"
 
     @ObservationIgnored private let defaults: UserDefaults
+
+    var isPanelZoomed: Bool {
+        didSet { defaults.set(isPanelZoomed, forKey: Self.panelZoomKey) }
+    }
+
+    var panelScale: CGFloat { isPanelZoomed ? 1.25 : 1 }
 
     var dashboardLayout: DashboardLayoutStyle {
         didSet { defaults.set(dashboardLayout.rawValue, forKey: Self.dashboardLayoutKey) }
@@ -110,6 +117,7 @@ final class DisplaySettingsStore {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        isPanelZoomed = defaults.bool(forKey: Self.panelZoomKey)
         dashboardLayout = defaults.enumValue(forKey: Self.dashboardLayoutKey, default: .minimal)
         menuBarStyle = defaults.enumValue(forKey: Self.menuBarStyleKey, default: .text)
         menuBarLimit = defaults.enumValue(forKey: Self.menuBarLimitKey, default: .upToThree)

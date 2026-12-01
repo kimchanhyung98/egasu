@@ -121,6 +121,13 @@ struct DashboardView: View {
                 guard popover.popoverShown, let target else { return }
                 updateHeightTarget(target)
             }
+            .modifier(PanelContentScale())
+            .onChange(of: container.dataStore.displaySettings.isPanelZoomed) {
+                guard popover.popoverShown,
+                    let height = heightTarget(for: popover.screen) ?? MenuBarPopover.presentedHeight?()
+                else { return }
+                PanelHeightBridge.push(height)
+            }
     }
 
     private struct Navigation: Equatable {
