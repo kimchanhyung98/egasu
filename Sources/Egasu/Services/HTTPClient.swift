@@ -8,6 +8,8 @@ struct HTTPRequest: Sendable {
     var timeout: TimeInterval = 15
     /// 사용자 설정이나 계정 ID로 만든 URL은 고정 작업명으로 기록.
     var logEndpoint: StaticString?
+    /// false면 인증 본문·헤더를 다른 주소로 재전송하지 않고 원래 3xx 응답 반환.
+    var allowsRedirects: Bool = true
 
     var logTarget: String {
         logEndpoint.map(String.init(describing:)) ?? LogRedaction.redactURL(url.absoluteString)
@@ -102,7 +104,12 @@ struct URLSessionHTTPClient: HTTPClient {
 
         let data: Data
         let response: URLResponse
-        do { (data, response) = try await session.data(for: urlRequest) } catch {
+        do {
+            (data, response) = try await session.data(
+                for: urlRequest,
+                delegate: request.allowsRedirects ? nil : NoRedirectURLSessionDelegate()
+            )
+        } catch {
             if (error as? URLError)?.code != .cancelled {
                 AppLog.debug(
                     .http,
@@ -136,7 +143,7 @@ enum HTTPClientError: Error, LocalizedError {
     }
 }
 
-/// 고정 공개 endpoint redirect 거부 — 외부 응답이 loopback·사설망 요청으로 전환되는 경로 차단.
+/// 리디렉션 거부 — 인증정보 재전송과 외부 응답에 따른 loopback·사설망 요청 차단.
 final class NoRedirectURLSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     func urlSession(
         _ session: URLSession,
