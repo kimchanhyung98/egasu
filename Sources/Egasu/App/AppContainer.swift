@@ -247,7 +247,10 @@ final class AppContainer {
             workQueue: workQueue
         )
         self.usageTimer = usageTimer
-        dataStore.isRefreshSuspended = { [weak usageTimer] in usageTimer?.isRunning(providerID: $0) == true }
+        dataStore.isRefreshSuspended = { [weak usageTimer, weak accountSwitch] providerID, trigger in
+            usageTimer?.isRunning(providerID: providerID) == true
+                || accountSwitch?.blocksRefresh(for: providerID, trigger: trigger) == true
+        }
         let quotaResetReminders = QuotaResetReminders()
         dataStore.onRefreshOutcome = {
             [weak telemetry, weak softLimitCoordinator] providerID, outcome, category, trigger, degraded in
