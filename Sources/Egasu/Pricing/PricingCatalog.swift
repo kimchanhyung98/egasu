@@ -5,7 +5,7 @@ import Foundation
 /// 숫자 버전은 구분 — claude-sonnet-4와 claude-sonnet-4-5는 일치하지 않음.
 struct PricingCatalog: Sendable, Equatable {
     var entries: [String: ModelRates]
-    /// 출처 자료의 취득 시각 — 로그 참고용.
+    /// 출처 자료의 취득 시각 — 번들·캐시의 중복 모델 단가 비교 기준.
     var retrievedAt: String?
 
     init(entries: [String: ModelRates] = [:], retrievedAt: String? = nil) {
