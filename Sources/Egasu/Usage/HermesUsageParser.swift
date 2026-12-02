@@ -16,11 +16,7 @@ enum HermesUsageParser {
             "actual_cost_usd", "cost_status", "cost_source", "billing_base_url", "billing_mode", "model_config",
         ]
         let selection = needed.filter(columns.contains).map(UsageDatabase.identifier).joined(separator: ", ")
-        var sessions: [(String, [String: Any])] = []
-        try database.rows("SELECT \(selection) FROM sessions") { row in
-            guard let session = UsageJSON.string(row["id"]) else { throw CocoaError(.coderReadCorrupt) }
-            sessions.append((session, row))
-        }
+        // 같은 스냅샷의 모델 행을 먼저 묶어 세션을 읽는 즉시 모델 사용량과 잔여량 계산.
         var models: [String: [[String: Any]]] = [:]
         if tables.contains("session_model_usage") {
             try database.rows("SELECT * FROM session_model_usage") { row in
@@ -29,7 +25,8 @@ enum HermesUsageParser {
             }
         }
         var result: [UsageRecord] = []
-        for (session, row) in sessions {
+        try database.rows("SELECT \(selection) FROM sessions") { row in
+            guard let session = UsageJSON.string(row["id"]) else { throw CocoaError(.coderReadCorrupt) }
             let modelRows = models.removeValue(forKey: session) ?? []
             let binding = codexBinding(row["model_config"])
             for var model in modelRows {
