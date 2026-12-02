@@ -208,6 +208,23 @@ final class CursorPricingContextTests: XCTestCase {
         )
     }
 
+    func testRepeatedCursorModelUsesCurrentAliasOnEachRefresh() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let rows = ["model", " model "].map {
+            CursorUsageEvent(date: now, model: $0, tokens: TokenBreakdown(output: 2), costUSD: 0.25)
+        }
+        for family in ["original", "renamed"] {
+            let pricing = try makePricing(aliases: [("^cursor/model$", family)])
+            var lines: [MetricLine] = []
+            let history = CursorUsageMapper.appendSpendLines(rows: rows, now: now, pricing: pricing, to: &lines)
+            let models = try XCTUnwrap(history.modelUsage?.daily.first?.models)
+            XCTAssertEqual(models.map(\.model), [family])
+            XCTAssertEqual(models.first?.totalTokens, 4)
+            XCTAssertEqual(models.first?.costUSD, 0.5)
+            XCTAssertEqual(models.first?.variants?.map(\.model), ["model"])
+        }
+    }
+
     private func rates(input: Double, cacheRead: Double, output: Double, fast: Double = 1) -> ModelRates {
         ModelRates(
             inputPerMillion: input,
