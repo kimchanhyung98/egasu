@@ -360,13 +360,21 @@ enum CursorUsageMapper {
         var costByDay: [String: UsageCostTotal] = [:]
         var tokensByDay: [String: Int] = [:]
         var modelsByDay: [String: [String: ModelAccumulator]] = [:]
+        // 이번 집계의 가격표로 결정한 모델별 표시 이름만 재사용.
+        var familyByModel = ["": ModelUsageEntry.unattributedModelName]
         for row in rows where row.costUSD > 0 || row.tokens.totalTokens > 0 {
             let day = DailyUsageAccumulator.dayKey(from: row.date, calendar: calendar)
             let model = row.model.trimmingCharacters(in: .whitespacesAndNewlines)
             costByDay[day, default: UsageCostTotal()].add(row.costUSD)
             tokensByDay[day, default: 0] += row.tokens.totalTokens
             let modelName = model.isEmpty ? ModelUsageEntry.unattributedModelName : model
-            let family = model.isEmpty ? modelName : familyName(for: model, pricing: pricing)
+            let family: String
+            if let cached = familyByModel[model] {
+                family = cached
+            } else {
+                family = familyName(for: model, pricing: pricing)
+                familyByModel[model] = family
+            }
             modelsByDay[day, default: [:]][family, default: ModelAccumulator()].add(
                 variant: modelName,
                 tokens: row.tokens.totalTokens,
