@@ -283,6 +283,27 @@ final class AppDiagnosticsCallSiteTests: XCTestCase {
         XCTAssertFalse(encoded.contains("source="))
     }
 
+    func testHistoryDiagnosticsCountEachAffectedRowOncePerSourceAndCategory() throws {
+        let capture = try Capture()
+        defer { capture.cleanUp() }
+        func record(_ source: String, _ issues: Set<UsageRecord.Issue>) -> UsageRecord {
+            UsageRecord(sourceID: source, formatID: "log", kind: "message", issues: issues)
+        }
+        UsageRecordDiagnostics.report([
+            record("pi", [.invalidNumbers, .invalidMetadata, .unresolvedMirror]),
+            record("pi", [.invalidNumbers]),
+            record("hermes", [.invalidMetadata, .unsupportedPricing]),
+            record("pi", []),
+            record("codex", []),
+        ])
+
+        let lines = try capture.lines()
+        XCTAssertEqual(lines.count, 3)
+        for context in ["pi; invalid_numeric_rows=2", "pi; incomplete_records=1", "hermes; incomplete_records=1"] {
+            XCTAssertTrue(lines.contains { $0.contains("source=" + context) }, context)
+        }
+    }
+
     func testPiInvalidNumbersReportOnePrivateSummaryAndCacheAggregationDoesNotRepeatIt() throws {
         let capture = try Capture()
         defer { capture.cleanUp() }

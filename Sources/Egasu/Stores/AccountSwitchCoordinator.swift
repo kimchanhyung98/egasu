@@ -20,8 +20,9 @@ final class AccountSwitchCoordinator {
         return ids
     }
 
-    func blocksRefresh(for providerID: String) -> Bool {
-        isSwitching && ProviderAccountID.families.contains(ProviderAccountID.family(of: providerID))
+    func blocksRefresh(for providerID: String, trigger: RefreshTrigger = .manual) -> Bool {
+        trigger != .accountChange && isSwitching
+            && ProviderAccountID.families.contains(ProviderAccountID.family(of: providerID))
     }
 
     /// 카탈로그 조회의 실행 전·재시도 대기도 추적 — 같은 카드의 동시 요청을 각각 보존.
@@ -63,7 +64,10 @@ final class AccountSwitchCoordinator {
 
         // Task 생성 전에 점유 — 이미 열린 다른 화면의 요청도 대기열에 넣지 않고 차단.
         return Task {
-            defer { self.profileID = nil }
+            defer {
+                self.profileID = nil
+                NotificationCenter.default.post(name: ProviderRefreshSchedule.didChange, object: nil)
+            }
             await waitForRefreshes()
             do {
                 try Task.checkCancellation()

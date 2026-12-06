@@ -77,6 +77,7 @@ struct GrokLogUsageScanner: Sendable {
         let scan = Self.parse(
             text,
             since: since,
+            until: now,
             pricing: pricing,
             excludingSessionIDs: sessionUsage.preferredSessionIDs,
             reportNumericFailures: false
@@ -91,6 +92,7 @@ struct GrokLogUsageScanner: Sendable {
     static func parse(
         _ text: String,
         since: Date,
+        until: Date = .distantFuture,
         pricing: ModelPricing,
         excludingSessionIDs: Set<String> = [],
         reportNumericFailures: Bool = true,
@@ -168,7 +170,7 @@ struct GrokLogUsageScanner: Sendable {
                     ctx[$0] == nil || ctx[$0] is NSNull
                 }),
                 let timestamp = (object["ts"] as? String).flatMap(EgasuISO8601.date(from:)),
-                timestamp >= since
+                timestamp >= since, timestamp <= until
             else { return }
 
             guard object["pid"] == nil || pid != nil,

@@ -41,7 +41,7 @@ final class ProviderRefreshCoordinator {
         (@MainActor (String, RefreshOutcome, ErrorCategory?, RefreshTrigger, Bool) -> Void)?
     @ObservationIgnored var onFreshSnapshot:
         (@MainActor (ProviderSnapshot, [WidgetDescriptor], RefreshTrigger) -> Void)?
-    @ObservationIgnored var isRefreshSuspended: (@MainActor (String) -> Bool)?
+    @ObservationIgnored var isRefreshSuspended: (@MainActor (String, RefreshTrigger) -> Bool)?
     @ObservationIgnored var onQuotaInvalidated: (@MainActor (Set<String>?) -> Void)?
     @ObservationIgnored var onLocalHistoryChanged: (@MainActor () -> Void)?
     @ObservationIgnored var onSnapshotsChanged: (@MainActor (ProviderSnapshotStore.Rendered) -> Void)?
@@ -139,11 +139,11 @@ final class ProviderRefreshCoordinator {
     }
 
     func isRefreshQueued(for providerID: String) -> Bool {
-        guard isProviderEnabled(providerID), isRefreshSuspended?(providerID) != true,
-            let provider = providersByID[providerID]
+        guard isProviderEnabled(providerID), let provider = providersByID[providerID]
         else { return false }
         if refreshingProviderIDs.contains(providerID) {
-            return refreshWork.isWaiting(providerID)
+            guard let trigger = refreshWork.waitingTrigger(for: providerID) else { return false }
+            return isRefreshSuspended?(providerID, trigger) != true
         }
         guard !refreshWork.isPending(provider) else { return false }
         // 대기 배지는 마지막으로 확인한 계정으로 예상. 실제 캐시 사용 전에는 현재 로그인을 다시 읽음.
@@ -151,6 +151,7 @@ final class ProviderRefreshCoordinator {
             snapshotStore.identityKeys[providerID] ?? localSnapshots[providerID]?.producedByIdentityKey
         return queuedRefreshBatches.values.contains { batch in
             batch.providerIDs.contains(providerID)
+                && isRefreshSuspended?(providerID, batch.trigger) != true
                 && refreshCacheHit(
                     providerID: providerID,
                     force: batch.force,
@@ -168,7 +169,7 @@ final class ProviderRefreshCoordinator {
     func nextScheduledRefresh(for cadence: RefreshSetting.Cadence, at date: Date) -> Date? {
         registry.providers.map(\.id).filter {
             isProviderEnabled($0) && RefreshSetting.cadence(for: $0) == cadence
-                && isRefreshSuspended?($0) != true && !refreshingProviderIDs.contains($0)
+                && isRefreshSuspended?($0, .scheduled) != true && !refreshingProviderIDs.contains($0)
                 && providersByID[$0].map { !refreshWork.isPending($0) } == true
         }.map { scheduledRefreshDate(for: $0) ?? date }.min()
     }
@@ -304,7 +305,7 @@ final class ProviderRefreshCoordinator {
         isCurrent: @escaping @MainActor () -> Bool = { true }
     ) async -> RefreshOutcome {
         guard !Task.isCancelled, isCurrent(), isProviderEnabled(providerID) else { return .skipped }
-        guard isRefreshSuspended?(providerID) != true else { return .skipped }
+        guard isRefreshSuspended?(providerID, trigger) != true else { return .skipped }
         let family = AppLog.providerFamily(providerID)
         var cacheIdentity = snapshotStore.identityKeys[providerID]
         if !force || providerID == "openai-api",
@@ -315,7 +316,7 @@ final class ProviderRefreshCoordinator {
             let credentialGeneration = credentialGenerations[providerID, default: 0]
             cacheIdentity = await runtime.currentIdentityKey(allowKeychainInteraction: true)
             guard !Task.isCancelled, isCurrent(), generation == catalogGeneration, isProviderEnabled(providerID),
-                isRefreshSuspended?(providerID) != true,
+                isRefreshSuspended?(providerID, trigger) != true,
                 credentialGeneration == credentialGenerations[providerID, default: 0],
                 snapshotStore.localSnapshots[providerID] == snapshot
             else { return .skipped }
@@ -348,7 +349,7 @@ final class ProviderRefreshCoordinator {
         }
 
         guard let provider = providersByID[providerID] else { return .skipped }
-        guard let lease = refreshWork.begin(provider) else {
+        guard let lease = refreshWork.begin(provider, trigger: trigger) else {
             AppLog.debug(.refresh, "skipped \(family) (previous provider work has not finished)")
             return .skipped
         }
@@ -365,7 +366,7 @@ final class ProviderRefreshCoordinator {
                 trigger: trigger,
                 isCurrent: isCurrent,
                 prepare: {
-                    guard self.isProviderEnabled(providerID), self.isRefreshSuspended?(providerID) != true,
+                    guard self.isProviderEnabled(providerID), self.isRefreshSuspended?(providerID, trigger) != true,
                         self.providersByID[providerID] === provider
                     else { return false }
                     // 큐 대기 중 계정이 바뀔 수 있으므로 세대는 실제 조회 시작 직전에 확정.
