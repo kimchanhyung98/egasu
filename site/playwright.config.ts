@@ -22,9 +22,7 @@ export default defineConfig({
     { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } } },
     { name: 'mobile-chromium', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
-    { name: 'mobile-webkit', testIgnore: '**/scroll.spec.ts', use: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } } },
-    // 모바일 WebKit은 자동화 휠 API 미지원. 같은 폭의 데스크톱 모드로 휠 경계 검증.
-    { name: 'narrow-webkit-wheel', testMatch: '**/scroll.spec.ts', use: { ...devices['Desktop Safari'], viewport: { width: 390, height: 844 } } },
+    { name: 'mobile-webkit', use: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } } },
   ],
   webServer: {
     command: `node tests/e2e/server.mjs ${port}`,

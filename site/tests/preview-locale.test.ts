@@ -63,3 +63,9 @@ test('standalone reset countdowns use native compact durations in Korean and Jap
     assert.equal(ja(source), japanese);
   }
 });
+
+test('compact weekday reset clocks follow the ICU order for each locale', () => {
+  assert.equal(translator('ko')('Fri 10:23 AM'), '(금) 오전 10:23');
+  assert.equal(translator('ja')('Fri 10:23'), '10:23 (金)');
+  assert.equal(translator('en')('Fri 10:23'), 'Fri 10:23');
+});

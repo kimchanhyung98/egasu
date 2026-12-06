@@ -38,7 +38,6 @@ export { expect };
 export async function openHome(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-ready', '1');
-  await expect(page.locator('html')).toHaveAttribute('data-scroll-ready', 'true');
   // 준비 속성 이후에도 폰트 배치와 WebKit의 초기 스크롤 보정이 이어질 수 있음.
   await page.evaluate(async () => {
     await document.fonts.ready;

@@ -11,7 +11,7 @@ test('download links accept releases preserved from before the rename', async ({
   await page.route('**/appcast.xml', (route) => route.fulfill({ contentType: 'application/xml', body: feed }));
   await openHome(page);
   await expect(page.locator('[data-download]').first()).toHaveAttribute('href', oldDownloadURL);
-  await expect(page.locator('[data-download-meta]')).toHaveText('v0.14.3');
+  await expect(page.locator('[data-release-label]')).toHaveText('v0.14.3 릴리즈');
 });
 
 test('download links select the newest release across both repository names', async ({ page }) => {
@@ -29,11 +29,27 @@ test('download links select the latest stable release and exclude other channels
   </item></channel>`);
   await page.route('**/appcast.xml', (route) => route.fulfill({ contentType: 'application/xml', body: feed }));
   await openHome(page);
-  await expect(page.locator('[data-download-meta]')).toBeVisible();
-  await expect(page.locator('#install [data-download] [data-download-meta]')).toHaveCount(1);
-  await expect(page.locator('#install [data-download] .download-label')).toHaveText('Download');
+  await expect(page.locator('#install [data-release-label]')).toHaveCount(1);
   for (const link of await page.locator('[data-download]').all()) await expect(link).toHaveAttribute('href', downloadURL);
-  await expect(page.locator('[data-download-meta]')).toHaveText('v0.99.2');
+  await expect(page.locator('[data-release-label]')).toHaveText('v0.99.2 릴리즈');
+});
+
+test('closing section shows the latest version on the release link next to the DMG download', async ({ page }) => {
+  await page.route('**/appcast.xml', (route) => route.fulfill({ contentType: 'application/xml', body: stableFeed }));
+  await openHome(page);
+  const download = page.locator('#install [data-download]');
+  const releases = page.locator('#install [data-releases]');
+  await expect(download).toHaveAttribute('href', downloadURL);
+  // 릴리스 목록 링크는 appcast 승격 대상이 아님.
+  await expect(releases).toHaveAttribute('href', 'https://github.com/kimchanhyung98/egasu/releases');
+  await expect(releases).toHaveText('v0.99.2 릴리즈');
+  // 버전은 릴리즈 버튼에만 표시.
+  await expect(page.locator('#install .closing-copy')).toHaveText('남은 한도부터 비용, 토큰, 초기화 예측까지. 여러 서비스와 계정을 메뉴 막대 한곳에서 확인하세요.');
+  await expect(page.locator('#install')).not.toContainText(/v0\.99\.2(?! 릴리즈)/);
+  const [first, second] = [(await download.boundingBox())!, (await releases.boundingBox())!];
+  expect(second.x).toBeGreaterThan(first.x + first.width);
+  expect(Math.abs(second.y - first.y)).toBeLessThan(1);
+  await expect(page.locator('[data-releases]')).toHaveCount(1);
 });
 
 test('download links order promotion suffixes numerically', async ({ page }) => {
@@ -45,7 +61,7 @@ test('download links order promotion suffixes numerically', async ({ page }) => 
   }));
   await openHome(page);
   await expect(page.locator('[data-download]').first()).toHaveAttribute('href', revisedURL);
-  await expect(page.locator('[data-download-meta]')).toHaveText('v0.99.3');
+  await expect(page.locator('[data-release-label]')).toHaveText('v0.99.3 릴리즈');
 });
 
 for (const invalid of [
@@ -61,7 +77,7 @@ for (const invalid of [
     </item></channel>`);
     await page.route('**/appcast.xml', (route) => route.fulfill({ contentType: 'application/xml', body: feed }));
     await openHome(page);
-    await expect(page.locator('[data-download-meta]')).toBeVisible();
+    await expect(page.locator('[data-release-label]')).toHaveText('v0.99.2 릴리즈');
     await expect(page.locator('[data-download]').first()).toHaveAttribute('href', downloadURL);
   });
 }
@@ -93,7 +109,7 @@ for (const failure of ['http', 'xml', 'body-timeout'] as const) {
       for (const link of await page.locator('[data-download]').all()) {
         await expect(link).toHaveAttribute('href', 'https://github.com/kimchanhyung98/egasu/releases/latest');
       }
-      await expect(page.locator('[data-download-meta]')).toBeHidden();
+      await expect(page.locator('[data-release-label]')).toHaveText('GitHub 릴리즈');
     });
   });
 }

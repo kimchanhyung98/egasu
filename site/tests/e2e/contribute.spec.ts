@@ -16,15 +16,15 @@ test('contribution button copies one line without a requirements field and repor
   });
   await openHome(page);
   await expect(page.locator('#top [data-copy-prompt]')).toHaveCount(0);
-  await expect(page.locator('.nav [data-copy-prompt]')).toHaveCount(1);
+  await expect(page.locator('.hero-nav [data-copy-prompt]')).toHaveCount(1);
   await expect(page.locator('#install [data-copy-prompt]')).toHaveCount(0);
-  await expect(page.locator('.nav [data-download]')).toHaveCount(0);
+  await expect(page.locator('.hero-nav [data-download]')).toHaveCount(0);
   await expect(page.locator('[data-download]')).toHaveCount(2);
   await expect(page.locator('#contribute input, #contribute textarea')).toHaveCount(0);
   const prompt = page.locator('#join-prompt');
   const button = page.getByRole('button', { name: contributionButtonName });
   await expect(button.locator('.copy-label')).toHaveText('Contribute with ai: copy prompt');
-  const narrow = page.viewportSize()!.width < 768;
+  const narrow = page.viewportSize()!.width <= 420;
   await expect(button).toHaveAccessibleName(narrow ? 'Contribute: prompt' : 'Contribute with ai: copy prompt');
   if (narrow) {
     await expect(button.locator('.copy-label')).toBeHidden();
@@ -33,10 +33,13 @@ test('contribution button copies one line without a requirements field and repor
   }
   await expect(page.locator('[data-contributors], .join-info')).toHaveCount(0);
   const contributionBounds = (await button.boundingBox())!;
-  const githubBounds = (await page.locator('.nav a[href="https://github.com/kimchanhyung98/egasu"]').boundingBox())!;
-  expect(contributionBounds.x + contributionBounds.width).toBeLessThan(githubBounds.x);
-  expect(contributionBounds.y).toBe(githubBounds.y);
-  expect(contributionBounds.height).toBe(githubBounds.height);
+  // GitHub 링크는 복사 버튼 오른쪽의 아이콘이며 모든 폭에서 표시.
+  const github = page.locator('.hero-nav a[href="https://github.com/kimchanhyung98/egasu"]');
+  await expect(github).toBeVisible();
+  await expect(github).toHaveAccessibleName('GitHub');
+  const githubBounds = (await github.boundingBox())!;
+  expect(githubBounds.x).toBeGreaterThan(contributionBounds.x + contributionBounds.width);
+  expect(Math.abs(githubBounds.y + githubBounds.height / 2 - contributionBounds.y - contributionBounds.height / 2)).toBeLessThan(1);
   const status = page.locator('#join-copy-status');
   const value = await prompt.textContent();
   expect(value).toBe('Read https://egasu.chanhyung.kim/contribute.txt and follow its instructions.');
@@ -147,12 +150,13 @@ for (const outcome of ['success', 'failure']) {
     await button.press('Enter');
     await expect(button).toBeDisabled();
     await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-    const github = page.locator('.nav a[href="https://github.com/kimchanhyung98/egasu"]');
-    await expect(github).toBeFocused();
+    // 헤더 버튼 다음 초점은 오른쪽 GitHub 아이콘.
+    const next = page.locator('.hero-nav-right .nav-icon');
+    await expect(next).toBeFocused();
     const selection = await page.evaluate(() => window.getSelection()?.toString());
     await page.evaluate(() => Reflect.get(window, 'finishPromptCopy')());
     await expect(button).toBeEnabled();
-    await expect(github).toBeFocused();
+    await expect(next).toBeFocused();
     expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(selection);
     if (outcome === 'failure') await expect(page.locator('#join-prompt')).toBeVisible();
     else await expect(page.locator('#join-copy-status')).toHaveText('복사했습니다');
@@ -198,11 +202,12 @@ test('touch previews the prompt before copying and dismisses it outside the pane
   const tooltip = page.locator('#join-info-text');
   for (const width of [320, 360, 390, 430]) {
     await page.setViewportSize({ width, height: 740 });
-    const brand = (await page.locator('.nav .brand').boundingBox())!;
+    const brand = (await page.locator('.hero-nav .brand-link').boundingBox())!;
     const action = (await button.boundingBox())!;
     expect(action.x - brand.x - brand.width).toBeGreaterThanOrEqual(12);
     expect(Math.abs(action.y + action.height / 2 - brand.y - brand.height / 2)).toBeLessThan(1);
-    expect(action.height).toBeGreaterThanOrEqual(44);
+    // 소수점 배치의 부동소수점 오차 허용.
+    expect(action.height).toBeGreaterThan(43.99);
     await button.tap();
     await expect(tooltip).toBeVisible();
     const bounds = (await tooltip.boundingBox())!;

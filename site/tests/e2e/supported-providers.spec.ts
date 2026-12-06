@@ -1,5 +1,5 @@
 import { providers } from '../../src/data/providers';
-import { test, expect, openHome, openAccounts } from './fixtures';
+import { test, expect, openHome, openAccounts, allUsage } from './fixtures';
 
 const services = [
   { id: 'deepseek', name: 'DeepSeek', metrics: ['Balance (USD)', 'Balance (CNY)', 'API Access'] },
@@ -8,7 +8,14 @@ const services = [
 ];
 
 for (const { id, name, metrics } of services) {
-  test(`${name} appears on the home page and can be added without connecting an account`, async ({ page }) => {
+  test(`${name} appears on the home page and can be added back with sample usage`, async ({ page }) => {
+    // 이 프로바이더를 켜기 전에 저장한 미리보기 상태에서 다시 추가.
+    await page.addInitScript((removed) => {
+      const key = 'openusage.site.preview.v1';
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({
+        preferences: {}, activeAccounts: {}, enabledProviders: ['claude', 'codex', 'antigravity'].filter((item) => item !== removed),
+      }));
+    }, id);
     await openHome(page);
     const supportedList = page.getByRole('list', { name: '지원 AI 서비스' });
     const service = supportedList.getByRole('listitem').filter({ hasText: name });
@@ -30,7 +37,11 @@ for (const { id, name, metrics } of services) {
     for (const [index, label] of metrics.entries()) {
       await expect(detail.locator('[data-metric-toggle]').nth(index)).toHaveAccessibleName(label);
     }
-    await expect(detail.getByText('Add and sign in to accounts in the Mac app.')).toBeVisible();
+    await expect(detail.getByText('Detected Locally', { exact: true })).toBeVisible();
+    await app.getByRole('button', { name: 'Back', exact: true }).click();
+    await app.getByRole('button', { name: 'Back', exact: true }).click();
+    await allUsage(page);
+    await expect(app.locator(`[data-family="${id}"] [data-row]:visible`)).toHaveCount(metrics.length);
   });
 }
 
@@ -40,7 +51,7 @@ test('a saved provider order survives a catalog update with the other preview se
   await page.addInitScript((providerOrder) => {
     const key = 'openusage.site.preview.v1';
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({
-      preferences: { language: '한국어', theme: 'Dark' }, activeAccounts: {}, providerOrder,
+      preferences: { language: '한국어', theme: 'Dark' }, activeAccounts: {}, providerOrder, enabledProviders: providerOrder,
       hiddenMetrics: ['claude.session@account-1'], pinnedMetrics: ['codex.weekly@account-1'],
       accountNames: { 'claude:account-1': 'Work' },
     }));

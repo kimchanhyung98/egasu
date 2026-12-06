@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test';
-import { test, expect, openHome, openSettings, enableLabs, chooseSetting, allUsage, openAccounts } from './fixtures';
+import { test, expect, openHome, openSettings, enableLabs, chooseSetting, allUsage } from './fixtures';
 
 async function markerFraction(row: Locator): Promise<number> {
   return row.evaluate((element) => {
@@ -117,31 +117,25 @@ test('Soft Limit selects weekly and monthly subscription meters and mirrors thei
   await openHome(page);
   await allUsage(page);
   const app = page.locator('[data-mock]');
-  await openAccounts(page);
-  await app.locator('[data-add-account]').click();
-  await app.locator('[data-add-provider="opencode"]').click();
-  await app.locator('[data-add-account]').click();
-  await app.locator('[data-add-provider="kiro"]').click();
-  await app.getByRole('button', { name: 'Back', exact: true }).click();
   await openSettings(page);
   await enableLabs(page);
   await app.getByRole('switch', { name: 'Enable Soft Limit' }).click();
   await app.locator('[data-soft-confirm]').click();
   await app.getByRole('button', { name: 'Back', exact: true }).click();
-  const fable = app.locator('[data-card="claude-account-1"] [data-metric="claude.fable"]');
+  const claudeWeekly = app.locator('[data-card="claude-account-1"] [data-metric="claude.weekly"]');
   const antigravity = app.locator('[data-card="antigravity"]');
   const session = antigravity.locator('[data-metric="antigravity.claude"]');
   const weekly = antigravity.locator('[data-metric="antigravity.claudeWeekly"]');
   const monthly = app.locator('[data-metric="opencode.monthly"]');
   const credits = app.locator('[data-metric="kiro.credits"]');
 
-  for (const row of [fable, weekly, monthly, credits]) {
+  for (const row of [claudeWeekly, weekly, monthly, credits]) {
     await expect(row.locator('.am-soft-marker')).toBeVisible();
     expect(await markerFraction(row)).toBeCloseTo(0.9, 2);
   }
   await expect(session.locator('.am-soft-marker')).toBeHidden();
-  await fable.locator('[data-toggle-meter]').click();
-  for (const row of [fable, weekly, monthly, credits]) expect(await markerFraction(row)).toBeCloseTo(0.1, 2);
+  await claudeWeekly.locator('[data-toggle-meter]').click();
+  for (const row of [claudeWeekly, weekly, monthly, credits]) expect(await markerFraction(row)).toBeCloseTo(0.1, 2);
 
   await openSettings(page);
   await chooseSetting(page, 'Window', 'Weekly');
@@ -151,7 +145,7 @@ test('Soft Limit selects weekly and monthly subscription meters and mirrors thei
   await openSettings(page);
   await chooseSetting(page, 'Window', 'Monthly');
   await app.getByRole('button', { name: 'Back', exact: true }).click();
-  for (const row of [fable, weekly]) await expect(row.locator('.am-soft-marker')).toBeHidden();
+  for (const row of [claudeWeekly, weekly]) await expect(row.locator('.am-soft-marker')).toBeHidden();
   await expect(session.locator('.am-soft-marker')).toHaveCount(0);
   for (const row of [monthly, credits]) await expect(row.locator('.am-soft-marker')).toBeVisible();
   expect(await markerFraction(monthly)).toBeCloseTo(0.1, 2);
@@ -166,7 +160,7 @@ for (const [layout, threshold, theme, color] of [
     await page.addInitScript(({ layout, threshold, theme }) => {
       localStorage.setItem('openusage.site.preview.v1', JSON.stringify({
         preferences: { defaultTab: 'All Usage', allUsageLayout: layout, theme, betaUpdates: true,
-          softLimitEnabled: true, softLimitWindow: 'Weekly', softLimitThreshold: threshold },
+          softLimitEnabled: true, softLimitWindow: 'Weekly and Monthly', softLimitThreshold: threshold },
         activeAccounts: {},
       }));
     }, { layout, threshold, theme });
@@ -195,7 +189,7 @@ for (const [layout, threshold, theme, color] of [
       if (mode === 'Used') await row.locator('[data-toggle-meter]').click();
     }
     if (threshold === '100') {
-      const emptyTrackMarker = page.locator('[data-mock] [data-card="claude-account-1"] [data-metric="claude.fable"] .am-soft-marker');
+      const emptyTrackMarker = page.locator('[data-mock] [data-card="copilot"] [data-metric="copilot.premium"] .am-soft-marker');
       await expect.soft(emptyTrackMarker).toHaveCSS('background-color', color, { timeout: 1000 });
     }
   });
