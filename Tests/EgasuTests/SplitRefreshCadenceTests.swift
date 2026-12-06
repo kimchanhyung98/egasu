@@ -409,7 +409,7 @@ final class SplitRefreshCadenceTests: XCTestCase {
     func testSuspendedWorkDoesNotProducePastDeadlines() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
-        fixture.store.isRefreshSuspended = { _ in true }
+        fixture.store.isRefreshSuspended = { _, _ in true }
         XCTAssertNil(fixture.store.nextScheduledRefresh(for: .regular, at: fixture.time))
         await fixture.store.refreshAll(cadence: .regular)
         XCTAssertEqual(fixture.codex.refreshCount, 0)

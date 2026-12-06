@@ -67,6 +67,7 @@ struct OpenCodeUsageScanner: Sendable {
         }
 
         let cutoffMs = Int((now.timeIntervalSince1970 - Double(daysBack) * 86_400) * 1000)
+        let nowMs = Int(now.timeIntervalSince1970 * 1000)
         var rows: [Row] = []
         var anchorMs: Double?
         var checked: Set<String> = []
@@ -84,7 +85,7 @@ struct OpenCodeUsageScanner: Sendable {
                 guard
                     let json = try sqlite.queryValue(
                         path: path,
-                        sql: Self.dataSQL(cutoffMs: cutoffMs, hasParts: hasParts)
+                        sql: Self.dataSQL(cutoffMs: cutoffMs, nowMs: nowMs, hasParts: hasParts)
                     )
                 else {
                     throw OpenCodeUsageError.databaseUnreadable
@@ -98,8 +99,8 @@ struct OpenCodeUsageScanner: Sendable {
                 failures[path] = "db_index=\(index + 1) stage=\(stage) \(AppLog.errorDetails(error))"
                 continue
             }
-            // monthly cycle anchor는 최초 로컬 Go 사용 시각(무제한 조회라 day-window cutoff와 무관) — best-effort, 실패 시 calendar month fallback
-            if let text = (try? sqlite.queryValue(path: path, sql: Self.anchorSQL)) ?? nil,
+            // 월간 주기는 조회 시각까지의 전체 Go 기록 중 최초 사용 기준. 확인 실패 시 UTC 달력 월 사용.
+            if let text = (try? sqlite.queryValue(path: path, sql: Self.anchorSQL(nowMs: nowMs))) ?? nil,
                 let value = Double(text.trimmingCharacters(in: .whitespacesAndNewlines))
             {
                 anchorMs = Swift.min(anchorMs ?? value, value)
@@ -266,7 +267,7 @@ struct OpenCodeUsageScanner: Sendable {
 
     private static let partsProbeSQL = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'part' LIMIT 1;"
 
-    static func dataSQL(cutoffMs: Int, hasParts: Bool = false) -> String {
+    static func dataSQL(cutoffMs: Int, nowMs: Int, hasParts: Bool = false) -> String {
         let usageQuery =
             hasParts
             ? """
@@ -290,7 +291,7 @@ struct OpenCodeUsageScanner: Sendable {
                        json_remove(m.data,'$.id','$.sessionID','$.parentID',
                                    '$.time.completed','$.finish','$.error','$.structured') AS fingerprint
                 FROM message m LEFT JOIN session s ON s.id = m.session_id
-                WHERE m.time_created >= \(cutoffMs)
+                WHERE m.time_created BETWEEN \(cutoffMs) AND \(nowMs)
                   AND json_valid(m.data)
                   AND json_extract(m.data,'$.role') = 'assistant'
                   AND json_extract(m.data,'$.providerID') IN \(providerFilter)
@@ -323,13 +324,15 @@ struct OpenCodeUsageScanner: Sendable {
             """
     }
 
-    static let anchorSQL = """
+    private static func anchorSQL(nowMs: Int) -> String {
+        """
         SELECT MIN(time_created) FROM message
-        WHERE json_valid(data)
+        WHERE time_created <= \(nowMs) AND json_valid(data)
           AND json_extract(data,'$.role') = 'assistant'
           AND json_extract(data,'$.providerID') = '\(goProviderID)'
           AND json_type(data,'$.cost') IN ('integer','real');
         """
+    }
 
     static let probeSQL = """
         SELECT 1 FROM message
