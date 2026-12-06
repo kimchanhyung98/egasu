@@ -164,19 +164,25 @@ enum UsageFileDiscovery {
 
 enum UsageRecordDiagnostics {
     static func report(_ records: [UsageRecord]) {
-        for (source, rows) in Dictionary(grouping: records, by: \.sourceID) {
-            UsageLogNumbers.reportRejectedRows(
-                rows.filter { $0.issues.contains(.invalidNumbers) }.count,
-                source: source
-            )
-            let invalid = rows.filter { !$0.issues.subtracting([.invalidNumbers]).isEmpty }.count
-            guard invalid > 0 else { continue }
+        var counts: [String: (numeric: Int, incomplete: Int)] = [:]
+        for record in records where !record.issues.isEmpty {
+            // 숫자 오류와 기타 오류가 함께 있으면 두 항목에 각각 한 건으로 집계.
+            if record.issues.contains(.invalidNumbers) {
+                counts[record.sourceID, default: (0, 0)].numeric += 1
+            }
+            if record.issues.contains(where: { $0 != .invalidNumbers }) {
+                counts[record.sourceID, default: (0, 0)].incomplete += 1
+            }
+        }
+        for (source, count) in counts {
+            UsageLogNumbers.reportRejectedRows(count.numeric, source: source)
+            guard count.incomplete > 0 else { continue }
             AppDiagnostics.record(
                 .historyScan,
                 result: .degraded,
                 category: .decoding,
                 providerID: source,
-                localContext: "source=\(source); incomplete_records=\(invalid)"
+                localContext: "source=\(source); incomplete_records=\(count.incomplete)"
             )
         }
     }
