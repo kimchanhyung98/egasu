@@ -1,16 +1,18 @@
 name: Labeler
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize]
 
 permissions:
   contents: read
+  issues: write
   pull-requests: write
 
 jobs:
   label:
     name: Auto-label PR
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/labeler@v7
