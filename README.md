@@ -119,6 +119,7 @@ Spotlight에서도 `egasu`, `openusage`, `usage`로 검색해 앱 실행 가능.
   업데이트 후 첫 실행에서 이전 OpenUsage의 Claude 셸 함수를 확인하고 [CLI 로그인 이전](/docs/accounts.md#이전-claude-셸-함수-정리)을 완료하면 해당 함수 제거.
   이전이 보류되면 Accounts에서 사유 안내.
   계정 전환 시 셸 설정 파일과 터미널 환경 유지.
+  전환 중에는 Claude·Codex의 새 자동·수동 조회를 보류하고, 선택 계정을 확인하는 후속 조회는 진행.
   Claude 첫 등록·외부 로그인과 전환 중 보존할 변경된 인증은 토큰의 계정·조직을 검증한 뒤 저장본에 반영.
   선택된 Claude 공유 로그인은 사용량 조회에서도 계정·조직 일치 검증.
   외부 로그인 반영과 시작 시 계정 복구는 Claude Code 공유 Keychain을 백그라운드에서 CLI와 같은 도구로 확인.
