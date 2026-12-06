@@ -28,6 +28,27 @@ final class AccountSwitchRefreshSuspensionTests: XCTestCase {
         XCTAssertEqual(fixture.cursor.calls, 2)
     }
 
+    func testWeeklyTimerFollowUpEndsWithoutRetriesWhileSwitchBlocksIt() async throws {
+        let fixture = try Fixture()
+        let release = Gate()
+        defer { release.open() }
+        let switching = try fixture.startSwitch(release: release)
+        let followUp = AppContainer.weeklyTimerFollowUp(dataStore: fixture.store, accountSwitch: fixture.switcher)
+        let clock = ContinuousClock()
+        let started = clock.now
+
+        await followUp("claude") { true }
+
+        // 전환이 이 후속 조회를 기다리므로 1초 간격 재시도 없이 즉시 종료.
+        XCTAssertLessThan(clock.now - started, .seconds(1))
+        XCTAssertEqual(fixture.claude.calls, 0)
+
+        release.open()
+        await switching.value
+        await followUp("claude") { true }
+        XCTAssertEqual(fixture.claude.calls, 1)
+    }
+
     func testAccountChangeRefreshRemainsAllowedButTimerSuspensionStillApplies() async throws {
         let fixture = try Fixture()
         let release = Gate()
