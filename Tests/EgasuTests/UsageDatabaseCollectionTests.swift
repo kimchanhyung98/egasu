@@ -81,6 +81,30 @@ final class UsageDatabaseCollectionTests: XCTestCase {
         XCTAssertNotNil(scan.metadataWarning)
     }
 
+    func testHermesMatchesModelRowsBySessionAndRejectsOrphans() throws {
+        let database = try UsageTestDatabase()
+        try database.execute(
+            """
+            CREATE TABLE sessions(id TEXT, input_tokens INTEGER);
+            INSERT INTO sessions VALUES ('a', 10), ('b', 20);
+            CREATE TABLE session_model_usage(session_id TEXT, input_tokens INTEGER);
+            INSERT INTO session_model_usage VALUES ('b', 20), ('a', 4);
+            """
+        )
+        func read() throws -> [UsageRecord] {
+            try HermesUsageParser.database(UsageDatabase(path: database.file.path), path: database.file.path)
+        }
+        let records = try read()
+        XCTAssertEqual(records.map(\.sessionID), ["a", "a", "b"])
+        XCTAssertEqual(records.map(\.kind), ["model-total", "session-residual", "model-total"])
+        XCTAssertEqual(records.map(\.totalTokens), [4, 6, 20])
+
+        try database.execute("INSERT INTO session_model_usage VALUES ('missing', 1)")
+        XCTAssertThrowsError(try read()) { error in
+            XCTAssertEqual((error as? CocoaError)?.code, .coderReadCorrupt)
+        }
+    }
+
     func testReadOnlyDatabaseDoesNotCreateMissingStore() throws {
         let directory = try UsageRecordFixture.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

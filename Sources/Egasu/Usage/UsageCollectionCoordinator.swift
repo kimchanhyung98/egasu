@@ -27,8 +27,10 @@ actor UsageCollectionCoordinator: UsageCollecting {
             completed.append(collection)
         }
         guard !Task.isCancelled else { return nil }
+        // 세션 계보 확인과 중복 선택에 필요한 수집 순서를 유지하며 각 원본 배열을 이어서 순회.
+        let records = completed.lazy.map(\.records).joined()
         return UsageCollection(
-            records: UsageRecordDeduplicator.records(completed.flatMap(\.records)),
+            records: UsageRecordDeduplicator.records(records),
             sources: completed.flatMap(\.sources)
         )
     }

@@ -241,13 +241,14 @@ final class AppContainer {
             identityKeys: accountAssembly.identityKeysByCard,
             isProviderEnabled: { [enablement] in enablement.isEnabled($0) },
             report: { [weak dataStore] in dataStore?.setAutomationWarning($1, for: $0) },
-            refresh: { [weak dataStore] providerID, isCurrent in
-                await dataStore?.refreshAfterWeeklyTimer(providerID: providerID, isCurrent: isCurrent)
-            },
+            refresh: Self.weeklyTimerFollowUp(dataStore: dataStore, accountSwitch: accountSwitch),
             workQueue: workQueue
         )
         self.usageTimer = usageTimer
-        dataStore.isRefreshSuspended = { [weak usageTimer] in usageTimer?.isRunning(providerID: $0) == true }
+        dataStore.isRefreshSuspended = { [weak usageTimer, weak accountSwitch] providerID, trigger in
+            usageTimer?.isRunning(providerID: providerID) == true
+                || accountSwitch?.blocksRefresh(for: providerID, trigger: trigger) == true
+        }
         let quotaResetReminders = QuotaResetReminders()
         dataStore.onRefreshOutcome = {
             [weak telemetry, weak softLimitCoordinator] providerID, outcome, category, trigger, degraded in
@@ -397,6 +398,19 @@ final class AppContainer {
     func accountProfileID(for cardID: String) -> String? {
         accountProfileIDsByCardID[cardID]
             ?? AccountCardPresentationPlanner.snapshotProfileID(for: cardID, profiles: accountProfiles.profiles)
+    }
+
+    /// 주간 타이머 종료 후 조회 — 계정 전환이 막는 동안에는 재시도 없이 종료.
+    /// 전환이 이 조회의 완료를 기다리므로 막힌 채 재시도하면 전환만 지연되고 거짓 실패가 기록됨.
+    static func weeklyTimerFollowUp(
+        dataStore: WidgetDataStore,
+        accountSwitch: AccountSwitchCoordinator
+    ) -> @MainActor (String, @escaping @MainActor () -> Bool) async -> Void {
+        { [weak dataStore, weak accountSwitch] providerID, isCurrent in
+            await dataStore?.refreshAfterWeeklyTimer(providerID: providerID) {
+                isCurrent() && accountSwitch?.blocksRefresh(for: providerID, trigger: .weeklyTimer) != true
+            }
+        }
     }
 
     /// 전환 대상의 조회·주간 타이머·재조회와 이미 시작한 인증 반영의 종료 대기.

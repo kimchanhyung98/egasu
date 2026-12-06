@@ -54,7 +54,11 @@ enum DesktopWidgetProjection {
                 value: value,
                 detail: date == nil ? reset : nil,
                 resetsAt: date,
-                fill: fill
+                fill: fill,
+                forecastExpiry: data.forecastDeadline.map { deadline in
+                    let expired = data.presented(at: deadline)
+                    return .init(date: deadline, value: expired.hasData ? expired.gridValueText : nil)
+                }
             )
         case .value(let value, let detail, _):
             return DesktopWidgetMetric(id: id, name: name, value: value, detail: detail)
