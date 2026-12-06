@@ -24,7 +24,7 @@ final class UsageTimerRouterRevalidationTests: XCTestCase {
             now: { fixture.clock.current() }
         )
         let work = ProviderRefreshWork(queue: BackgroundWorkQueue(), timeout: 3)
-        let lease = try XCTUnwrap(work.begin(provider))
+        let lease = try XCTUnwrap(work.begin(provider, trigger: .weeklyTimerCheck))
         let isCurrent = router.scheduledCheckValidity()
         let result = await work.run(lease, provider: provider, trigger: .weeklyTimerCheck, isCurrent: isCurrent) {
             setting.isEnabled = false

@@ -99,7 +99,7 @@ final class WidgetDataStore {
     var onRefreshOutcome: (@MainActor (String, RefreshOutcome, ErrorCategory?, RefreshTrigger, Bool) -> Void)?
     /// GUI의 한도 자동 제어 입력 — 캐시·실패·취소·카탈로그 변경으로 폐기된 결과 제외.
     var onFreshSnapshot: (@MainActor (ProviderSnapshot, [WidgetDescriptor], RefreshTrigger) -> Void)?
-    var isRefreshSuspended: (@MainActor (String) -> Bool)? {
+    var isRefreshSuspended: (@MainActor (String, RefreshTrigger) -> Bool)? {
         get { refreshCoordinator.isRefreshSuspended }
         set { refreshCoordinator.isRefreshSuspended = newValue }
     }

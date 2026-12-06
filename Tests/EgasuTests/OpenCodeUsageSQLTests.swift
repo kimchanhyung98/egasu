@@ -137,6 +137,56 @@ final class OpenCodeUsageSQLTests: XCTestCase {
         XCTAssertEqual(scan.logScan.series.daily.first?.totalTokens, 100)
         XCTAssertEqual(scan.logScan.series.daily.first?.costUSD, 1)
     }
+
+    func testFutureUsageWaitsUntilItsTimestampForHistoryAndGoWindows() async throws {
+        let instant = try XCTUnwrap(
+            Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 4, hour: 12))
+        )
+        let db = try OpenCodeSQLFixture(now: instant)
+        try db.message("past", secondsAgo: 60, tokens: ["total": 10], cost: 1)
+        try db.message("current", secondsAgo: 0, tokens: ["total": 20], cost: 2)
+        try db.message("same-day-future", secondsAgo: -60, tokens: ["total": 40], cost: 4)
+        try db.message("next-day-future", secondsAgo: -86_400, tokens: ["total": 80], cost: 8)
+        let original = try Data(contentsOf: URL(fileURLWithPath: db.path))
+
+        for (offset, tokens, cost) in [(0.0, 30, 3.0), (60.0, 70, 7.0), (86_400.0, 150, 15.0)] {
+            let scan = try await db.scan(now: instant.addingTimeInterval(offset))
+            XCTAssertEqual(scan.logScan.series.daily.reduce(0) { $0 + $1.totalTokens }, tokens)
+            XCTAssertEqual(scan.logScan.series.daily.compactMap(\.costUSD).reduce(0, +), cost)
+            XCTAssertEqual(scan.goWindows?.weeklySpend, cost)
+            XCTAssertEqual(scan.goWindows?.monthlySpend, cost)
+            XCTAssertEqual(scan.logScan.rejectedNumericRows, 0)
+            XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: db.path)), original)
+        }
+    }
+
+    func testFutureGoUsageAloneDoesNotCreateLocalMeters() async throws {
+        let db = try OpenCodeSQLFixture(now: now)
+        try db.message("future", secondsAgo: -60, tokens: ["total": 10])
+
+        let before = try await db.scan()
+        XCTAssertTrue(before.logScan.series.daily.isEmpty)
+        XCTAssertNil(before.goWindows)
+
+        let after = try await db.scan(now: now.addingTimeInterval(60))
+        XCTAssertEqual(after.logScan.series.daily.first?.totalTokens, 10)
+        XCTAssertEqual(after.goWindows?.weeklySpend, 1)
+        XCTAssertEqual(after.goWindows?.monthlySpend, 1)
+    }
+
+    func testFutureGoRecordsWaitBeforeSettingTheMonthlyAnchorOrReportingInvalidUsage() async throws {
+        let db = try OpenCodeSQLFixture(now: now)
+        try db.message("future", secondsAgo: -60, tokens: ["total": 10])
+        try db.message("invalid", secondsAgo: -120, cost: -1)
+
+        let before = try await db.scan(hasGoKey: true)
+        XCTAssertEqual(before.goWindows?.monthlyResetsAt, EgasuISO8601.date(from: "2026-08-01T00:00:00Z"))
+        XCTAssertEqual(before.logScan.rejectedNumericRows, 0)
+
+        let after = try await db.scan(now: now.addingTimeInterval(120), hasGoKey: true)
+        XCTAssertEqual(after.goWindows?.monthlyResetsAt, EgasuISO8601.date(from: "2026-08-12T12:01:00Z"))
+        XCTAssertEqual(after.logScan.rejectedNumericRows, 1)
+    }
 }
 
 private final class OpenCodeSQLFixture {
@@ -226,9 +276,10 @@ private final class OpenCodeSQLFixture {
         )
     }
 
-    func scan() async throws -> OpenCodeUsageScan {
+    func scan(now: Date? = nil, hasGoKey: Bool = false) async throws -> OpenCodeUsageScan {
         let databasePath = path
-        let result = try await OpenCodeUsageScanner(databasePaths: { [databasePath] }).scan(now: now)
+        let result = try await OpenCodeUsageScanner(databasePaths: { [databasePath] })
+            .scan(now: now ?? self.now, hasGoKey: hasGoKey)
         return try XCTUnwrap(result)
     }
 

@@ -41,6 +41,9 @@ egasu의 Priority 또는 선택한 계정의 사용량을 데스크톱에 표시
 Priority 위젯은 앱과 같은 확인 필요 계정을 표시하며, 경고 상세는 egasu 앱에서 확인.
 Priority의 예상 소진 시각이 지나면 남은 시간 표시를 마치고 마지막 관측값 유지.
 초기화 예정 시각이 지나도 새 사용량은 다음 조회에서 확인.
+Reset Watch 예측은 앱이 종료돼도 유효 기한에 0%로 전환.
+리셋 예정 정보는 예정 시각 이후 2시간 유예 적용.
+조회 실패 상태에서 만료된 예측은 수치를 비우고 Priority에서 제외.
 데스크톱에 새 값이 실제로 나타나는 시점은 macOS가 결정. [Apple의 위젯 갱신 안내](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date)
 
 Privacy Mode를 켜면 앱이 위젯에 전달하는 계정 이름도 가림.

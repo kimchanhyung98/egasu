@@ -169,6 +169,7 @@ struct DashboardLiveRow: View {
                     if pinned { onRetainResetClaimRow?(data.codexResetClaimBinding) }
                 },
                 onClaimResult: { hover.releasePin(after: .seconds(2)) },
+                openedExplicitly: hover.openedExplicitly,
                 claimBinding: data.codexResetClaimBinding,
                 claim: resetClaimAction
             )

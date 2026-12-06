@@ -64,6 +64,54 @@ final class GrokResponseUsageTests: XCTestCase {
         XCTAssertNotNil(scan.numericWarning)
     }
 
+    func testLegacyLogWaitsForUsageTimestampAndKeepsModelAttribution() async throws {
+        let now = try XCTUnwrap(
+            Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 2, hour: 12))
+        )
+        let nextDay = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: now))
+        let oldModelDate = JSONLScanning.sinceDate(daysBack: 30, now: now).addingTimeInterval(-60)
+        let root = "/egasu-grok-future-usage-" + UUID().uuidString
+        let path = root + "/logs/unified.jsonl"
+        let log = """
+            {"ts":"\(EgasuISO8601.string(from: oldModelDate))","pid":7,"msg":"model catalog: notifying clients","ctx":{"current_model_id":"grok-build"}}
+            {"ts":"\(EgasuISO8601.string(from: now.addingTimeInterval(-60)))","pid":7,"sid":"legacy","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":10}}
+            {"ts":"\(EgasuISO8601.string(from: now))","pid":7,"sid":"legacy","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":20}}
+            {"ts":"\(EgasuISO8601.string(from: now.addingTimeInterval(30)))","pid":7,"sid":"legacy","msg":"backend_search: model switch","ctx":{"new_model":"grok-composer-2.5-fast","api_backend":"Responses"}}
+            {"ts":"\(EgasuISO8601.string(from: now.addingTimeInterval(60)))","pid":7,"sid":"legacy","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":40}}
+            {"ts":"\(EgasuISO8601.string(from: nextDay))","pid":7,"sid":"legacy","msg":"shell.turn.inference_done","ctx":{"prompt_tokens":80}}
+            """
+        let files = FakeFiles([path: log])
+        let scanner = GrokLogUsageScanner(
+            files: files,
+            environment: FakeEnvironment(["GROK_HOME": root]),
+            homeDirectory: { URL(fileURLWithPath: root) }
+        )
+        let today = DailyUsageAccumulator.dayKey(from: now)
+        let tomorrow = DailyUsageAccumulator.dayKey(from: nextDay)
+        let cases: [(date: Date, tokens: Int, cost: Double, todayTokens: Int, switchedTokens: Int)] = [
+            (now, 30, 0.00003, 30, 0),
+            (now.addingTimeInterval(60), 70, 0.00015, 70, 40),
+            (nextDay, 150, 0.00039, 70, 120),
+        ]
+        for scenario in cases {
+            let scanned = await scanner.scan(now: scenario.date, pricing: TestPricing.bundled)
+            let scan = try XCTUnwrap(scanned)
+            assertUsage(scan, tokens: scenario.tokens, cost: scenario.cost)
+            XCTAssertEqual(scan.series.daily.first { $0.date == today }?.totalTokens, scenario.todayTokens)
+            XCTAssertEqual(
+                scan.series.daily.first { $0.date == tomorrow }?.totalTokens,
+                scenario.date == nextDay ? 80 : nil
+            )
+            let models = scan.modelUsage?.daily.flatMap(\.models) ?? []
+            XCTAssertEqual(models.filter { $0.model == "grok-build" }.reduce(0) { $0 + $1.totalTokens }, 30)
+            XCTAssertEqual(
+                models.filter { $0.model == "grok-composer-2.5-fast" }.reduce(0) { $0 + $1.totalTokens },
+                scenario.switchedTokens
+            )
+            XCTAssertEqual(files.files[path], log)
+        }
+    }
+
     private func assertUsage(
         _ scan: LogUsageScan,
         tokens: Int,
