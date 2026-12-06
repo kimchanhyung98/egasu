@@ -13,7 +13,7 @@ final class ProviderRefreshWork {
     private let queue: BackgroundWorkQueue
     private let timeout: TimeInterval
     private(set) var refreshingProviderIDs: Set<String> = []
-    private var waitingProviderIDs: Set<String> = []
+    private var waitingProviderIDs: [String: RefreshTrigger] = [:]
     @ObservationIgnored private var pending: [ObjectIdentifier: String] = [:]
     @ObservationIgnored private var waiters:
         [(providerIDs: Set<String>, continuation: CheckedContinuation<Void, Never>)] = []
@@ -27,20 +27,20 @@ final class ProviderRefreshWork {
         pending[ObjectIdentifier(provider)] != nil
     }
 
-    func isWaiting(_ providerID: String) -> Bool { waitingProviderIDs.contains(providerID) }
+    func waitingTrigger(for providerID: String) -> RefreshTrigger? { waitingProviderIDs[providerID] }
 
-    func begin(_ provider: ProviderRuntime) -> Lease? {
+    func begin(_ provider: ProviderRuntime, trigger: RefreshTrigger) -> Lease? {
         let providerID = provider.provider.id
         guard !isPending(provider), !refreshingProviderIDs.contains(providerID) else { return nil }
         refreshingProviderIDs.insert(providerID)
-        waitingProviderIDs.insert(providerID)
+        waitingProviderIDs[providerID] = trigger
         return Lease(providerID: providerID, runtimeID: ObjectIdentifier(provider))
     }
 
     /// 호출자가 결과를 반영한 뒤 해제. 실제 작업이 남았으면 계정 대기는 계속 유지.
     func finish(_ lease: Lease, wakeSchedule: Bool) {
         refreshingProviderIDs.remove(lease.providerID)
-        waitingProviderIDs.remove(lease.providerID)
+        waitingProviderIDs.removeValue(forKey: lease.providerID)
         if wakeSchedule, pending[lease.runtimeID] == nil { wake() }
         resumeIdleWaiters()
     }
@@ -56,7 +56,7 @@ final class ProviderRefreshWork {
         guard let ticket = await queue.acquire("usage:\(ProviderAccountID.family(of: lease.providerID))") else {
             return nil
         }
-        waitingProviderIDs.remove(lease.providerID)
+        waitingProviderIDs.removeValue(forKey: lease.providerID)
         var workOwnsTicket = false
         defer { if !workOwnsTicket { queue.finish(ticket) } }
         guard !Task.isCancelled, isCurrent(), prepare() else { return nil }
