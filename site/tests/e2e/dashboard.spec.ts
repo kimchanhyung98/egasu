@@ -90,6 +90,22 @@ test('selected spend periods remain readable in the Light theme', async ({ page 
   expect((values[1] + 0.05) / (values[0] + 0.05)).toBeGreaterThanOrEqual(4.5);
 });
 
+test('the active account name remains readable in the Light theme', async ({ page }) => {
+  await openHome(page);
+  await openSettings(page);
+  await chooseSetting(page, 'Theme', 'Light');
+  const app = page.locator('[data-mock]');
+  await app.getByRole('button', { name: 'Back', exact: true }).click();
+  await allUsage(page);
+  const label = app.locator('.am-account-label.is-in-use:visible').first();
+  await expect(label).toBeVisible();
+  const color = await label.evaluate((element) => getComputedStyle(element).color);
+  const luminance = (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number).map((value) => value / 255)
+    .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+  expect(1.05 / (luminance + 0.05)).toBeGreaterThanOrEqual(4.5);
+});
+
 test('spend cycles from its round center or legend and persists the selected metric', async ({ page }) => {
   await openHome(page);
   const card = page.locator('[data-mock] .am-spend-card');

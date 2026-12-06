@@ -46,6 +46,9 @@ button.am-account-label { cursor: pointer; }
 .am[data-theme='light'] .am-row[data-severity='warning'] .am-headline { color: #b35e00; }
 .am[data-theme='light'] .am-row[data-severity='critical'] .am-headline,
 .am[data-theme='light'] .am-row[data-used-up] .am-reset { color: #d60014; }
+/* systemGreen은 밝은 배경 대비 부족. 활성 계정 이름만 진한 초록. */
+.am[data-theme='light'] .am-account-label.is-in-use,
+.am[data-theme='light'] .am-account-open .is-in-use { color: #1a7f37; }
 .am-row:not(.am-forecast) .am-reset { font-size: 11px; text-align: right; white-space: normal; line-height: 1.1; padding: 0; }
 .am [data-severity='warning'] { --priority-color: var(--am-warning); }
 .am [data-severity='critical'] { --priority-color: var(--am-critical); }

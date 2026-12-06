@@ -38,6 +38,14 @@ test('home assets load locally with CSP, unique IDs, and no horizontal overflow'
   }
 });
 
+test('footer social links use 44px targets on touch screens', async ({ page }) => {
+  await openHome(page);
+  const size = await page.evaluate(() => matchMedia('(pointer: coarse)').matches) ? 44 : 32;
+  for (const link of await page.locator('.footer-social a').all()) {
+    expect(await link.boundingBox()).toMatchObject({ width: size, height: size });
+  }
+});
+
 test('unknown routes return a noindex 404 with working home recovery', async ({ page }) => {
   const response = await page.goto('/this-page-does-not-exist');
   expect(response?.status()).toBe(404);

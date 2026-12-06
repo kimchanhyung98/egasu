@@ -233,13 +233,15 @@ export function initFeatureTour(): void {
   reducedMotion.addEventListener('change', () => {
     if (reducedMotion.matches && running) { running.abort(); settle(); }
   });
+  // 화면보다 높은 섹션은 화면 높이의 55% 이상을 채우면 시작.
   new IntersectionObserver(([entry]) => {
-    if (entry.isIntersecting && entry.intersectionRatio >= 0.55 && !hasStarted) {
+    const fillsViewport = entry.intersectionRect.height >= (entry.rootBounds?.height ?? innerHeight) * 0.55;
+    if (entry.isIntersecting && (entry.intersectionRatio >= 0.55 || fillsViewport) && !hasStarted) {
       select(tabs[0]);
       return;
     }
     if (!entry.isIntersecting && running) { running.abort(); settle(); }
-  }, { threshold: [0, 0.55] }).observe(section);
+  }, { threshold: Array.from({ length: 21 }, (_, index) => index / 20) }).observe(section);
   new ResizeObserver(() => {
     camera.classList.add('is-resizing');
     updateCamera();

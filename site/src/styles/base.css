@@ -217,7 +217,9 @@ button {
   transform: translateY(12px);
   transition: opacity 350ms var(--ease), transform 350ms var(--ease);
 }
-.js .is-visible {
+.js .reveal-headline.is-visible,
+.js .reveal-fade.is-visible,
+.js .reveal-device.is-visible {
   opacity: 1;
   transform: translateY(0);
 }

@@ -66,6 +66,38 @@ test('all tour tabs switch on click without moving the page', async ({ page }) =
   }
 });
 
+test('the tour cursor moves to the demonstrated controls', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) <= 680, 'The tour cursor is hidden at 680px and below.');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openHome(page);
+  const tour = page.locator('[data-feature-tour]');
+  const cursor = tour.locator('[data-tour-cursor]');
+  // 전환 중간값 대신 최종 위치를 바로 비교.
+  await cursor.evaluate((element: HTMLElement) => element.style.setProperty('transition', 'none'));
+  await tour.locator('[data-tour-tab="accounts"]').click();
+  await expect.poll(() => cursor.evaluate((element: HTMLElement) => {
+    if (!element.classList.contains('is-visible')) return 'hidden';
+    const { e, f } = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+    const x = parseFloat(element.style.getPropertyValue('--cursor-x'));
+    const y = parseFloat(element.style.getPropertyValue('--cursor-y'));
+    return Math.abs(e - x) < 1 && Math.abs(f - y) < 1 ? 'at-target' : `${e},${f} -> ${x},${y}`;
+  })).toBe('at-target');
+});
+
+test('the tour starts when a tall feature section fills a short viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 280 });
+  await openHome(page);
+  const tour = page.locator('[data-feature-tour]');
+  // 섹션 바로 위에서 작은 단계로 스크롤해 실제 스크롤처럼 관찰 콜백 확인.
+  await tour.evaluate((element) => scrollTo(0, element.getBoundingClientRect().top + scrollY - innerHeight));
+  for (let step = 0; step < 12; step += 1) {
+    await page.evaluate(() => scrollBy(0, 30));
+    await page.waitForTimeout(50);
+  }
+  await expect(tour).toHaveAttribute('data-tour-caption-visible', '');
+  await expect(tour.locator('[data-tour-description="menu-bar"]')).toBeVisible();
+});
+
 test('animated account onboarding completes and interrupted tours settle cleanly', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await openHome(page);

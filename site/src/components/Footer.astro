@@ -52,6 +52,13 @@ import { githubMark, linkedinMark } from '../data/social-icons';
     height: 32px;
     border-radius: 6px;
   }
+  /* 터치 화면은 44px 누름 영역. */
+  @media (pointer: coarse) {
+    .footer-social a {
+      width: 44px;
+      height: 44px;
+    }
+  }
   .footer-social svg {
     width: 16px;
     height: 16px;
