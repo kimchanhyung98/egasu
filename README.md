@@ -167,7 +167,7 @@ Spotlight에서도 `egasu`, `openusage`, `usage`로 검색해 앱 실행 가능.
   기본 갱신 주기는 Claude 15분, 나머지 프로바이더 5분.
   Cursor 조회 실패 시 현재 로그인과 일치하는 마지막 정상 사용량만 표시.
   계정·키 교체 뒤 늦게 끝난 인증 확인으로 더 최신 사용량을 지우지 않음.
-  Claude·Codex 로컬 사용 내역은 조회 시각까지의 기록만 합산.
+  Claude·Codex·Grok·Antigravity·OpenCode 로컬 사용 내역은 조회 시각까지의 기록만 합산.
   오래된 로그 파싱 캐시를 정리할 때 다른 조회가 최근 사용한 캐시는 유지.
 - **[iCloud 동기화](/docs/icloud-sync.md).** 여러 Mac의 사용 내역을 선택적으로 합산.
   동기화 해제 시 해당 Mac의 정상 기록과 이름이 다른 사본 제거.
