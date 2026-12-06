@@ -29,7 +29,7 @@ final class WidgetDataStoreQueueIndicatorTests: XCTestCase {
                     let result = await store.refresh(providerID: "codex", force: true)
                     XCTAssertEqual(result, .failed)
                 } else {
-                    store.isRefreshSuspended = { $0 == "codex" }
+                    store.isRefreshSuspended = { providerID, _ in providerID == "codex" }
                 }
                 let previousCalls = second.calls
                 let acquired = await queue.acquire("test:block-batch")
