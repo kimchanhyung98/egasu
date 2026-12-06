@@ -38,9 +38,35 @@ final class ZAIDetailMapperTests: XCTestCase {
         XCTAssertNil(day.costUSD)
     }
 
-    func testUnscopedGLM54CatalogPriceKeepsDirectCostIncomplete() throws {
-        let unscoped = try XCTUnwrap(TestPricing.bundled.secondary.findExact("glm-5.4")?.rates)
-        XCTAssertGreaterThan(unscoped.inputPerMillion, 0)
+    func testUnscopedCatalogPriceKeepsDirectCostIncomplete() throws {
+        let data = Data(
+            #"""
+            {"provider":{"models":{
+                "zai/glm-test-scoped":{"cost":{"input":1,"output":1}},
+                "glm-test-unscoped":{"cost":{"input":1,"output":1}}
+            }}}
+            """#.utf8
+        )
+        let catalog = try PricingCatalogCodecs.catalogFromModelsDev(data)
+        let pricing = ModelPricing(supplement: PricingSupplement(), primary: PricingCatalog(), secondary: catalog)
+        let scoped = try map(models: [model("glm-test-scoped", input: 1_000_000)], pricing: pricing)
+        XCTAssertEqual(try XCTUnwrap(scoped.days["2026-11-02"]?.costUSD), 1, accuracy: 1e-9)
+        for name in ["glm-test-unscoped", "zai/glm-test-unscoped", "z-ai/glm-test-unscoped"] {
+            let parsed = try map(
+                models: [
+                    model("glm-test-scoped", input: 1_000_000),
+                    model(name, input: 100_000, cached: 200_000, output: 50_000),
+                ],
+                pricing: pricing
+            )
+            let day = try XCTUnwrap(parsed.days["2026-11-02"])
+            XCTAssertEqual(day.tokens, 1_350_000, name)
+            XCTAssertTrue(day.tokensComplete, name)
+            XCTAssertNil(day.costUSD, name)
+        }
+    }
+
+    func testBundledGLM54UsesZAIScopedRates() throws {
         for name in ["glm-5.4", "zai/glm-5.4", "z-ai/glm-5.4"] {
             let parsed = try map(models: [
                 model("glm-5.3", input: 1_000_000),
@@ -49,7 +75,8 @@ final class ZAIDetailMapperTests: XCTestCase {
             let day = try XCTUnwrap(parsed.days["2026-11-02"])
             XCTAssertEqual(day.tokens, 1_350_000, name)
             XCTAssertTrue(day.tokensComplete, name)
-            XCTAssertNil(day.costUSD, name)
+            // Z.ai 공식 GLM-5.4 요율: 입력 1.4·캐시 입력 0.26·출력 4.4.
+            XCTAssertEqual(try XCTUnwrap(day.costUSD, name), 1.4 + 0.14 + 0.052 + 0.22, accuracy: 1e-9, name)
         }
     }
 
