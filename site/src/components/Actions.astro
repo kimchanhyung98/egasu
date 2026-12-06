@@ -1,0 +1,45 @@
+---
+// 다운로드 버튼과 보조 버튼. tone은 배경 밝기(dark: 다크 섹션, light: 흰 섹션).
+// tour는 기능 둘러보기, releases는 GitHub 릴리스 목록 링크 표시.
+import { site } from '../data/site';
+import { copy } from '../data/copy';
+import { githubMark } from '../data/social-icons';
+
+interface Props {
+  tone: 'dark' | 'light';
+  class?: string;
+  id?: string;
+  tour?: boolean;
+  releases?: boolean;
+}
+const { tone, class: className, id, tour = true, releases = false } = Astro.props;
+const secondary = tone === 'dark' ? 'btn-outline-dark' : 'btn-outline-light';
+---
+
+<div class:list={['actions', className]} id={id}>
+  <a href={site.releasesLatest} class:list={['btn', tone === 'dark' ? 'btn-light' : 'btn-dark']} data-download>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+    </svg>
+    <span>{copy['hero-download']}</span>
+  </a>
+  {tour && <a href="#features" class:list={['btn', secondary]}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="4" /><path d="M9 9v2" /><path d="M15 9v2" /><path d="M8.5 15c1.2 1.2 2.4 1.6 3.5 1.6s2.3-.4 3.5-1.6" />
+    </svg>
+    <span>{copy['hero-features']}</span>
+  </a>}
+  {releases && <a href={site.releases} class:list={['btn', secondary]} data-releases>
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={githubMark} /></svg>
+    <span data-release-label data-version-template={copy['closing-release-version']}>{copy['closing-releases']}</span>
+  </a>}
+</div>
+
+<style>
+  .actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+</style>

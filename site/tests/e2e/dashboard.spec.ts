@@ -21,7 +21,6 @@ test('turning off every Priority condition shows only All Usage and preserves al
   await expect(all.locator('[data-provider-header="claude"]')).toBeVisible();
   await expect(tablist).toBeHidden();
   expect(await app.locator('.am-dashboard-tabs').boundingBox()).toBeNull();
-  await expect(app.getByRole('button', { name: 'Copy Priority', exact: true })).toBeHidden();
   await page.reload();
   await expect(all).toBeVisible();
   await expect(tablist).toBeHidden();
@@ -47,12 +46,11 @@ test('Priority and All Usage tabs switch on click', async ({ page }) => {
   await expect(app.locator('[data-card="codex-account-1"] [data-metric="codex.spark"]')).toBeHidden();
 });
 
-test('provider context menu exposes links and restores focus to its named button', async ({ page }) => {
+test('provider context menu exposes links and restores focus to its header', async ({ page }) => {
   await openHome(page);
   await allUsage(page);
   const app = page.locator('[data-mock]');
   const header = app.locator('[data-provider-header="claude"]');
-  const trigger = header.getByRole('button', { name: 'Claude Links', exact: true });
   const menu = app.locator('.am-family-menu[id="hero-family-claude"]');
   await header.scrollIntoViewIfNeeded();
   if (await page.evaluate(() => matchMedia('(hover: none)').matches)) {
@@ -60,30 +58,22 @@ test('provider context menu exposes links and restores focus to its named button
     await expect(grip).toHaveCSS('opacity', '1');
     await expect(grip).toHaveCSS('width', '10px');
   }
-  await expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
-  await expect(trigger).toHaveAttribute('aria-controls', (await menu.getAttribute('id'))!);
-  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  // 앱처럼 머리글에 복사·⋯ 버튼 없이 우클릭·Shift+F10으로 링크 메뉴 열기.
+  await expect(header.getByRole('button', { name: /^(Claude Links|Copy Claude)$/ })).toHaveCount(0);
+  await expect(header).toHaveAttribute('aria-controls', (await menu.getAttribute('id'))!);
   await header.click({ button: 'right' });
-  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(menu).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: 'Status', exact: true })).toHaveAttribute('href', 'https://status.claude.com/');
   await expect(menu.getByRole('menuitem', { name: 'Dashboard', exact: true })).toHaveAttribute('href', 'https://claude.ai/settings/usage');
   await app.locator('[data-scr="dashboard"] .am-body').evaluate((element) => { element.scrollTop += 50; });
   await expect(menu).toBeHidden();
-  await expect(trigger).toBeFocused();
-  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(header).toBeFocused();
 
-  await trigger.press('Enter');
+  await header.press('Shift+F10');
   await expect(menu.getByRole('menuitem', { name: 'Refresh', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-  await expect(trigger).toBeFocused();
-
-  await trigger.click();
-  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  await trigger.click();
   await expect(menu).toBeHidden();
-  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-  await expect(trigger).toBeFocused();
+  await expect(header).toBeFocused();
 });
 
 test('selected spend periods remain readable in the Light theme', async ({ page }) => {
@@ -100,25 +90,42 @@ test('selected spend periods remain readable in the Light theme', async ({ page 
   expect((values[1] + 0.05) / (values[0] + 0.05)).toBeGreaterThanOrEqual(4.5);
 });
 
+test('the active account name remains readable in the Light theme', async ({ page }) => {
+  await openHome(page);
+  await openSettings(page);
+  await chooseSetting(page, 'Theme', 'Light');
+  const app = page.locator('[data-mock]');
+  await app.getByRole('button', { name: 'Back', exact: true }).click();
+  await allUsage(page);
+  const label = app.locator('.am-account-label.is-in-use:visible').first();
+  await expect(label).toBeVisible();
+  const color = await label.evaluate((element) => getComputedStyle(element).color);
+  const luminance = (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number).map((value) => value / 255)
+    .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+  expect(1.05 / (luminance + 0.05)).toBeGreaterThanOrEqual(4.5);
+});
+
 test('spend cycles from its round center or legend and persists the selected metric', async ({ page }) => {
   await openHome(page);
   const card = page.locator('[data-mock] .am-spend-card');
-  const center = card.locator('[data-state="today:cost"] .am-ring-center');
+  const center = card.locator('[data-state="today:tokens"] .am-ring-center');
   await center.scrollIntoViewIfNeeded();
   const box = await center.boundingBox();
-  const ring = await card.locator('[data-state="today:cost"] .am-ring').boundingBox();
+  const ring = await card.locator('[data-state="today:tokens"] .am-ring').boundingBox();
   expect(box).not.toBeNull();
   expect(ring).not.toBeNull();
   expect(Math.abs(box!.x + box!.width / 2 - (ring!.x + ring!.width / 2))).toBeLessThan(1);
   expect(Math.abs(box!.y + box!.height / 2 - (ring!.y + ring!.height / 2))).toBeLessThan(1);
   await page.mouse.click(box!.x + 1, box!.y + 1);
-  await expect(card).toHaveAttribute('data-spend-metric', 'cost');
-  await center.press('Enter');
-  await expect(card.locator('[data-state="today:costPerMtok"] .am-ring-center')).toBeFocused();
-  await card.locator('[data-state="today:costPerMtok"] [data-spend-provider]').first().click();
+  // 기본 지표는 앱과 같은 Tokens. 순환 순서도 앱과 같은 Cost → Cost/MTok → Tokens.
   await expect(card).toHaveAttribute('data-spend-metric', 'tokens');
+  await center.press('Enter');
+  await expect(card.locator('[data-state="today:cost"] .am-ring-center')).toBeFocused();
+  await card.locator('[data-state="today:cost"] [data-spend-provider]').first().click();
+  await expect(card).toHaveAttribute('data-spend-metric', 'costPerMtok');
   await page.reload();
-  await expect(card.locator('[data-state="today:tokens"]')).toBeVisible();
+  await expect(card.locator('[data-state="today:costPerMtok"]')).toBeVisible();
 });
 
 test('spend periods switch on click without scrolling the page', async ({ page }) => {
@@ -275,7 +282,6 @@ test('a saved dashboard without providers only shows its provider empty state', 
   await expect(app.locator('.am-dashboard-tabs')).toBeHidden();
   await expect(app.locator('[data-dashboard-panel="Priority"]')).toBeHidden();
   await expect(app.locator('[data-dashboard-panel="All Usage"]')).toBeHidden();
-  await expect(app.locator('[data-priority-copy]')).toBeHidden();
 });
 
 test('Priority links to All Usage when every quota is hidden', async ({ page }) => {
@@ -353,6 +359,8 @@ for (const period of ['yesterday', 'last30']) {
     await openHome(page);
     const card = page.locator('[data-mock] .am-spend-card');
     await card.locator(`[data-period="${period}"]`).click();
+    await expect(card.locator(`[data-state="${period}:tokens"] [data-spend-provider="cursor"]`)).toHaveCount(0);
+    await card.locator(`[data-state="${period}:tokens"] .am-ring-center`).click();
     const cursor = card.locator(`[data-state="${period}:cost"] [data-spend-provider="cursor"]`);
     await expect(cursor).toBeVisible();
     await cursor.press('Enter');

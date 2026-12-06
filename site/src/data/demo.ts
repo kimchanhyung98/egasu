@@ -121,6 +121,30 @@ export function boundedView(r: BoundedRow, mode: 'used' | 'left', surface: 'row'
 
 export const appVersion = '1.0.0';
 
+// ---------- 초기화 시각 ----------
+/** 예시 데이터의 기준일 2026-10-26(월). 'today'·'tomorrow'·월·일 문구를 이 날짜 기준으로 해석. */
+const previewToday = Date.UTC(2026, 9, 26);
+const dayMs = 86_400_000;
+const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** 앱 목록·Priority의 초기화 열 표기 — 오늘은 시각, 일주일 안은 요일·시각, 이후는 월·일. */
+export function compactResetClock(text: string | undefined): string | undefined {
+  const phrase = text?.replace(/^(Resets|By) /, '');
+  const match = phrase?.match(/^(?:today|tomorrow|(\w{3}) (\d{1,2})) at (\d{1,2}:\d{2})$/);
+  if (!phrase || !match) return phrase;
+  const month = match[1] ? monthNames.indexOf(match[1]) : -1;
+  // 기준일(10월 26일)보다 앞선 달은 다음 해의 초기화.
+  const date = match[1]
+    ? Date.UTC(month < 9 ? 2027 : 2026, month, Number(match[2]))
+    : previewToday + (phrase.startsWith('tomorrow') ? dayMs : 0);
+  const days = Math.round((date - previewToday) / dayMs);
+  const day = new Date(date);
+  if (days <= 0) return match[3];
+  if (days < 7) return `${weekdayNames[day.getUTCDay()]} ${match[3]}`;
+  return `${monthNames[day.getUTCMonth()]} ${day.getUTCDate()}`;
+}
+
 export type { QuickLink, Card } from './dashboard.ts';
 export { cards } from './dashboard.ts';
 
@@ -154,18 +178,18 @@ export const spendProviders = [
  */
 export const spendInput: Record<SpendPeriodId, Record<string, { usd: number; tokens: number }>> = {
   today: {
-    claude: { usd: 4.08, tokens: 560_000 },
-    codex: { usd: 2.31, tokens: 690_000 },
+    claude: { usd: 32.27, tokens: 74_600_000 },
+    codex: { usd: 61.46, tokens: 73_700_000 },
   },
   yesterday: {
-    claude: { usd: 12.5, tokens: 1_720_000 },
-    codex: { usd: 3.44, tokens: 910_000 },
-    cursor: { usd: 0.7, tokens: 0 },
+    claude: { usd: 41.3, tokens: 52_100_000 },
+    codex: { usd: 18.92, tokens: 27_400_000 },
+    cursor: { usd: 6.4, tokens: 0 },
   },
   last30: {
-    claude: { usd: 128.4, tokens: 17_830_000 },
-    codex: { usd: 96.12, tokens: 19_330_000 },
-    cursor: { usd: 21.0, tokens: 0 },
+    claude: { usd: 812.4, tokens: 1_124_000_000 },
+    codex: { usd: 356.75, tokens: 486_000_000 },
+    cursor: { usd: 84.0, tokens: 0 },
   },
 };
 

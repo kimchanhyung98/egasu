@@ -1,0 +1,48 @@
+---
+import { copy } from '../data/copy';
+import Actions from './Actions.astro';
+---
+
+<section class="closing-section" id="install">
+  <div class="closing-inner">
+    <h2 class="section-heading closing-heading">{copy['closing-heading']}</h2>
+    <p class="closing-copy"><span>{copy['closing-description-lead']}</span> <span>{copy['closing-description-body']}</span></p>
+    <Actions tone="light" class="closing-actions" tour={false} releases />
+  </div>
+</section>
+
+<style>
+  .closing-section {
+    background: var(--bg-page);
+    padding: 105px 24px 100px;
+    text-align: center;
+  }
+  .closing-inner {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+  /* 제목은 항상 한 줄. 좁은 화면은 글자 크기를 화면 폭에 맞춰 줄임. */
+  .closing-heading {
+    white-space: nowrap;
+  }
+  .closing-copy {
+    margin: 19px auto 0;
+    max-width: 630px;
+    font-size: 20px;
+    line-height: 29px;
+    font-weight: 400;
+    color: var(--ink-body);
+  }
+  .closing-copy span {
+    display: block;
+  }
+  .closing-section :global(.closing-actions) {
+    margin-top: 28px;
+  }
+  @media (max-width: 680px) {
+    .closing-heading {
+      font-size: min(28px, 5.2vw);
+      line-height: 1.25;
+    }
+  }
+</style>

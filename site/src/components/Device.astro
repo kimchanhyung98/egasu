@@ -16,22 +16,25 @@ import Popover from './app/Popover.astro';
   .device {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    justify-items: end;
+    justify-items: start;
     width: 100%;
-    max-width: 520px;
     overflow: clip;
   }
   .device :global(.am) {
     transform: scale(var(--hero-scale, 1));
-    transform-origin: top right;
+    transform-origin: top left;
   }
-  @media (max-width: 719px) {
+  /* 세로로 쌓이는 폭에서는 가운데 정렬. 미리보기 높이는 화면에 맞추고 내용은 앱 안에서 스크롤. */
+  @media (max-width: 680px) {
     .device {
       justify-items: center;
-      max-width: none;
     }
     .device :global(.am) {
       transform-origin: top center;
+      max-height: clamp(300px, 46svh, 420px);
+    }
+    .device :global(.am[data-panel-zoom='true']) {
+      max-height: calc(clamp(300px, 46svh, 420px) / var(--hero-scale, 1));
     }
   }
 </style>

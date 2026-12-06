@@ -28,7 +28,8 @@ export function initialPreviewState(): PreviewState {
     preferences,
     terminalHelperInstalled: false,
     activeAccounts: Object.fromEntries(accountFamilies.map((family) => [family.id, family.activeAccount])),
-    enabledProviders: ['claude', 'codex', 'antigravity'],
+    // 지원 프로바이더 전체를 예시 데이터와 함께 기본 표시.
+    enabledProviders: providers.map((provider) => provider.id),
     hiddenMetrics: [], pinnedMetrics: [], metricOrder: {}, accountNames: {},
     providerOrder: providers.map((provider) => provider.id),
     accountOrder: Object.fromEntries(accountFamilies.map((family) => [family.id, family.profiles.map((profile) => profile.id)])),

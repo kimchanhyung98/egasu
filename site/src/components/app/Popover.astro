@@ -8,7 +8,7 @@ import Settings from './Settings.astro';
 import Priority from './Priority.astro';
 import Glyph from './Glyph.astro';
 import { cards, appVersion } from '../../data/demo';
-import { emptyCard, accountCardVariants } from '../../data/dashboard';
+import { accountCardVariants } from '../../data/dashboard';
 import { providers } from '../../data/providers';
 import { accountFamilies } from '../../data/accounts';
 import { settingsTabs } from '../../data/settings';
@@ -26,10 +26,10 @@ interface Props {
 const { parts = ['spend', 'claude', 'codex', 'antigravity'], footer = true, label, start = 'dashboard', nav = false, uid, demonstration = false } = Astro.props;
 const selected = cards.filter((card) => parts.includes(card.id as never));
 const shown = selected.flatMap((card) => demonstration ? accountCardVariants(card).slice(0, 1) : accountCardVariants(card));
-const dormant = nav && !demonstration ? providers.filter((provider) => !selected.some((card) => card.id === provider.id))
-  .map((provider) => cards.find((card) => card.id === provider.id) ?? emptyCard(provider.id, provider.name)) : [];
+// 조작 가능한 미리보기는 나머지 프로바이더도 렌더하고 표시 여부는 저장 상태로 결정.
+const others = nav && !demonstration ? cards.filter((card) => !selected.includes(card)).flatMap(accountCardVariants) : [];
 const has = (screen: Screen): boolean => nav || start === screen;
-const groups = providers.filter((provider) => [...shown, ...dormant].some((card) => card.provider === provider.id));
+const groups = providers.filter((provider) => [...shown, ...others].some((card) => card.provider === provider.id));
 const initialDashboardTab = demonstration ? 'Priority' : 'All Usage';
 const optionItems = [
   { label: 'Accounts', icon: 'sliders' as const, go: 'accounts' },
@@ -52,14 +52,12 @@ const optionItems = [
       <div id={`${uid}-all-usage`} role="tabpanel" aria-label="All Usage" data-dashboard-panel="All Usage" hidden={initialDashboardTab !== 'All Usage'}>
         <p class="am-note" data-hidden-metrics-notice hidden>No usage to show. Check visible metrics in Accounts.</p>
         {groups.map((provider) => <section class="am-family-section" data-family={provider.id} hidden={!selected.some((card) => card.provider === provider.id)}>
-          <div class="am-family-header" data-provider-header={provider.id}>
+          <div class="am-family-header" data-provider-header={provider.id} {...(nav && !demonstration ? { tabindex: 0, role: 'group', 'aria-label': provider.name, 'data-provider-menu-trigger': true, 'aria-controls': `${uid}-family-${provider.id}`, 'aria-keyshortcuts': 'Shift+F10' } : {})}>
             <span class="am-drag" draggable="true" data-drag-provider={provider.id} tabindex="0" role="button" aria-keyshortcuts="ArrowUp ArrowDown" aria-label={`Reorder ${provider.name}`}><Glyph name="grip" class="am-grip" /></span>
-            <svg class="am-mark" viewBox="0 0 24 24" aria-hidden="true"><use href={`#pi-${provider.id}`} /></svg><b>{provider.name}</b>
-            <button type="button" class="am-icon-action" data-native-action="Copy a usage image from the Mac app." aria-label={`Copy ${provider.name}`}><Glyph name="copy" /></button>
-            {nav && !demonstration && <button type="button" class="am-icon-action" tabindex="0" data-provider-menu-trigger aria-label={`${provider.name} Links`} aria-haspopup="menu" aria-expanded="false" aria-controls={`${uid}-family-${provider.id}`}><Glyph name="more" /></button>}
+            <b>{provider.name}</b>
+            <svg class="am-mark" viewBox="0 0 24 24" aria-hidden="true"><use href={`#pi-${provider.id}`} /></svg>
           </div>
-          <div class="am-family-accounts">{[...shown, ...dormant].filter((card) => card.provider === provider.id).map((card) => <Section c={card} uid={uid} />)}</div>
-          <p class="am-note am-family-notice" data-family-notice hidden>No sample usage for this provider.</p>
+          <div class="am-family-accounts">{[...shown, ...others].filter((card) => card.provider === provider.id).map((card) => <Section c={card} uid={uid} />)}</div>
           <ul class="am-menu am-family-menu" id={`${uid}-family-${provider.id}`} role="menu" aria-label={`${provider.name} Links`} hidden>
             <li role="none"><button type="button" role="menuitem" data-native-action={`Refresh ${provider.name} from the Mac app. This preview uses sample data.`}>Refresh</button></li>
             <li role="none"><button type="button" role="menuitem" data-go="accounts">Manage Accounts…</button></li>
@@ -70,7 +68,6 @@ const optionItems = [
       <div class="am-clear" data-empty-dashboard hidden><b>Add an Account</b><button type="button" class="am-chip" data-go="accounts">Accounts</button></div>
     </div></div>
     {footer && <div class="am-foot"><span class="am-foot-id"><span>egasu {appVersion}</span><button type="button" class="am-refresh" data-native-action="The Mac app refreshes usage here or with ⌘R. This preview uses sample data.">Next update in 4m</button></span>
-      <button type="button" class="am-icon-action" data-priority-copy hidden={initialDashboardTab !== 'Priority'} data-native-action="Copy a usage image from the Mac app." aria-label="Copy Priority"><Glyph name="copy" /></button>
       {nav && <span class="am-optwrap"><button type="button" class="am-options" data-options aria-label="Options" aria-haspopup="menu" aria-expanded="false" aria-controls={`${uid}-options`}><Glyph name="more" /></button>
         <ul class="am-optmenu" id={`${uid}-options`} role="menu" aria-label="Options" hidden>{optionItems.map((item) => <li role="none">{item.href ? <a role="menuitem" href={item.href} target="_blank" rel="noopener noreferrer"><Glyph name={item.icon} />{item.label}</a> : <button type="button" role="menuitem" data-go={item.go} data-native-action={item.message}><Glyph name={item.icon} />{item.label}</button>}</li>)}</ul>
       </span>}

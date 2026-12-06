@@ -78,8 +78,6 @@ test('Korean applies immediately to settings, accounts, dashboard details, and m
 
   const spend = app.locator('.am-spend-card');
   await expect(spend.getByRole('radio', { name: '오늘', exact: true })).toBeVisible();
-  await spend.locator('[data-state="today:cost"] .am-ring-center').click();
-  await spend.locator('[data-state="today:costPerMtok"] .am-ring-center').click();
   await expect(spend.locator('[data-state="today:tokens"] .am-ring-center')).toContainText('백만');
 
   const codex = app.locator('[data-card="codex-account-1"]');
@@ -130,13 +128,16 @@ test('Korean remains applied after display changes and restores on reload', asyn
   const codex = app.locator('[data-card="codex-account-1"]');
   const session = codex.locator('[data-metric="codex.session"]');
   await expect(session.locator('.am-headline .l')).toHaveText('72%');
-  await expect(session.locator('.abs')).toHaveText('오늘 오후 9:00');
+  await expect(session.locator('.abs-card')).toHaveText('오늘 오후 4:35 초기화');
+  await expect(session.locator('.abs')).toHaveText('오후 4:35');
   const forecast = codex.locator('[data-metric="codex.resetWatch"]');
-  await expect(forecast.locator('.abs')).toHaveText('10월 27일 오전 10:00까지');
+  await expect(forecast.locator('.abs-card')).toHaveText('10월 27일 오전 10:00까지');
+  await expect(forecast.locator('.abs-card')).toBeVisible();
+  await expect(forecast.locator('.abs')).toBeHidden();
   await forecast.locator('[data-toggle-reset]').click();
   await expect(forecast.locator('.rel')).toBeVisible();
-  await expect(forecast.locator('.rel')).toHaveText('18시간 30분 이내');
-  await expect(session.locator('.rel')).toHaveText('3시간 27분');
+  await expect(forecast.locator('.rel')).toHaveText('20시간 52분 이내');
+  await expect(session.locator('.rel-card')).toHaveText('3시간 27분 후 초기화');
 
   await page.reload();
   await app.locator('button[data-dashboard-tab="All Usage"][role="tab"]').click();
@@ -159,13 +160,15 @@ test('language cycles through Korean, Japanese, and English across interactive a
   const tour = page.locator('[data-tour-mock]');
   const sheet = page.locator('[data-tour-sheet]');
   const downloads = page.locator('[data-download]');
-  await expect(downloads).toHaveText(['Download', 'Download v0.99.2']);
+  // 다운로드 링크는 페이지 본문 문구라 미리보기 언어와 무관하게 한국어 유지.
+  const expectKoreanDownloads = async () => { for (const link of await downloads.all()) await expect(link).toHaveText('다운로드'); };
+  await expectKoreanDownloads();
   await openSettings(page);
   await app.getByRole('switch', { name: 'Beta Updates', exact: true }).click();
-  for (const [language, locale, title, label, sheetTitle, downloadLabel, labsLabel] of [
-    ['한국어', 'ko', '설정', '언어', 'Claude 계정 추가', '다운로드', '실험실'],
-    ['日本語', 'ja', '設定', '言語', 'Claude アカウントを追加', 'ダウンロード', 'ラボ'],
-    ['English', 'en', 'Settings', 'Language', 'Add Claude Account', 'Download', 'Labs'],
+  for (const [language, locale, title, label, sheetTitle, labsLabel] of [
+    ['한국어', 'ko', '설정', '언어', 'Claude 계정 추가', '실험실'],
+    ['日本語', 'ja', '設定', '言語', 'Claude アカウントを追加', 'ラボ'],
+    ['English', 'en', 'Settings', 'Language', 'Add Claude Account', 'Labs'],
   ]) {
     await choose(app, 'language', language);
     for (const root of [app, tour, sheet]) await expect(root).toHaveAttribute('lang', locale);
@@ -179,7 +182,7 @@ test('language cycles through Korean, Japanese, and English across interactive a
     await expect(app.locator('[data-picker="language"] [data-picker-value]')).toHaveText(language);
     await expect(app.locator('[data-picker="language"] [data-picker-value]')).toHaveAttribute('lang', locale);
     await expect(sheet.locator('.tour-sheet-head > b')).toHaveText(sheetTitle);
-    await expect(downloads).toHaveText([downloadLabel, `${downloadLabel} v0.99.2`]);
+    await expectKoreanDownloads();
   }
   await expect(app.locator('[data-language-notice]')).toHaveText('This preview changes language immediately. The Mac app applies it after restarting.');
   await app.locator('[data-scr="settings"] .am-back').click();
@@ -188,7 +191,7 @@ test('language cycles through Korean, Japanese, and English across interactive a
   await expect(codex.locator('.am-account-caption [data-account-name]')).toHaveText('Account 1');
   await expect(codex.getByRole('img', { name: 'Reset chance is high', exact: true })).toBeVisible();
   await expect(codex.locator('.am-forecast .am-headline')).toHaveText('65% chance');
-  await expect(codex.locator('.am-forecast .abs')).toHaveText('By Oct 27 at 10:00');
+  await expect(codex.locator('.am-forecast .abs')).toHaveText('Tue 10:00');
   await expect(app.locator('.am-spend-card [data-period="today"]')).toHaveText('Today');
 });
 

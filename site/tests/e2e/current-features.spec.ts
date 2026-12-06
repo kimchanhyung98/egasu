@@ -92,13 +92,13 @@ test('Reset Watch keeps probability and votes when usage flips, and shares time 
   await expect(forecast.locator('.am-meter b')).toHaveClass('am-t72');
   await forecast.locator('[data-toggle-reset]').click();
   await expect(forecast.locator('.rel')).toBeVisible();
-  await expect(forecast.locator('.rel')).toHaveText('Within 18h 30m');
+  await expect(forecast.locator('.rel')).toHaveText('Within 20h 52m');
   await expect(codex.locator('[data-metric="codex.weekly"] .rel')).toBeVisible();
   await openSettings(page);
   await chooseSetting(page, 'Time Format', '12-hour');
   await chooseSetting(page, 'Reset Times', 'Exact Time');
   await app.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(forecast.locator('.abs')).toHaveText('By Oct 27 at 10:00 AM');
+  await expect(forecast.locator('.abs')).toHaveText('Tue 10:00 AM');
   await expect(forecast.locator('.abs')).toBeVisible();
 });
 

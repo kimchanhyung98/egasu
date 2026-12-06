@@ -1,17 +1,17 @@
 ---
-interface Props { metric: string; hidden?: boolean }
-const { metric, hidden = false } = Astro.props;
+interface Props { metric: string; count: number; hidden?: boolean }
+const { metric, count, hidden = false } = Astro.props;
 const expiries = [
   { time: 'Oct 31 at 10:00', countdown: '4d 19h', severity: 'warning' },
   { time: 'Nov 7 at 10:00', countdown: '11d 19h', severity: 'normal' },
-];
+].slice(0, count);
 ---
 
 <div class="am-resets am-trow" data-metric={metric} hidden={hidden}>
   <b>Rate Limit Resets</b>
   <button type="button" class="am-trow-val am-reset-trigger" aria-haspopup="dialog" aria-expanded="false">
     <span class="am-dot is-warning" aria-hidden="true"></span>
-    <span>2 available</span>
+    <span>{count} available</span>
   </button>
   <div class="am-reset-detail" role="dialog" aria-label="Rate Limit Resets" tabindex="-1" hidden>
     {expiries.map(({ time, countdown, severity }, index) => (

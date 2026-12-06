@@ -8,5 +8,6 @@ export const site = {
   githubProfile: 'https://git.chanhyung.kim',
   linkedin: 'https://linkedin.chanhyung.kim/',
   upstream: 'https://github.com/robinebers/openusage',
+  releases: `${repo}/releases`,
   releasesLatest: `${repo}/releases/latest`,
 } as const;

@@ -1,45 +1,6 @@
 import { test, expect, openHome } from './fixtures';
 
-const stages = ['menu-bar', 'dashboard', 'statistics', 'reset-watch', 'soft-limit', 'accounts', 'integrations'];
-
-test('terminal boundary keyboard input stays inside the feature preview', async ({ page }) => {
-  await openHome(page);
-  await page.locator('[data-tour-tab="integrations"]').click();
-  const terminal = page.locator('[data-tour-terminal]');
-  await terminal.focus();
-  await terminal.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-  const position = await page.evaluate(() => scrollY);
-  await page.keyboard.press('PageDown');
-  expect(await page.evaluate(() => scrollY)).toBe(position);
-  await terminal.evaluate((element) => { element.scrollTop = 0; });
-  const topPosition = await page.evaluate(() => scrollY);
-  await page.keyboard.press('PageUp');
-  expect(await page.evaluate(() => scrollY)).toBe(topPosition);
-  await expect(page.locator('[data-feature-tour]')).toHaveAttribute('data-tour-stage', 'integrations');
-});
-
-for (const key of ['PageDown', 'PageUp']) {
-  test(`${key} scrolls enlarged terminal content without moving the page`, async ({ page }) => {
-    await openHome(page);
-    await page.locator('[data-tour-tab="integrations"]').click();
-    const terminal = page.locator('[data-tour-terminal]');
-    await terminal.locator('.code').evaluateAll((elements) => {
-      elements.forEach((element) => { (element as HTMLElement).style.fontSize = '24px'; });
-    });
-    expect(await terminal.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0);
-    await terminal.focus();
-    const initial = await terminal.evaluate((element, key) => {
-      element.scrollTop = key === 'PageUp' ? element.scrollHeight : 0;
-      return element.scrollTop;
-    }, key);
-    const position = await page.evaluate(() => scrollY);
-    await page.keyboard.press(key);
-    const scroll = expect.poll(() => terminal.evaluate((element) => element.scrollTop));
-    if (key === 'PageUp') await scroll.toBeLessThan(initial);
-    else await scroll.toBeGreaterThan(initial);
-    expect(await page.evaluate(() => scrollY)).toBe(position);
-  });
-}
+const stages = ['menu-bar', 'dashboard', 'statistics', 'reset-watch', 'soft-limit', 'accounts'];
 
 test('Escape completes a running tour when focus remains outside the section', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -81,16 +42,12 @@ test('all tour tabs support keyboard navigation without moving the page', async 
       await expect(inactiveTab).toHaveAttribute('tabindex', '-1');
       await expect(mock.locator(`[data-dashboard-panel="${selected}"]`)).toBeVisible();
       await expect(mock.locator(`[data-dashboard-panel="${other}"]`)).toBeHidden();
-      const copy = mock.locator('[data-priority-copy]');
-      if (allUsage) await expect(copy).toBeHidden();
-      else await expect(copy).toBeVisible();
     }
   }
   await page.keyboard.press('Home');
   await expect(first).toBeFocused();
   await page.keyboard.press('End');
-  await expect(tour.locator('[data-tour-tab="integrations"]')).toBeFocused();
-  await expect(tour.locator('[data-tour-terminal]')).toBeVisible();
+  await expect(tour.locator('[data-tour-tab="accounts"]')).toBeFocused();
 });
 
 test('all tour tabs switch on click without moving the page', async ({ page }) => {
@@ -107,7 +64,38 @@ test('all tour tabs switch on click without moving the page', async ({ page }) =
     await expect(page.locator('#feature-stage')).toHaveAttribute('aria-labelledby', `tab-${stage}`);
     expect(await page.evaluate(() => scrollY)).toBe(y);
   }
-  await expect(tour.locator('[data-tour-terminal]')).toBeVisible();
+});
+
+test('the tour cursor moves to the demonstrated controls', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) <= 680, 'The tour cursor is hidden at 680px and below.');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openHome(page);
+  const tour = page.locator('[data-feature-tour]');
+  const cursor = tour.locator('[data-tour-cursor]');
+  // 전환 중간값 대신 최종 위치를 바로 비교.
+  await cursor.evaluate((element: HTMLElement) => element.style.setProperty('transition', 'none'));
+  await tour.locator('[data-tour-tab="accounts"]').click();
+  await expect.poll(() => cursor.evaluate((element: HTMLElement) => {
+    if (!element.classList.contains('is-visible')) return 'hidden';
+    const { e, f } = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+    const x = parseFloat(element.style.getPropertyValue('--cursor-x'));
+    const y = parseFloat(element.style.getPropertyValue('--cursor-y'));
+    return Math.abs(e - x) < 1 && Math.abs(f - y) < 1 ? 'at-target' : `${e},${f} -> ${x},${y}`;
+  })).toBe('at-target');
+});
+
+test('the tour starts when a tall feature section fills a short viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 280 });
+  await openHome(page);
+  const tour = page.locator('[data-feature-tour]');
+  // 섹션 바로 위에서 작은 단계로 스크롤해 실제 스크롤처럼 관찰 콜백 확인.
+  await tour.evaluate((element) => scrollTo(0, element.getBoundingClientRect().top + scrollY - innerHeight));
+  for (let step = 0; step < 12; step += 1) {
+    await page.evaluate(() => scrollBy(0, 30));
+    await page.waitForTimeout(50);
+  }
+  await expect(tour).toHaveAttribute('data-tour-caption-visible', '');
+  await expect(tour.locator('[data-tour-description="menu-bar"]')).toBeVisible();
 });
 
 test('animated account onboarding completes and interrupted tours settle cleanly', async ({ page }) => {
@@ -121,8 +109,8 @@ test('animated account onboarding completes and interrupted tours settle cleanly
   await expect(tour.locator('[data-tour-sheet]')).toBeHidden();
   await account.click();
   await expect(tour).toHaveAttribute('data-tour-phase', 'opening-options');
-  await tour.locator('[data-tour-tab="integrations"]').click();
-  await expect(tour).toHaveAttribute('data-tour-phase', 'integrations');
+  await tour.locator('[data-tour-tab="soft-limit"]').click();
+  await expect(tour).toHaveAttribute('data-tour-phase', 'soft-limit');
   await expect(tour.locator('[data-tour-sheet]')).toBeHidden();
   await account.click();
   await account.focus();

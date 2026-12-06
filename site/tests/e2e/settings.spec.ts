@@ -29,6 +29,8 @@ test('reordering accounts updates All Usage and survives a reload', async ({ pag
   await openAccounts(page);
   const app = page.locator('[data-mock]');
   const accountRows = app.locator('[data-account-list-row][data-provider="claude"]');
+  // 대시보드보다 짧은 Accounts 화면은 위쪽이 화면 밖일 수 있음. 드래그 중 스크롤 방지.
+  await app.locator('[data-drag-account="claude:account-1"]').scrollIntoViewIfNeeded();
   await app.locator('[data-drag-account="claude:account-2"]').dragTo(app.locator('[data-drag-account="claude:account-1"]'));
   await expect(accountRows.first()).toHaveAttribute('data-account-id', 'account-2');
   await expect(accountRows.locator('[data-in-use="claude"]:visible')).toHaveAttribute('data-account-id', 'account-1');
@@ -84,7 +86,7 @@ test('menu bar preview applies pinned selection and filters text values in Bars 
   await accountDetail(page, 'claude');
   const detail = app.locator('[data-scr="account:claude:account-1"]');
   await detail.locator('[data-pin="claude.today"]').click();
-  await detail.locator('[data-pin="claude.fable"]').click();
+  await detail.locator('[data-pin="claude.weekly"]').click();
   await app.locator('.am-scr:not([hidden]) .am-back').click();
   await app.locator('.am-scr:not([hidden]) .am-back').click();
   await openSettings(page);
@@ -92,7 +94,7 @@ test('menu bar preview applies pinned selection and filters text values in Bars 
   await expect(app.locator('.am-menu-preview-item')).toHaveCount(2);
   await chooseSetting(page, 'Icon Style', 'Bars');
   await expect(app.locator('.am-menu-preview-item')).toHaveCount(1);
-  await expect(app.locator('.am-menu-preview-bar')).toHaveAttribute('aria-label', 'Claude Fable 100%');
+  await expect(app.locator('.am-menu-preview-bar')).toHaveAttribute('aria-label', 'Claude Weekly 76%');
   await chooseSetting(page, 'Max Items In Menu Bar', 'App Icon Only');
   await expect(app.locator('[data-menu-bar-preview]')).toHaveText('◉');
 });
@@ -213,7 +215,7 @@ test('menu bar reset countdown applies only to eligible Text items and keeps its
   await countdown.click();
   await expect(countdown).toBeChecked();
   await expect(preview).toContainText('28% 3h+');
-  await expect(preview).toContainText('97% 4d+');
+  await expect(preview).toContainText('97% 3d+');
   await expect(preview).not.toContainText('5h+');
   await expect(preview).not.toContainText('15d+');
   const session = preview.getByRole('img', { name: 'Codex Account 1 Session 28%, Resets in 3h+', exact: true });

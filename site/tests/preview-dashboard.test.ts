@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { initialPreviewState, setMetric, activateAccount, changePreference, restorePreviewState, moveMetric, orderedMetrics, setProviderEnabled, renameAccount } from '../src/data/preview-state.ts';
 import { cards } from '../src/data/dashboard.ts';
+import { providers } from '../src/data/providers.ts';
 import { metricID } from '../src/data/metrics.ts';
 import { priorityBoard, dashboardLines, menuBarItems, menuBarResetCountdown, menuBarText, softLimitAccountStatuses } from '../src/data/preview-dashboard.ts';
 
@@ -9,15 +10,15 @@ test('Priority separates low and spent limits and keeps pinned limits in one sec
   let state = initialPreviewState();
   let board = priorityBoard(state);
   assert.ok(board.runningOut.some((line) => line.key === 'codex.weekly@account-1'));
-  assert.ok(board.usedUp.some((line) => line.key === 'claude.fable@account-1'));
+  assert.ok(board.usedUp.some((line) => line.key === 'copilot.premium@default'));
   assert.equal(board.allClear, false);
   state = setMetric(state, 'codex.weekly', 'account-1', 'pin');
-  state = setMetric(state, 'claude.fable', 'account-1', 'pin');
+  state = setMetric(state, 'copilot.premium', 'default', 'pin');
   board = priorityBoard(state);
   assert.ok(board.pinned.some((line) => line.key === 'codex.weekly@account-1'));
-  assert.ok(board.pinned.some((line) => line.key === 'claude.fable@account-1'));
+  assert.ok(board.pinned.some((line) => line.key === 'copilot.premium@default'));
   assert.ok(!board.runningOut.some((line) => line.key === 'codex.weekly@account-1'));
-  assert.ok(!board.usedUp.some((line) => line.key === 'claude.fable@account-1'));
+  assert.ok(!board.usedUp.some((line) => line.key === 'copilot.premium@default'));
   assert.equal(board.allClear, false, 'Pinned warnings still count as matches');
 });
 
@@ -34,10 +35,10 @@ test('Priority distinguishes hidden limits from providers with no reported limit
   for (const provider of state.enabledProviders) state = setProviderEnabled(state, provider, false);
   assert.equal(priorityBoard(state).noLimits, true);
   assert.equal(priorityBoard(state).hiddenLimits, false);
-  const pending = priorityBoard(setProviderEnabled(state, 'cursor', true));
-  assert.deepEqual(pending.pending, ['cursor']);
-  assert.equal(pending.noLimits, false);
-  assert.equal(pending.hiddenLimits, false);
+  // 모든 프로바이더에 예시가 있어 다시 켜면 숨긴 한도로 판단.
+  const restored = priorityBoard(setProviderEnabled(state, 'cursor', true));
+  assert.equal(restored.noLimits, false);
+  assert.equal(restored.hiddenLimits, true);
 });
 
 test('hiding a metric unpins only that account while shared settings survive switching', () => {
@@ -89,10 +90,10 @@ test('menu bar Bars excludes non-limit pins while explicit Used Up pins still co
   state = changePreference(state, 'menuBarLimit', 'Up to 1');
   state = changePreference(state, 'iconStyle', 'Text');
   state = setMetric(state, 'claude.today', 'account-1', 'pin');
-  state = setMetric(state, 'claude.fable', 'account-1', 'pin');
+  state = setMetric(state, 'copilot.premium', 'default', 'pin');
   assert.equal(menuBarItems(state).overflow, 1);
   state = changePreference(state, 'iconStyle', 'Bars');
-  assert.deepEqual(menuBarItems(state).items.map((line) => line.key), ['claude.fable@account-1']);
+  assert.deepEqual(menuBarItems(state).items.map((line) => line.key), ['copilot.premium@default']);
   assert.equal(menuBarItems(state).overflow, 0);
   state = changePreference(state, 'menuBarLimit', 'App Icon Only');
   assert.deepEqual(menuBarItems(state), { items: [], overflow: 0 });
@@ -111,7 +112,7 @@ test('menu bar countdown uses the frozen reset time of active percent limits', (
 
   state = changePreference(state, 'menuBarResetCountdown', true);
   assert.equal(menuBarResetCountdown(state, row), '3h+');
-  assert.equal(menuBarResetCountdown(state, weekly.row), '4d+');
+  assert.equal(menuBarResetCountdown(state, weekly.row), '3d+');
   assert.equal(menuBarResetCountdown(state, { ...row, resetRelative: 'Resets in 32m' }), '32m');
   assert.equal(menuBarResetCountdown(state, { ...row, resetRelative: 'Resets in <1m' }), '<1m');
   assert.equal(menuBarResetCountdown(state, { ...row, resetRelative: 'Resets in 0m' }), undefined);
@@ -198,7 +199,7 @@ test('Soft Limit reports separate account readings and distinguishes estimates f
   statuses = softLimitAccountStatuses(state);
   assert.equal(statuses.find((row) => row.provider === 'kiro')?.message, '46% used · Soft limit reached');
   assert.equal(statuses.find((row) => row.provider === 'opencode')?.message, 'Estimated usage: 40%');
-  assert.equal(statuses.find((row) => row.provider === 'cursor')?.message, 'Quota not verified');
+  assert.equal(statuses.find((row) => row.provider === 'cursor')?.message, '41% used · Soft limit reached');
   assert.deepEqual(statuses.filter((row) => row.provider === 'codex').map((row) => row.message), [
     'Quota not verified', 'Quota not verified',
   ]);
@@ -247,7 +248,7 @@ test('shared Reset Watch follows the active account and preserves its forecast',
   assert.deepEqual(changed.map((line) => line.accountID), ['account-2']);
   assert.deepEqual(changed[0].row, {
     kind: 'forecast', label: 'Reset Watch', probability: 65, voteShare: 72,
-    resetAbsolute: 'By Oct 27 at 10:00', resetRelative: 'Within 18h 30m',
+    resetAbsolute: 'By Oct 27 at 10:00', resetRelative: 'Within 20h 52m',
   });
   assert.deepEqual(before[0].row, changed[0].row);
 });
@@ -271,10 +272,12 @@ test('showing an account limit restores its warning without pinning it again', (
   assert.ok(!shown.pinned.some((line) => line.key === key));
 });
 
-test('the dashboard omits disabled providers and reports enabled dormant ones as pending', () => {
-  const disabled = setProviderEnabled(initialPreviewState(), 'codex', false);
+test('every provider starts enabled with sample usage and disabled providers leave the dashboard', () => {
+  const state = initialPreviewState();
+  assert.deepEqual(state.enabledProviders, providers.map((provider) => provider.id));
+  assert.deepEqual(cards.map((card) => card.provider), state.enabledProviders);
+  const disabled = setProviderEnabled(state, 'codex', false);
   assert.ok(!dashboardLines(disabled).some((line) => line.provider === 'codex'));
-  assert.ok(priorityBoard(setProviderEnabled(disabled, 'cursor', true)).pending.includes('cursor'));
 });
 
 test('dashboard restore rejects unknown metric ids, private scopes and unsupported pins', () => {
