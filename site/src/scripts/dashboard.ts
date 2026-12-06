@@ -34,16 +34,14 @@ export function renderDashboard(mock: HTMLElement, state: PreviewState): void {
   mock.querySelectorAll<HTMLElement>('[data-family]').forEach((family) => {
     const id = family.dataset.family!;
     const hasData = lines.some((line) => line.provider === id);
-    const pending = board.pending.includes(id);
-    family.hidden = !state.enabledProviders.includes(id) || (!hasData && !pending);
-    family.querySelector<HTMLElement>('[data-family-notice]')!.hidden = !pending;
+    family.hidden = !state.enabledProviders.includes(id) || !hasData;
     const container = family.querySelector<HTMLElement>('.am-family-accounts')!;
     const order = state.accountOrder[id] ?? ['default'];
     [...container.children].sort((a, b) => order.indexOf((a as HTMLElement).dataset.accountId!) - order.indexOf((b as HTMLElement).dataset.accountId!)).forEach((account) => container.append(account));
   });
   const allUsage = mock.querySelector<HTMLElement>('[data-dashboard-panel="All Usage"]')!;
   allUsage.querySelector<HTMLElement>('[data-hidden-metrics-notice]')!.hidden =
-    !state.enabledProviders.length || lines.length > 0 || board.pending.length > 0;
+    !state.enabledProviders.length || lines.length > 0;
   state.providerOrder.forEach((id) => {
     const family = allUsage.querySelector<HTMLElement>(`[data-family="${id}"]`);
     if (family) allUsage.append(family);
@@ -75,10 +73,6 @@ export function renderDashboard(mock: HTMLElement, state: PreviewState): void {
     board.pinned.length > 0 || board.usedUp.length > 0 || board.useItOrLoseIt.length > 0;
   mock.querySelector<HTMLElement>('[data-no-limits]')!.hidden = !board.noLimits;
   mock.querySelector<HTMLElement>('[data-hidden-priority-limits]')!.hidden = !board.hiddenLimits;
-  mock.querySelector<HTMLElement>('[data-priority-notices]')!.hidden = !board.pending.length;
-  mock.querySelectorAll<HTMLElement>('[data-priority-notice]').forEach((notice) => {
-    notice.hidden = !board.pending.includes(notice.dataset.priorityNotice!);
-  });
   const empty = !state.enabledProviders.length;
   mock.querySelector<HTMLElement>('[data-empty-dashboard]')!.hidden = !empty;
   mock.querySelector<HTMLElement>('.am-dashboard-tabs')!.hidden = empty || !alertConditions.some(({ shown }) => state.preferences[shown]);
@@ -105,7 +99,6 @@ export function setDashboardTab(mock: HTMLElement, selection: string): void {
     panel.hidden = !hasProviders || panel.dataset.dashboardPanel !== tab;
     panel.setAttribute('role', showTabs ? 'tabpanel' : 'region');
   });
-  mock.querySelector<HTMLElement>('[data-priority-copy]')?.toggleAttribute('hidden', !hasProviders || tab !== 'Priority');
 }
 
 function renderAccountSettings(mock: HTMLElement, state: PreviewState): void {

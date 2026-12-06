@@ -1,0 +1,100 @@
+---
+// 다크 영역의 앱 미리보기와 지원 서비스 목록. 서비스 순서는 providers.ts(앱 기본 순서).
+import Device from './Device.astro';
+import { copy } from '../data/copy';
+import { providers } from '../data/providers';
+
+---
+
+<section class="service-strip" id="providers" aria-label={copy['providers-label']}>
+  <div class="service-strip-inner">
+    <div class="strip-device reveal-device" data-reveal-device>
+      <Device />
+    </div>
+    <div class="service-col">
+      <ul class="service-grid" aria-label={copy['providers-label']} data-reveal-group>
+        {providers.map((provider, i) => (
+          <li class="service-item reveal-fade" data-reveal-step={Math.floor(i / 2)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href={`#pi-${provider.id}`} /></svg>
+            <span>{provider.name}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<style>
+  .service-strip {
+    background: var(--bg-dark);
+    padding: 24px 24px 80px;
+    min-height: 740px;
+  }
+  .service-strip-inner {
+    width: 100%;
+    max-width: 1052px;
+    margin: 0 auto;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 36px;
+  }
+  .strip-device {
+    flex: 0 1 576px;
+    min-width: 0;
+    display: grid;
+    gap: 16px;
+  }
+  .service-col {
+    width: 440px;
+    flex-shrink: 0;
+  }
+  .service-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    column-gap: 24px;
+    row-gap: 30px;
+  }
+  .service-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 18px;
+    line-height: 22px;
+    font-weight: 600;
+    color: var(--ink-hero);
+  }
+  .service-item svg {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    fill: currentColor;
+  }
+  @media (max-width: 1000px) {
+    .service-strip-inner {
+      align-items: center;
+    }
+    .strip-device {
+      flex-basis: 58%;
+    }
+    .service-col {
+      width: 40%;
+    }
+  }
+  @media (max-width: 680px) {
+    .service-strip {
+      padding: 8px 20px 64px;
+    }
+    .service-strip-inner {
+      flex-direction: column;
+    }
+    .strip-device,
+    .service-col {
+      width: 100%;
+    }
+    .strip-device {
+      flex-basis: auto;
+      justify-items: center;
+    }
+  }
+</style>

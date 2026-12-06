@@ -1,4 +1,4 @@
-import { cards, cardRows, accountCardVariants, emptyCard, type Card } from './dashboard.ts';
+import { cards, cardRows, accountCardVariants, type Card } from './dashboard.ts';
 import { boundedView, type Row, type BoundedRow } from './demo.ts';
 import { providers } from './providers.ts';
 import { metricID, metricKey, isSharedMetric, providerMetrics, softLimitWindows, softLimitWindowFor, type SoftLimitWindow } from './metrics.ts';
@@ -48,7 +48,8 @@ export function softLimitAccountStatuses(state: PreviewState, input: Card[] = ca
   return state.providerOrder.flatMap((id) => {
     if (!state.enabledProviders.includes(id) || !providerMetrics[id].rows.some((metric) => softLimitWindows[metric.id]?.some(includes))) return [];
     const name = providers.find((provider) => provider.id === id)!.name;
-    const sample = input.find((card) => card.provider === id) ?? emptyCard(id, name);
+    const sample = input.find((card) => card.provider === id);
+    if (!sample) return [];
     return orderedAccountCards(accountCardVariants(sample), state.accountOrder[id]).map((card) => {
       const matching = cardRows(card).filter((row): row is BoundedRow => {
         const metric = metricID(id, row.label);
@@ -110,7 +111,6 @@ export function priorityBoard(state: PreviewState) {
   const lines = dashboardLines(state);
   const ranked = [...lines].sort((a, b) => a.rank - b.rank);
   const enabledCards = cards.filter((card) => state.enabledProviders.includes(card.provider));
-  const pending = state.enabledProviders.filter((provider) => !enabledCards.some((card) => card.provider === provider));
   const warnings = ranked.filter((line) => line.group === 'runningOut');
   const hasShownLimits = lines.some((line) => reportsLimit(line.row));
   const hasReportedLimits = enabledCards.some((card) => cardRows(card).some(reportsLimit));
@@ -120,10 +120,9 @@ export function priorityBoard(state: PreviewState) {
     runningOut: warnings.filter((line) => !line.pinned),
     useItOrLoseIt: ranked.filter((line) => line.group === 'useItOrLoseIt' && !line.pinned),
     usedUp: ranked.filter((line) => line.group === 'usedUp' && !line.pinned),
-    pending,
-    allClear: !pending.length && !warnings.length && hasShownLimits,
-    noLimits: !pending.length && !hasReportedLimits,
-    hiddenLimits: !pending.length && !pinned.length && !hasShownLimits && hasReportedLimits,
+    allClear: !warnings.length && hasShownLimits,
+    noLimits: !hasReportedLimits,
+    hiddenLimits: !pinned.length && !hasShownLimits && hasReportedLimits,
   };
 }
 

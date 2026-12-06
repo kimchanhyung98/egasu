@@ -1,5 +1,5 @@
 ---
-import { boundedView } from '../../data/demo';
+import { boundedView, compactResetClock } from '../../data/demo';
 import { initialPreviewState } from '../../data/preview-state';
 import { priorityBoard, dashboardLines, priorityGauge } from '../../data/preview-dashboard';
 import { providers } from '../../data/providers';
@@ -43,15 +43,12 @@ const groups = [
           <span class="am-priority-detail">
             {bounded ? <><span class="am-priority-status">Used Up</span><button type="button" class="am-priority-value am-headline" data-toggle-meter><span class="u">{boundedView(row, 'used').amount} used</span><span class="l">{boundedView(row, 'left').amount} left</span></button></>
               : <span class="am-priority-plain">{row.kind === 'text' ? row.values[0] : row.kind === 'forecast' ? `${row.probability}% chance` : ''}</span>}
-            {(bounded || row.kind === 'forecast') && (row.resetRelative || row.resetAbsolute) && <button type="button" class="am-priority-note am-reset" data-toggle-reset><span class="abs" data-preview-time={row.resetAbsolute?.replace(/^Resets /, '')}>{row.resetAbsolute?.replace(/^Resets /, '')}</span><span class="rel">{row.resetRelative?.replace(/^(Resets in |Within )/, '')}</span></button>}
+            {(bounded || row.kind === 'forecast') && (row.resetRelative || row.resetAbsolute) && <button type="button" class="am-priority-note am-reset" data-toggle-reset><span class="abs" data-preview-time={compactResetClock(row.resetAbsolute)}>{compactResetClock(row.resetAbsolute)}</span><span class="rel">{row.resetRelative?.replace(/^(Resets in |Within )/, '')}</span></button>}
           </span>
         </div>;
       })}
     </div>
   </section>)}
-  <section data-priority-notices hidden><h3>Needs Attention</h3>
-    {providers.map((provider) => <div class="am-priority-notice" data-priority-notice={provider.id} hidden><span><b>{provider.name}</b><span>No sample usage for this provider.</span></span><button type="button" class="am-chip" data-go={`account:${provider.id}:default`}>Fix</button></div>)}
-  </section>
   <section data-all-clear hidden={!board.allClear}>
     <h3>Running Out</h3>
     <div class="am-clear-row"><span class="am-clear-icon" aria-hidden="true"></span><span>No Matching Limits</span></div>

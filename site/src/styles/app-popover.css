@@ -348,8 +348,12 @@ button.am-options { cursor: pointer; }
 [data-mode="left"] .am-meter .u,
 [data-mode="left"] .am-headline .u { display: none; }
 
-[data-reset="absolute"] .am-reset .rel,
-[data-reset="relative"] .am-reset .abs { display: none; }
+[data-reset="absolute"] .am-reset :is(.rel, .rel-card),
+[data-reset="relative"] .am-reset :is(.abs, .abs-card) { display: none; }
+/* Minimal 목록은 짧은 문구, Cards는 "Resets …" 전체 문구 — 앱의 compactResetText·cardReset. */
+.am:not([data-layout='cards']) .am-reset :is(.abs-card, .rel-card),
+.am[data-layout='cards'] .am-reset:has(.abs-card) .abs,
+.am[data-layout='cards'] .am-reset:has(.rel-card) .rel { display: none; }
 
 /* 클릭 가능한 헤드라인과 리셋 라벨. 앱에서는 텍스트 자체가 버튼이라 장식이 없음. */
 .am-headline,

@@ -122,5 +122,5 @@ export function applyPreviewLanguage(language: string): void {
   document.querySelectorAll<HTMLElement>('[data-tour-mock] [data-pick="language"]').forEach((option) => {
     option.setAttribute('aria-checked', String(option.dataset.value === language));
   });
-  document.querySelectorAll<HTMLElement>('[data-mock], [data-tour-mock], [data-tour-sheet], [data-preview-label]').forEach(localizePreview);
+  document.querySelectorAll<HTMLElement>('[data-mock], [data-tour-mock], [data-tour-sheet]').forEach(localizePreview);
 }

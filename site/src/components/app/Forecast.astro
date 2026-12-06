@@ -1,9 +1,10 @@
 ---
 import Glyph from './Glyph.astro';
-import type { ForecastRow } from '../../data/demo';
+import { compactResetClock, type ForecastRow } from '../../data/demo';
 
 interface Props { r: ForecastRow; metric?: string; hidden?: boolean }
 const { r, metric, hidden = false } = Astro.props;
+const clock = compactResetClock(r.resetAbsolute);
 const severity = r.probability >= 70 ? 'critical' : r.probability >= 60 ? 'warning' : r.probability >= 40 ? 'normal' : 'neutral';
 ---
 
@@ -21,7 +22,8 @@ const severity = r.probability >= 70 ? 'critical' : r.probability >= 60 ? 'warni
   <div class="am-row-value">
     <span class="am-headline is-flat">{r.probability}% chance</span>
     <button type="button" class="am-reset" data-toggle-reset>
-      <span class="abs" data-preview-time={r.resetAbsolute}>{r.resetAbsolute}</span>
+      <span class="abs" data-preview-time={clock}>{clock}</span>
+      <span class="abs-card" data-preview-time={r.resetAbsolute}>{r.resetAbsolute}</span>
       <span class="rel">{r.resetRelative}</span>
     </button>
   </div>

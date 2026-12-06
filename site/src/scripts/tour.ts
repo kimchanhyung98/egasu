@@ -1,9 +1,10 @@
 import { tourCamera, tourGeometry } from '../data/tour';
 import type { Tab } from '../data/copy';
 import { setDashboardTab } from './dashboard';
-import { initTourScroll } from './tour-scroll';
 
 type Stage = Tab['id'];
+/** 시연 단계·전환 시간 배율 — 기준 시간의 80%. CSS 전환도 같은 배율 사용. */
+const tourSpeed = 0.8;
 
 function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -30,14 +31,13 @@ export function initFeatureTour(): void {
   const mock = get('[data-tour-mock]');
   const cursor = get('[data-tour-cursor]');
   const sheet = get('[data-tour-sheet]');
-  const terminal = get('[data-tour-terminal]');
   const announcement = get('[data-tour-announcement]');
   const tabs = Array.from(section.querySelectorAll<HTMLButtonElement>('[data-tour-tab]'));
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let zoomed = false;
   let selected: Stage = 'menu-bar';
   let running: AbortController | undefined;
-  let durationMultiplier = 1;
+  let durationMultiplier = tourSpeed;
   let hasStarted = false;
   const waitForStep = (milliseconds: number, signal: AbortSignal): Promise<void> => pause(milliseconds * durationMultiplier, signal);
 
@@ -73,7 +73,6 @@ export function initFeatureTour(): void {
     get('[data-options]').setAttribute('aria-expanded', 'false');
     cursor.classList.remove('is-visible', 'is-clicking');
     delete section.dataset.tourHighlight;
-    terminal.hidden = true;
     mock.dataset.softLimit = 'off';
     get('[data-card="codex-account-1"] .am-reset-detail').hidden = true;
   };
@@ -93,9 +92,8 @@ export function initFeatureTour(): void {
     closeTransientViews();
     setZoom(true);
     showScreen(selected === 'accounts' ? 'accounts' : 'dashboard');
-    section.dataset.tourPopup = selected === 'menu-bar' || selected === 'integrations' ? 'closed' : 'open';
+    section.dataset.tourPopup = selected === 'menu-bar' ? 'closed' : 'open';
     showAccount(selected === 'accounts');
-    terminal.hidden = selected !== 'integrations';
     showDashboardFeature(selected);
     setPhase(selected === 'accounts' ? 'account-added' : selected);
     showCaption();
@@ -144,12 +142,6 @@ export function initFeatureTour(): void {
       await waitForStep(850, signal);
       setPhase('menu-bar');
       showCaption();
-    } else if (stage === 'integrations') {
-      await focusCamera(signal);
-      showCaption();
-      section.dataset.tourPopup = 'closed';
-      terminal.hidden = false;
-      setPhase('integrations');
     } else {
       await openDashboard(signal);
       showDashboardFeature(stage);
@@ -201,10 +193,9 @@ export function initFeatureTour(): void {
     section.querySelectorAll<HTMLElement>('[data-tour-description]').forEach((description) => {
       description.hidden = description.dataset.tourDescription !== selected;
     });
-    durationMultiplier = selected === 'accounts' ? 2 : 1;
+    durationMultiplier = (selected === 'accounts' ? 2 : 1) * tourSpeed;
     section.style.setProperty('--tour-duration-multiplier', String(durationMultiplier));
     section.dataset.tourStage = selected;
-    camera.setAttribute('aria-hidden', String(selected !== 'integrations'));
     panel.setAttribute('aria-labelledby', button.id);
     tabs.forEach((tab) => {
       tab.setAttribute('aria-selected', String(tab === button));
@@ -228,7 +219,6 @@ export function initFeatureTour(): void {
   };
 
   tabs.forEach((tab) => tab.addEventListener('click', () => select(tab)));
-  initTourScroll(section, tabs.length, () => tabs.findIndex((tab) => tab.dataset.tourTab === selected), (index, focus) => select(tabs[index], focus));
   get('[data-tour-tabs]').addEventListener('keydown', (event) => {
     const index = tabs.indexOf(document.activeElement as HTMLButtonElement);
     if (index < 0) return;
