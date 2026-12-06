@@ -13,7 +13,7 @@ enum UsageRecordDeduplicator {
     }
 
     /// 응답 ID 또는 같은 세션 계보의 항목 ID·시각으로 사본 제거. 무관한 세션의 짧은 ID는 유지.
-    static func records(_ records: [UsageRecord]) -> [UsageRecord] {
+    static func records(_ records: some Collection<UsageRecord>) -> [UsageRecord] {
         var fileSessions: [Session: Session] = [:]
         for record in records {
             if let path = record.filePath, let id = record.sessionID {

@@ -311,6 +311,23 @@ final class UsageHistoryBuilderTests: XCTestCase {
         XCTAssertEqual(scan.series.daily.count, 1)
     }
 
+    func testDuplicateAcrossCollectorsKeepsFirstPositionAndPreferredRecord() async throws {
+        var first = record(tokens: 3, cost: 1)
+        first.responseID = "shared"
+        var other = first
+        other.responseID = "other"
+        var preferred = first
+        preferred.totalTokens = 5
+        let coordinator = UsageCollectionCoordinator(collectors: [
+            HistoryBuilderCollection(value: .init(records: [first, other])),
+            HistoryBuilderCollection(value: .init(records: [])),
+            HistoryBuilderCollection(value: .init(records: [preferred])),
+        ])
+
+        let collection = await coordinator.collect(since: .distantPast)
+        XCTAssertEqual(try XCTUnwrap(collection).records, [preferred, other])
+    }
+
     func testFutureOnlyCollectionPublishesAnAuthoritativeEmptyHistory() async throws {
         var future = record(tokens: 100, cost: 1)
         future.timestamp = date.addingTimeInterval(1)

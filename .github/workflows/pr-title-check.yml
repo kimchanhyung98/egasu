@@ -1,7 +1,7 @@
 name: PR Title Check
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - edited
@@ -47,8 +47,8 @@ jobs:
           headerPattern: '^([a-z]+)(?:\(([a-z0-9_-]+)\))?:\s+(\S.*)$'
           headerPatternCorrespondence: type, scope, subject
 
-          # 작업 중인 PR 허용.
-          wip: true
+          # 포크 PR은 토큰이 읽기 전용이므로 같은 저장소의 PR에서만 WIP 상태 기록.
+          wip: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
 
           # 아래 라벨이 있는 PR은 검증 생략.
           ignoreLabels: |

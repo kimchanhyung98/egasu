@@ -11,6 +11,42 @@ public struct DesktopWidgetContent: Codable, Equatable, Sendable {
         self.language = language
     }
 
+    /// 저장된 예측만 유효 기한에 만료하며 실제 사용량의 마지막 관측값 유지.
+    public func presented(at date: Date) -> DesktopWidgetContent {
+        let accounts = self.accounts.map { account in
+            DesktopWidgetAccount(
+                id: account.id,
+                providerID: account.providerID,
+                providerName: account.providerName,
+                name: account.name,
+                state: account.state,
+                observedAt: account.observedAt,
+                staleAt: account.staleAt,
+                metrics: account.metrics.map { $0.expiredForecast(at: date) ?? $0 }
+            )
+        }
+        let rows = priority.rows.compactMap { row -> DesktopPriorityRow? in
+            guard
+                let metric = self.accounts.first(where: { $0.id == row.accountID })?
+                    .metrics.first(where: { $0.id == row.metricID }),
+                let expired = metric.expiredForecast(at: date)
+            else { return row }
+            guard let value = expired.value else { return nil }
+            return DesktopPriorityRow(
+                section: row.section,
+                accountID: row.accountID,
+                metricID: row.metricID,
+                title: row.title,
+                value: value
+            )
+        }
+        return DesktopWidgetContent(
+            accounts: accounts,
+            priority: DesktopWidgetPriority(state: priority.state, rows: rows, showsClearRow: priority.showsClearRow),
+            language: language
+        )
+    }
+
     public func priorityTimelineDates(after date: Date) -> [Date] {
         let metrics = Dictionary(grouping: priority.rows, by: \.accountID)
             .mapValues { Set($0.compactMap(\.metricID)) }
@@ -29,6 +65,7 @@ public struct DesktopWidgetContent: Codable, Equatable, Sendable {
             }
             for metric in account.metrics where metrics?.contains(metric.id) != false {
                 if let reset = metric.resetsAt, reset > date { dates.insert(reset) }
+                if let expiry = metric.forecastExpiry?.date, expiry > date { dates.insert(expiry) }
             }
         }
         return dates.sorted()
@@ -85,12 +122,23 @@ public struct DesktopWidgetAccount: Codable, Equatable, Sendable, Identifiable {
 }
 
 public struct DesktopWidgetMetric: Codable, Equatable, Sendable, Identifiable {
+    public struct ForecastExpiry: Codable, Equatable, Sendable {
+        public let date: Date
+        public let value: String?
+
+        public init(date: Date, value: String?) {
+            self.date = date
+            self.value = value
+        }
+    }
+
     public let id: String
     public let name: String
     public let value: String?
     public let detail: String?
     public let resetsAt: Date?
     public let fill: Double?
+    public let forecastExpiry: ForecastExpiry?
 
     public init(
         id: String,
@@ -98,7 +146,8 @@ public struct DesktopWidgetMetric: Codable, Equatable, Sendable, Identifiable {
         value: String? = nil,
         detail: String? = nil,
         resetsAt: Date? = nil,
-        fill: Double? = nil
+        fill: Double? = nil,
+        forecastExpiry: ForecastExpiry? = nil
     ) {
         self.id = id
         self.name = name
@@ -106,6 +155,17 @@ public struct DesktopWidgetMetric: Codable, Equatable, Sendable, Identifiable {
         self.detail = detail
         self.resetsAt = resetsAt
         self.fill = fill
+        self.forecastExpiry = forecastExpiry
+    }
+
+    fileprivate func expiredForecast(at date: Date) -> DesktopWidgetMetric? {
+        guard let forecastExpiry, date >= forecastExpiry.date else { return nil }
+        return DesktopWidgetMetric(
+            id: id,
+            name: name,
+            value: forecastExpiry.value,
+            fill: forecastExpiry.value == nil ? nil : 0
+        )
     }
 }
 

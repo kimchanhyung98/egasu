@@ -11,6 +11,7 @@ struct RateLimitResetsDetail: View {
     /// confirm/in-flight 동안 popover를 pin — cursor 이탈로 claim 도중 흐름이 무너지지 않게 유지. claim 흐름 없으면 `nil`.
     var onPinChange: ((Bool) -> Void)?
     var onClaimResult: (() -> Void)?
+    var openedExplicitly = false
     var claimBinding: CodexResetClaimBinding?
     /// 지정 만료 시각의 credit을 주어진 idempotency key로 claim — `nil`이면 timeline이 read-only.
     var claim: ((_ expiry: Date, _ redeemRequestID: String) async -> ResetClaimOutcome)?
@@ -212,7 +213,7 @@ struct RateLimitResetsDetail: View {
     @ViewBuilder
     private func trailing(_ entry: Entry) -> some View {
         Group {
-            if claim != nil, claimBinding != nil, hoveredExpiry == entry.date, !claimInProgress {
+            if claim != nil, claimBinding != nil, openedExplicitly || hoveredExpiry == entry.date, !claimInProgress {
                 Button(L10n.dashboard("Use")) { beginConfirm(entry.date) }
                     .controlSize(.small)
                     .disabled(nothingToReset)

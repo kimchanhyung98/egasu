@@ -46,12 +46,13 @@ private struct UsageWidgetView: View {
     @ViewBuilder private var content: some View {
         switch entry.read {
         case .snapshot(let snapshot):
+            let content = snapshot.content.presented(at: entry.date)
             switch entry.mode {
             case .priority:
-                WidgetPriorityView(content: snapshot.content, date: entry.date, family: family)
+                WidgetPriorityView(content: content, date: entry.date, family: family)
             case .allUsage:
                 WidgetAccountsView(
-                    content: snapshot.content,
+                    content: content,
                     selections: entry.selections,
                     date: entry.date,
                     family: family

@@ -22,7 +22,7 @@ final class WidgetDataStoreAutomationTests: XCTestCase {
         await fixture.store.refresh(providerID: "codex", force: true)
         let snapshot = fixture.store.snapshots["codex"]
         var suspended = true
-        fixture.store.isRefreshSuspended = { _ in suspended }
+        fixture.store.isRefreshSuspended = { _, _ in suspended }
 
         let outcome = await fixture.store.refresh(providerID: "codex", force: true, trigger: .manual)
 
@@ -39,7 +39,7 @@ final class WidgetDataStoreAutomationTests: XCTestCase {
         let fixture = Fixture()
         var current = true
         var skipped = 0
-        fixture.store.isRefreshSuspended = { _ in
+        fixture.store.isRefreshSuspended = { _, _ in
             skipped += 1
             current = false
             return true
