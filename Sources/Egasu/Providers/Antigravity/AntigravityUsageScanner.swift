@@ -108,7 +108,7 @@ actor AntigravityUsageScanner {
                 readFailures += 1
                 continue
             }
-            for record in records where record.date >= since {
+            for record in records where record.date >= since && record.date <= now {
                 guard seen.insert(record.identity).inserted else { continue }
                 let day = DailyUsageAccumulator.dayKey(from: record.date)
                 if let cost = pricing.estimatedCostDollars(model: record.model, tokens: record.tokens, source: .api) {

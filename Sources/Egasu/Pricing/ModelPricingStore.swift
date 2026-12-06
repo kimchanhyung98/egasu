@@ -173,7 +173,7 @@ actor ModelPricingStore {
         }
     }
 
-    /// 번들 가격표에 캐시 병합 — 같은 모델은 캐시 우선, 원격 피드에서 빠진 번들 모델은 유지.
+    /// 같은 모델은 취득·재검증 시각이 최신인 가격표 우선. 한쪽에만 있는 모델은 유지.
     private func loadCatalog(_ source: SourceID) -> PricingCatalog {
         var catalog = PricingCatalog()
         let resourceName = source == .litellm ? "pricing_litellm_snapshot" : "pricing_models_dev_snapshot"
@@ -187,6 +187,14 @@ actor ModelPricingStore {
             AppLog.error("pricing", "bundled \(resourceName).json missing")
         }
         if let cached = decodedCachedCatalog(source) {
+            let cachedDate = [
+                cached.retrievedAt.flatMap(EgasuISO8601.date), sourceStates[source]?.fetchedAt,
+            ].compactMap { $0 }.max()
+            if let bundledDate = catalog.retrievedAt.flatMap(EgasuISO8601.date),
+                cachedDate.map({ bundledDate > $0 }) ?? true
+            {
+                return cached.merging(catalog)
+            }
             return catalog.merging(cached)
         }
         sourceStates[source]?.etag = nil
@@ -241,7 +249,7 @@ actor ModelPricingStore {
         writeSourceStates()
     }
 
-    /// 출처 하나를 재검증하고 캐시 갱신 — 새 본문을 저장한 경우에만 true 반환.
+    /// 출처 하나를 재검증하고 캐시 갱신 — 가격표 재구성이 필요하면 true 반환.
     private func fetch(_ source: SourceID) async -> Bool {
         guard let url = sourceURLs[source] else { return false }
         let operation: DiagnosticOperation =
@@ -284,7 +292,7 @@ actor ModelPricingStore {
                 state.failedAt = nil
                 sourceStates[source] = state
                 AppDiagnostics.record(operation, result: .success)
-                return false
+                return source != .supplement
             default:
                 throw PricingFetchError.httpStatus(response.statusCode)
             }
@@ -305,9 +313,13 @@ actor ModelPricingStore {
     private func validatedCacheData(_ source: SourceID, body: Data) throws -> Data {
         switch source {
         case .litellm:
-            return try PricingCatalogCodecs.compactData(from: try PricingCatalogCodecs.catalogFromLiteLLM(body))
+            var catalog = try PricingCatalogCodecs.catalogFromLiteLLM(body)
+            catalog.retrievedAt = EgasuISO8601.string(from: now())
+            return try PricingCatalogCodecs.compactData(from: catalog)
         case .modelsDev:
-            return try PricingCatalogCodecs.compactData(from: try PricingCatalogCodecs.catalogFromModelsDev(body))
+            var catalog = try PricingCatalogCodecs.catalogFromModelsDev(body)
+            catalog.retrievedAt = EgasuISO8601.string(from: now())
+            return try PricingCatalogCodecs.compactData(from: catalog)
         case .supplement:
             _ = try PricingSupplement.decode(from: body)
             return body
