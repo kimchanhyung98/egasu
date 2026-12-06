@@ -1,0 +1,116 @@
+---
+// 다크 사이트 헤더. 워드마크, 기여 프롬프트 복사, GitHub 아이콘.
+import { site } from '../data/site';
+import { copy } from '../data/copy';
+import { githubMark } from '../data/social-icons';
+import Contribute from './Contribute.astro';
+---
+
+<header class="site-header">
+<nav class="container-850 hero-nav" aria-label={copy['nav-label']}>
+  <a href="/" class="brand-link" aria-label={site.brand}>
+    <span class="wordmark" aria-hidden="true">
+      <span class="wordmark-face">{site.brand}</span>
+      <span class="wordmark-face wordmark-back">{[...site.brand].reverse().join('')}</span>
+    </span>
+  </a>
+  <div class="hero-nav-right">
+    <Contribute />
+    <a href={site.repo} class="nav-icon" aria-label={copy['nav-github']}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={githubMark} /></svg></a>
+  </div>
+</nav>
+</header>
+
+<style>
+  .site-header {
+    background: var(--bg-hero);
+    padding-top: 26px;
+  }
+  .hero-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .brand-link {
+    display: inline-flex;
+    align-items: center;
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+  /* 마우스·초점에서 egasu가 뒤집혀 usage로 바뀜. */
+  .wordmark {
+    display: grid;
+    perspective: 360px;
+    white-space: nowrap;
+    text-align: center;
+    pointer-events: none;
+  }
+  /* 두 면을 90도씩 나눠 회전해 WebKit의 뒷면 글자 겹침 방지. */
+  .wordmark-face {
+    grid-area: 1 / 1;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: rotateY(0deg);
+    transition: transform 0.3s ease-in-out 0.3s;
+  }
+  .wordmark-back {
+    transform: rotateY(-90deg);
+    transition-delay: 0s;
+  }
+  .brand-link:focus-visible .wordmark-face {
+    transform: rotateY(90deg);
+    transition-delay: 0s;
+  }
+  .brand-link:focus-visible .wordmark-back {
+    transform: rotateY(0deg);
+    transition-delay: 0.3s;
+  }
+  @media (hover: hover) {
+    .brand-link:hover .wordmark-face {
+      transform: rotateY(90deg);
+      transition-delay: 0s;
+    }
+    .brand-link:hover .wordmark-back {
+      transform: rotateY(0deg);
+      transition-delay: 0.3s;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wordmark-face {
+      transition: none;
+    }
+  }
+  /* 기여 설명·오류 레이어의 기준 위치. */
+  .hero-nav-right {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .nav-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 7px;
+    color: var(--ink-hero);
+    transition: color 150ms ease;
+  }
+  .nav-icon:hover {
+    color: #ffffff;
+  }
+  .nav-icon svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+  }
+  /* 터치 화면은 복사 버튼과 같은 44px 누름 영역. */
+  @media (max-width: 680px) {
+    .nav-icon {
+      width: 44px;
+      height: 44px;
+    }
+  }
+</style>

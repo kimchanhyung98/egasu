@@ -1,25 +1,35 @@
 ---
 import Base from '../layouts/Base.astro';
-import Nav from '../components/Nav.astro';
+import SiteNav from '../components/SiteNav.astro';
 import Footer from '../components/Footer.astro';
 import { site } from '../data/site';
 import { copy } from '../data/copy';
 ---
 
 <Base title={`${copy['404-h']} — ${site.brand}`} noindex page="404">
-  <Nav />
-  <main id="main" class="container section" data-page="404">
-    <h1 class="h2">{copy['404-h']}</h1>
-    <p class="body"><a class="link" href="/">{copy['404-link']}</a></p>
+  <SiteNav />
+  <main id="main" class="container-950 not-found" data-page="404">
+    <h1 class="section-heading">{copy['404-h']}</h1>
+    <p><a href="/">{copy['404-link']}</a></p>
   </main>
   <Footer />
 </Base>
 
 <style>
-  main {
+  :global(.site-header) {
+    padding-bottom: 26px;
+  }
+  .not-found {
     min-height: 50vh;
+    padding-block: 78px;
     display: grid;
-    gap: 24px;
+    gap: 19px;
     align-content: start;
+  }
+  .not-found a {
+    font-size: 15px;
+    color: var(--ink-page);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 </style>

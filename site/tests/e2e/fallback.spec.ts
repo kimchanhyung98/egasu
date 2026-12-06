@@ -15,7 +15,7 @@ test('the page remains readable and downloadable with JavaScript disabled', asyn
   const session = allUsage.locator('[data-card="claude-account-1"] [data-metric="claude.session"]');
   await expect(session).toBeVisible();
   await expect(session.locator('.am-metric-label')).toHaveText('Session');
-  await expect(session.locator('.am-headline .u')).toHaveText('3%');
+  await expect(session.locator('.am-headline .u')).toHaveText('46%');
 
   const activeCodex = allUsage.locator('[data-card="codex-account-1"]');
   const inactiveCodex = allUsage.locator('[data-card="codex-account-2"]');

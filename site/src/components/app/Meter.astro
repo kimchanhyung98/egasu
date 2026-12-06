@@ -1,5 +1,5 @@
 ---
-import { boundedView, type BoundedRow } from '../../data/demo';
+import { boundedView, compactResetClock, type BoundedRow } from '../../data/demo';
 import { softLimitWindowFor } from '../../data/metrics';
 import { quotaSeverity, reportsLimit } from '../../data/preview-dashboard';
 import { initialPreviewState } from '../../data/preview-state';
@@ -9,11 +9,11 @@ const used = boundedView(r, 'used');
 const left = boundedView(r, 'left');
 const preferences = initialPreviewState().preferences;
 const severity = quotaSeverity(r, preferences);
-const absolute = r.resetAbsolute?.replace(/^Resets /, '');
+const clock = compactResetClock(r.resetAbsolute);
 const relative = r.resetRelative?.replace(/^Resets in /, '');
 const softLimitWindow = metric && reportsLimit(r) ? softLimitWindowFor(metric, r.periodHours) : undefined;
 ---
-<div class="am-row" data-metric={metric} data-severity={severity} data-soft-limit-window={softLimitWindow} hidden={r.noData} tabindex="0">
+<div class="am-row" data-metric={metric} data-severity={severity} data-used-up={r.used >= r.limit ? 'true' : undefined} data-soft-limit-window={softLimitWindow} hidden={r.noData} tabindex="0">
   <b class="am-metric-label">{r.label}</b>
   <span class="am-meter">
     <i class={`u am-w${used.fill}`}></i><i class={`l am-w${left.fill}`}></i>
@@ -22,5 +22,5 @@ const softLimitWindow = metric && reportsLimit(r) ? softLimitWindowFor(metric, r
     {softLimitWindow && <span class="am-soft-clip" aria-hidden="true"><span class="am-soft-marker"></span></span>}
   </span>
   <button type="button" class="am-headline" data-toggle-meter><span class="u">{used.amount}</span><span class="l">{left.amount}</span></button>
-  {r.notStarted ? <span class="am-reset is-flat">Not Started</span> : <button type="button" class="am-reset" data-toggle-reset><span class="abs" data-preview-time={absolute}>{absolute}</span><span class="rel">{relative}</span></button>}
+  {r.notStarted ? <span class="am-reset is-flat">Not Started</span> : <button type="button" class="am-reset" data-toggle-reset><span class="abs" data-preview-time={clock}>{clock}</span><span class="abs-card" data-preview-time={r.resetAbsolute}>{r.resetAbsolute}</span><span class="rel">{relative}</span><span class="rel-card">{r.resetRelative}</span></button>}
 </div>

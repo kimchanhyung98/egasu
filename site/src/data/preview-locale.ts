@@ -34,6 +34,13 @@ export function createTranslator(table: TranslationTable, locale: PreviewLocale)
       const day = locale === 'ko' ? `${month}월 ${date[2]}일` : `${month}月${date[2]}日`;
       return date[3] ? `${day} ${translate(date[3], depth + 1)}` : day;
     }
+    const weekday = text.match(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\d{1,2}:\d{2}.*)$/);
+    if (weekday) {
+      const index = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(weekday[1]);
+      const time = translate(weekday[2], depth + 1);
+      // ICU 약칭 요일 순서: ko '(금) 10:23', ja '10:23 (金)'.
+      return locale === 'ko' ? `(${'일월화수목금토'[index]}) ${time}` : `${time} (${'日月火水木金土'[index]})`;
+    }
     for (const template of templates) {
       if (parts.length > 1 && !template.compound) continue;
       const match = text.match(template.pattern);

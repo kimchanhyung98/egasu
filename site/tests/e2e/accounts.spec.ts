@@ -152,7 +152,14 @@ test('swapped account names and display settings survive reload', async ({ page 
   await expect(app.locator('[data-card="claude-account-2"] [data-account-name]')).toHaveText('Account 1');
 });
 
-test('Accounts can add and remove a dormant provider while All Usage omits unreported limits', async ({ page }) => {
+test('Accounts adds a provider missing from an earlier saved preview with its sample usage', async ({ page }) => {
+  // 지원 프로바이더는 기본으로 모두 켜짐. Cursor를 켜기 전에 저장한 상태에서 시작.
+  await page.addInitScript(() => {
+    const key = 'openusage.site.preview.v1';
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({
+      preferences: {}, activeAccounts: {}, enabledProviders: ['claude', 'codex', 'antigravity'],
+    }));
+  });
   await openHome(page);
   await allUsage(page);
   const app = page.locator('[data-mock]');
@@ -161,37 +168,27 @@ test('Accounts can add and remove a dormant provider while All Usage omits unrep
   await openAccounts(page);
   await app.locator('[data-add-account]').click();
   await app.locator('[data-add-provider="cursor"]').click();
+  await expect(app.getByRole('status')).toHaveText('Sample provider added. Connect your account in the Mac app.');
+  const cursorAccount = app.locator('[data-account-list-row][data-provider="cursor"]');
+  await expect(cursorAccount).toBeVisible();
+  await cursorAccount.locator('.am-open').click();
+  const detail = app.locator('[data-scr="account:cursor:default"]');
+  await expect(detail.getByText('Detected Locally', { exact: true })).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'Remove Account…', exact: true })).toBeVisible();
+  await app.getByRole('button', { name: 'Back', exact: true }).click();
   await app.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(cursor).toBeVisible();
-  await expect(cursor.locator('[data-family-notice]')).toBeVisible();
+  await expect(cursor.locator('.am-meter:visible')).toHaveCount(3);
+  // 보고하지 않는 지표는 All Usage에서 생략.
   await expect(cursor.locator('[data-metric="cursor.credits"]')).toBeHidden();
-  await expect(cursor.locator('.am-meter:visible')).toHaveCount(0);
-
-  const notice = app.locator('[data-priority-notice="cursor"]');
-  await app.getByRole('tab', { name: 'Priority', exact: true }).click();
-  await notice.getByRole('button', { name: 'Fix', exact: true }).click();
-  const detail = app.locator('[data-scr="account:cursor:default"]');
-  await expect(detail.getByText('Sign-In Needed', { exact: true })).toBeVisible();
-  await expect(detail.getByText('Add and sign in to accounts in the Mac app.', { exact: true })).toBeVisible();
-  await detail.getByRole('button', { name: 'Remove From Preview', exact: true }).click();
-  await expect(app).toHaveAttribute('data-screen', 'accounts');
-  const cursorAccount = app.locator('[data-account-list-row][data-provider="cursor"]');
-  await expect(cursorAccount).toBeHidden();
-  await app.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(notice).toBeHidden();
 
   await page.reload();
   await allUsage(page);
-  await expect(cursor).toBeHidden();
-  await accountDetail(page, 'claude');
-  const claude = app.locator('[data-scr="account:claude:account-1"]');
-  await expect(claude.getByText('Ready', { exact: true })).toBeVisible();
-  await expect(claude.getByRole('button', { name: 'Remove Account…', exact: true })).toBeVisible();
-  await expect(claude.locator('[data-remove-preview-provider]')).toHaveCount(0);
-  await app.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(cursor).toBeVisible();
+  await openAccounts(page);
   await app.locator('[data-add-account]').click();
   await app.locator('[data-add-provider="cursor"]').click();
-  await expect(cursorAccount).toBeVisible();
+  await expect(app.getByRole('status')).toHaveText('Add and sign in to accounts in the Mac app.');
 });
 
 test('account Actions reports its menu state and preserves the active account history', async ({ page }) => {
@@ -201,25 +198,23 @@ test('account Actions reports its menu state and preserves the active account hi
   await expect(app.locator('[data-family="antigravity"]')).toBeVisible();
   const first = app.locator('[data-card="codex-account-1"]');
   const second = app.locator('[data-card="codex-account-2"]');
-  const more = second.getByRole('button', { name: 'Codex Actions', exact: true });
+  const caption = second.locator('.am-account-caption');
   const menu = second.locator('.am-account-actions');
   const history = ['codex.trend', 'codex.today', 'codex.yesterday', 'codex.last30'];
   for (const id of history) {
     await expect(first.locator(`[data-row="${id}"]`)).toBeVisible();
     await expect(second.locator(`[data-row="${id}"]`)).toBeHidden();
   }
-  await expect(more).toHaveAttribute('aria-haspopup', 'menu');
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
-  await expect(more).toHaveAttribute('aria-controls', (await menu.getAttribute('id'))!);
-  await more.click();
+  // 앱처럼 카드에 ⋯ 버튼이 없고 캡션 우클릭·Shift+F10으로 계정 메뉴 열기.
+  await expect(second.getByRole('button', { name: 'Codex Actions', exact: true })).toHaveCount(0);
+  await expect(caption).toHaveAttribute('aria-controls', (await menu.getAttribute('id'))!);
+  await caption.click({ button: 'right' });
   await expect(menu).toBeVisible();
-  await expect(more).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
-  await expect(more).toBeFocused();
-  await second.locator('.am-account-caption').press('Shift+F10');
-  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  await expect(caption).toBeFocused();
+  await caption.press('Shift+F10');
+  await expect(menu).toBeVisible();
   await menu.getByRole('menuitem', { name: 'Use Codex: Account 2', exact: true }).click();
   await app.getByRole('dialog').getByRole('button', { name: 'Switch Account', exact: true }).click();
   for (const id of history) {
@@ -238,11 +233,11 @@ test('inline rename ignores composition keys and preserves focus when committing
   await openHome(page);
   await allUsage(page);
   const card = page.locator('[data-mock] [data-card="claude-account-1"]');
-  const more = card.locator('[data-open-account-menu]');
+  const caption = card.locator('.am-account-caption');
   const name = card.locator('[data-toggle-account-name]');
   const input = card.getByRole('textbox', { name: 'アカウント名' });
   const edit = async (): Promise<void> => {
-    await more.press('Enter');
+    await caption.press('Shift+F10');
     await card.locator('[data-rename-account]').press('Enter');
     await expect(input).toBeFocused();
   };
@@ -255,7 +250,8 @@ test('inline rename ignores composition keys and preserves focus when committing
   }
   await input.press('Tab');
   await expect(input).toHaveCount(0);
-  await expect(more).toBeFocused();
+  // Tab은 브라우저 기본 순서대로 캡션 다음의 지표 조작으로 이동.
+  await expect(card.locator('.am-account-metrics :focus')).toHaveCount(1);
   await expect(name).toHaveText('仕事');
 
   await edit();

@@ -59,7 +59,7 @@ const states = spendPeriods.flatMap((p) =>
 );
 ---
 
-<div class="am-section am-spend-card" data-spend-period="today" data-spend-metric="cost">
+<div class="am-section am-spend-card" data-spend-period="today" data-spend-metric="tokens">
   <div class="am-card">
     <div class="am-spend">
       <div class="am-seg" role="radiogroup" aria-label="Total Spend Period">
@@ -73,7 +73,7 @@ const states = spendPeriods.flatMap((p) =>
       </div>
       {
         states.map(({ p, m, v, paths }) => (
-          <div class="am-state" data-state={`${p.id}:${m.id}`} hidden={!(p.id === 'today' && m.id === 'cost')}>
+          <div class="am-state" data-state={`${p.id}:${m.id}`} hidden={!(p.id === 'today' && m.id === 'tokens')}>
             {v.empty ? (
               <button type="button" class="am-empty" data-cycle-spend>{v.empty}</button>
             ) : (

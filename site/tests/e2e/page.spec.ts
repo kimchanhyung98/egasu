@@ -30,11 +30,19 @@ test('home assets load locally with CSP, unique IDs, and no horizontal overflow'
       return { text: range.getBoundingClientRect().right, container: element.getBoundingClientRect().right };
     });
     expect(heading.text, `heading at ${width}px`).toBeLessThanOrEqual(heading.container + 1);
-    const navigation = await page.locator('.nav .inner').evaluate((element) => ({
+    const navigation = await page.locator('.hero-nav').evaluate((element) => ({
       width: element.clientWidth,
       contentWidth: element.scrollWidth,
     }));
     expect(navigation.contentWidth).toBeLessThanOrEqual(navigation.width + 1);
+  }
+});
+
+test('footer social links use 44px targets on touch screens', async ({ page }) => {
+  await openHome(page);
+  const size = await page.evaluate(() => matchMedia('(pointer: coarse)').matches) ? 44 : 32;
+  for (const link of await page.locator('.footer-social a').all()) {
+    expect(await link.boundingBox()).toMatchObject({ width: size, height: size });
   }
 });
 
@@ -46,5 +54,5 @@ test('unknown routes return a noindex 404 with working home recovery', async ({ 
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
   await page.locator('main a[href="/"]').click();
   await expect(page.locator('body')).toHaveAttribute('data-page', 'home');
-  await expect(page.locator('html')).toHaveAttribute('data-scroll-ready', 'true');
+  await expect(page.locator('html')).toHaveAttribute('data-ready', '1');
 });

@@ -1,4 +1,21 @@
 /* 셀프호스팅 폰트(OFL). 파일은 public/fonts, 라이선스는 같은 폴더 OFL-*.txt. */
+/* Inter·Roboto Mono는 라틴 부분집합. 한글은 Apple SD Gothic Neo 또는 Noto Sans KR로 표시. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(/fonts/Inter-latin.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Roboto Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/RobotoMono-latin-400.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 @font-face {
   font-family: "Noto Sans KR";
   font-style: normal;
@@ -28,171 +45,129 @@
   src: url(/fonts/NotoSansKR-800.woff2) format("woff2");
 }
 
-*,
-*::before,
-*::after {
+* {
   box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
+/* 캔버스는 어두운 색: 짧은 페이지의 푸터 아래와 위아래 오버스크롤이 헤더·푸터와 이어짐. */
 html {
-  color-scheme: light;
+  scroll-behavior: smooth;
+  background: var(--bg-dark);
+  color: var(--ink-page);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
 }
-html.snap-pages {
-  scroll-snap-type: y mandatory;
-  scroll-padding-block-start: var(--nav-h);
-  scroll-behavior: smooth;
-}
-html.snap-pages[data-scroll-ready] {
-  scroll-snap-type: none;
-}
-/* 높이는 최소값만 지정해 작은 화면이나 확대 시 긴 섹션도 끝까지 읽을 수 있게 유지. */
-.snap-pages #main > section {
-  min-block-size: calc(100svh - var(--nav-h));
-  display: grid;
-  align-content: center;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-}
 body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--ink);
-  font: 400 var(--fs-base) / 1.5 var(--font-sans);
-  letter-spacing: 0;
+  overflow-x: hidden;
+  background: var(--bg-page);
   word-break: keep-all;
   overflow-wrap: anywhere;
-  overflow-x: hidden;
 }
 [hidden] {
   display: none !important;
 }
+/* 앱 미리보기 컴포넌트가 전제하는 기본값. 페이지 제목·버튼은 각자 굵기·크기를 지정. */
 img,
 svg {
   display: block;
   max-width: 100%;
 }
+h1,
+h2,
+h3 {
+  font-weight: 400;
+}
 a {
   color: inherit;
   text-decoration: none;
 }
-h1,
-h2,
-h3,
-p,
-ul {
-  margin: 0;
-  font-weight: 400;
-}
-ul {
-  padding: 0;
+ul,
+ol {
   list-style: none;
 }
 button {
   font: inherit;
   color: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
 }
 
-.container {
-  width: var(--container);
-  margin-inline: auto;
+.container-950 {
+  width: 100%;
+  max-width: 950px;
+  margin: 0 auto;
 }
-.grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: var(--gap);
-}
-.section {
-  padding-block: var(--space-section);
-}
-.center {
-  text-align: center;
-}
-.rule {
-  border: 0;
-  border-top: 1px solid var(--line);
-  margin: 0;
-}
-
-/* 평평한 타입 스케일: 위계는 크기가 아니라 여백·잉크 농도로. */
-.h2 {
-  font-size: var(--fs-h2);
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-}
-.body {
-  font-size: var(--fs-body);
-  line-height: 1.55;
-  color: var(--ink-2);
-}
-.body strong {
-  color: var(--ink);
-  font-weight: 500;
-}
-.mono {
-  font-family: var(--font-mono);
-}
-.label {
-  display: inline-block;
-  font: 700 var(--fs-label) / 1 var(--font-sans);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink);
-  background: var(--pill);
-  border-radius: var(--r-pill);
-  padding: 4px 8px;
-}
-.index {
-  font: 700 var(--fs-index) / 1 var(--font-sans);
-  letter-spacing: 0.06em;
-  color: var(--ink);
-}
-.index-row {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 12px;
+.container-850 {
+  width: 100%;
+  max-width: 850px;
+  margin: 0 auto;
 }
 
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 34px;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
   padding: 0 16px;
-  border: 0;
-  border-radius: var(--r-pill);
-  font: 700 var(--fs-cta) / 1 var(--font-sans);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
   white-space: nowrap;
-  cursor: pointer;
-  background: none;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms ease;
 }
-.btn-outline {
-  border: 1px solid var(--line-strong);
-  color: var(--ink);
+.btn:active {
+  transform: translateY(1px);
 }
-.btn-outline:hover {
-  background: var(--ink);
-  color: var(--cta-fg);
-  border-color: var(--ink);
+.btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.btn-light {
+  background: #fafafa;
+  color: #171717;
+}
+.btn-light:hover {
+  background: #ffffff;
 }
 .btn-dark {
-  background: var(--cta-bg);
-  color: var(--cta-fg);
+  background: var(--btn-dark);
+  color: #ffffff;
 }
 .btn-dark:hover {
-  background: #2b1f1c;
+  background: #333333;
 }
-.link {
-  color: var(--accent-ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.btn-outline-dark {
+  background: transparent;
+  border: 1px solid var(--border-outline);
+  color: #eeeeee;
 }
-@media (pointer: coarse) {
-  .btn {
-    height: 44px;
-  }
+.btn-outline-dark:hover {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+.btn-outline-light {
+  background: transparent;
+  border: 1px solid var(--border-outline);
+  color: #171717;
+}
+.btn-outline-light:hover {
+  border-color: #171717;
+  background: #fafafa;
+}
+
+.section-heading {
+  font-size: 36px;
+  line-height: 42px;
+  font-weight: 600;
+  letter-spacing: -1px;
+  color: var(--ink-page);
 }
 
 .skip {
@@ -201,76 +176,90 @@ button {
   top: -48px;
   z-index: 100;
   padding: 8px 12px;
-  background: var(--ink);
-  color: var(--cta-fg);
-  border-radius: var(--r-sm);
+  background: #ffffff;
+  color: #171717;
+  border-radius: 6px;
 }
 .skip:focus {
   top: 8px;
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid #5e8ebf;
   outline-offset: 2px;
 }
-/* forced-colors 모드에서는 투명 outline이 시스템 색으로 그려지므로 outline: none을 쓰지 않음. */
-.btn-dark:focus-visible {
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent);
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-
 .sprite {
   position: absolute;
   width: 0;
   height: 0;
   overflow: hidden;
 }
-.pi {
-  width: 24px;
-  height: 24px;
-  fill: currentColor;
-  flex: none;
-}
 
-/* 스크롤 리빌. JS가 html에 .js를 붙인 뒤에만 숨기므로 JS 없는 환경에서는 전부 보임. */
-.js .reveal {
+/* 등장 모션. JS가 html에 .js를 붙인 뒤에만 숨겨 JS 없는 환경에서는 전부 표시. */
+.js .reveal-headline {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 600ms var(--ease), transform 600ms var(--ease);
+}
+.js .reveal-fade {
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+.js .reveal-device {
   opacity: 0;
   transform: translateY(12px);
-  transition: opacity 0.5s var(--ease), transform 0.5s var(--ease);
+  transition: opacity 350ms var(--ease), transform 350ms var(--ease);
 }
-.js .reveal.is-in {
+.js .reveal-headline.is-visible,
+.js .reveal-fade.is-visible,
+.js .reveal-device.is-visible {
   opacity: 1;
-  transform: none;
+  transform: translateY(0);
 }
-/* 탭 패널 200ms 크로스페이드(app.ts가 is-in 토글). */
-.js .panel {
-  transition: opacity 0.2s var(--ease);
+
+@media (max-width: 1000px) {
+  .container-950 {
+    padding: 0 24px;
+  }
+  .container-850 {
+    padding: 0 36px;
+  }
 }
-.js .panel:not(.is-in) {
-  opacity: 0;
+@media (max-width: 680px) {
+  .container-950,
+  .container-850 {
+    padding: 0 20px;
+  }
+  .section-heading {
+    font-size: 28px;
+    line-height: 34px;
+  }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  html.snap-pages {
+  html {
     scroll-behavior: auto;
   }
-  .js .reveal,
-  .js .panel {
+  .js .reveal-headline,
+  .js .reveal-fade,
+  .js .reveal-device {
     opacity: 1;
     transform: none;
     transition: none;
   }
 }
-/* 인쇄: 스크롤 리빌 전 요소도 모두 보이게. */
+/* 인쇄: 등장 전 요소도 모두 표시. */
 @media print {
-  html.snap-pages {
-    scroll-snap-type: none;
-  }
-  .snap-pages #main > section {
-    min-block-size: auto;
-  }
-  .js .reveal,
-  .js .w,
-  .js .panel {
+  .js .reveal-headline,
+  .js .reveal-fade,
+  .js .reveal-device {
     opacity: 1;
     transform: none;
     transition: none;

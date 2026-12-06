@@ -1,5 +1,4 @@
 ---
-import Glyph from './Glyph.astro';
 import Row from './Row.astro';
 import { cardRows, type Card } from '../../data/dashboard';
 import { accountFamilies } from '../../data/accounts';
@@ -13,11 +12,11 @@ const providerNameID = `${uid}-caption-provider-${c.id}`;
 const accountNameID = `${uid}-caption-account-${c.id}`;
 ---
 <div class="am-section am-account-section" data-card={c.id} data-provider={c.provider} data-account-id={accountID} data-inactive-account={String(inactive)} hidden={hidden}>
-  <div class="am-account-caption" tabindex="0" role="group" aria-labelledby={c.account ? `${providerNameID} ${accountNameID}` : providerNameID}>
+  <!-- 앱처럼 계정명·플랜이 없으면 캡션 줄을 그리지 않음. 계정 메뉴는 캡션 우클릭·Shift+F10으로 열기. -->
+  <div class="am-account-caption" tabindex="0" role="group" aria-labelledby={c.account ? `${providerNameID} ${accountNameID}` : providerNameID} data-account-actions-trigger aria-controls={menuID} aria-keyshortcuts="Shift+F10" hidden={!c.account && !c.plan}>
     <span id={providerNameID} hidden>{c.title}</span>
     {c.account && <button type="button" id={accountNameID} class="am-account-label" data-toggle-account-name data-account-name={c.provider} data-account-id={accountID}>{c.account}</button>}
     {c.plan && <span class="am-plan">{c.plan}</span>}
-    <button type="button" class="am-icon-action am-caption-menu" tabindex="0" data-open-account-menu data-account-actions-trigger aria-label={`${c.title} Actions`} aria-haspopup="menu" aria-expanded="false" aria-controls={menuID}><Glyph name="more" /></button>
   </div>
   <div class="am-card am-account-metrics">
     {cardRows(c).map((row) => <Row r={row} provider={c.provider} accountID={accountID} uid={uid} inactive={inactive} />)}

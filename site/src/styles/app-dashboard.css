@@ -8,33 +8,48 @@
 .am-dashboard-tabs button, .am-settings-tabs button { flex: 1; border: 0; border-radius: 999px; padding: 5px 8px; background: none; color: var(--am-secondary); font: 500 11px var(--am-font); cursor: pointer; }
 .am-settings-tabs:has([data-settings-tab="Labs"]:not([hidden])) button { padding-inline: 2px; }
 .am-dashboard-tabs [aria-selected='true'], .am-settings-tabs [aria-selected='true'] { background: var(--am-track); color: var(--am-primary); }
-.am-family-section { margin-bottom: 18px; }
-.am-family-header { display: flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 6px; margin-bottom: 4px; }
-.am-family-header > b { font-size: 15px; }
-.am-family-header .am-mark { width: 16px; height: 16px; }
-.am-family-header > button:first-of-type { margin-left: auto; }
+.am-family-section { margin-bottom: 14px; }
+/* DashboardGrid 치수: 머리글·카드 가로 여백 12, 섹션 간격 14, 열 간격 8, 행 글자 12·초기화 11. */
+/* 왼쪽 6px + 접힌 grip 뒤 gap 6px = 카드 내용과 같은 12px. */
+.am-family-header { display: flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 12px 0 6px; margin-bottom: 4px; }
+.am-family-header > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.am-family-header .am-mark { width: 16px; height: 16px; flex: none; }
 .am-icon-action svg { width: 14px; height: 14px; }
-.am-family-accounts { background: var(--am-card); border-radius: 12px; padding: 8px 14px 10px; }
-.am-account-section { gap: 3px; margin-top: 8px; }
+.am-family-accounts { background: var(--am-card); border-radius: 12px; padding: 8px 12px 10px; }
+.am-account-section { gap: 4px; margin-top: 8px; }
 .am-account-section:first-child { margin-top: 0; }
 .am-account-section .am-card { background: none; }
 .am-account-caption { display: flex; align-items: center; gap: 6px; min-height: 20px; }
 .am-account-label { padding: 0; border: 0; background: none; color: var(--am-secondary); font: 600 11px var(--am-font); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.am-account-label { cursor: pointer; }
-.am-account-label.is-in-use { color: var(--am-normal); }
-.am-caption-menu { margin-left: auto; opacity: .5; }
+.am-account-label.is-in-use { color: var(--am-positive); }
+/* 앱처럼 플랜 배지는 오른쪽 끝. */
+.am-account-caption .am-plan { margin-left: auto; }
 .am-plan { padding: 2px 5px; border-radius: 5px; background: var(--am-quinary); }
-.am-row:not(.am-forecast) { padding: 0; display: grid; grid-template-columns: 90px minmax(16px, 1fr) 52px var(--reset-width, 80px); gap: 6px; align-items: center; min-height: 22px; }
+.am-row:not(.am-forecast) { padding: 0; display: grid; grid-template-columns: 90px minmax(16px, 1fr) 52px var(--reset-width, 80px); gap: 8px; align-items: center; min-height: 22px; }
 .am[data-reset='relative'] { --reset-width: 56px; }
 .am[lang='ko'][data-reset='relative'], .am[lang='ja'][data-reset='relative'] { --reset-width: 64px; }
-.am-metric-label { font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.am-metric-label { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .am:not([data-layout='cards']) .am-row:not(.am-forecast) .am-metric-label {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   white-space: normal; overflow-wrap: anywhere;
 }
 .am-row:not(.am-forecast) .am-meter { height: 9px; }
-.am-row:not(.am-forecast) .am-headline { font-size: 11px; text-align: right; white-space: nowrap; }
-.am-row:not(.am-forecast) .am-reset { font-size: 10px; text-align: right; white-space: normal; line-height: 1.1; padding: 0; }
+.am-row:not(.am-forecast) .am-headline { font-size: 12px; text-align: right; white-space: nowrap; }
+/* 값 색: Minimal은 정상일 때 secondary, Cards는 primary. 경고·위험은 둘 다 심각도 색. 소진 행은 초기화 시각도 위험 색. */
+.am-row[data-severity] .am-headline { color: var(--am-secondary); }
+.am[data-layout='cards'] .am-row[data-severity] .am-headline { color: var(--am-primary); }
+.am[data-layout] .am-row[data-severity='warning'] .am-headline { color: var(--am-warning); }
+.am[data-layout] .am-row[data-severity='critical'] .am-headline { color: var(--am-critical); }
+.am-row[data-used-up] .am-reset { color: var(--am-critical); }
+/* 밝은 화면의 글자 색은 Theme.severityTextColor의 어두운 주황·빨강. */
+.am[data-theme='light'] .am-row[data-severity='warning'] .am-headline { color: #b35e00; }
+.am[data-theme='light'] .am-row[data-severity='critical'] .am-headline,
+.am[data-theme='light'] .am-row[data-used-up] .am-reset { color: #d60014; }
+/* systemGreen은 밝은 배경 대비 부족. 활성 계정 이름만 진한 초록. */
+.am[data-theme='light'] .am-account-label.is-in-use,
+.am[data-theme='light'] .am-account-open .is-in-use { color: #1a7f37; }
+.am-row:not(.am-forecast) .am-reset { font-size: 11px; text-align: right; white-space: normal; line-height: 1.1; padding: 0; }
 .am [data-severity='warning'] { --priority-color: var(--am-warning); }
 .am [data-severity='critical'] { --priority-color: var(--am-critical); }
 .am [data-severity='normal'] { --priority-color: var(--am-normal); }
@@ -42,10 +57,10 @@ button.am-account-label { cursor: pointer; }
 .am[data-pacing='false'] .am-row:not(.am-forecast) .am-meter b { display: none; }
 .am-metric-wrap:focus-within, .am-metric-wrap:hover { border-radius: 4px; background: var(--am-quinary); }
 .am-trow { padding: 2px 0; min-height: 22px; }
-.am-trow > b { font-size: 11px; font-weight: 500; min-width: 90px; }
-.am-trow-val { font-size: 11px; }
+.am-trow > b { font-size: 12px; font-weight: 500; min-width: 90px; }
+.am-trow-val { font-size: 12px; }
+.am-trow-detail { color: var(--am-secondary); }
 .am-forecast { padding: 5px 0; }
-.am-family-notice { padding: 10px; }
 .am[data-layout='cards'] .am-family-accounts { background: none; padding: 0; }
 .am[data-layout='cards'] .am-account-section { background: var(--am-card); border-radius: 12px; padding: 10px 14px; }
 .am[data-layout='cards'] .am-row:not(.am-forecast) { grid-template-columns: 1fr 1fr; gap: 4px; padding: 7px 0; }
@@ -82,14 +97,11 @@ button.am-account-label { cursor: pointer; }
 [data-priority-group='usedUp'] .am-priority-account > span { display: none; }
 .am-clear-row { display: flex; gap: 10px; align-items: center; min-height: 46px; padding: 0 4px; font-size: 13px; color: var(--am-secondary); }
 .am-clear-icon { width: 32px; height: 32px; border: 1.5px dashed currentColor; border-radius: 50%; }
-[data-priority-notices] { order: 4; }
-.am-priority-notice { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
-.am-priority-notice > span { display: flex; flex-direction: column; gap: 3px; flex: 1; }
 .am-clear { display: flex; flex-direction: column; gap: 5px; padding: 20px 8px; text-align: center; color: var(--am-secondary); }
 .am-clear b { font-size: 14px; color: var(--am-primary); }
 .am-account-open { border: 0; background: none; display: flex; gap: 6px; align-items: center; padding: 0; font: inherit; color: inherit; flex: 1; cursor: pointer; min-width: 0; }
 .am-account-open [data-account-name] { color: var(--am-secondary); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.am-account-open .is-in-use { color: var(--am-normal); }
+.am-account-open .is-in-use { color: var(--am-positive); }
 .am-account-action { padding: 10px 12px; color: var(--am-normal); background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
 .am-account-action.is-destructive { color: var(--am-critical); }
 .am-pin { display: inline-flex; width: 20px; height: 22px; align-items: center; justify-content: center; border: 0; background: none; color: var(--am-tertiary); padding: 0; cursor: pointer; flex: none; }

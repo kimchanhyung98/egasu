@@ -125,8 +125,8 @@ const rowSelections = new WeakMap<HTMLElement, RowSelection>();
 function openContext(target: Element, event: Event): void {
   const mock = root(target);
   if (!mock) return;
-  const menuTrigger = target.closest('[data-provider-header], .am-account-caption')
-    ?.querySelector<HTMLButtonElement>('[data-provider-menu-trigger], [data-account-actions-trigger]');
+  // 앱처럼 머리글·계정 캡션 자체가 메뉴 대상. 우클릭·Shift+F10·ContextMenu 키로 열기.
+  const menuTrigger = target.closest<HTMLElement>('[data-provider-menu-trigger], [data-account-actions-trigger]');
   if (menuTrigger) {
     const id = menuTrigger.getAttribute('aria-controls');
     const menu = id && mock.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
@@ -242,15 +242,6 @@ export function initPopoverNav(): void {
       fitHeight(mock);
       return;
     }
-    const menuButton = target.closest<HTMLButtonElement>('[data-provider-menu-trigger], [data-open-account-menu]');
-    if (mock && menuButton) {
-      if (menuButton.getAttribute('aria-expanded') === 'true') {
-        closeOptions(mock);
-        menuButton.focus({ preventScroll: true });
-      } else openContext(menuButton, event);
-      return;
-    }
-
     const options = target.closest<HTMLElement>('[data-options]');
     if (options && mock) {
       const menu = mock.querySelector<HTMLElement>('.am-optmenu');
@@ -278,17 +269,6 @@ export function initPopoverNav(): void {
         updatePreviewState(setProviderEnabled(state, id, true));
         go(mock, 'accounts');
         pill(mock, 'Sample provider added. Connect your account in the Mac app.');
-      }
-      return;
-    }
-
-    const remove = target.closest<HTMLButtonElement>('button[data-remove-preview-provider]');
-    if (remove && mock) {
-      const id = remove.dataset.removePreviewProvider;
-      const state = previewState();
-      if (id && state.enabledProviders.includes(id)) {
-        updatePreviewState(setProviderEnabled(state, id, false));
-        go(mock, 'accounts');
       }
       return;
     }
