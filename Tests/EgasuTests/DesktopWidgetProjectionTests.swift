@@ -332,4 +332,116 @@ final class DesktopWidgetProjectionTests: XCTestCase {
             )
         }
     }
+
+    func testStoredScheduledForecastExpiresAfterGraceWithoutHostRefresh() throws {
+        try L10n.withLanguage(.english) {
+            let deadline = now.addingTimeInterval(2_000)
+            let expiry = deadline.addingTimeInterval(CodexResetWatch.scheduledResetGracePeriod)
+            let stored = try storedForecast(deadline: deadline, scheduled: true)
+            XCTAssertTrue(stored.timelineDates(after: now).contains(expiry))
+            XCTAssertTrue(stored.priorityTimelineDates(after: now).contains(expiry))
+            XCTAssertFalse(
+                stored.timelineDates(after: now, including: ["codex/current": ["codex.weekly"]]).contains(expiry)
+            )
+            XCTAssertEqual(stored.presented(at: expiry.addingTimeInterval(-1)), stored)
+            assertExpiredForecast(stored.presented(at: expiry), value: "0%", fill: 0)
+        }
+    }
+
+    func testStoredOrdinaryForecastExpiresAtDeadlineWithoutHostRefresh() throws {
+        try L10n.withLanguage(.english) {
+            let deadline = now.addingTimeInterval(2_000)
+            let stored = try storedForecast(deadline: deadline, scheduled: false)
+            XCTAssertTrue(stored.timelineDates(after: now).contains(deadline))
+            XCTAssertEqual(forecastMetric(in: stored.presented(at: deadline.addingTimeInterval(-1)))?.value, "99%")
+            assertExpiredForecast(stored.presented(at: deadline), value: "0%", fill: 0)
+        }
+    }
+
+    func testStoredFailedForecastBecomesUnavailableAtItsOwnExpiry() throws {
+        try L10n.withLanguage(.english) {
+            for scheduled in [false, true] {
+                let deadline = now.addingTimeInterval(2_000)
+                let expiry = deadline.addingTimeInterval(scheduled ? CodexResetWatch.scheduledResetGracePeriod : 0)
+                let stored = try storedForecast(deadline: deadline, scheduled: scheduled, failed: true)
+                XCTAssertTrue(stored.timelineDates(after: now).contains(expiry))
+                XCTAssertTrue(stored.priorityTimelineDates(after: now).contains(expiry))
+                let beforeContent = stored.presented(at: expiry.addingTimeInterval(-1))
+                XCTAssertEqual(beforeContent, stored)
+                let before = forecastMetric(in: beforeContent)
+                XCTAssertEqual(before?.value, "99%")
+                XCTAssertEqual(before?.detail, "Failed")
+                assertExpiredForecast(stored.presented(at: expiry), value: nil, fill: nil)
+            }
+        }
+    }
+
+    func testStoredForecastWithoutDeadlineAndQuotaKeepTheirLastReadings() throws {
+        try L10n.withLanguage(.english) {
+            let noDeadline = try storedForecast(deadline: nil, scheduled: true)
+            XCTAssertEqual(forecastMetric(in: noDeadline.presented(at: .distantFuture))?.value, "99%")
+            let stored = try storedForecast(deadline: now.addingTimeInterval(2_000), scheduled: true)
+            let after = stored.presented(at: .distantFuture)
+            XCTAssertEqual(after.accounts.first?.metrics, stored.accounts.first?.metrics)
+            XCTAssertEqual(after.priority.rows.last, stored.priority.rows.last)
+            XCTAssertEqual(after.priority.rows.last?.value, "Used Up")
+        }
+    }
+
+    private func storedForecast(deadline: Date?, scheduled: Bool, failed: Bool = false) throws -> DesktopWidgetContent {
+        let template = line("codex", "resetWatch", used: 99)
+        var data = template.data
+        data.resetsAt = nil
+        data.forecast = .init(deadline: deadline, refreshFailed: failed, isScheduled: scheduled)
+        let forecast = DashboardLine(descriptor: template.descriptor, data: data)
+        let quota = line("codex", "weekly", used: 100)
+        let account = card("codex", [quota, forecast])
+        let sources = DesktopWidgetSource.make(
+            card: account,
+            profile: nil,
+            descriptors: [quota.descriptor, forecast.descriptor],
+            hasSharedMetrics: true
+        )
+        let board = PriorityBoard.make(accounts: [account], pinned: [forecast.id], now: now)
+        let content = DesktopWidgetContent(
+            accounts: sources.map { source in
+                DesktopWidgetAccount(
+                    id: source.id,
+                    providerID: "codex",
+                    name: source.id,
+                    state: .current,
+                    observedAt: now,
+                    staleAt: now.addingTimeInterval(600),
+                    metrics: source.descriptors.map { descriptor in
+                        DesktopWidgetProjection.metric(
+                            descriptor,
+                            line: account.lines.first { $0.id == descriptor.id },
+                            now: now
+                        )
+                    }
+                )
+            },
+            priority: DesktopWidgetProjection.priority(board, enabled: true, sources: sources, now: now),
+            language: "en"
+        )
+        let bytes = try JSONEncoder().encode(DesktopWidgetSnapshot(content: content, generatedAt: now))
+        return try JSONDecoder().decode(DesktopWidgetSnapshot.self, from: bytes).content
+    }
+
+    private func forecastMetric(in content: DesktopWidgetContent) -> DesktopWidgetMetric? {
+        content.accounts.flatMap(\.metrics).first { $0.id == "codex.resetWatch" }
+    }
+
+    private func assertExpiredForecast(_ content: DesktopWidgetContent, value: String?, fill: Double?) {
+        let metric = forecastMetric(in: content)
+        XCTAssertNotNil(metric)
+        XCTAssertEqual(metric?.value, value)
+        XCTAssertEqual(metric?.fill, fill)
+        XCTAssertNil(metric?.resetsAt)
+        XCTAssertNil(metric?.detail)
+        let row = content.priority.rows.first { $0.metricID == "codex.resetWatch" }
+        if value == nil { XCTAssertNil(row) }
+        XCTAssertEqual(row?.value, value)
+        XCTAssertNil(row?.detail)
+    }
 }
