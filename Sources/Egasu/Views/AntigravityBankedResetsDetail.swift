@@ -8,6 +8,8 @@ struct AntigravityBankedResetsDetail: View {
     var onPinChange: ((Bool) -> Void)?
     var onClaimResult: (() -> Void)?
     var openedExplicitly = false
+    /// 행의 팝오버 표시 상태 — Reduce Motion 팝오버는 닫혀도 뷰가 남으므로 닫힘 신호로 사용.
+    var isPresented = true
     /// 요청 ID는 router가 초기화권마다 보관 — 팝오버를 닫아도 재시도 ID 유지.
     var claim: ((_ resetID: String) async -> ResetClaimOutcome)?
 
@@ -54,7 +56,10 @@ struct AntigravityBankedResetsDetail: View {
                 cancelConfirm()
             }
         }
-        // Reduce Motion 팝오버는 닫아도 뷰 상태를 유지 — 다시 열 때 이전 흐름이 남지 않게 초기화.
+        // 닫을 때마다 흐름 초기화 — Reduce Motion 팝오버는 닫아도 뷰 상태를 유지.
+        .onChange(of: isPresented) { _, shown in
+            if !shown { resetClaimState() }
+        }
         .onDisappear { resetClaimState() }
     }
 

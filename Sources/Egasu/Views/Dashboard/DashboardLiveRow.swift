@@ -168,6 +168,7 @@ struct DashboardLiveRow: View {
                     onPinChange: { pinned in hover.setPinned(pinned) },
                     onClaimResult: { hover.releasePin(after: .seconds(2)) },
                     openedExplicitly: hover.openedExplicitly,
+                    isPresented: hover.isPresented,
                     claim: data.providerID.flatMap {
                         antigravityBankedResetClaim?.claimAction(for: $0, state: banked)
                     }
