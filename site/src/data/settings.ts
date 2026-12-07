@@ -95,6 +95,8 @@ export const settingGroups: SettingGroup[] = [
     { id: 'codexCreditExpiry', label: 'Codex Reset Credit Expiry', control: { kind: 'toggle', on: false },
       info: 'Notify 24 and 12 hours before an unused Codex reset credit expires.' },
     { id: 'codexResetWatch', label: 'Codex Reset Watch', control: { kind: 'toggle', on: false }, info: 'Alert when Reset Watch expects Codex limits to reset soon' },
+    { id: 'antigravityResetWatch', label: 'Antigravity Reset Watch', control: { kind: 'toggle', on: false },
+      info: 'Alert when Reset Watch expects Antigravity limits to reset soon' },
   ] },
   { id: 'privacy', title: 'Privacy', tab: 'Advanced', rows: [
     { id: 'privacyMode', label: 'Privacy Mode', control: { kind: 'toggle', on: false },

@@ -150,6 +150,32 @@ final class AntigravityLayoutTests: XCTestCase {
         XCTAssertEqual(store.priorityPinIDs, ["antigravity.geminiWeekly"])
     }
 
+    func testDirectLegacyUpgradeShowsResetWatchAndKeepsHiddenMetrics() {
+        let defaults = makeDefaults("ResetWatchDirectLegacy")
+        let priorOrder = [
+            "antigravity.geminiPro", "antigravity.geminiWeekly", "antigravity.claude", "antigravity.claudeWeekly",
+            "antigravity.argonWeekly",
+        ]
+        saveStored(
+            priorOrder.filter { $0 != "antigravity.claude" }.map { PlacedWidget(descriptorID: $0) },
+            forKey: "layout",
+            in: defaults
+        )
+        saveStored(["antigravity": priorOrder], forKey: "layout.metricOrderByProvider", in: defaults)
+        defaults.set(["antigravity.geminiWeekly"], forKey: "layout.priorityPins")
+        XCTAssertNil(defaults.object(forKey: "layout.disabledMetrics"))
+
+        let store = LayoutStore(registry: .antigravityOnly, defaults: defaults, storageKey: "layout")
+
+        XCTAssertEqual(
+            store.orderedSupportedMetrics(for: "antigravity").map(\.id),
+            priorOrder + ["antigravity.resetWatch"]
+        )
+        XCTAssertTrue(store.isMetricEnabled("antigravity.resetWatch"))
+        XCTAssertFalse(store.isMetricEnabled("antigravity.claude"), "숨긴 지표 유지")
+        XCTAssertEqual(store.priorityPinIDs, ["antigravity.geminiWeekly"])
+    }
+
     func testSavedGeminiFlashStateStaysInvisibleWhileItsTombstonesAreRetained() {
         // `antigravity.geminiFlash`는 폐기 — UI에서 제외되나, 일시 부재 account card일 수도 있어 저장 상태는 tombstone으로 유지
         let defaults = makeDefaults("FlashFilter")

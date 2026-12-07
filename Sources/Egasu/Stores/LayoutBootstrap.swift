@@ -113,6 +113,7 @@ enum LayoutBootstrap {
                 )
                 if !saved.isEmpty {
                     var laterDefaults = Set(LayoutOrdering.anchoredMetrics.map(\.id))
+                        .union(DefaultLayout.postLegacyV1MetricIDs)
                     if seededDefaults != nil {
                         laterDefaults.formUnion(DefaultLayout.legacyV1DefaultMetricIDs)
                     } else if !persistence.hasStoredSeededDefaults {

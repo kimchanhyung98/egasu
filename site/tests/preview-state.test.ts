@@ -116,11 +116,21 @@ test('Settings matches native control names within each tab', () => {
   const conditions = [...alerts.matchAll(/\bconditionRow\(\s*"([^"]+)",\s*info:\s*"[^"]+",\s*shown:\s*\$[\w.]+,/g)];
   assert.deepEqual(conditions.map(([, name]) => name), ['Warning', 'Critical', 'Burning Fast', 'Use It or Lose It']);
   assert.deepEqual(conditions.map(([, name]) => name), alertConditions.map((condition) => condition.label));
-  const resetWatchLabel = englishSource('Stores/CodexResetWatchNotificationEvaluator.swift')
-    .match(/settingLabel:\s*String\s*\{\s*"([^"]+)"/)?.[1];
-  assert.ok(resetWatchLabel);
+  const resetWatchLabels = englishSource('Providers/ResetWatchFeed.swift')
+    .match(/var settingLabel:\s*String\s*\{[^}]*case \.codex:\s*"([^"]+)"[^}]*case \.antigravity:\s*"([^"]+)"/)
+    ?.slice(1, 3);
+  assert.deepEqual(resetWatchLabels, ['Codex Reset Watch', 'Antigravity Reset Watch']);
+  assert.match(englishSource('Stores/CodexResetWatchNotificationEvaluator.swift'),
+    /static var settingLabel:\s*String\s*\{\s*ResetWatchFeed\.codex\.settingLabel\s*\}/);
   assert.match(alerts,
     /Toggle\(isOn:\s*\$notifications\.codexResetWatch\)\s*\{\s*SettingsTitle\(\s*title:\s*CodexResetWatchNotificationEvaluator\.settingLabel\b/);
+  const antigravityResetWatchInfo = alerts.match(
+    /Toggle\(isOn:\s*\$notifications\.antigravityResetWatch\)\s*\{\s*SettingsTitle\(\s*title:\s*ResetWatchFeed\.antigravity\.settingLabel,\s*info:\s*"([^"]+)"/,
+  )?.[1];
+  assert.equal(
+    settingGroups.flatMap((group) => group.rows).find((row) => row.id === 'antigravityResetWatch')?.info,
+    antigravityResetWatchInfo,
+  );
   const recoveryLabel = englishSource('Support/PaceNotificationLogic.swift').match(/case \.quotaRecovered: return "([^"]+)"/)?.[1];
   assert.ok(recoveryLabel);
   assert.match(alerts, /title: PaceMilestone\.quotaRecovered\.settingLabel/);
@@ -131,7 +141,7 @@ test('Settings matches native control names within each tab', () => {
     const native = controlsIn(`Settings${tab}Tab`).concat(sectionsByTab[tab].flatMap(controlsIn))
       .filter((label) => !(tab === 'General' && label === 'iCloud Sync'));
     if (tab === 'Alerts') {
-      native.push(recoveryLabel, nativeCodexCreditExpiry().label, resetWatchLabel, ...conditions.flatMap(([, name]) => [
+      native.push(recoveryLabel, nativeCodexCreditExpiry().label, ...(resetWatchLabels ?? []), ...conditions.flatMap(([, name]) => [
         `${name}, Show in Priority`, `${name}, Receive Alerts`,
       ]));
     }
@@ -187,7 +197,7 @@ test('Alerts, Soft Limit, and Tokscale expose their preview controls', () => {
       showUseItOrLoseIt: 'toggle',
       useItOrLoseItNotification: 'toggle',
     } },
-    notifications: { tab: 'Alerts', rows: { quotaRecovered: 'toggle', codexResetWatch: 'toggle' } },
+    notifications: { tab: 'Alerts', rows: { quotaRecovered: 'toggle', codexResetWatch: 'toggle', antigravityResetWatch: 'toggle' } },
     softLimit: { tab: 'Labs', rows: { softLimitEnabled: 'toggle', softLimitWindow: 'picker', softLimitThreshold: 'number', softLimitCommands: 'action' } },
     tokscale: { tab: 'Advanced', rows: { usageSync: 'action' } },
   };

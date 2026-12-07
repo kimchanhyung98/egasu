@@ -62,8 +62,10 @@ API가 확률을 제공하지 않으므로 egasu가 정한 고정 예측값 표�
 유효한 리셋 예정 정보와 활성 watch가 없으면 **0% chance** 표시.
 기한·만료·실패 안내·막대 색은 [Codex Reset Watch](/docs/providers/codex.md#reset-watch)와 같은 규칙 적용.
 
-지표 순서는 Argon Weekly 바로 뒤.
+기본 순서에서는 Argon Weekly 바로 뒤.
+기존 레이아웃은 저장한 순서를 유지하고 Antigravity 지표 목록 끝에 추가.
 새로 설치하거나 기존 레이아웃에 추가될 때 표시는 켜지고 Priority 고정은 해제된 상태로 시작.
+기존에 숨긴 지표는 숨김 유지.
 Antigravity 프로바이더가 켜져 있고 지표 표시 또는 **Antigravity Reset Watch** 알림이 켜져 있으면 인증 없는 `GET https://agyresets.com/api/v1/status`를 사용량과 독립된 15분 주기로 조회.
 Antigravity 로그인 불필요.
 요청에 Antigravity 토큰, 계정 정보, 사용량 값, 로컬 로그, Cookie를 보내지 않음.
