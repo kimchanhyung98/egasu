@@ -172,9 +172,10 @@ final class AntigravityLayoutTests: XCTestCase {
 
         XCTAssertEqual(
             store.orderedSupportedMetrics(for: "antigravity").map(\.id),
-            priorOrder + ["antigravity.resetWatch"]
+            priorOrder + ["antigravity.resetWatch", "antigravity.bankedResets"]
         )
         XCTAssertTrue(store.isMetricEnabled("antigravity.resetWatch"))
+        XCTAssertTrue(store.isMetricEnabled("antigravity.bankedResets"))
         XCTAssertFalse(store.isMetricEnabled("antigravity.claude"), "숨긴 지표 유지")
         XCTAssertEqual(store.priorityPinIDs, ["antigravity.geminiWeekly"])
     }

@@ -94,7 +94,8 @@ Antigravity 프로바이더가 켜져 있으면 지표를 숨겨도 알림만 �
   만료 시각이 없으면 **No expiration** 표시.
 - 사용할 수 없는 항목은 이유 표시.
   Google One 가족 요금제 관리자만 사용할 수 있는 경우와 아직 사용량이 기준에 못 미치는 경우를 구분.
-- 지표 순서는 Reset Watch 바로 뒤.
+- 기본 순서에서는 Reset Watch 바로 뒤.
+  기존 레이아웃은 저장한 순서를 유지하고 끝에 추가하며 표시 켜짐으로 시작.
 - [로컬 API](/docs/local-http-api.md)의 리소스 키는 `bankedResets`.
 
 ### 팝오버에서 사용
