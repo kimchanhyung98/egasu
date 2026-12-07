@@ -18,6 +18,7 @@
 | Claude Weekly | 같은 Gemini 외 풀의 주간 기간 |
 | Argon Weekly | 계정에 별도로 제공되는 Argon 주간 한도 |
 | Reset Watch | 확률과 기한으로 표시하는 전역 리셋 예측 — 선택적이며 계정 사용량과 독립(아래 참조) |
+| Banked Resets | 계정에 보관된 한도 초기화권 개수(예: `2 available`) — 응답에 항목이 있을 때만 표시(아래 참조) |
 
 Antigravity가 `Pro`, `Ultra` 같은 구독 등급을 보고하면 대시보드 계정 줄의 배지에 표시.
 Google AI Ultra는 미국 기준 월 $99.99·$199.99의 두 등급이며, [구독 요금제](/docs/pricing.md#구독-요금제) 참조.
@@ -78,6 +79,43 @@ Antigravity 로그인 불필요.
 Antigravity 프로바이더가 켜져 있으면 지표를 숨겨도 알림만 사용 가능.
 판정과 중복 방지 규칙은 [Codex Reset Watch 알림](/docs/providers/codex.md#reset-watch-알림)과 같음.
 중복 방지 기록은 Codex와 따로 보관.
+
+## Banked Resets
+
+할당량 요약 응답의 `bankedResets` 항목을 개수로 표시.
+응답에 항목이 없거나 사용 가능한 초기화권이 0개이면 행 숨김.
+공식 문서에 없는 기능이며, 앱과 `agy` 바이너리의 리버스 엔지니어링으로 확인한 응답·요청 형식 사용.
+실제 초기화권을 보유한 계정으로는 검증하지 않음.
+
+- 개수: 항목별 `remainingCount` 합계.
+  `remainingCount`가 없고 사용 가능 항목이면 1개로 계산.
+- 값에 마우스를 올리거나 클릭하면 항목별 이름·수량·만료 시각 팝오버 표시.
+  만료 시각이 없으면 **No expiration** 표시.
+- 사용할 수 없는 항목은 이유 표시.
+  Google One 가족 요금제 관리자만 사용할 수 있는 경우와 아직 사용량이 기준에 못 미치는 경우를 구분.
+- 지표 순서는 Reset Watch 바로 뒤.
+- [로컬 API](/docs/local-http-api.md)의 리소스 키는 `bankedResets`.
+
+### 팝오버에서 사용
+
+사용 가능한 항목에 **Use** 버튼 표시.
+**Use**를 선택하면 확인 문구와 **Reset** / **Cancel** 표시.
+**Reset**을 선택하면 해당 초기화권 한 회로 한도 초기화 요청.
+사용 성공 후 Antigravity 사용량 재조회.
+
+되돌릴 수 없는 사용을 위한 안전장치:
+
+- 자동 사용 없음.
+  팝오버에서 **Use**와 **Reset**을 차례로 선택해야 진행.
+- 사용 요청은 화면의 목록을 받은 출처 하나로만 전송.
+  언어 서버에서 받은 목록은 같은 종류의 언어 서버(앱 또는 `agy`)로, Cloud Code에서 받은 목록은 같은 서버로 요청.
+  실패해도 다른 출처나 서버로 다시 보내지 않음.
+- 사용 요청 직전에 같은 출처에서 목록을 다시 받아 대상 초기화권이 있고 사용 가능한지 확인.
+  계정이 바뀌었거나 초기화권이 사라졌으면 요청하지 않고 안내 표시.
+- 확인한 항목마다 요청 ID 하나를 만들고 실패 후 재시도에도 같은 ID 사용.
+- 출처 정보와 초기화권 ID는 현재 조회 결과에만 보관.
+  디스크 캐시·iCloud·로컬 API·CLI 출력에는 개수와 만료 시각만 포함.
+  앱 재실행 후에는 새 조회가 끝날 때까지 **Use** 미표시.
 
 ## 로컬 사용량과 비용
 
@@ -150,6 +188,8 @@ egasu는 토큰을 요구하지 않고 Antigravity가 Google 계정 로그인으
 egasu는 갱신된 액세스 토큰의 단기 캐시를 현재 키체인 갱신 인증 정보의 단방향 지문에 연결.
 로그아웃, 계정 변경, 레거시 캐시, 만료되거나 손상된 항목으로는 이전 계정의 액세스 토큰 재사용 불가.
 각 출처에서 먼저 할당량 요약 엔드포인트(언어 서버의 `RetrieveUserQuotaSummary`, Cloud Code의 `v1internal:retrieveUserQuotaSummary`) 요청 — 병합된 풀과 주간 기간을 보고하는 유일한 엔드포인트.
+Banked Resets 목록은 Cloud Code 요약 중 `bankedResets` 키가 있는 첫 서버의 응답 하나만 사용하며 서버 간에 합치지 않음.
+초기화권 사용은 언어 서버의 `ClaimBankedQuotaReset`(`resetId`·`requestId`) 또는 Cloud Code의 `v1internal:claimBankedQuotaReset` 사용.
 Cloud Code 요약은 daily 서버 우선 조회.
 요약 요청은 요금제 조회와 같은 `antigravity/hub/2.24.0` 클라이언트 User-Agent 사용.
 Hub 식별을 포함해 계정에 별도로 제공되는 Argon 한도도 요청.

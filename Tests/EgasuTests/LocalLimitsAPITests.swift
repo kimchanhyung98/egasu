@@ -320,7 +320,9 @@ final class LocalLimitsAPITests: XCTestCase {
                 "rateLimitResets", "individualCredits",
             ],
             "cursor": ["totalUsage", "autoUsage", "apiUsage", "onDemand", "requests", "credits"],
-            "antigravity": ["geminiSession", "geminiWeekly", "nonGeminiSession", "nonGeminiWeekly", "argonWeekly"],
+            "antigravity": [
+                "geminiSession", "geminiWeekly", "nonGeminiSession", "nonGeminiWeekly", "argonWeekly", "bankedResets",
+            ],
             "copilot": ["premiumCredits", "extraUsage", "orgCredits", "orgSpend", "chat", "completions"],
             "deepseek": ["balanceUSD", "balanceCNY"],
             "devin": ["daily", "weekly", "extraUsageBalance"],
@@ -335,6 +337,27 @@ final class LocalLimitsAPITests: XCTestCase {
         ]
 
         XCTAssertEqual(actual, expected)
+    }
+
+    @MainActor
+    func testAntigravityBankedResetsExportOnlyTheCount() throws {
+        let line = AntigravityBankedResetParser.line(for: [
+            AntigravityBankedReset(
+                resetID: "secret-reset-id",
+                label: "Gemini",
+                expiresAt: nil,
+                claimable: true,
+                ineligibleReason: nil,
+                remainingCount: 2
+            )
+        ])
+
+        let resource = try XCTUnwrap(try exportedResources(AntigravityProvider(), line: line)["bankedResets"])
+
+        XCTAssertEqual(resource["kind"] as? String, "balance")
+        XCTAssertEqual(resource["available"] as? Double, 2)
+        XCTAssertEqual(resource["unit"] as? String, "resets")
+        XCTAssertFalse(String(describing: resource).contains("secret-reset-id"))
     }
 
     @MainActor

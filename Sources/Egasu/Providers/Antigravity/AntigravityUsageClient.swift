@@ -9,7 +9,8 @@ enum CloudCodeOutcome: Sendable {
 
 /// 정상 할당량 요약을 서버 우선순위대로 보존한 결과.
 enum CloudCodeSummariesOutcome: Sendable {
-    case ok([Data])
+    /// 응답과 같은 순서의 base URL 포함 — 초기화권 claim 출처 고정용.
+    case ok([Data], bases: [String])
     case authFailed
     case unavailable
 }
@@ -95,7 +96,7 @@ struct AntigravityUsageClient: Sendable {
     }
 
     /// 요금제·공유 한도·별도 Argon 한도를 요청하는 Antigravity Hub 클라이언트 형식.
-    private static let clientUserAgent: String = {
+    static let clientUserAgent: String = {
         #if arch(arm64)
         let architecture = "arm64"
         #else
@@ -118,6 +119,7 @@ struct AntigravityUsageClient: Sendable {
     /// 부분 요약은 다른 서버에서 보충. 정상 요약이 하나라도 있으면 서버별 인증 오류보다 우선.
     func cloudCodeQuotaSummaries(token: String) async -> CloudCodeSummariesOutcome {
         var bodies: [Data] = []
+        var bases: [String] = []
         var sawAuthFailure = false
         for base in Self.quotaSummaryURLs {
             guard let url = URL(string: base + Self.quotaSummaryPath) else { continue }
@@ -153,13 +155,14 @@ struct AntigravityUsageClient: Sendable {
                 continue
             }
             bodies.append(response.body)
+            bases.append(base)
             if summary.isComplete { break }
         }
-        if !bodies.isEmpty { return .ok(bodies) }
+        if !bodies.isEmpty { return .ok(bodies, bases: bases) }
         return sawAuthFailure ? .authFailed : .unavailable
     }
 
-    private static func cloudCodeRequest(url: URL, token: String, userAgent: String, payload: Data) -> HTTPRequest {
+    static func cloudCodeRequest(url: URL, token: String, userAgent: String, payload: Data) -> HTTPRequest {
         HTTPRequest(
             method: "POST",
             url: url,

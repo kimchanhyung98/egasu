@@ -14,7 +14,7 @@ final class AntigravityLayoutTests: XCTestCase {
             [
                 "antigravity.geminiPro", "antigravity.geminiWeekly",
                 "antigravity.claude", "antigravity.claudeWeekly", "antigravity.argonWeekly",
-                "antigravity.resetWatch",
+                "antigravity.resetWatch", "antigravity.bankedResets",
             ]
 
         )
@@ -31,6 +31,7 @@ final class AntigravityLayoutTests: XCTestCase {
                 "antigravity.claudeWeekly",
                 "antigravity.argonWeekly",
                 "antigravity.resetWatch",
+                "antigravity.bankedResets",
             ]
         )
     }
@@ -51,7 +52,7 @@ final class AntigravityLayoutTests: XCTestCase {
             [
                 "antigravity.geminiPro", "antigravity.geminiWeekly",
                 "antigravity.claude", "antigravity.claudeWeekly", "antigravity.argonWeekly",
-                "antigravity.resetWatch",
+                "antigravity.resetWatch", "antigravity.bankedResets",
             ]
 
         )
@@ -102,7 +103,7 @@ final class AntigravityLayoutTests: XCTestCase {
         let oldRegistry = WidgetRegistry(
             providers: registry.providers,
             descriptors: registry.descriptors.filter {
-                $0.id != "antigravity.argonWeekly" && $0.id != "antigravity.resetWatch"
+                !["antigravity.argonWeekly", "antigravity.resetWatch", "antigravity.bankedResets"].contains($0.id)
             }
         )
         let previous = LayoutStore(registry: oldRegistry, defaults: defaults, storageKey: "layout")
@@ -111,7 +112,7 @@ final class AntigravityLayoutTests: XCTestCase {
 
         XCTAssertEqual(
             store.orderedSupportedMetrics(for: "antigravity").map(\.id),
-            priorOrder + ["antigravity.argonWeekly", "antigravity.resetWatch"]
+            priorOrder + ["antigravity.argonWeekly", "antigravity.resetWatch", "antigravity.bankedResets"]
         )
         XCTAssertTrue(store.isMetricEnabled("antigravity.argonWeekly"))
         XCTAssertEqual(store.priorityPinIDs, ["antigravity.claude"])
@@ -134,7 +135,9 @@ final class AntigravityLayoutTests: XCTestCase {
         let registry = WidgetRegistry.antigravityOnly
         let oldRegistry = WidgetRegistry(
             providers: registry.providers,
-            descriptors: registry.descriptors.filter { $0.id != "antigravity.resetWatch" }
+            descriptors: registry.descriptors.filter {
+                $0.id != "antigravity.resetWatch" && $0.id != "antigravity.bankedResets"
+            }
         )
         let previous = LayoutStore(registry: oldRegistry, defaults: defaults, storageKey: "layout")
         XCTAssertFalse(previous.isMetricEnabled("antigravity.claude"))
@@ -143,7 +146,7 @@ final class AntigravityLayoutTests: XCTestCase {
 
         XCTAssertEqual(
             store.orderedSupportedMetrics(for: "antigravity").map(\.id),
-            priorOrder + ["antigravity.resetWatch"]
+            priorOrder + ["antigravity.resetWatch", "antigravity.bankedResets"]
         )
         XCTAssertTrue(store.isMetricEnabled("antigravity.resetWatch"))
         XCTAssertFalse(store.isMetricEnabled("antigravity.claude"), "숨긴 지표 유지")

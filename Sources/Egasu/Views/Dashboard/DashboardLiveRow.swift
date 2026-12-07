@@ -19,6 +19,7 @@ struct DashboardLiveRow: View {
     @Environment(\.reduceAnimations) private var reduceAnimations
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.codexResetClaim) private var codexResetClaim
+    @Environment(\.antigravityBankedResetClaim) private var antigravityBankedResetClaim
     @State private var hover = HoverPopoverState()
 
     var body: some View {
@@ -160,19 +161,32 @@ struct DashboardLiveRow: View {
                 onHoverChange: { inside in hover.detailHover(inside) }
             )
         case .resets:
-            RateLimitResetsDetail(
-                count: data.resetCreditCount,
-                expiries: data.expiriesAt,
-                onHoverChange: { inside in hover.detailHover(inside) },
-                onPinChange: { pinned in
-                    hover.setPinned(pinned)
-                    if pinned { onRetainResetClaimRow?(data.codexResetClaimBinding) }
-                },
-                onClaimResult: { hover.releasePin(after: .seconds(2)) },
-                openedExplicitly: hover.openedExplicitly,
-                claimBinding: data.codexResetClaimBinding,
-                claim: resetClaimAction
-            )
+            if let banked = data.antigravityBankedResets {
+                AntigravityBankedResetsDetail(
+                    resets: banked.resets,
+                    onHoverChange: { inside in hover.detailHover(inside) },
+                    onPinChange: { pinned in hover.setPinned(pinned) },
+                    onClaimResult: { hover.releasePin(after: .seconds(2)) },
+                    openedExplicitly: hover.openedExplicitly,
+                    claim: data.providerID.flatMap {
+                        antigravityBankedResetClaim?.claimAction(for: $0, state: banked)
+                    }
+                )
+            } else {
+                RateLimitResetsDetail(
+                    count: data.resetCreditCount,
+                    expiries: data.expiriesAt,
+                    onHoverChange: { inside in hover.detailHover(inside) },
+                    onPinChange: { pinned in
+                        hover.setPinned(pinned)
+                        if pinned { onRetainResetClaimRow?(data.codexResetClaimBinding) }
+                    },
+                    onClaimResult: { hover.releasePin(after: .seconds(2)) },
+                    openedExplicitly: hover.openedExplicitly,
+                    claimBinding: data.codexResetClaimBinding,
+                    claim: resetClaimAction
+                )
+            }
         case .trend:
             UsageTrendDetail(title: data.localizedTitle, points: data.chartPoints, note: data.chartNote) { inside in
                 hover.detailHover(inside)

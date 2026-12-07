@@ -230,8 +230,8 @@ final class ResetDisplayTests: XCTestCase {
         )
 
         let suffixed = descriptors.filter { $0.sample.traySuffix != nil }
-        XCTAssertEqual(suffixed.map(\.id), ["codex.rateLimitResets"])
-        XCTAssertEqual(suffixed.first?.sample.traySuffix, "resets")
+        XCTAssertEqual(suffixed.map(\.id), ["codex.rateLimitResets", "antigravity.bankedResets"])
+        XCTAssertEqual(Set(suffixed.compactMap(\.sample.traySuffix)), ["resets"])
     }
 
     func testAntigravityWeeklyRowsNeverReadNotStarted() throws {

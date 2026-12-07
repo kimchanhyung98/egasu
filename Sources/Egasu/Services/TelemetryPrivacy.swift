@@ -12,7 +12,8 @@ enum TelemetryPrivacy {
         "orgSpend",
         "chat", "completions", "payAsYouGo", "auto", "api", "plan", "resets", "resetWatch",
         "sonnetThinking", "gptOss", "geminiPro", "geminiFlash", "geminiWeekly", "claude", "claudeWeekly", "argonWeekly",
-        "rateLimitResets", "spark", "sparkWeekly", "sparkMonthly", "usage", "onDemand", "requests", "yesterday",
+        "rateLimitResets", "bankedResets", "spark", "sparkWeekly", "sparkMonthly", "usage", "onDemand", "requests",
+        "yesterday",
         "last30", "keyLimit",
         "total", "extraBalance", "balanceUSD", "balanceCNY", "costs", "scope", "updated",
     ]

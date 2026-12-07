@@ -89,6 +89,21 @@ final class AntigravityProvider: ProviderRuntime {
                 .exportingLimit("argonWeekly", unit: "percent"),
             // 계정 사용량과 독립된 공개 예측 — `ResetWatchChannel`이 별도 주기로 채움.
             .forecast(id: ResetWatchFeed.antigravity.metricID, provider: provider, title: "Reset Watch"),
+            // 계정에 보관된 초기화권 — 응답에 항목이 있을 때만 행 표시.
+            .values(
+                id: "\(provider.id).bankedResets",
+                provider: provider,
+                title: "Banked Resets",
+                metricLabel: AntigravityBankedResetParser.metricLabel,
+                traySuffix: "resets",
+                showsResetExpiries: true
+            )
+            .exportingLimit(
+                "bankedResets",
+                kind: .balance,
+                unit: "resets",
+                source: .value(kind: .count, label: "available")
+            ),
         ]
     }
 
@@ -197,6 +212,7 @@ final class AntigravityProvider: ProviderRuntime {
         }
 
         var lines = quota?.lines ?? []
+        if let banked = quota?.bankedResets { lines.append(AntigravityBankedResetParser.line(for: banked.resets)) }
         if let history {
             SpendTileMapper.appendTokenUsage(
                 history.series,
@@ -221,6 +237,7 @@ final class AntigravityProvider: ProviderRuntime {
             liveQuotaObservedAt: quotaObservedAt
         )
         snapshot.usageTimerObservedAt = usageTimerObservations.first?.observedAt
+        snapshot.antigravityBankedResets = quota?.bankedResets
         snapshot.reportedPartialFailure = (quotaError ?? scanError).map(ErrorCategory.classify)
         return snapshot
     }
@@ -229,59 +246,23 @@ final class AntigravityProvider: ProviderRuntime {
         var plan: String?
         var lines: [MetricLine]
         var hasIncompleteWeeklyQuota = false
+        var bankedResets: AntigravityBankedResetState?
     }
 
     private func probe() async throws -> StrategyResult {
-        if let result = await probeLS(
-            processName: "language_server",
-            markers: ["antigravity", "antigravity-ide"],
-            csrfFlag: "--csrf_token",
-            portFlag: "--extension_server_port"
-        ) {
-            return result
-        }
-        if let result = await probeLS(
-            processName: "agy",
-            markers: [],
-            csrfFlag: "--csrf_token",
-            portFlag: nil,
-            csrfRequired: false
-        ) {
-            return result
-        }
+        if let result = await probeLS(.app) { return result }
+        if let result = await probeLS(.cli) { return result }
         return try await probeCloudCode()
     }
 
     // MARK: - Language server
 
-    private func probeLS(
-        processName: String,
-        markers: [String],
-        csrfFlag: String,
-        portFlag: String?,
-        csrfRequired: Bool = true
-    ) async -> StrategyResult? {
+    private func probeLS(_ source: AntigravityLanguageServerSource) async -> StrategyResult? {
         let discovery = self.discovery
-        let options = LanguageServerDiscovery.Options(
-            processName: processName,
-            markers: markers,
-            csrfFlag: csrfFlag,
-            portFlag: portFlag,
-            csrfRequired: csrfRequired
-        )
+        let options = source.options
         guard let discovered = await loadOffMainActor({ discovery.discover(options) }) else { return nil }
 
-        // HTTPS 우선(LS는 self-signed cert), 다음 HTTP, 마지막 HTTP 전용 extension port.
-        var endpoints: [(scheme: String, port: Int)] = []
-        for port in discovered.ports {
-            endpoints.append(("https", port))
-            endpoints.append(("http", port))
-        }
-        if let extensionPort = discovered.extensionPort {
-            endpoints.append(("http", extensionPort))
-        }
-
-        for endpoint in endpoints {
+        for endpoint in AntigravityUsageClient.lsEndpoints(discovered) {
             // quota summary가 authoritative(병합 pool + weekly window)라 최우선. 파싱된 summary는 usable bucket이 0이어도 probe 종료 — 아래 legacy endpoint는 quota 정보 부재를 "fully used"로 지어내므로 authoritative 답이 거기로 흘러가면 안 됨. 빈 lines는 "No data" 행으로 렌더.
             if let summary = await usageClient.callLS(
                 scheme: endpoint.scheme,
@@ -306,7 +287,10 @@ final class AntigravityProvider: ProviderRuntime {
                         return StrategyResult(
                             plan: plan,
                             lines: parsed.lines,
-                            hasIncompleteWeeklyQuota: parsed.hasIncompleteWeeklyQuota
+                            hasIncompleteWeeklyQuota: parsed.hasIncompleteWeeklyQuota,
+                            bankedResets: AntigravityBankedResetParser.parse(summary.body).map {
+                                .init(resets: $0, origin: .languageServer(source))
+                            }
                         )
                     }
                     // 2xx지만 summary payload 아님 — parser가 경고, legacy 흐름으로 진행.
@@ -433,13 +417,14 @@ final class AntigravityProvider: ProviderRuntime {
         switch await usageClient.cloudCodeQuotaSummaries(token: token) {
         case .authFailed:
             return .authFailed
-        case .ok(let bodies):
+        case .ok(let bodies, let bases):
             if let parsed = AntigravityUsageMapper.parseQuotaSummaries(bodies) {
                 return .success(
                     StrategyResult(
                         plan: await loadPlan(token: token),
                         lines: parsed.lines,
-                        hasIncompleteWeeklyQuota: parsed.hasIncompleteWeeklyQuota
+                        hasIncompleteWeeklyQuota: parsed.hasIncompleteWeeklyQuota,
+                        bankedResets: AntigravityBankedResetParser.firstState(bodies: bodies, bases: bases)
                     )
                 )
             }
