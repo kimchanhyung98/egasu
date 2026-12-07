@@ -44,6 +44,8 @@ Spotlight에서도 `egasu`, `openusage`, `usage`로 검색해 앱 실행 가능.
   회복 알림은 구독 한도·요청 수·월간 추가 지출 상한을 개별 판정하고 개인·팀 한도를 따로 비교.
   이력 조회 실패 시 같은 계정으로 확인한 마지막 정상 이력 유지.
 - **[Antigravity](/docs/providers/antigravity.md)** — Gemini 풀과 Claude 등 다른 모델 풀의 5시간·주간 한도, 계정별 Argon 주간 한도와 로컬 사용 이력.
+  agyresets.com 공개 API 기반 Reset Watch 예측 표시.
+  보관된 초기화권(Banked Resets)의 개수·만료 시각 확인과 팝오버에서 확인 후 사용.
 - **[Copilot](/docs/providers/copilot.md)** — AI 크레딧, 추가 사용량, 조직 사용량·청구액, 채팅·코드 완성 할당량.
 - **[DeepSeek](/docs/providers/deepseek.md)** — API 계정의 통화별 잔액(원래 소수 자릿수 유지), 충전액·지급액과 API 사용 가능 여부.
 - **[Devin](/docs/providers/devin.md)** — 일간·주간 할당량, 추가 사용 잔액.
