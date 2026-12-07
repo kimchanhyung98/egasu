@@ -19,7 +19,7 @@ Flex 잔액과 별도이며, 서버가 기간 길이를 보내지 않으면 초�
 | Monthly | 계정 응답에 월간 기간이 명시된 경우의 사용량 |
 | Individual Credits | Business 계정에 설정된 개인 크레딧 상한과 사용량 |
 | Spark / Spark Weekly / Spark Monthly | GPT-5.3-Codex-Spark 모델의 5시간·주간·월간 한도 중 계정 응답에 있는 기간 |
-| Reset Watch | 확률과 시각으로 표시하는 전역 재설정 예측 — 선택적이며 기본값은 꺼짐(아래 참조) |
+| Reset Watch | 확률과 시각으로 표시하는 전역 재설정 예측 — 새로 설치하거나 레이아웃을 초기화하면 기본 표시 |
 | Rate Limit Resets | 온디맨드 속도 제한 재설정 크레딧 — 개수로 표시(예: `2 available`)하고 가장 빠른 만료를 색상 점으로 표시하며, 값에 마우스를 올리면 만료 시각별 수량 확인 가능 |
 | Extra Usage | Flex 크레딧 — 달러 + 크레딧 형식 그대로 표시(예: `$31.84 · 796 credits`) |
 | Today / Yesterday / Last 30 Days | 로컬 지출 — 비용, 토큰 또는 둘 다(아래 참조) |
