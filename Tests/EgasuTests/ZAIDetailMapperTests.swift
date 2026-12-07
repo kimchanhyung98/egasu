@@ -43,7 +43,7 @@ final class ZAIDetailMapperTests: XCTestCase {
             #"""
             {"provider":{"models":{
                 "zai/glm-test-scoped":{"cost":{"input":1,"output":1}},
-                "glm-test-unscoped":{"cost":{"input":1,"output":1}}
+                "glm-test-unscoped":{"cost":{"input":1,"output":1,"cache_read":0.26}}
             }}}
             """#.utf8
         )
