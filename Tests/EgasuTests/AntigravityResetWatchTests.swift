@@ -24,10 +24,12 @@ final class AntigravityResetWatchTests: XCTestCase {
     }
 
     func testReportedChanceTakesPrecedenceOverLevel() throws {
-        let watch = try XCTUnwrap(
-            AntigravityResetWatchDecoder.decode(Self.activeBody(level: "strong", chanceJSON: "35"), at: Self.now)
-        )
-        XCTAssertEqual(watch.chancePercent, 35)
+        for (json, chance) in [("35", 35.0), ("35.5", 35.5)] {
+            let watch = try XCTUnwrap(
+                AntigravityResetWatchDecoder.decode(Self.activeBody(level: "strong", chanceJSON: json), at: Self.now)
+            )
+            XCTAssertEqual(watch.chancePercent, chance, json)
+        }
     }
 
     func testInvalidLevelChanceOrDeadlineFailsInsteadOfShowingNoForecast() {

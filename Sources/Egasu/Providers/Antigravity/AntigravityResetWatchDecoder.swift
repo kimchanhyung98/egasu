@@ -38,8 +38,8 @@ enum AntigravityResetWatchDecoder {
         guard let watch = payload.activeWatch else { return nil }
         let chance: Double
         if let reported = watch.resetChancePercent {
-            guard (0...100).contains(reported) else { throw DecodeError.invalidChance }
-            chance = Double(reported)
+            guard reported.isFinite, (0...100).contains(reported) else { throw DecodeError.invalidChance }
+            chance = reported
         } else {
             switch watch.level {
             case "elevated": chance = elevatedChancePercent
@@ -98,7 +98,7 @@ enum AntigravityResetWatchDecoder {
 
     private struct ActiveWatch: Decodable {
         let level: String?
-        let resetChancePercent: Int?
+        let resetChancePercent: Double?
         let observedAt: String?
         let expiresAt: String
 
@@ -112,7 +112,7 @@ enum AntigravityResetWatchDecoder {
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             level = try? container.decodeIfPresent(String.self, forKey: .level)
-            resetChancePercent = try container.decodeIfPresent(Int.self, forKey: .resetChancePercent)
+            resetChancePercent = try container.decodeIfPresent(Double.self, forKey: .resetChancePercent)
             observedAt = try? container.decodeIfPresent(String.self, forKey: .observedAt)
             expiresAt = try container.decode(String.self, forKey: .expiresAt)
         }
