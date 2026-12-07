@@ -280,9 +280,14 @@ test('the preview lists every Antigravity and Kimi widget in native declaration 
     const descriptors = source(`Providers/${provider}/${provider}Provider.swift`)
       .match(/var widgetDescriptors: \[WidgetDescriptor\] \{([\s\S]*?)\n    \}/)?.[1];
     assert.ok(descriptors, provider);
-    const native = [...descriptors.matchAll(/\bid:\s*("[^"]+"|AntigravityMetric\.\w+)/g)]
-      .map(([, id]) => id.startsWith('"') ? id.slice(1, -1) : antigravityConstants[id]);
-    assert.deepEqual(providerMetrics[provider.toLowerCase()].rows.map((row) => row.id), native, provider);
+    const family = provider.toLowerCase();
+    const native = [...descriptors.matchAll(/\bid:\s*("[^"]+"|AntigravityMetric\.\w+|ResetWatchFeed\.\w+\.metricID)/g)]
+      .map(([, id]) => {
+        if (id.startsWith('"')) return id.slice(1, -1).replace('\\(provider.id)', family);
+        const feed = id.match(/^ResetWatchFeed\.(\w+)\.metricID$/)?.[1];
+        return feed ? `${feed}.resetWatch` : antigravityConstants[id];
+      });
+    assert.deepEqual(providerMetrics[family].rows.map((row) => row.id), native, provider);
   }
 });
 
