@@ -131,12 +131,13 @@ final class AntigravityBankedResetParserTests: XCTestCase {
         ]
 
         XCTAssertEqual(AntigravityBankedResetsDetail.ordered(resets).map(\.resetID), ["soon", "late", "none", "m"])
-        XCTAssertEqual(
-            AntigravityBankedResetsDetail.statusText(for: manager, now: now),
-            "Only your Google One family plan manager can redeem banked resets"
-        )
-        XCTAssertEqual(AntigravityBankedResetsDetail.statusText(for: resets[1], now: now), "No expiration")
-        XCTAssertTrue(AntigravityBankedResetsDetail.statusText(for: resets[3], now: now).hasPrefix("Expires "))
+        let managerLines = AntigravityBankedResetsDetail.statusLines(for: manager, now: now)
+        XCTAssertEqual(managerLines.first, "Only your Google One family plan manager can redeem banked resets")
+        XCTAssertEqual(managerLines.count, 2, "사용 불가 이유와 만료 문구를 함께 표시")
+        XCTAssertEqual(AntigravityBankedResetsDetail.statusLines(for: resets[1], now: now), ["No expiration"])
+        let soonLines = AntigravityBankedResetsDetail.statusLines(for: resets[3], now: now)
+        XCTAssertEqual(soonLines.count, 1)
+        XCTAssertTrue(soonLines[0].hasPrefix("Expires "))
     }
 
     private func reset(

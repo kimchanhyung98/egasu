@@ -54,11 +54,8 @@ struct AntigravityBankedResetsDetail: View {
                 cancelConfirm()
             }
         }
-        .onDisappear {
-            claimTask?.cancel()
-            claimTask = nil
-            onPinChange?(false)
-        }
+        // Reduce Motion 팝오버는 닫아도 뷰 상태를 유지 — 다시 열 때 이전 흐름이 남지 않게 초기화.
+        .onDisappear { resetClaimState() }
     }
 
     /// 사용 가능 항목 먼저, 그다음 만료 임박 순. 만료 없는 항목은 뒤에 배치.
@@ -74,15 +71,20 @@ struct AntigravityBankedResetsDetail: View {
         }.map(\.element)
     }
 
-    static func statusText(for reset: AntigravityBankedReset, now: Date = Date()) -> String {
-        switch reset.ineligibleReason {
-        case .usageBelowThreshold: return L10n.dashboard("Available after you use more of this limit")
-        case .planManagerOnly:
-            return L10n.dashboard("Only your Google One family plan manager can redeem banked resets")
-        case .other: return L10n.dashboard("Not available right now")
-        case nil: break
-        }
-        guard let expiry = reset.expiresAt else { return L10n.dashboard("No expiration") }
+    /// 사용 불가 이유(있으면)와 만료 문구를 각각 한 줄로 반환.
+    static func statusLines(for reset: AntigravityBankedReset, now: Date = Date()) -> [String] {
+        let reason: String? =
+            switch reset.ineligibleReason {
+            case .usageBelowThreshold: L10n.dashboard("Available after you use more of this limit")
+            case .planManagerOnly: L10n.dashboard("Only your Google One family plan manager can redeem banked resets")
+            case .other: L10n.dashboard("Not available right now")
+            case nil: nil
+            }
+        return [reason, expiryText(reset.expiresAt, now: now)].compactMap { $0 }
+    }
+
+    private static func expiryText(_ expiresAt: Date?, now: Date) -> String {
+        guard let expiry = expiresAt else { return L10n.dashboard("No expiration") }
         guard let when = Formatters.whenLabel(at: expiry, mode: .absolute, now: now),
             Formatters.whenLabel(at: expiry, mode: .relative, now: now) != Formatters.imminent
         else { return L10n.dashboard("Expiring soon") }
@@ -104,10 +106,12 @@ struct AntigravityBankedResetsDetail: View {
                             .fixedSize()
                     }
                 }
-                Text(Self.statusText(for: reset))
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(Self.statusLines(for: reset), id: \.self) { line in
+                    Text(line)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 8)
             if claim != nil, reset.claimable, openedExplicitly || hoveredID == reset.resetID, !busy {
@@ -220,6 +224,18 @@ struct AntigravityBankedResetsDetail: View {
             }
             if let onClaimResult { onClaimResult() } else { onPinChange?(false) }
         }
+    }
+
+    /// 진행 중 요청 취소와 화면 흐름 초기화. 재시도 요청 ID는 router가 유지.
+    private func resetClaimState() {
+        claimTask?.cancel()
+        claimTask = nil
+        confirmingID = nil
+        claimingID = nil
+        hoveredID = nil
+        banner = nil
+        finished = false
+        onPinChange?(false)
     }
 
     private func apply(_ outcome: ResetClaimOutcome) {
