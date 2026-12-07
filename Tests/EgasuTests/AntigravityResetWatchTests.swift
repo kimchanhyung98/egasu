@@ -121,7 +121,12 @@ final class AntigravityResetWatchTests: XCTestCase {
     func testResolvedWatchHidesVoteShareAndLeavesCodexUntouched() throws {
         let descriptors = AntigravityProvider().widgetDescriptors
         let descriptor = try XCTUnwrap(descriptors.first { $0.id == "antigravity.resetWatch" })
-        XCTAssertEqual(descriptors.last?.id, "antigravity.resetWatch", "Argon Weekly 뒤에 배치")
+        let ids = descriptors.map(\.id)
+        XCTAssertEqual(
+            ids.firstIndex(of: "antigravity.resetWatch"),
+            ids.firstIndex(of: "antigravity.argonWeekly").map { $0 + 1 },
+            "Argon Weekly 뒤에 배치"
+        )
         let watch = CodexResetWatch(chancePercent: 80, deadline: Self.deadline)
 
         let data = WidgetDataResolver.resolve(
@@ -159,7 +164,11 @@ final class AntigravityResetWatchTests: XCTestCase {
         activeBody(level: level, chanceJSON: chanceJSON, deadlineJSON: "\"\(EgasuISO8601.string(from: deadline))\"")
     }
 
-    private static func activeBody(level: String = "strong", chanceJSON: String = "null", deadlineJSON: String)
+    private static func activeBody(
+        level: String = "strong",
+        chanceJSON: String = "null",
+        deadlineJSON: String
+    )
         -> Data
     {
         Data(

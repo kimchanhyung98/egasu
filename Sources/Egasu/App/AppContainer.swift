@@ -40,6 +40,7 @@ final class AppContainer {
     /// Codex reset credit claim 라우터. 카드별 자체 auth store·usage client 경유 —
     /// 되돌릴 수 없는 claim이 항상 카드가 표시하는 계정의 credential을 사용하도록 보장.
     let codexResetClaim: CodexResetClaimRouter
+    let antigravityBankedResetClaim: AntigravityBankedResetClaimRouter
     private let usageTimer: UsageTimerRouter
     var usageTimerSetting: UsageTimerSetting { usageTimer.usageTimerSetting }
     /// 런치 패스가 reconcile한 account registry. 계정 이름은 여기서 render 시점에 해석.
@@ -304,6 +305,12 @@ final class AppContainer {
             },
             workQueue: workQueue
         )
+        self.antigravityBankedResetClaim = AntigravityBankedResetClaimRouter(
+            providers: providers.compactMap { $0 as? AntigravityProvider },
+            refreshAfterClaim: { [weak dataStore] providerID in
+                await dataStore?.refreshAfterClaim(providerID: providerID)
+            }
+        )
 
         self.privacy = MenuBarPrivacyStore()
         self.localAPI = LocalUsageServer(state: { [layout, enablement, dataStore] in
@@ -489,6 +496,7 @@ final class AppContainer {
             providers: nextProviders.compactMap { $0 as? CodexProvider },
             identityKeys: assembly.identityKeysByCard
         )
+        antigravityBankedResetClaim.reconfigure(providers: nextProviders.compactMap { $0 as? AntigravityProvider })
         usageTimer.reconfigure(
             providers: nextProviders,
             identityKeys: assembly.identityKeysByCard

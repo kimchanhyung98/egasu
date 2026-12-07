@@ -77,6 +77,7 @@ struct WidgetData: Hashable {
     /// direct fixture(preview, share render)에서는 nil — 해당 action 비활성.
     var providerID: String?
     var codexResetClaimBinding: CodexResetClaimBinding?
+    var antigravityBankedResets: AntigravityBankedResetState?
 
     enum SessionStartSignal: Hashable {
         case zeroUsage

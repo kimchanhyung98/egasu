@@ -120,6 +120,7 @@ final class StatusItemController: NSObject {
                     .environment(renaming)
                     .environment(updater)
                     .environment(\.codexResetClaim, container.codexResetClaim)
+                    .environment(\.antigravityBankedResetClaim, container.antigravityBankedResetClaim)
             )
         )
         self.host = host

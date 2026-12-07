@@ -9,7 +9,9 @@
 "About egasu" = "egasuについて";
 "Account" = "アカウント";
 "Activity" = "アクティビティ";
+"Available after you use more of this limit" = "この上限をさらに使用すると利用できます";
 "Back" = "戻る";
+"Banked Reset" = "保存済みリセット";
 "Blended cost per megatoken %@ across %d providers" = "%2$dプロバイダーの100万トークンあたりの平均費用%1$@";
 "Cancel" = "キャンセル";
 "Check for Updates…" = "アップデートを確認…";
@@ -23,6 +25,7 @@
 "Customize…" = "カスタマイズ…";
 "Dashboard" = "ダッシュボード";
 "Dismiss" = "閉じる";
+"Expires %@" = "%@に期限切れ";
 "Expiring soon" = "まもなく期限切れ";
 "Expiry times unavailable" = "有効期限を取得できません";
 "Hide" = "非表示";
@@ -33,11 +36,14 @@
 "Monitor Your AI Subscriptions with egasu" = "egasuでAIサブスクリプションの使用量を確認";
 "Next update in %@" = "%@後に更新";
 "No Enabled Providers" = "有効なプロバイダーがありません";
+"No expiration" = "期限なし";
 "No metrics to show" = "表示する指標がありません";
+"Not available right now" = "現在は利用できません";
 "Nothing to reset right now" = "現在リセットする使用量はありません";
 "OK" = "OK";
 "Only includes %@." = "%@のみを含みます。";
 "egasu %@ is ready to download." = "egasu %@をダウンロードできます。";
+"Only your Google One family plan manager can redeem banked resets" = "保存済みリセットを使えるのはGoogle Oneファミリープランの管理者のみです";
 "Opens %@ status page in your browser." = "ブラウザで%@のステータスページを開きます。";
 "Options" = "オプション";
 "Queued" = "待機中";

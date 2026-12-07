@@ -47,6 +47,7 @@ const declared: Record<string, Array<[string, string]>> = {
     ['antigravity.claudeWeekly', 'Claude Weekly'],
     ['antigravity.argonWeekly', 'Argon Weekly'],
     ['antigravity.resetWatch', 'Reset Watch'],
+    ['antigravity.bankedResets', 'Banked Resets'],
   ],
   copilot: [
     ['copilot.premium', 'Credits'],
@@ -121,7 +122,7 @@ const declared: Record<string, Array<[string, string]>> = {
 
 /** 계정 상세의 구역 구분. All Usage 배치는 이 목록을 읽지 않음. */
 const onDemandIDs = new Set([
-  'antigravity.claude', 'antigravity.claudeWeekly', 'antigravity.resetWatch',
+  'antigravity.claude', 'antigravity.claudeWeekly', 'antigravity.resetWatch', 'antigravity.bankedResets',
   'claude.trend', 'claude.extra', 'claude.sonnet',
   'claude.today', 'claude.yesterday', 'claude.last30',
   'codex.trend', 'codex.resetWatch', 'codex.rateLimitResets', 'codex.spark', 'codex.sparkWeekly',

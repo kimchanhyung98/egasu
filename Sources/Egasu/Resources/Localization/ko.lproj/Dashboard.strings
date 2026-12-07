@@ -9,7 +9,9 @@
 "About egasu" = "egasu 정보";
 "Account" = "계정";
 "Activity" = "활동";
+"Available after you use more of this limit" = "이 한도를 더 사용한 뒤 사용할 수 있습니다";
 "Back" = "뒤로";
+"Banked Reset" = "보관된 초기화권";
 "Blended cost per megatoken %@ across %d providers" = "공급자 %2$d개의 백만 토큰당 평균 비용 %1$@";
 "Cancel" = "취소";
 "Check for Updates…" = "업데이트 확인…";
@@ -23,6 +25,7 @@
 "Customize…" = "커스터마이즈…";
 "Dashboard" = "대시보드";
 "Dismiss" = "닫기";
+"Expires %@" = "%@ 만료";
 "Expiring soon" = "곧 만료";
 "Expiry times unavailable" = "만료 시간을 확인할 수 없습니다";
 "Hide" = "숨기기";
@@ -33,11 +36,14 @@
 "Monitor Your AI Subscriptions with egasu" = "egasu로 AI 구독 사용량 확인";
 "Next update in %@" = "%@ 후 업데이트";
 "No Enabled Providers" = "활성화된 공급자 없음";
+"No expiration" = "만료 없음";
 "No metrics to show" = "표시할 지표가 없습니다";
+"Not available right now" = "지금은 사용할 수 없습니다";
 "Nothing to reset right now" = "현재 초기화할 사용량이 없습니다";
 "OK" = "확인";
 "Only includes %@." = "%@만 포함합니다.";
 "egasu %@ is ready to download." = "egasu %@ 버전을 다운로드할 수 있습니다.";
+"Only your Google One family plan manager can redeem banked resets" = "Google One 가족 요금제 관리자만 보관된 초기화권을 사용할 수 있습니다";
 "Opens %@ status page in your browser." = "브라우저에서 %@ 상태 페이지를 엽니다.";
 "Options" = "옵션";
 "Queued" = "대기 중";

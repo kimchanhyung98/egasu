@@ -47,6 +47,9 @@ enum WidgetDataResolver {
                 result.valueTooltipNote = details.joined(separator: "\n").nilIfEmpty
             }
             result.codexResetClaimBinding = snapshot.codexResetClaimBinding
+            if descriptor.metricLabel == AntigravityBankedResetParser.metricLabel {
+                result.antigravityBankedResets = snapshot.antigravityBankedResets
+            }
         } else if let snapshot, descriptor.sample.isUsagePeriod,
             snapshot.usageHistory != nil, snapshot.refreshFailure == nil,
             snapshot.warning == nil, snapshot.isDegraded != true

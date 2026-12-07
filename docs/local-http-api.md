@@ -136,7 +136,7 @@ Antigravity는 잔여 비율에서 계산하므로 `used`·`remaining`이 정수
 | Claude | `session`, `weekly`, `sonnet`, `fable`, `extraUsage` |
 | Codex | `session`, `weekly`, `monthly`, `spark`, `sparkWeekly`, `sparkMonthly`, `credits`, `creditValue`, `individualCredits`, `rateLimitResets` |
 | Cursor | `totalUsage`, `autoUsage`, `apiUsage`, `onDemand`, `requests`, `credits` |
-| Antigravity | `geminiSession`, `geminiWeekly`, `nonGeminiSession`, `nonGeminiWeekly`, `argonWeekly` |
+| Antigravity | `geminiSession`, `geminiWeekly`, `nonGeminiSession`, `nonGeminiWeekly`, `argonWeekly`, `bankedResets` |
 | Copilot | `premiumCredits`, `extraUsage`, `orgCredits`, `orgSpend`, `chat`, `completions` |
 | DeepSeek | `balanceUSD` (단위 `usd`), `balanceCNY` (단위 `cny`) |
 | Devin | `daily`, `weekly`, `extraUsageBalance` |
