@@ -22,7 +22,7 @@
   border: 1px solid var(--border-card);
   border-radius: 7px;
   background: transparent;
-  color: var(--ink-body);
+  color: #707070;
   font-size: 13px;
   line-height: 16px;
   font-weight: 500;
@@ -75,14 +75,13 @@
   margin-top: 7px;
   font-size: 14px;
   line-height: 20px;
-  color: var(--ink-body);
+  color: #707070;
 }
 .tour-caption span { display: block; }
 .tour-caption .tour-note {
   margin-top: 14px;
   font-size: 12px;
   line-height: 18px;
-  color: var(--ink-code);
 }
 [data-tour-caption-visible] .tour-caption,
 html:not(.js) .tour-caption {
