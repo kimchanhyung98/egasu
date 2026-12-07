@@ -158,6 +158,7 @@
 "Up to %d" = "최대 %d개";
 
 "%lld%% left" = "%lld%% 남음";
+"Alert when Reset Watch expects Antigravity limits to reset soon" = "Reset Watch가 Antigravity 한도 초기화가 곧 있을 것으로 예상하면 알림";
 "Alert when Reset Watch expects Codex limits to reset soon" = "Reset Watch가 Codex 한도 초기화가 곧 있을 것으로 예상하면 알림";
 "Check Automatically" = "자동으로 확인";
 "Codex" = "Codex";

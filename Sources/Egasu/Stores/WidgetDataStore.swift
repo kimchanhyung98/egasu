@@ -53,6 +53,7 @@ final class WidgetDataStore {
     var localSnapshots: [String: ProviderSnapshot] { refreshCoordinator.localSnapshots }
     /// 인증·사용량 조회와 독립된 공개 Reset Watch 값 — 모든 Codex 카드가 공유.
     private var codexResetWatch = CodexResetWatchResult()
+    private var antigravityResetWatch = CodexResetWatchResult()
     var refreshingProviderIDs: Set<String> { refreshCoordinator.refreshingProviderIDs }
     /// 마지막 사용량 배치 종료 시각. 첫 배치 전에는 nil.
     var lastRefreshAt: Date? {
@@ -675,9 +676,20 @@ final class WidgetDataStore {
     }
 
     func setCodexResetWatch(_ watch: CodexResetWatch?, refreshFailed: Bool = false, isAbsent: Bool = false) {
-        let result = CodexResetWatchResult(watch: watch, refreshFailed: refreshFailed, isAbsent: isAbsent)
-        guard codexResetWatch != result else { return }
-        codexResetWatch = result
+        setResetWatch(CodexResetWatchResult(watch: watch, refreshFailed: refreshFailed, isAbsent: isAbsent), for: .codex)
+    }
+
+    func setResetWatch(_ result: CodexResetWatchResult, for feed: ResetWatchFeed) {
+        var result = result
+        result.refreshCancelled = false
+        switch feed {
+        case .codex:
+            guard codexResetWatch != result else { return }
+            codexResetWatch = result
+        case .antigravity:
+            guard antigravityResetWatch != result else { return }
+            antigravityResetWatch = result
+        }
     }
 
     func data(for descriptor: WidgetDescriptor) -> WidgetData {
@@ -686,7 +698,8 @@ final class WidgetDataStore {
         var result = WidgetDataResolver.resolve(
             descriptor,
             snapshot: snapshot,
-            codexResetWatch: codexResetWatch
+            codexResetWatch: codexResetWatch,
+            antigravityResetWatch: antigravityResetWatch
         )
 
         // 대시보드·공유 이미지·메뉴 막대의 공통 표시 설정 적용 지점.
@@ -731,7 +744,8 @@ final class WidgetDataStore {
                 let previousData = WidgetDataResolver.resolve(
                     descriptor,
                     snapshot: snapshot,
-                    codexResetWatch: codexResetWatch
+                    codexResetWatch: codexResetWatch,
+                    antigravityResetWatch: antigravityResetWatch
                 ).presented(at: at)
                 wasBurning = BurningFast.isBurning(previousData, now: at, wasBurning: true)
             }

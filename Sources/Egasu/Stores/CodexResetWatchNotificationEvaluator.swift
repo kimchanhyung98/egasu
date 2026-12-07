@@ -1,13 +1,13 @@
 import Foundation
 
-/// 공개 리셋 예측·예정의 전역 알림 — 계정 수와 무관하게 이벤트별 전달 기록 유지.
+/// 공개 리셋 예측·예정의 전역 알림 — 계정 수와 무관하게 출처·이벤트별 전달 기록 유지.
 @MainActor
 final class CodexResetWatchNotificationEvaluator {
-    static var settingLabel: String { L10n.metrics("Codex Reset Watch") }
-    private static let deliveredKey = "openusage.notifications.codexResetWatch.delivered.v1"
+    static var settingLabel: String { ResetWatchFeed.codex.settingLabel }
 
     typealias Post = @MainActor (String, String, String, String, @MainActor () -> Bool) async -> Bool
 
+    let feed: ResetWatchFeed
     private let defaults: UserDefaults
     let isEnabled: @MainActor () -> Bool
     private let now: @MainActor () -> Date
@@ -20,6 +20,7 @@ final class CodexResetWatchNotificationEvaluator {
     private var deliveryTask: Task<Void, Never>?
 
     init(
+        feed: ResetWatchFeed = .codex,
         defaults: UserDefaults = .standard,
         isEnabled: @escaping @MainActor () -> Bool,
         now: @escaping @MainActor () -> Date = Date.init,
@@ -33,11 +34,12 @@ final class CodexResetWatchNotificationEvaluator {
             )
         }
     ) {
+        self.feed = feed
         self.defaults = defaults
         self.isEnabled = isEnabled
         self.now = now
         self.post = post
-        self.deliveredIDs = defaults.stringArray(forKey: Self.deliveredKey) ?? []
+        self.deliveredIDs = defaults.stringArray(forKey: feed.deliveredKey) ?? []
         self.enabled = isEnabled()
     }
 
@@ -59,7 +61,7 @@ final class CodexResetWatchNotificationEvaluator {
         if isEnabled(), !result.refreshFailed, !result.refreshCancelled,
             let watch = result.watch, watch.eventID == nil
         {
-            AppLog.warn(.notifications, "Skipping Codex Reset Watch notification: event identity unavailable")
+            AppLog.warn(.notifications, "Skipping \(feed.rawValue) Reset Watch notification: event identity unavailable")
         }
         needsEvaluation = true
         if let deliveryTask { return deliveryTask }
@@ -82,12 +84,10 @@ final class CodexResetWatchNotificationEvaluator {
             }
             let deliveryGeneration = generation
             let delivered = await post(
-                "codex.resetWatch",
-                Self.settingLabel,
+                feed.metricID,
+                feed.settingLabel,
                 watch.isScheduled ? L10n.metrics("Scheduled Reset") : L10n.metrics("Reset Forecast"),
-                watch.isScheduled
-                    ? L10n.metrics("A community report lists an upcoming Codex reset.")
-                    : L10n.metrics("A new community forecast for a Codex reset is available.")
+                watch.isScheduled ? feed.scheduledNotificationBody : feed.forecastNotificationBody
             ) { [self] in
                 !Task.isCancelled && generation == deliveryGeneration
                     && candidate().map { !eventIDs(for: $0).isDisjoint(with: identifiers) } == true
@@ -108,7 +108,7 @@ final class CodexResetWatchNotificationEvaluator {
         let updated = Array((previous + identifiers.sorted()).suffix(128))
         guard updated != deliveredIDs else { return }
         deliveredIDs = updated
-        defaults.set(deliveredIDs, forKey: Self.deliveredKey)
+        defaults.set(deliveredIDs, forKey: feed.deliveredKey)
     }
 
     private func candidate() -> CodexResetWatch? {

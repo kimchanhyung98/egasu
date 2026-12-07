@@ -58,6 +58,12 @@ struct SettingsAlertsTab: View {
                     info: L10n.settings("Alert when Reset Watch expects Codex limits to reset soon")
                 )
             }
+            Toggle(isOn: $notifications.antigravityResetWatch) {
+                SettingsTitle(
+                    title: ResetWatchFeed.antigravity.settingLabel,
+                    info: L10n.settings("Alert when Reset Watch expects Antigravity limits to reset soon")
+                )
+            }
             if notifications.anyEnabled, authorization != .authorized {
                 permissionNotice
             }

@@ -158,6 +158,7 @@
 "Up to %d" = "最大%d個";
 
 "%lld%% left" = "残り%lld%%";
+"Alert when Reset Watch expects Antigravity limits to reset soon" = "Reset WatchがAntigravityの上限リセットが近いと予想したときに通知";
 "Alert when Reset Watch expects Codex limits to reset soon" = "Reset WatchがCodexの上限リセットが近いと予想したときに通知";
 "Check Automatically" = "自動的に確認";
 "Codex" = "Codex";

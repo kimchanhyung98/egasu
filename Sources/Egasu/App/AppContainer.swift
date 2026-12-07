@@ -62,8 +62,8 @@ final class AppContainer {
     private let refreshTask = AccountRefreshTaskHolder()
     private let usageTimerCheckTask = AccountRefreshTaskHolder()
     private let workQueue: BackgroundWorkQueue
-    /// Codex 인증·usage refresh와 분리된 공개 Reset Watch 조회 주기.
-    let resetWatchCoordinator: CodexResetWatchCoordinator
+    /// 인증·usage refresh와 분리된 출처별 공개 Reset Watch 조회 주기.
+    let resetWatchChannels: [ResetWatchChannel]
     private(set) var nextUsageTimerCheckAt: Date?
     /// Settings·주기·수동 refresh가 같은 외부 Claude 로그인을 동시에 귀속하지 않도록 직렬화.
     private var isReconcilingExternalClaudeAuthentication = false
@@ -174,26 +174,20 @@ final class AppContainer {
         // iCloud identity 초기화 오류도 기존 공유 동의에 따라 수집하도록 먼저 구독.
         telemetry.startDiagnostics()
         let providerStatus = ProviderStatusStore(http: ProviderStatusHTTPClient(), workQueue: workQueue)
-        let resetWatchStore = CodexResetWatchStore(workQueue: workQueue)
-        let resetWatchNotifications = CodexResetWatchNotificationEvaluator(
-            isEnabled: { [weak dataStore, enablement, notificationSettings] in
-                notificationSettings.codexResetWatch
-                    && (dataStore?.knownProviderIDs.contains {
-                        ProviderAccountID.family(of: $0) == "codex" && enablement.isEnabled($0)
-                    } ?? false)
-            }
-        )
-        let resetWatchCoordinator = CodexResetWatchCoordinator(
-            load: { force in await resetWatchStore.currentResult(force: force) },
-            publish: { [dataStore, resetWatchNotifications] in
-                dataStore.setCodexResetWatch($0.watch, refreshFailed: $0.refreshFailed, isAbsent: $0.isAbsent)
-                resetWatchNotifications.receive($0)
-            }
-        )
-        notificationSettings.onCodexResetWatchChange = { [weak resetWatchNotifications, weak resetWatchCoordinator] in
-            resetWatchNotifications?.configurationDidChange()
-            if resetWatchNotifications?.isEnabled() == true, resetWatchCoordinator?.isActive == true {
-                Task { await resetWatchCoordinator?.refreshNow() }
+        let resetWatchChannels = ResetWatchFeed.allCases.map {
+            ResetWatchChannel(
+                feed: $0,
+                dataStore: dataStore,
+                enablement: enablement,
+                notificationSettings: notificationSettings,
+                workQueue: workQueue
+            )
+        }
+        for channel in resetWatchChannels {
+            let onChange: @MainActor () -> Void = { [weak channel] in channel?.notificationSettingDidChange() }
+            switch channel.feed {
+            case .codex: notificationSettings.onCodexResetWatchChange = onChange
+            case .antigravity: notificationSettings.onAntigravityResetWatchChange = onChange
             }
         }
         let iCloudSync = ICloudUsageSyncStore(dataStore: dataStore, workQueue: workQueue)
@@ -203,10 +197,13 @@ final class AppContainer {
             dataStore?.clearFailureBackoff(for: id)
             providerStatus?.providerEnabled(id)
         }
-        enablement.onChange = { [weak dataStore, weak iCloudSync, weak resetWatchNotifications] in
+        let resetWatchConfigurationChanges = resetWatchChannels.map { channel in
+            { @MainActor [weak channel] in channel?.notifications.configurationDidChange() }
+        }
+        enablement.onChange = { [weak dataStore, weak iCloudSync] in
             dataStore?.providerEnablementDidChange()
             iCloudSync?.scheduleWrite()
-            resetWatchNotifications?.configurationDidChange()
+            for configurationDidChange in resetWatchConfigurationChanges { configurationDidChange() }
         }
         // 신규 설치는 최소 구성으로 시작 — enabled-provider 목록 seed. 이후 런치에서는 no-op.
         self.seedTask = FirstRunSeeder.seedIfNeeded(
@@ -294,7 +291,7 @@ final class AppContainer {
         self.providerStatus = providerStatus
         self.iCloudSync = iCloudSync
         self.tokscaleSync = TokscaleSyncStore(workQueue: workQueue)
-        self.resetWatchCoordinator = resetWatchCoordinator
+        self.resetWatchChannels = resetWatchChannels
 
         // Codex 카드별 claim service — 각 카드의 credential 로딩·HTTP client 공유로 claim auth가 카드와 불일치 불가.
         // claim 성공 시 해당 카드 강제 refresh — in-flight refresh는 pre-claim 사용량일 수 있어 실제 실행까지 재시도 (bounded).
@@ -329,13 +326,7 @@ final class AppContainer {
         codexResetClaim.onUnavailable = { [weak dataStore] cardID, credits in
             dataStore?.codexCreditsUnavailable(cardID: cardID, credits: credits)
         }
-        resetWatchCoordinator.observeActivity { [layout, resetWatchNotifications] in
-            resetWatchNotifications.configurationDidChange()
-            return Self.needsResetWatch(
-                layout: layout,
-                notificationsEnabled: resetWatchNotifications.isEnabled()
-            )
-        }
+        for channel in resetWatchChannels { channel.observeActivity(layout: layout) }
         self.refreshTask.task = AppRefreshLoop.start(
             dataStore: dataStore,
             providerStatus: providerStatus,
@@ -519,7 +510,11 @@ final class AppContainer {
         guard !isRefreshingAll, !accountSwitch.isSwitching else { return }
         isRefreshingAll = true
         defer { isRefreshingAll = false }
-        let resetWatchTask = force ? Task { await resetWatchCoordinator.refreshNow() } : nil
+        let resetWatchTask =
+            force
+            ? Task { [resetWatchChannels] in
+                for channel in resetWatchChannels { await channel.coordinator.refreshNow() }
+            } : nil
         await ProviderRefreshContext.$isManual.withValue(true) {
             await reconcileExternalClaudeAuthenticationAndRefreshCatalog()
         }

@@ -266,6 +266,12 @@ Settings의 **Reset Times**와 같은 전역 설정 사용.
 첫 조회 전에는 활성 지표마다 대기 행 표시.
 예측 만료 시 행 타이머 중단.
 
+### Antigravity Reset Watch
+
+Codex Reset Watch와 같은 막대·기한·만료 규칙 적용.
+출처가 확률을 제공하지 않아 단계별 고정 예측값 표시 — 규칙은 [Antigravity Reset Watch](/docs/providers/antigravity.md#reset-watch) 참조.
+커뮤니티 투표율 표시 없음.
+
 ### 한도가 없는 지표
 
 일일 지출·잔액은 값 칸에 `$4.08`·`1.2M` 같은 값으로 표시.
@@ -383,7 +389,7 @@ All Usage의 프로바이더 섹션 공유 이미지는 현재 표시 중인 계
 - **Hide**는 계정별 지표를 그 계정에서, 공통 지표를 프로바이더 전체에서 숨김.
   숨긴 지표는 All Usage·Priority·메뉴 막대에서 제외하고 해당 고정 해제.
   해당 지표의 할당량 알림도 제외.
-  Codex Reset Watch는 지표를 숨겨도 별도 알림 설정에 따라 통지.
+  Codex·Antigravity Reset Watch는 지표를 숨겨도 별도 알림 설정에 따라 통지.
   다시 표시하려면 **⌘Z** 또는 [계정 상세](/docs/accounts.md#계정-상세)의 표시 스위치.
 - **Rename**은 계정 줄의 이름 자리에서 바로 편집 — Return 저장, Esc 취소.
   Privacy Mode가 켜져 있으면 대시보드의 Rename은 비활성화하며, 이름 편집은 Accounts의 계정 상세에서 가능.

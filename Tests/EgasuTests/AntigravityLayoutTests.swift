@@ -6,7 +6,7 @@ import XCTest
 @MainActor
 final class AntigravityLayoutTests: XCTestCase {
 
-    func testFreshDefaultsSeedFiveMetrics() {
+    func testFreshDefaultsSeedAllMetrics() {
         let store = makeStore("FreshDefaults")
 
         XCTAssertEqual(
@@ -14,7 +14,9 @@ final class AntigravityLayoutTests: XCTestCase {
             [
                 "antigravity.geminiPro", "antigravity.geminiWeekly",
                 "antigravity.claude", "antigravity.claudeWeekly", "antigravity.argonWeekly",
+                "antigravity.resetWatch",
             ]
+
         )
 
         XCTAssertTrue(store.priorityPinIDs.isEmpty, "새 설치는 고정 없이 시작")
@@ -28,6 +30,7 @@ final class AntigravityLayoutTests: XCTestCase {
                 "antigravity.claude",
                 "antigravity.claudeWeekly",
                 "antigravity.argonWeekly",
+                "antigravity.resetWatch",
             ]
         )
     }
@@ -48,7 +51,9 @@ final class AntigravityLayoutTests: XCTestCase {
             [
                 "antigravity.geminiPro", "antigravity.geminiWeekly",
                 "antigravity.claude", "antigravity.claudeWeekly", "antigravity.argonWeekly",
+                "antigravity.resetWatch",
             ]
+
         )
         XCTAssertTrue(store.hasSpendCapableProvider)
         XCTAssertEqual(store.spendCapableProviders.map(\.id), ["antigravity"])
@@ -96,7 +101,9 @@ final class AntigravityLayoutTests: XCTestCase {
         let registry = WidgetRegistry.antigravityOnly
         let oldRegistry = WidgetRegistry(
             providers: registry.providers,
-            descriptors: registry.descriptors.filter { $0.id != "antigravity.argonWeekly" }
+            descriptors: registry.descriptors.filter {
+                $0.id != "antigravity.argonWeekly" && $0.id != "antigravity.resetWatch"
+            }
         )
         let previous = LayoutStore(registry: oldRegistry, defaults: defaults, storageKey: "layout")
         XCTAssertEqual(previous.orderedSupportedMetrics(for: "antigravity").map(\.id), priorOrder)
@@ -104,11 +111,69 @@ final class AntigravityLayoutTests: XCTestCase {
 
         XCTAssertEqual(
             store.orderedSupportedMetrics(for: "antigravity").map(\.id),
-            priorOrder + ["antigravity.argonWeekly"]
+            priorOrder + ["antigravity.argonWeekly", "antigravity.resetWatch"]
         )
         XCTAssertTrue(store.isMetricEnabled("antigravity.argonWeekly"))
         XCTAssertEqual(store.priorityPinIDs, ["antigravity.claude"])
         XCTAssertNil(defaults.object(forKey: "layout.expandedMetrics"))
+    }
+
+    func testResetWatchJoinsSavedLayoutAfterArgonWithoutChangingVisibilityOrPins() {
+        let defaults = makeDefaults("ResetWatchUpgrade")
+        let priorOrder = [
+            "antigravity.claudeWeekly", "antigravity.argonWeekly", "antigravity.claude", "antigravity.geminiPro",
+            "antigravity.geminiWeekly",
+        ]
+        saveStored(
+            priorOrder.filter { $0 != "antigravity.claude" }.map { PlacedWidget(descriptorID: $0) },
+            forKey: "layout",
+            in: defaults
+        )
+        saveStored(["antigravity": priorOrder], forKey: "layout.metricOrderByProvider", in: defaults)
+        defaults.set(["antigravity.geminiWeekly"], forKey: "layout.priorityPins")
+        let registry = WidgetRegistry.antigravityOnly
+        let oldRegistry = WidgetRegistry(
+            providers: registry.providers,
+            descriptors: registry.descriptors.filter { $0.id != "antigravity.resetWatch" }
+        )
+        let previous = LayoutStore(registry: oldRegistry, defaults: defaults, storageKey: "layout")
+        XCTAssertFalse(previous.isMetricEnabled("antigravity.claude"))
+
+        let store = LayoutStore(registry: registry, defaults: defaults, storageKey: "layout")
+
+        XCTAssertEqual(
+            store.orderedSupportedMetrics(for: "antigravity").map(\.id),
+            priorOrder + ["antigravity.resetWatch"]
+        )
+        XCTAssertTrue(store.isMetricEnabled("antigravity.resetWatch"))
+        XCTAssertFalse(store.isMetricEnabled("antigravity.claude"), "숨긴 지표 유지")
+        XCTAssertEqual(store.priorityPinIDs, ["antigravity.geminiWeekly"])
+    }
+
+    func testDirectLegacyUpgradeShowsResetWatchAndKeepsHiddenMetrics() {
+        let defaults = makeDefaults("ResetWatchDirectLegacy")
+        let priorOrder = [
+            "antigravity.geminiPro", "antigravity.geminiWeekly", "antigravity.claude", "antigravity.claudeWeekly",
+            "antigravity.argonWeekly",
+        ]
+        saveStored(
+            priorOrder.filter { $0 != "antigravity.claude" }.map { PlacedWidget(descriptorID: $0) },
+            forKey: "layout",
+            in: defaults
+        )
+        saveStored(["antigravity": priorOrder], forKey: "layout.metricOrderByProvider", in: defaults)
+        defaults.set(["antigravity.geminiWeekly"], forKey: "layout.priorityPins")
+        XCTAssertNil(defaults.object(forKey: "layout.disabledMetrics"))
+
+        let store = LayoutStore(registry: .antigravityOnly, defaults: defaults, storageKey: "layout")
+
+        XCTAssertEqual(
+            store.orderedSupportedMetrics(for: "antigravity").map(\.id),
+            priorOrder + ["antigravity.resetWatch"]
+        )
+        XCTAssertTrue(store.isMetricEnabled("antigravity.resetWatch"))
+        XCTAssertFalse(store.isMetricEnabled("antigravity.claude"), "숨긴 지표 유지")
+        XCTAssertEqual(store.priorityPinIDs, ["antigravity.geminiWeekly"])
     }
 
     func testSavedGeminiFlashStateStaysInvisibleWhileItsTombstonesAreRetained() {

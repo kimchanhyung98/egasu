@@ -122,10 +122,14 @@ extension AppContainer {
     }
 
     /// Reset Watch 조회 조건 — 대시보드에 표시 중이거나 알림이 켜져 있을 때만.
-    static func needsResetWatch(layout: LayoutStore, notificationsEnabled: Bool) -> Bool {
+    static func needsResetWatch(
+        layout: LayoutStore,
+        notificationsEnabled: Bool,
+        metricID: String = ResetWatchFeed.codex.metricID
+    ) -> Bool {
         notificationsEnabled
             || layout.orderedRefreshDescriptors().contains {
-                ProviderAccountID.canonicalMetricID($0.id) == "codex.resetWatch"
+                ProviderAccountID.canonicalMetricID($0.id) == metricID
                     && !hidesMetric($0.id, onCard: $0.providerID)
             }
     }

@@ -88,6 +88,8 @@ struct WidgetData: Hashable {
         var refreshFailed = false
         var communityYesPercent: Double?
         var isScheduled = false
+        /// 출처가 커뮤니티 투표를 제공하는지 — 미제공 출처는 투표율 안내 생략.
+        var hasCommunityVotes = true
     }
 
     var isForecast: Bool { forecast != nil }
@@ -102,7 +104,8 @@ struct WidgetData: Hashable {
         return percent / 100
     }
     var communityVoteLabel: String? {
-        guard hasData, let forecast, !forecast.isScheduled, forecast.deadline != nil else { return nil }
+        guard hasData, let forecast, forecast.hasCommunityVotes, !forecast.isScheduled, forecast.deadline != nil
+        else { return nil }
         guard let percent = forecast.communityYesPercent else { return L10n.metrics("Vote share unavailable") }
         return L10n.metrics("%lld%% expect a reset", Int(percent))
     }

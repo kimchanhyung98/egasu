@@ -32,7 +32,7 @@ struct CodexResetWatchResult: Equatable, Sendable {
 
 typealias CodexResetWatchLoading = @Sendable (_ force: Bool) async -> CodexResetWatchResult
 
-/// 공개 Reset Watch 응답의 검증·ETag·backoff·single-flight 소유자.
+/// 공개 Reset Watch 응답의 검증·ETag·backoff·single-flight 소유자 — 출처는 `feed`로 구분.
 actor CodexResetWatchStore {
     private static let fallbackFreshAge: TimeInterval = 60
     private static let maximumFreshAge: TimeInterval = 5 * 60
@@ -59,9 +59,10 @@ actor CodexResetWatchStore {
         )
     }
 
+    private let feed: ResetWatchFeed
     private let http: any HTTPClient
     private let endpoint: URL
-    private let votesEndpoint: URL
+    private let votesEndpoint: URL?
     private let now: @Sendable () -> Date
     private let workQueue: BackgroundWorkQueue
 
@@ -76,15 +77,17 @@ actor CodexResetWatchStore {
     private var refreshTask: Task<CodexResetWatchResult, Never>?
 
     init(
+        feed: ResetWatchFeed = .codex,
         http: any HTTPClient = URLSessionHTTPClient(sendsCookies: false),
-        endpoint: URL = URL(string: "https://codex-resets.com/api/v1/status")!,
-        votesEndpoint: URL = URL(string: "https://codex-resets.com/api/watch/votes")!,
+        endpoint: URL? = nil,
+        votesEndpoint: URL? = nil,
         now: @escaping @Sendable () -> Date = Date.init,
         workQueue: BackgroundWorkQueue = BackgroundWorkQueue()
     ) {
+        self.feed = feed
         self.http = http
-        self.endpoint = endpoint
-        self.votesEndpoint = votesEndpoint
+        self.endpoint = endpoint ?? feed.statusEndpoint
+        self.votesEndpoint = feed.hasCommunityVotes ? votesEndpoint ?? feed.votesEndpoint : nil
         self.now = now
         self.workQueue = workQueue
     }
@@ -151,7 +154,9 @@ actor CodexResetWatchStore {
             let receivedAt = now()
             switch response.statusCode {
             case 200:
-                let decoded = await withCommunityVotes(try Self.decodeRepresentation(response.body, at: receivedAt))
+                let decoded = await withCommunityVotes(
+                    try Self.decodeRepresentation(response.body, at: receivedAt, feed: feed)
+                )
                 let policy = Self.cachePolicy(response.header("cache-control"), fallback: .fallback)
                 representation = policy.allowsStorage ? decoded : nil
                 etag = policy.allowsStorage ? response.header("etag") : nil
@@ -159,7 +164,7 @@ actor CodexResetWatchStore {
                 applyFreshness(policy, receivedAt: receivedAt, representation: decoded)
                 retryNotBefore = .distantPast
                 refreshFailed = false
-                AppDiagnostics.record(.resetWatchFetch, result: .success, providerID: "codex")
+                AppDiagnostics.record(.resetWatchFetch, result: .success, providerID: feed.providerID)
                 return result(watch(from: decoded, at: now()))
             case 304:
                 guard let cached = representation else { throw FetchError.notModifiedWithoutCache }
@@ -175,7 +180,7 @@ actor CodexResetWatchStore {
                 }
                 retryNotBefore = .distantPast
                 refreshFailed = false
-                AppDiagnostics.record(.resetWatchFetch, result: .success, providerID: "codex")
+                AppDiagnostics.record(.resetWatchFetch, result: .success, providerID: feed.providerID)
                 return result(watch(from: representation, at: now()))
             case 429:
                 let retrySeconds =
@@ -184,7 +189,12 @@ actor CodexResetWatchStore {
                 retryNotBefore = receivedAt.addingTimeInterval(retrySeconds)
                 extendStaleUntilRetry()
                 refreshFailed = true
-                AppDiagnostics.record(.resetWatchFetch, result: .failure, category: .rateLimited, providerID: "codex")
+                AppDiagnostics.record(
+                    .resetWatchFetch,
+                    result: .failure,
+                    category: .rateLimited,
+                    providerID: feed.providerID
+                )
                 return result(
                     lastPolicy.requiresValidation ? nil : representation.flatMap { watch(from: $0, at: now()) }
                 )
@@ -206,7 +216,7 @@ actor CodexResetWatchStore {
             retryNotBefore = failedAt.addingTimeInterval(Self.failureRetryAge)
             extendStaleUntilRetry()
             refreshFailed = true
-            AppDiagnostics.failure(.resetWatchFetch, error: error, providerID: "codex")
+            AppDiagnostics.failure(.resetWatchFetch, error: error, providerID: feed.providerID)
             return result(lastPolicy.requiresValidation ? nil : representation.flatMap { watch(from: $0, at: now()) })
         }
     }
@@ -217,7 +227,9 @@ actor CodexResetWatchStore {
     }
 
     private func withCommunityVotes(_ representation: Representation) async -> Representation {
-        guard case .watch(var watch) = representation, !watch.isScheduled, !watch.isExpired(at: now()) else {
+        guard let votesEndpoint, case .watch(var watch) = representation, !watch.isScheduled,
+            !watch.isExpired(at: now())
+        else {
             return representation
         }
         watch.communityYesPercent = nil
@@ -269,7 +281,14 @@ actor CodexResetWatchStore {
         staleUntil = nextStale
     }
 
-    private static func decodeRepresentation(_ body: Data, at date: Date) throws -> Representation {
+    private static func decodeRepresentation(
+        _ body: Data,
+        at date: Date,
+        feed: ResetWatchFeed
+    ) throws -> Representation {
+        if feed == .antigravity {
+            return try AntigravityResetWatchDecoder.decode(body, at: date).map(Representation.watch) ?? .absent
+        }
         let payload = try JSONDecoder().decode(StatusPayload.self, from: body)
         if let scheduled = payload.data.scheduledReset {
             let scheduledFor: Date?
