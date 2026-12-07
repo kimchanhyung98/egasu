@@ -2,6 +2,43 @@ import { test, expect, openHome } from './fixtures';
 
 const stages = ['menu-bar', 'dashboard', 'statistics', 'reset-watch', 'soft-limit', 'accounts'];
 
+function contrastRatio(text: string, background: string): number {
+  const luminance = (rgb: string) => {
+    const channels = rgb.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+    if (!channels) throw new Error(`Expected an opaque RGB color, got ${rgb}`);
+    const [r, g, b] = channels.slice(1).map(channel => {
+      const value = Number(channel) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [dark, light] = [luminance(text), luminance(background)].sort((a, b) => a - b);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+test('unselected feature tabs and tour captions meet minimum text contrast', async ({ page }) => {
+  await openHome(page);
+  const tour = page.locator('[data-feature-tour]');
+  await tour.locator('[data-tour-tab="reset-watch"]').click();
+  const description = tour.locator('[data-tour-description="reset-watch"]');
+  const labels = [
+    tour.locator('[data-tour-tab="dashboard"][aria-selected="false"]'),
+    description.locator('p:not(.tour-note)'),
+    description.locator('.tour-note'),
+  ];
+  for (const label of labels) {
+    await expect(label).toBeVisible();
+    const { text, background } = await label.evaluate(element => {
+      let surface = element;
+      while (getComputedStyle(surface).backgroundColor === 'rgba(0, 0, 0, 0)' && surface.parentElement) {
+        surface = surface.parentElement;
+      }
+      return { text: getComputedStyle(element).color, background: getComputedStyle(surface).backgroundColor };
+    });
+    expect.soft(contrastRatio(text, background), await label.innerText()).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
 test('Escape completes a running tour when focus remains outside the section', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await openHome(page);
