@@ -26,6 +26,8 @@
 "30 Days" = "30일";
 "A community report lists an upcoming Codex reset." = "커뮤니티에 Codex 초기화 예정 정보가 있습니다.";
 "A new community forecast for a Codex reset is available." = "Codex 초기화에 대한 새로운 커뮤니티 예측이 있습니다.";
+"A new public forecast for an Antigravity reset is available." = "Antigravity 초기화에 대한 새로운 공개 예측이 있습니다.";
+"A public report lists an upcoming Antigravity reset." = "공개 정보에 Antigravity 초기화 예정이 있습니다.";
 "API Usage" = "API 사용량";
 "API usage" = "API 사용량";
 "Across your Macs · %@" = "모든 Mac 합산 · %@";
@@ -41,6 +43,7 @@
 "Chat" = "채팅";
 "Claude" = "Claude";
 "Claude Weekly" = "Claude 주간";
+"Antigravity Reset Watch" = "Antigravity 초기화 예측";
 "Argon Weekly" = "Argon 주간";
 "Codex Reset Watch" = "Codex 초기화 예측";
 "Completions" = "코드 완성";

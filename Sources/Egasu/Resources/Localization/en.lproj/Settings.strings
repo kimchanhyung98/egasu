@@ -158,6 +158,7 @@
 "Up to %d" = "Up to %d";
 
 "%lld%% left" = "%lld%% left";
+"Alert when Reset Watch expects Antigravity limits to reset soon" = "Alert when Reset Watch expects Antigravity limits to reset soon";
 "Alert when Reset Watch expects Codex limits to reset soon" = "Alert when Reset Watch expects Codex limits to reset soon";
 "Check Automatically" = "Check Automatically";
 "Codex" = "Codex";

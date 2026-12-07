@@ -191,6 +191,13 @@ Reset Watch 알림은 기본값 꺼짐이며, 지표를 표시하지 않고 알�
 공개 이벤트의 중복 통지 방지 기록은 이 Mac에 보관하며 앱 재시작 후에도 유지.
 이 기록에는 Codex 인증 정보·계정 ID·개인 사용량을 포함하지 않고 iCloud로 동기화하지 않음.
 
+Antigravity 프로바이더가 켜져 있고 Antigravity **Reset Watch** 지표 표시 또는 **Antigravity Reset Watch** 알림이 켜져 있으면, egasu가 공개 [agyresets.com API](https://agyresets.com/api/docs)의 상태 엔드포인트를 인증 없이 별도 15분 주기로 조회.
+투표 집계는 조회하지 않음.
+요청에는 Antigravity 토큰, 계정 정보, 사용량 값, 로컬 로그, Cookie가 실리지 않음.
+독립 서비스에는 IP 주소와 egasu 사용자 에이전트 같은 일반 네트워크 메타데이터가 전달됨.
+지표 표시와 알림을 모두 끄거나 Antigravity 프로바이더를 끄면 이후 조회 중단.
+중복 통지 방지 기록은 Codex와 별도로 이 Mac에 보관하며 iCloud로 동기화하지 않음.
+
 재실행할 때마다 변경되지 않은 Claude, Codex, pi 로그를 다시 읽지 않도록, egasu는 파싱된 사용 이벤트를 `~/Library/Application Support/egasu/log-scan-cache/`에 보관.
 이 레코드에는 로컬 합계에 필요한 사용량 메타데이터(프로바이더가 이미 기록한 이벤트별 비용 포함)가 담기지만, 원시 JSONL 줄이나 대화 텍스트는 담기지 않음.
 해당 macOS 계정에만 비공개로 남고, PostHog나 프로바이더, iCloud 어디에도 절대 전송되지 않음.

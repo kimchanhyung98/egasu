@@ -26,6 +26,8 @@
 "30 Days" = "30日間";
 "A community report lists an upcoming Codex reset." = "コミュニティからCodexのリセット予定が報告されています。";
 "A new community forecast for a Codex reset is available." = "Codexのリセットについて、コミュニティの新しい予測が公開されています。";
+"A new public forecast for an Antigravity reset is available." = "Antigravityのリセットについて、新しい公開予測が出ています。";
+"A public report lists an upcoming Antigravity reset." = "Antigravityのリセット予定が公開情報で報告されています。";
 "API Usage" = "API 使用量";
 "API usage" = "API 使用量";
 "Across your Macs · %@" = "すべての Mac の合計 · %@";
@@ -41,6 +43,7 @@
 "Chat" = "チャット";
 "Claude" = "Claude";
 "Claude Weekly" = "Claude 週間";
+"Antigravity Reset Watch" = "Antigravityリセット予測";
 "Argon Weekly" = "Argon 週間";
 "Codex Reset Watch" = "Codexリセット予測";
 "Completions" = "コード補完";

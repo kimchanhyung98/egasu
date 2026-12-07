@@ -17,6 +17,7 @@
 | Claude | 공유 Gemini 외 풀(Claude, GPT-OSS, …)의 순환 5시간 기간 |
 | Claude Weekly | 같은 Gemini 외 풀의 주간 기간 |
 | Argon Weekly | 계정에 별도로 제공되는 Argon 주간 한도 |
+| Reset Watch | 확률과 기한으로 표시하는 전역 리셋 예측 — 선택적이며 계정 사용량과 독립(아래 참조) |
 
 Antigravity가 `Pro`, `Ultra` 같은 구독 등급을 보고하면 대시보드 계정 줄의 배지에 표시.
 Google AI Ultra는 미국 기준 월 $99.99·$199.99의 두 등급이며, [구독 요금제](/docs/pricing.md#구독-요금제) 참조.
@@ -43,6 +44,38 @@ Argon 주간 한도는 공유 Gemini 주간 한도와 합치지 않음.
 타이머 실행 시 임시 HOME에서 기존 macOS Keychain 로그인만 참조.
 사용자의 CLI 설정·훅·대화 기록은 임시 실행 환경과 분리.
 Argon 한도는 자동 메시지 대상에서 제외.
+
+## Reset Watch
+
+Reset Watch는 [agyresets.com](https://agyresets.com/)과 해당 [API](https://agyresets.com/api/docs)를 기반으로 하는 선택적 예측 지표.
+Antigravity 팀의 X 게시물을 AI로 분류한 전역·비공식 정보이며 Google의 약속이나 보장이 아님.
+API가 확률을 제공하지 않으므로 egasu가 정한 고정 예측값 표시.
+
+- 리셋 예정 정보: **99% chance**와 **Reset time unknown**.
+  API에 예정 시각이 없어 시간 제한 없이 유지.
+- 활성 watch `strong`: **80% chance**와 `Within …` 기한.
+- 활성 watch `elevated`: **50% chance**와 `Within …` 기한.
+- API가 확률을 제공하면 고정값 대신 해당 확률 사용.
+
+고정 예측값은 API가 제공한 확률이 아님.
+커뮤니티 투표 기능이 없어 투표율은 조회·표시하지 않음.
+유효한 리셋 예정 정보와 활성 watch가 없으면 **0% chance** 표시.
+기한·만료·실패 안내·막대 색은 [Codex Reset Watch](/docs/providers/codex.md#reset-watch)와 같은 규칙 적용.
+
+지표 순서는 Argon Weekly 바로 뒤.
+새로 설치하거나 기존 레이아웃에 추가될 때 표시는 켜지고 Priority 고정은 해제된 상태로 시작.
+Antigravity 프로바이더가 켜져 있고 지표 표시 또는 **Antigravity Reset Watch** 알림이 켜져 있으면 인증 없는 `GET https://agyresets.com/api/v1/status`를 사용량과 독립된 15분 주기로 조회.
+Antigravity 로그인 불필요.
+요청에 Antigravity 토큰, 계정 정보, 사용량 값, 로컬 로그, Cookie를 보내지 않음.
+수동 Refresh(⌘R)도 예측을 재검증하며 캐시·재시도 대기 규칙은 Codex Reset Watch와 같음.
+로컬 API와 일회성 CLI 출력에서는 제외.
+
+### Reset Watch 알림
+
+**Settings → Alerts → Other Notifications → Antigravity Reset Watch**에서 사용 여부 선택, 기본값 꺼짐.
+Antigravity 프로바이더가 켜져 있으면 지표를 숨겨도 알림만 사용 가능.
+판정과 중복 방지 규칙은 [Codex Reset Watch 알림](/docs/providers/codex.md#reset-watch-알림)과 같음.
+중복 방지 기록은 Codex와 따로 보관.
 
 ## 로컬 사용량과 비용
 

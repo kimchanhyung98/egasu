@@ -5,11 +5,14 @@ enum WidgetDataResolver {
     static func resolve(
         _ descriptor: WidgetDescriptor,
         snapshot: ProviderSnapshot?,
-        codexResetWatch: CodexResetWatchResult
+        codexResetWatch: CodexResetWatchResult,
+        antigravityResetWatch: CodexResetWatchResult = .init()
     ) -> WidgetData {
         var result: WidgetData
-        if ProviderAccountID.canonicalMetricID(descriptor.id) == "codex.resetWatch" {
-            if let watch = codexResetWatch.watch {
+        let metricID = ProviderAccountID.canonicalMetricID(descriptor.id)
+        if let feed = ResetWatchFeed.allCases.first(where: { $0.metricID == metricID }) {
+            let resetWatch = feed == .antigravity ? antigravityResetWatch : codexResetWatch
+            if let watch = resetWatch.watch {
                 result = WidgetData(
                     title: descriptor.sample.title,
                     icon: descriptor.sample.icon,
@@ -19,13 +22,14 @@ enum WidgetDataResolver {
                 )
             } else {
                 result = descriptor.sample
-                result.hasData = codexResetWatch.isAbsent
+                result.hasData = resetWatch.isAbsent
             }
             result.forecast = .init(
-                deadline: codexResetWatch.watch?.deadline,
-                refreshFailed: codexResetWatch.refreshFailed,
-                communityYesPercent: codexResetWatch.watch?.communityYesPercent,
-                isScheduled: codexResetWatch.watch?.isScheduled ?? false
+                deadline: resetWatch.watch?.deadline,
+                refreshFailed: resetWatch.refreshFailed,
+                communityYesPercent: resetWatch.watch?.communityYesPercent,
+                isScheduled: resetWatch.watch?.isScheduled ?? false,
+                hasCommunityVotes: feed.hasCommunityVotes
             )
         } else if let snapshot,
             let line = snapshot.line(label: descriptor.metricLabel),

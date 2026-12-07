@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// quota pace와 Codex Reset Watch 알림 설정 — master switch 없이 조건별 선택.
+/// quota pace와 Reset Watch 알림 설정 — master switch 없이 조건별 선택.
 /// 전부 기본 OFF — 첫 trigger on 시점에 알림 권한 요청, 신규 설치는 opt-in 전까지 조용함
 @MainActor
 @Observable
@@ -9,6 +9,7 @@ final class NotificationSettingsStore {
     private let defaults: UserDefaults
 
     private static let codexResetWatchKey = "openusage.notifications.codexResetWatch"
+    private static let antigravityResetWatchKey = "openusage.notifications.antigravityResetWatch"
 
     private static let creditExpiryKey = "openusage.notifications.codexCreditExpiry"
     var onCodexCreditExpiryChange: (@MainActor () -> Void)?
@@ -21,6 +22,7 @@ final class NotificationSettingsStore {
     }
 
     var onCodexResetWatchChange: (@MainActor () -> Void)?
+    var onAntigravityResetWatchChange: (@MainActor () -> Void)?
 
     /// 남은 양이 Priority Critical 기준 이하 — 저장 키는 옛 Almost Out 그대로.
     var critical: Bool {
@@ -59,6 +61,21 @@ final class NotificationSettingsStore {
         }
     }
 
+    var antigravityResetWatch: Bool {
+        didSet {
+            guard oldValue != antigravityResetWatch else { return }
+            defaults.set(antigravityResetWatch, forKey: Self.antigravityResetWatchKey)
+            onAntigravityResetWatchChange?()
+        }
+    }
+
+    func isResetWatchOn(_ feed: ResetWatchFeed) -> Bool {
+        switch feed {
+        case .codex: codexResetWatch
+        case .antigravity: antigravityResetWatch
+        }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.critical = defaults.bool(forKey: PaceMilestone.critical.settingKey, default: false)
@@ -69,6 +86,7 @@ final class NotificationSettingsStore {
         self.quotaRecovered = defaults.bool(forKey: PaceMilestone.quotaRecovered.settingKey)
         self.codexCreditExpiry = defaults.bool(forKey: Self.creditExpiryKey)
         self.codexResetWatch = defaults.bool(forKey: Self.codexResetWatchKey, default: false)
+        self.antigravityResetWatch = defaults.bool(forKey: Self.antigravityResetWatchKey, default: false)
     }
 
     func isOn(_ milestone: PaceMilestone) -> Bool {
@@ -84,6 +102,6 @@ final class NotificationSettingsStore {
     /// trigger 하나 이상 on 여부 — 권한 요청 시점과 Settings 권한 notice 표시 판단에 사용
     var anyEnabled: Bool {
         weeklyMonthlyResetReminders || codexCreditExpiry || PaceMilestone.allCases.contains(where: isOn)
-            || codexResetWatch
+            || codexResetWatch || antigravityResetWatch
     }
 }

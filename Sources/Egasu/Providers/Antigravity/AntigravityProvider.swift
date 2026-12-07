@@ -87,6 +87,8 @@ final class AntigravityProvider: ProviderRuntime {
             .percent(id: AntigravityMetric.argonWeeklyID, provider: provider, title: AntigravityMetric.argonWeeklyLabel)
                 .supportingSoftLimit(.weekly)
                 .exportingLimit("argonWeekly", unit: "percent"),
+            // 계정 사용량과 독립된 공개 예측 — `ResetWatchChannel`이 별도 주기로 채움.
+            .forecast(id: ResetWatchFeed.antigravity.metricID, provider: provider, title: "Reset Watch"),
         ]
     }
 

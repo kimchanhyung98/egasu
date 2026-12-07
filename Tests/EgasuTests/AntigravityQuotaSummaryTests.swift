@@ -216,7 +216,10 @@ final class AntigravityQuotaSummaryTests: XCTestCase {
 
     @MainActor
     func testDescriptorLabelsMatchMapperEmittedLabels() {
-        let descriptorLabels = Set(AntigravityProvider().widgetDescriptors.map(\.metricLabel))
+        // Reset Watch는 할당량 응답이 아닌 공개 예측 — 매퍼 라벨 대응에서 제외.
+        let descriptorLabels = Set(
+            AntigravityProvider().widgetDescriptors.filter { !$0.sample.isForecast }.map(\.metricLabel)
+        )
         XCTAssertEqual(Set(AntigravityUsageMapper.summaryBuckets.map(\.label)), descriptorLabels)
 
         let summaryLines = AntigravityUsageMapper.parseQuotaSummary(Data("{\(fullGroupsJSON)}".utf8))?.lines ?? []

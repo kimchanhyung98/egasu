@@ -175,6 +175,7 @@ Critical은 항상 Warning보다 낮음 — 한쪽을 다른 쪽과 겹치게 �
 | Weekly and Monthly Reset Reminders | 켜기 / 끄기 | Claude·Codex·Cursor의 계정이 확인된 주간·월간 한도가 초기화되기 24시간 전과 12시간 전에 각각 한 번 통지. 기본 꺼짐. |
 | Codex Reset Credit Expiry(초기화권 만료 알림) | 켜기 / 끄기 | 계정별 미사용 초기화권의 만료 24시간 전과 12시간 전에 각각 한 번 통지. 기본 꺼짐. |
 | Codex Reset Watch | 켜기 / 끄기 | 공개 Reset Watch에서 새 유효 예측이나 리셋 예정 정보를 확인하면 통지. |
+| Antigravity Reset Watch | 켜기 / 끄기 | 공개 [Antigravity Reset Watch](/docs/providers/antigravity.md#reset-watch)에서 새 유효 예측이나 리셋 예정 정보를 확인하면 통지. 기본 꺼짐. |
 
 앞의 네 할당량 알림은 조건에 새로 진입할 때 통지하며 같은 상태에서 반복하지 않음.
 Critical·Warning은 남은 비율을 정수 퍼센트로 반올림한 값 기준.
@@ -215,7 +216,7 @@ Claude 또는 Codex 카드의 계정을 식별할 수 없는 경우, 계정 목�
 개수만 새로 조회한 시각은 만료일의 새 관측으로 간주하지 않으며, 처음부터 날짜가 없거나 재시작 후에는 날짜를 추정해 예약하지 않음.
 개수만 줄었다가 늘어도 새 만료일을 확인하기 전에는 줄였던 예약을 다시 늘리지 않음.
 만료일이 서로 다르거나 일부 미확인이라 남은 권을 특정할 수 없으면 새 만료 목록 확인까지 예약 보류.
-**Codex Reset Watch**는 할당량 경고·회복 알림과 독립적으로 동작.
+**Codex Reset Watch**·**Antigravity Reset Watch**는 할당량 경고·회복 알림과 독립적으로 동작.
 egasu 알림은 같은 그룹으로 분류하며, 배너 표시 방식은 macOS 알림 설정에 따름.
 
 **Quota Available Again**은 계정을 식별할 수 있는 Claude·Codex·Cursor 카드에서 최신 서버 사용량을 비교.
@@ -244,8 +245,8 @@ Cursor에서 같은 월간 요청 한도를 두 지표로 표시해도 요청 �
 설정을 끄면 이 알림의 남은 예약을 취소.
 계정 변경이나 인증 실패로 취소한 예약은 앱을 다시 열어도 해당 계정의 한도를 다시 확인한 뒤에만 등록.
 **Use It or Lose It**도 켠 경우 잔량 조건을 새로 충족하면 별도의 잔량 안내를 받을 수 있음.
-**Quota Available Again**, **Codex Reset Credit Expiry**, **Codex Reset Watch**도 개별 설정.
-**Codex Reset Watch**는 Codex 프로바이더가 켜져 있으면 예측 지표를 숨겨도 알림만 사용 가능.
+**Quota Available Again**, **Codex Reset Credit Expiry**, **Codex Reset Watch**, **Antigravity Reset Watch**도 개별 설정.
+각 Reset Watch 알림은 해당 프로바이더가 켜져 있으면 예측 지표를 숨겨도 알림만 사용 가능.
 처음 켠 뒤 조회에서 현재 유효한 이벤트를 확인한 경우도 통지 대상.
 기록이 남아 있는 공개 이벤트는 이 Mac에서 한 번 통지하며, 계정 수와 관계없이 같은 알림은 하나만 발생.
 같은 이벤트의 확률·투표율·예정 시각 수정으로 반복하지 않으며, 예측 이후 리셋 예정 정보를 확인하면 추가로 한 번 통지 가능.

@@ -26,6 +26,8 @@
 "30 Days" = "30 Days";
 "A community report lists an upcoming Codex reset." = "A community report lists an upcoming Codex reset.";
 "A new community forecast for a Codex reset is available." = "A new community forecast for a Codex reset is available.";
+"A new public forecast for an Antigravity reset is available." = "A new public forecast for an Antigravity reset is available.";
+"A public report lists an upcoming Antigravity reset." = "A public report lists an upcoming Antigravity reset.";
 "API Usage" = "API Usage";
 "API usage" = "API usage";
 "Across your Macs · %@" = "Across your Macs · %@";
@@ -41,6 +43,7 @@
 "Chat" = "Chat";
 "Claude" = "Claude";
 "Claude Weekly" = "Claude Weekly";
+"Antigravity Reset Watch" = "Antigravity Reset Watch";
 "Argon Weekly" = "Argon Weekly";
 "Codex Reset Watch" = "Codex Reset Watch";
 "Completions" = "Completions";

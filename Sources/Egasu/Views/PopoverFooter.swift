@@ -191,7 +191,7 @@ struct PopoverFooter: View {
 
     private var isUpdating: Bool {
         container.isRefreshingAll || !dataStore.refreshingProviderIDs.isEmpty
-            || container.resetWatchCoordinator.isRefreshing
+            || container.resetWatchChannels.contains { $0.coordinator.isRefreshing }
     }
 
     private func refreshNow() {
