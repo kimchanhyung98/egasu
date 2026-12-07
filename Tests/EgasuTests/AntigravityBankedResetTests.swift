@@ -372,3 +372,118 @@ private struct BankedResetLSProcessRunner: ProcessRunning {
         return ProcessResult(exitCode: 0, stdout: lsof, stderr: "")
     }
 }
+
+@MainActor
+final class AntigravityBankedResetPipelineTests: XCTestCase {
+    private static let production = "https://cloudcode-pa.googleapis.com"
+    private static let token = #"{"token":{"access_token":"fixture-token","expiry":"2099-01-01T00:00:00Z"}}"#
+    private nonisolated static let summary =
+        #"{"groups":[{"buckets":[{"bucketId":"gemini-5h","remainingFraction":0.5}]}],"#
+        + #""bankedResets":[{"resetId":"r1","claimable":true,"remainingCount":2}]}"#
+
+    func testFailedClaimKeepsItsRequestIDAfterThePopoverReopens() async throws {
+        let claims = BankedResetCounter()
+        let http = RoutingHTTPClient { request in
+            if request.url.path == AntigravityUsageClient.quotaSummaryPath {
+                return HTTPResponse(statusCode: 200, headers: [:], body: Data(Self.summary.utf8))
+            }
+            let attempt = claims.next()
+            return HTTPResponse(statusCode: attempt == 1 ? 500 : 200, headers: [:], body: Data("{}".utf8))
+        }
+        let ids = BankedResetCounter()
+        var refreshed: [String] = []
+        let router = AntigravityBankedResetClaimRouter(
+            providers: [makeProvider(http)],
+            refreshAfterClaim: { refreshed.append($0) },
+            makeRequestID: { "id-\(ids.next())" }
+        )
+        let state = AntigravityBankedResetState(
+            resets: [
+                AntigravityBankedReset(
+                    resetID: "r1",
+                    label: nil,
+                    expiresAt: nil,
+                    claimable: true,
+                    ineligibleReason: nil,
+                    remainingCount: 2
+                )
+            ],
+            origin: .cloudCode(base: Self.production)
+        )
+
+        let first = try XCTUnwrap(router.claimAction(for: "antigravity", state: state))
+        let firstOutcome = await first("r1")
+        let reopened = try XCTUnwrap(router.claimAction(for: "antigravity", state: state))
+        let retryOutcome = await reopened("r1")
+        let nextOutcome = await reopened("r1")
+
+        XCTAssertEqual([firstOutcome, retryOutcome, nextOutcome], [.failed, .success, .success])
+        let requestIDs = try http.requests
+            .filter { $0.url.path == AntigravityUsageClient.claimBankedResetPath }
+            .map { request -> String in
+                let body = try XCTUnwrap(request.body)
+                let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: String])
+                return try XCTUnwrap(json["requestId"])
+            }
+        XCTAssertEqual(requestIDs, ["id-1", "id-1", "id-2"], "실패 재시도는 같은 ID, 성공 뒤 다음 사용은 새 ID")
+        XCTAssertNil(router.claimAction(for: "antigravity@other", state: state), "다른 카드의 인증으로 사용 금지")
+    }
+
+    func testStorePipelineKeepsClaimStateAndRefreshesAfterClaim() async throws {
+        let http = RoutingHTTPClient { request in
+            if request.url.path == AntigravityUsageClient.quotaSummaryPath {
+                return HTTPResponse(statusCode: 200, headers: [:], body: Data(Self.summary.utf8))
+            }
+            return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+        }
+        let provider = makeProvider(http)
+        let suite = "AntigravityBankedResetPipelineTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        let registry = WidgetRegistry.from([provider])
+        let store = WidgetDataStore(
+            registry: registry,
+            providers: [provider],
+            cache: ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
+            defaults: defaults
+        )
+
+        _ = await store.refresh(providerID: "antigravity", force: true)
+
+        let descriptor = try XCTUnwrap(registry.descriptor(id: "antigravity.bankedResets"))
+        let data = store.data(for: descriptor)
+        XCTAssertEqual(
+            data.antigravityBankedResets?.origin,
+            .cloudCode(base: "https://daily-cloudcode-pa.googleapis.com")
+        )
+        XCTAssertEqual(data.resetCreditCount, 2)
+        XCTAssertEqual(data.rowDetail(reportsModels: false), .resets)
+
+        let summaryRequests = { http.requests.filter { $0.url.path == AntigravityUsageClient.quotaSummaryPath }.count }
+        let before = summaryRequests()
+        await store.refreshAfterClaim(providerID: "antigravity", maxAttempts: 3, retryDelay: .zero)
+        XCTAssertGreaterThan(summaryRequests(), before, "사용 뒤 강제 재조회")
+    }
+
+    private func makeProvider(_ http: RoutingHTTPClient) -> AntigravityProvider {
+        AntigravityProvider(
+            authStore: AntigravityAuthStore(keychain: FakeKeychain(Self.token), files: FakeFiles()),
+            usageClient: AntigravityUsageClient(lsHTTP: http, http: http),
+            discovery: LanguageServerDiscovery(processRunner: BankedResetNoProcessRunner()),
+            usageScan: { _, _ in nil },
+            pricing: { .empty }
+        )
+    }
+}
+
+private final class BankedResetCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+
+    func next() -> Int {
+        lock.withLock {
+            value += 1
+            return value
+        }
+    }
+}

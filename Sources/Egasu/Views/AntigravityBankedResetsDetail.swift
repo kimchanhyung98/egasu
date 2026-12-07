@@ -8,14 +8,13 @@ struct AntigravityBankedResetsDetail: View {
     var onPinChange: ((Bool) -> Void)?
     var onClaimResult: (() -> Void)?
     var openedExplicitly = false
-    var claim: ((_ resetID: String, _ requestID: String) async -> ResetClaimOutcome)?
+    /// 요청 ID는 router가 초기화권마다 보관 — 팝오버를 닫아도 재시도 ID 유지.
+    var claim: ((_ resetID: String) async -> ResetClaimOutcome)?
 
     @State private var confirmingID: String?
     @State private var claimingID: String?
     @State private var hoveredID: String?
     @State private var claimTask: Task<Void, Never>?
-    /// 확인한 항목마다 하나 — 실패 후 재시도도 같은 요청 ID 사용.
-    @State private var requestIDs: [String: String] = [:]
     @State private var banner: RateLimitResetsDetail.Banner?
     @State private var finished = false
 
@@ -192,7 +191,6 @@ struct AntigravityBankedResetsDetail: View {
 
     private func beginConfirm(_ reset: AntigravityBankedReset) {
         guard claim != nil, reset.claimable, !busy, !finished else { return }
-        if requestIDs[reset.resetID] == nil { requestIDs[reset.resetID] = UUID().uuidString }
         withAnimation(Self.flowAnimation) {
             banner = nil
             hoveredID = nil
@@ -207,26 +205,24 @@ struct AntigravityBankedResetsDetail: View {
     }
 
     private func runClaim(_ reset: AntigravityBankedReset) {
-        guard let claim, confirmingID == reset.resetID, claimingID == nil,
-            let requestID = requestIDs[reset.resetID]
-        else { return }
+        guard let claim, confirmingID == reset.resetID, claimingID == nil else { return }
         withAnimation(Self.flowAnimation) {
             confirmingID = nil
             claimingID = reset.resetID
         }
         claimTask = Task {
-            let outcome = await claim(reset.resetID, requestID)
+            let outcome = await claim(reset.resetID)
             guard !Task.isCancelled else { return }
             claimTask = nil
             withAnimation(Self.flowAnimation) {
                 claimingID = nil
-                apply(outcome, resetID: reset.resetID)
+                apply(outcome)
             }
             if let onClaimResult { onClaimResult() } else { onPinChange?(false) }
         }
     }
 
-    private func apply(_ outcome: ResetClaimOutcome, resetID: String) {
+    private func apply(_ outcome: ResetClaimOutcome) {
         switch outcome {
         case .success:
             finished = true
@@ -238,7 +234,6 @@ struct AntigravityBankedResetsDetail: View {
                 tint: .accentColor
             )
         case .noCredit:
-            requestIDs[resetID] = nil
             banner = .init(
                 text: L10n.dashboard("That reset is no longer available"),
                 icon: "exclamationmark.triangle.fill",
