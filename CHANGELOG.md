@@ -2,6 +2,68 @@
 
 This changelog starts with v0.8.0, the first release of this fork.
 
+## v1.1.0
+
+v1.0.0 이후의 Antigravity 기능 추가, 버그 수정, 성능 개선, 사이트 개편 포함.
+
+### New Features
+
+- Antigravity에 [agyresets.com](https://agyresets.com/) 공개 API 기반 **Reset Watch** 지표 추가.
+  API가 확률을 제공하지 않아 활성 watch 단계와 리셋 예정 정보를 고정 확률로 변환해 표시.
+  **Antigravity Reset Watch** 알림 추가, 기본 꺼짐.
+  [#339](https://github.com/kimchanhyung98/egasu/pull/339) by @kimchanhyung98
+- Antigravity의 보관된 초기화권을 **Banked Resets** 지표로 표시하고 팝오버에서 확인 후 사용 지원.
+  표시한 응답의 출처에서만 사용 요청하고, 요청 직전 사용 가능 여부를 다시 확인.
+  공식 문서에 없는 기능이며 실제 초기화권 보유 계정으로 검증하지 않음.
+  [#340](https://github.com/kimchanhyung98/egasu/pull/340) by @kimchanhyung98
+- 사이트 랜딩 페이지를 실제 앱 미리보기 중심으로 개편.
+  섹션 단위 이동 대신 일반 스크롤 사용.
+  DMG 다운로드와 최신 릴리스 버튼 제공, Inter·Roboto Mono 글꼴 자체 호스팅.
+  [#334](https://github.com/kimchanhyung98/egasu/pull/334) by @kimchanhyung98
+
+### Bug Fixes
+
+- 계정 전환 중 Claude·Codex의 새 자동·수동 사용량 조회 보류.
+  선택 계정을 확인하는 후속 조회는 진행하고, 전환 중 시작된 타이머 후속 조회는 재시도 없이 생략.
+  [#325](https://github.com/kimchanhyung98/egasu/pull/325) by @kimchanhyung98
+- Grok·Antigravity·OpenCode 로컬 사용 내역에서 조회 시각 이후의 기록 제외.
+  [#326](https://github.com/kimchanhyung98/egasu/pull/326) by @kimchanhyung98
+- 공개 가격 카탈로그의 같은 모델은 번들·캐시 중 최근에 취득·재검증한 단가 사용.
+  [#327](https://github.com/kimchanhyung98/egasu/pull/327) by @kimchanhyung98
+- Codex 초기화권 상세를 클릭이나 Space로 열면 키보드로 **Use**와 확인 버튼 선택 가능.
+  [#328](https://github.com/kimchanhyung98/egasu/pull/328) by @kimchanhyung98
+- 앱이 종료돼도 데스크톱 위젯의 Reset Watch 예측이 유효 기한에 만료.
+  리셋 예정 정보는 예정 시각 이후 2시간 유예 적용.
+  [#329](https://github.com/kimchanhyung98/egasu/pull/329) by @kimchanhyung98
+- 사이트 기능 투어의 선택되지 않은 탭과 설명 문구 대비를 WCAG AA 기준(4.5:1) 이상으로 조정.
+  [#343](https://github.com/kimchanhyung98/egasu/pull/343) by @kimchanhyung98
+- 예전 켜진 지표 목록 형식에서 업데이트한 레이아웃에도 Codex Reset Watch 표시.
+  이전 후 직접 숨긴 설정은 유지.
+  [#345](https://github.com/kimchanhyung98/egasu/pull/345) by @kimchanhyung98
+
+### Chores
+
+- 사용 기록의 진단 집계, 중복 제거 입력, Hermes 세션 행, Cursor 모델 표시 이름 처리 성능 개선.
+  [#330](https://github.com/kimchanhyung98/egasu/pull/330) · [#331](https://github.com/kimchanhyung98/egasu/pull/331) · [#332](https://github.com/kimchanhyung98/egasu/pull/332) · [#333](https://github.com/kimchanhyung98/egasu/pull/333) by @kimchanhyung98
+- 첫 실행·오프라인 비용 추정용 LiteLLM·models.dev 번들 가격표 갱신.
+  Z.ai GLM-5.4 공식 단가 반영, 과거 모델 항목 보존.
+  [#338](https://github.com/kimchanhyung98/egasu/pull/338) · [#344](https://github.com/kimchanhyung98/egasu/pull/344) by @kimchanhyung98
+- 사이트 CI 검증 시간 제한 조정.
+  PR 제목·라벨 검사를 `pull_request` 이벤트로 실행.
+  [#324](https://github.com/kimchanhyung98/egasu/pull/324) · [a9d9cf3](https://github.com/kimchanhyung98/egasu/commit/a9d9cf3566b41960ecd5becd96aa9b9605ac0733) by @kimchanhyung98
+- README의 Antigravity 소개에 Reset Watch·Banked Resets 추가.
+  [#341](https://github.com/kimchanhyung98/egasu/pull/341) by @kimchanhyung98
+- Codex 문서의 Reset Watch 기본 표시 설명 수정.
+  [#342](https://github.com/kimchanhyung98/egasu/pull/342) by @kimchanhyung98
+- PostHog·Astro·Playwright 의존성 갱신.
+  [#335](https://github.com/kimchanhyung98/egasu/pull/335) · [#336](https://github.com/kimchanhyung98/egasu/pull/336) · [#337](https://github.com/kimchanhyung98/egasu/pull/337) by @dependabot
+
+---
+
+### Changelog
+
+**Full Changelog**: [v1.0.0...v1.1.0](https://github.com/kimchanhyung98/egasu/compare/9f6ef25a32bf47c72ef37b1785046c01f8aa5327...7632f0ac6daf3c00e12c59eddedfd11d05d6d2cd)
+
 ## v1.0.0
 
 OpenUsage 이후 첫 정식 egasu 릴리스.
