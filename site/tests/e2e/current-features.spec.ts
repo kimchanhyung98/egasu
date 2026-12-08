@@ -385,6 +385,29 @@ test('reset credit details float above the dashboard without changing card heigh
   expect(external).toEqual([]);
 });
 
+test('Antigravity shows a vote-free Reset Watch and read-only banked reset details', async ({ page, isMobile }) => {
+  await openHome(page);
+  await allUsage(page);
+  const card = page.locator('[data-mock] [data-card="antigravity"]');
+  const forecast = card.locator('[data-metric="antigravity.resetWatch"]');
+  await expect(forecast).toContainText('80% chance');
+  await expect(forecast.locator('.am-votes')).toHaveCount(0);
+  const trigger = card.locator('[data-metric="antigravity.bankedResets"] .am-reset-trigger');
+  await trigger.scrollIntoViewIfNeeded();
+  await expect(trigger).toContainText('2 available');
+  if (isMobile) await trigger.tap();
+  else await trigger.click();
+  const detail = card.getByRole('dialog', { name: 'Banked Resets', exact: true });
+  await expect(detail).toBeVisible();
+  await expect(detail.locator('.am-banked-reset')).toHaveText([
+    /Banked Reset\s*Expires Oct 31 at 10:00/,
+    /Banked Reset\s*Available after you use more of this limit\s*No expiration/,
+  ]);
+  await expect(detail.getByRole('button')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(detail).toBeHidden();
+});
+
 test('reset credit hover opens only from the count and remains open while moving into the detail', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Touch uses the tested tap path');
   await openHome(page);

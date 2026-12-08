@@ -168,6 +168,10 @@ export const cards: Card[] = [
         resetAbsolute: 'Resets tomorrow at 08:52', resetRelative: 'Resets in 19h 44m' },
       { kind: 'bounded', label: 'Claude Weekly', periodHours: 168, used: 58, limit: 100, elapsed: 0.889,
         resetAbsolute: 'Resets tomorrow at 08:52', resetRelative: 'Resets in 19h 44m' },
+      // 활성 watch strong의 고정 예측값. 커뮤니티 투표가 없어 투표율 없음.
+      { kind: 'forecast', label: 'Reset Watch', probability: 80,
+        resetAbsolute: 'By today at 18:00', resetRelative: 'Within 4h 52m' },
+      { kind: 'text', label: 'Banked Resets', values: ['2 available'] },
     ],
     links: [],
   },

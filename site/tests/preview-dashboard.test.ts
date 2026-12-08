@@ -253,6 +253,19 @@ test('shared Reset Watch follows the active account and preserves its forecast',
   assert.deepEqual(before[0].row, changed[0].row);
 });
 
+test('Antigravity shows its Reset Watch without votes and banked resets in native order', () => {
+  const lines = dashboardLines(initialPreviewState()).filter((line) => line.provider === 'antigravity');
+  assert.deepEqual(lines.map((line) => line.id), [
+    'antigravity.geminiPro', 'antigravity.geminiWeekly', 'antigravity.claude', 'antigravity.claudeWeekly',
+    'antigravity.resetWatch', 'antigravity.bankedResets',
+  ]);
+  const forecast = lines.find((line) => line.id === 'antigravity.resetWatch')!.row;
+  assert.equal(forecast.kind, 'forecast');
+  assert.ok(forecast.kind === 'forecast' && forecast.voteShare === undefined);
+  assert.deepEqual(lines.find((line) => line.id === 'antigravity.bankedResets')!.row,
+    { kind: 'text', label: 'Banked Resets', values: ['2 available'] });
+});
+
 test('showing an account limit restores its warning without pinning it again', () => {
   const id = 'codex.weekly';
   const key = 'codex.weekly@account-1';

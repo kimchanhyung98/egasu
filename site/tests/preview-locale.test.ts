@@ -22,6 +22,8 @@ test('native resources translate nested reset times, usage, and account labels',
   assert.equal(ko('Community vote share: 72%'), '커뮤니티 투표 비율: 72%');
   assert.equal(translator('ja')('Community vote share: 72%'), 'コミュニティの投票の割合: 72%');
   assert.equal(ko('Claude Account 1'), 'Claude 계정 1');
+  assert.equal(ko('Expires Oct 31 at 10:00'), '10월 31일 10:00 만료');
+  assert.equal(translator('ja')('Expires Oct 31 at 10:00'), '10月31日 10:00に期限切れ');
   assert.equal(ko('Use Account 2 in this demo? Your Mac’s sign-in will stay unchanged.'),
     '이 미리보기의 사용 계정을 계정 2로 바꿀까요? Mac의 로그인 상태는 그대로 유지됩니다.');
 });

@@ -250,6 +250,10 @@
 .am-reset-number { position: relative; border-radius: 50%; width: 18px; height: 18px; display: grid; place-items: center; flex: none; background: var(--am-normal); color: #fff; font-size: 11px; font-weight: 500; }
 .am-reset-number.is-warning { background: var(--am-warning); color: #000; }
 .am-reset-countdown { margin-left: auto; color: var(--am-secondary); font-variant-numeric: tabular-nums; }
+.am-banked-reset { display: grid; gap: 2px; padding: 4px 0; font-size: var(--am-fs-support); }
+.am-banked-reset + .am-banked-reset { margin-top: 4px; }
+.am-banked-reset > b { font-weight: 500; }
+.am-banked-reset > span { color: var(--am-secondary); }
 .am-refresh { appearance: none; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
 
 .am-row-value {
