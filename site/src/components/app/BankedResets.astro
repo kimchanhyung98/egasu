@@ -1,0 +1,26 @@
+---
+interface Props { metric: string; count: number; hidden?: boolean }
+const { metric, count, hidden = false } = Astro.props;
+// 앱 순서: 사용 가능 항목 먼저, 만료 임박 순. 미리보기는 사용 버튼 없는 읽기 전용.
+const resets = [
+  { label: 'Banked Reset', reason: undefined, expiry: 'Oct 31 at 10:00' },
+  { label: 'Banked Reset', reason: 'Available after you use more of this limit', expiry: undefined },
+].slice(0, count);
+---
+
+<div class="am-resets am-trow" data-metric={metric} hidden={hidden}>
+  <b>Banked Resets</b>
+  <button type="button" class="am-trow-val am-reset-trigger" aria-haspopup="dialog" aria-expanded="false">
+    <span class="am-dot is-warning" aria-hidden="true"></span>
+    <span>{count} available</span>
+  </button>
+  <div class="am-reset-detail" role="dialog" aria-label="Banked Resets" tabindex="-1" hidden>
+    {resets.map(({ label, reason, expiry }) => (
+      <div class="am-banked-reset">
+        <b>{label}</b>
+        {reason && <span>{reason}</span>}
+        {expiry ? <span data-preview-time={`Expires ${expiry}`}>{`Expires ${expiry}`}</span> : <span>No expiration</span>}
+      </div>
+    ))}
+  </div>
+</div>

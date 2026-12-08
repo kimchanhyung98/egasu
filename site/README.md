@@ -127,6 +127,7 @@ JavaScript가 꺼져 있으면 같은 텍스트 표시.
   각 조건의 알림 수신은 별도 설정.
 - Reset Watch는 사용량과 별도 확률 막대.
   Used/Left 전환에도 예측 확률과 커뮤니티 투표 눈금 유지.
+  Antigravity Reset Watch는 커뮤니티 투표가 없어 투표 눈금 없이 표시.
   예측 시각은 다른 초기화 타이머와 함께 Countdown/Exact Time 및 12/24시간 설정 반영.
 - Exact Time의 초기화 시각은 앱과 같은 짧은 형식으로 표시.
   Minimal 목록과 Priority는 오늘이면 시각, 7일 안이면 요일과 시각, 그 이후면 월·일만 표시.
@@ -157,6 +158,8 @@ JavaScript가 꺼져 있으면 같은 텍스트 표시.
   프로바이더 제목도 Tab으로 초점 이동하며 우클릭 또는 Shift+F10으로 링크 메뉴 열기.
   Accounts의 계정 전환과 같은 상태 사용.
 - 초기화권 개수에 포인터를 올리거나 클릭·키보드 조작으로 읽기 전용 만료 목록 팝오버 열기.
+  Codex Rate Limit Resets와 Antigravity Banked Resets 모두 해당.
+  Antigravity 팝오버는 항목별 만료 시각 또는 **No expiration**과 사용 불가 이유 표시.
   팝오버를 열어도 카드 높이 유지.
   초기화권 사용 버튼과 실제 초기화 요청은 제공하지 않음.
   푸터 새로고침 버튼은 Mac 앱에서 실행하는 동작 안내.

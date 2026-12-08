@@ -77,7 +77,7 @@ export const tabs: Tab[] = [
   {
     id: 'reset-watch',
     name: '초기화 예측',
-    description: ['Codex 초기화 예측과', '사용 가능한 리셋을 한눈에.'],
+    description: ['Codex·Antigravity 초기화 예측과', '사용 가능한 리셋을 한눈에.'],
     visualLabel: 'Codex Reset Watch의 예측 확률·커뮤니티 투표율과 남은 초기화권 개수 예시',
     note: 'Reset Watch는 비공식 공개 예측. 개인 한도 초기화를 보장하지 않으며, 새 예측 알림은 설정에서 선택.',
   },
