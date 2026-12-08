@@ -13,7 +13,7 @@ struct SettingsMigration: Sendable {
 /// 설정 shape 변경 시 여기만 수정 — `SettingsMigration` 추가 + `current` 증가; engine(`SettingsMigrator`)은 불변.
 enum SettingsSchema {
     /// 현재 스키마 버전. 아래 최고 migration `version`과 동일 유지 필수. 앱 버전 아님 — migration 추가 시에만 증가.
-    static let current = 3
+    static let current = 4
 
     /// v2 migration 출시 시점의 provider ID, 영구 동결. migration은 시점 고정 변환 — 이 목록 수정 금지.
     static let v2ProviderIDs = [
@@ -38,7 +38,31 @@ enum SettingsSchema {
         },
         // v3: 신규 Reset Watch는 기존 layout에서도 On Demand 소속 + Rate Limit Resets 직전 순서로 시작.
         SettingsMigration(version: 3, migrate: migrateResetWatchLayout),
+        // v4: 켜짐 목록 이전에서 숨김이 된 Codex Reset Watch를 1회 표시로 복원.
+        SettingsMigration(version: 4, migrate: restoreLegacyHiddenResetWatch),
     ]
+
+    /// 동결된 v4 변환 — 이전 직전 켜짐 목록에 없던 Codex Reset Watch만 숨김 해제.
+    /// 켜짐 목록은 숨김 목록 저장 후 갱신되지 않으므로, 목록에 있으면 이후 사용자가 직접 숨긴 설정으로 보고 유지.
+    static func restoreLegacyHiddenResetWatch(_ defaults: UserDefaults) {
+        let disabledKey = "openusage.layout.v1.disabledMetrics"
+        let resetWatchID = "codex.resetWatch"
+        let isResetWatch = { (id: String) in ProviderAccountID.canonicalMetricID(id) == resetWatchID }
+        guard let disabled = defaults.stringArray(forKey: disabledKey), disabled.contains(where: isResetWatch),
+            let encodedPlaced = defaults.data(forKey: "openusage.layout.v1")
+        else { return }
+        struct Placed: Decodable { let descriptorID: String }
+        do {
+            let placed = try JSONDecoder().decode([Placed].self, from: encodedPlaced)
+            guard !placed.contains(where: { isResetWatch($0.descriptorID) }) else { return }
+            defaults.set(disabled.filter { !isResetWatch($0) }, forKey: disabledKey)
+        } catch {
+            AppLog.warn(
+                .config,
+                "Reset Watch visibility migration skipped unreadable saved layout: \(error.localizedDescription)"
+            )
+        }
+    }
 
     /// 동결된 v3 레이아웃 변환 — 가져온 v1 설정에도 같은 배치 규칙 적용.
     static func migrateResetWatchLayout(_ defaults: UserDefaults) {

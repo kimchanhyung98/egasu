@@ -49,7 +49,7 @@ final class UpstreamLayoutImportTests: XCTestCase {
             domainName: fixture.target,
             capturedFreshInstall: true
         )
-        XCTAssertEqual(fixture.defaults.integer(forKey: SettingsMigrator.schemaVersionKey), 3)
+        XCTAssertEqual(fixture.defaults.integer(forKey: SettingsMigrator.schemaVersionKey), SettingsSchema.current)
         let order = ["codex": ["codex.session", "codex.rateLimitResets", "codex.weekly"]]
         fixture.defaults.setPersistentDomain(
             [
@@ -70,7 +70,7 @@ final class UpstreamLayoutImportTests: XCTestCase {
             try JSONDecoder().decode([String: [String]].self, from: saved)["codex"],
             ["codex.session", "codex.resetWatch", "codex.rateLimitResets", "codex.weekly"]
         )
-        XCTAssertEqual(fixture.defaults.integer(forKey: SettingsMigrator.schemaVersionKey), 3)
+        XCTAssertEqual(fixture.defaults.integer(forKey: SettingsMigrator.schemaVersionKey), SettingsSchema.current)
         XCTAssertNil(fixture.defaults.object(forKey: "openusage.enabledProviders.v1"))
     }
 

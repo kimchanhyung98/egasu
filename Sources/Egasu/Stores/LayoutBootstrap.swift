@@ -126,6 +126,7 @@ enum LayoutBootstrap {
                         mayPersistOrder = false
                     }
                     let newMetrics = Set(defaults.metricIDs).intersection(laterDefaults).subtracting(known)
+                        .union(DefaultLayout.legacyV1DefaultOffMetricIDs)
                     disabled = disabled.filter { !newMetrics.contains(ProviderAccountID.canonicalMetricID($0)) }
                 }
             } else {
