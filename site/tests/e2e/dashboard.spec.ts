@@ -287,7 +287,8 @@ test('a saved dashboard without providers only shows its provider empty state', 
 test('Priority links to All Usage when every quota is hidden', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('openusage.site.preview.v1', JSON.stringify({
     preferences: { defaultTab: 'Priority' }, activeAccounts: {}, enabledProviders: ['antigravity'],
-    hiddenMetrics: ['geminiPro', 'geminiWeekly', 'claude', 'claudeWeekly'].map((id) => `antigravity.${id}@default`),
+    hiddenMetrics: ['geminiPro', 'geminiWeekly', 'claude', 'claudeWeekly', 'resetWatch', 'bankedResets']
+      .map((id) => `antigravity.${id}@default`),
   })));
   await openHome(page);
   const app = page.locator('[data-mock]');
