@@ -163,9 +163,12 @@ final class LayoutBootstrapTests: XCTestCase {
 
         let layout = LayoutStore(registry: registry, defaults: defaults, storageKey: "layout")
         for id in ["codex", card] {
+            // 켜짐 목록 시절 기본 꺼짐이던 Reset Watch는 공유 홈 카드에 표시.
+            let sharedRows = id == "codex" ? ["resetWatch"] : []
             XCTAssertEqual(
                 AppContainer.dashboardMetricDescriptors(for: id, in: layout).map(\.id),
-                ["sparkWeekly", "sparkMonthly", "weekly", "monthly", "individualCredits"].map { "\(id).\($0)" }
+                (["sparkWeekly", "sparkMonthly"] + sharedRows + ["weekly", "monthly", "individualCredits"])
+                    .map { "\(id).\($0)" }
             )
             XCTAssertFalse(layout.isMetricEnabled("\(id).credits"))
         }

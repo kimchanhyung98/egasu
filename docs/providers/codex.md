@@ -19,7 +19,7 @@ Flex 잔액과 별도이며, 서버가 기간 길이를 보내지 않으면 초�
 | Monthly | 계정 응답에 월간 기간이 명시된 경우의 사용량 |
 | Individual Credits | Business 계정에 설정된 개인 크레딧 상한과 사용량 |
 | Spark / Spark Weekly / Spark Monthly | GPT-5.3-Codex-Spark 모델의 5시간·주간·월간 한도 중 계정 응답에 있는 기간 |
-| Reset Watch | 확률과 시각으로 표시하는 전역 재설정 예측 — 새로 설치하거나 레이아웃을 초기화하면 기본 표시 |
+| Reset Watch | 확률과 시각으로 표시하는 전역 재설정 예측 — 기본 표시(아래 참조) |
 | Rate Limit Resets | 온디맨드 속도 제한 재설정 크레딧 — 개수로 표시(예: `2 available`)하고 가장 빠른 만료를 색상 점으로 표시하며, 값에 마우스를 올리면 만료 시각별 수량 확인 가능 |
 | Extra Usage | Flex 크레딧 — 달러 + 크레딧 형식 그대로 표시(예: `$31.84 · 796 credits`) |
 | Today / Yesterday / Last 30 Days | 로컬 지출 — 비용, 토큰 또는 둘 다(아래 참조) |
@@ -197,6 +197,9 @@ API의 리셋 예정 정보에 시각이 없으면 예측 확률 99%와 **Reset 
 어느 수치도 OpenAI의 보장이 아님.
 
 새로 설치하거나 레이아웃을 초기화하면 지표 표시는 켜지고 Priority 고정은 해제된 상태로 시작.
+예전의 켜진 지표 목록 형식에서 업데이트한 레이아웃도 표시 켜짐으로 시작.
+예전 형식에서는 Reset Watch가 기본 꺼짐이어서, 그 목록에 없던 Reset Watch의 숨김은 한 번 해제.
+예전 목록에서 켜져 있었고 이후 직접 숨긴 Reset Watch는 숨김 유지.
 지표 순서는 Rate Limit Resets 바로 앞이며 Accounts의 Codex 계정 상세에서 표시·순서·Priority 고정 변경 가능.
 
 Reset Watch는 Codex 로그인·인증 및 구독 사용량 새로 고침과 독립적으로 작동.
