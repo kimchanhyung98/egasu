@@ -180,7 +180,7 @@ interface FeedItem {
   pub: number;
 }
 
-// 같은 출처 appcast에서 stable 최신 item을 골라 다운로드 링크와 릴리즈 버튼의 버전을 승격.
+// 같은 출처 appcast에서 stable 최신 item을 골라 다운로드 링크, 릴리즈 버튼, 미리보기 하단의 버전을 승격.
 // 규칙: channel 없는 정식 버전 + sparkle:version 최대, 동률이면 pubDate 늦은 것.
 async function initDownload(): Promise<void> {
   const links = document.querySelectorAll<HTMLAnchorElement>('[data-download]');
@@ -220,6 +220,9 @@ async function initDownload(): Promise<void> {
     if (releaseLabel?.dataset.versionTemplate) {
       releaseLabel.textContent = releaseLabel.dataset.versionTemplate.replace('{version}', `v${latest.short}`);
     }
+    document.querySelectorAll<HTMLElement>('[data-app-version]').forEach((label) => {
+      label.textContent = `egasu ${latest.short}`;
+    });
   } catch (error) {
     console.warn('egasu release metadata unavailable; keeping the release-page link', error);
   } finally {

@@ -7,7 +7,7 @@ import MetricList from './MetricList.astro';
 import Settings from './Settings.astro';
 import Priority from './Priority.astro';
 import Glyph from './Glyph.astro';
-import { cards, appVersion } from '../../data/demo';
+import { cards } from '../../data/demo';
 import { accountCardVariants } from '../../data/dashboard';
 import { providers } from '../../data/providers';
 import { accountFamilies } from '../../data/accounts';
@@ -67,7 +67,7 @@ const optionItems = [
       </div>
       <div class="am-clear" data-empty-dashboard hidden><b>Add an Account</b><button type="button" class="am-chip" data-go="accounts">Accounts</button></div>
     </div></div>
-    {footer && <div class="am-foot"><span class="am-foot-id"><span>egasu {appVersion}</span><button type="button" class="am-refresh" data-native-action="The Mac app refreshes usage here or with ⌘R. This preview uses sample data.">Next update in 4m</button></span>
+    {footer && <div class="am-foot"><span class="am-foot-id"><span data-app-version>egasu</span><button type="button" class="am-refresh" data-native-action="The Mac app refreshes usage here or with ⌘R. This preview uses sample data.">Next update in 4m</button></span>
       {nav && <span class="am-optwrap"><button type="button" class="am-options" data-options aria-label="Options" aria-haspopup="menu" aria-expanded="false" aria-controls={`${uid}-options`}><Glyph name="more" /></button>
         <ul class="am-optmenu" id={`${uid}-options`} role="menu" aria-label="Options" hidden>{optionItems.map((item) => <li role="none">{item.href ? <a role="menuitem" href={item.href} target="_blank" rel="noopener noreferrer"><Glyph name={item.icon} />{item.label}</a> : <button type="button" role="menuitem" data-go={item.go} data-native-action={item.message}><Glyph name={item.icon} />{item.label}</button>}</li>)}</ul>
       </span>}

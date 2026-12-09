@@ -43,6 +43,8 @@ test('closing section shows the latest version on the release link next to the D
   // 릴리스 목록 링크는 appcast 승격 대상이 아님.
   await expect(releases).toHaveAttribute('href', 'https://github.com/kimchanhyung98/egasu/releases');
   await expect(releases).toHaveText('v0.99.2 릴리즈');
+  // 조작 가능한 미리보기와 기능 시연 모두 같은 최신 정식 버전 표시.
+  await expect(page.locator('[data-app-version]')).toHaveText(['egasu 0.99.2', 'egasu 0.99.2']);
   // 버전은 릴리즈 버튼에만 표시.
   await expect(page.locator('#install .closing-copy')).toHaveText('남은 한도부터 비용, 토큰, 초기화 예측까지. 여러 서비스와 계정을 메뉴 막대 한곳에서 확인하세요.');
   await expect(page.locator('#install')).not.toContainText(/v0\.99\.2(?! 릴리즈)/);
@@ -110,6 +112,7 @@ for (const failure of ['http', 'xml', 'body-timeout'] as const) {
         await expect(link).toHaveAttribute('href', 'https://github.com/kimchanhyung98/egasu/releases/latest');
       }
       await expect(page.locator('[data-release-label]')).toHaveText('GitHub 릴리즈');
+      await expect(page.locator('[data-app-version]')).toHaveText(['egasu', 'egasu']);
     });
   });
 }
