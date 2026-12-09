@@ -119,7 +119,6 @@ export function boundedView(r: BoundedRow, mode: 'used' | 'left', surface: 'row'
   return { amount, fill, tick };
 }
 
-export const appVersion = '1.1.0';
 
 // ---------- 초기화 시각 ----------
 /** 예시 데이터의 기준일 2026-10-26(월). 'today'·'tomorrow'·월·일 문구를 이 날짜 기준으로 해석. */
