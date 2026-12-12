@@ -200,11 +200,13 @@ Codex는 전환할 때마다 `~/.codex/config.toml` 최상위의 `cli_auth_crede
 - `auto` 또는 `keyring`이면 `file`로 변경 후 `~/.codex/auth.json` 교체.
 - `file`이거나 설정 파일 또는 항목이 없으면 기본 파일 인증 사용.
 - `ephemeral`이거나 설정을 읽거나 변경할 수 없으면 전환 중단.
-  홈 설정에서 `cli_auth_credentials_store = "file"`로 지정한 뒤 재시도.
+  `~/.codex/config.toml`의 TOML 문법과 파일 접근 권한 확인.
+  `cli_auth_credentials_store = "file"`로 지정한 뒤 재시도.
 
 교체 후 선택한 계정의 신원과 일치하는지 검증.
 적용이나 검증에 실패하고 이전 인증 정보가 있으면 해당 정보로 복원 시도.
-Codex 인증 저장소 설정은 전환 중 egasu가 쓴 내용과 일치할 때만 복원 시도.
+Codex 전환 실패 시 CLI가 그사이에 저장한 새 로그인을 감지하면 `auth.json`과 파일 인증 유지.
+그 외에는 설정 파일이 egasu가 쓴 내용과 일치할 때만 인증 저장소 설정 복원 시도.
 복원 자체가 실패할 수도 있으며, 이 경우 앱 로그에 복원 실패 기록.
 
 ### 중단된 Claude 전환 복구
