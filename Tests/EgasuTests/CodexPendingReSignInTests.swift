@@ -145,6 +145,8 @@ final class CodexPendingReSignInTests: XCTestCase {
         try fixture.prepareInterruptedSignIn(replacementWasSaved: true, shared: external)
         let journal = try fixture.store.pendingIdentityReplacement()
         sharedURL = fixture.root.appendingPathComponent(".codex/auth.json")
+        let config = fixture.root.appendingPathComponent(".codex/config.toml")
+        try Data("cli_auth_credentials_store = 'keyring'".utf8).write(to: config)
 
         do {
             try await AccountSelectionSwitcher(switcher: fixture.switcher)
@@ -153,6 +155,7 @@ final class CodexPendingReSignInTests: XCTestCase {
         } catch {}
 
         XCTAssertEqual(try fixture.switcher.readSharedAuthentication(family: "codex")?.credential, later)
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), "cli_auth_credentials_store = 'file'")
         XCTAssertEqual(try fixture.store.pendingIdentityReplacement(), journal)
         XCTAssertEqual(fixture.store.profile(id: fixture.profile.id), fixture.profile)
     }
@@ -172,6 +175,8 @@ final class CodexPendingReSignInTests: XCTestCase {
         try fixture.switcher.saveSnapshot(staged, for: fixture.profile)
         let later = fixture.credential("later-e", account: "workspace-e")
         let sharedURL = fixture.root.appendingPathComponent(".codex/auth.json")
+        let config = fixture.root.appendingPathComponent(".codex/config.toml")
+        try Data("cli_auth_credentials_store = 'auto'".utf8).write(to: config)
         keychain.onNextWrite = {
             try later.credential.write(to: sharedURL, atomically: true, encoding: .utf8)
             throw KeychainError.readFailed("Fixture metadata cleanup failure")
@@ -184,6 +189,7 @@ final class CodexPendingReSignInTests: XCTestCase {
         } catch {}
 
         XCTAssertEqual(try fixture.switcher.readSharedAuthentication(family: "codex"), later)
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), "cli_auth_credentials_store = 'file'")
         XCTAssertNotNil(try fixture.store.pendingIdentityReplacement())
         XCTAssertEqual(fixture.store.profile(id: fixture.profile.id), fixture.profile)
     }

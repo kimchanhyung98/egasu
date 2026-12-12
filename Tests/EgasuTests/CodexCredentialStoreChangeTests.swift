@@ -43,6 +43,28 @@ final class CodexCredentialStoreChangeTests: XCTestCase {
         XCTAssertEqual(fixture.store.preferredProfileID(family: "codex"), fixture.profile.id)
     }
 
+    func testEscapedStoreKeyAndFoldedValueAreMatchedByTheirParsedValue() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let home = fixture.switcher.sharedHomePath(family: "codex")
+        try FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: true)
+        let config = fixture.root.appendingPathComponent(".codex/config.toml")
+        let key = #""cli_auth_credentials_stor\u0065""#
+        let prefix = "other = \"auto\"\ninstructions = '''\n\(key) = \"auto\"\n'''\n"
+        let suffix = " # keep\n[other_table]\ncli_auth_credentials_store = 'auto'\n"
+        for (input, expected) in [
+            ("\(key) = \"auto\"", "\(key) = \"file\""),
+            ("cli_auth_credentials_store = \"\"\"key\\\n  ring\"\"\"", "cli_auth_credentials_store = \"\"\"file\"\"\""),
+        ] {
+            let original = Data((prefix + input + suffix).utf8)
+            try original.write(to: config)
+            let change = try XCTUnwrap(CodexCredentialStoreChange.apply(in: home))
+            XCTAssertEqual(try Data(contentsOf: config), Data((prefix + expected + suffix).utf8))
+            change.rollback()
+            XCTAssertEqual(try Data(contentsOf: config), original)
+        }
+    }
+
     func testFileAndDefaultStoresNeedNoWrite() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -67,7 +89,8 @@ final class CodexCredentialStoreChangeTests: XCTestCase {
         let config = fixture.root.appendingPathComponent(".codex/config.toml")
         let selection = AccountSelectionSwitcher(switcher: fixture.switcher)
         for value in [
-            "'ephemeral'", "'unexpected'", "true", "'auto'\n[invalid", "'auto'\ncli_auth_credentials_store = 'file'",
+            "'ephemeral'", "'unexpected'", "true", "'auto'\n[invalid", "'file'\n[invalid",
+            "'auto'\ncli_auth_credentials_store = 'file'",
         ] {
             let data = Data("cli_auth_credentials_store = \(value)".utf8)
             try data.write(to: config)
@@ -108,6 +131,62 @@ final class CodexCredentialStoreChangeTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: config), original)
         XCTAssertEqual(try fixture.switcher.readSharedAuthentication(family: "codex"), fixture.previous)
         XCTAssertEqual(fixture.store.preferredProfileID(family: "codex"), fixture.profile.id)
+    }
+
+    func testFailedSwitchKeepsFileStorageForANewerLoginWithoutAPreviousLogin() async throws {
+        let keychain = ReplacementWriteKeychain()
+        let fixture = try Fixture(keychain: keychain)
+        defer { fixture.cleanUp() }
+        let target = try fixture.store.add(family: "codex", label: "B", identityKey: "workspace-b")
+        var credentials = fixture.credential("token-b", account: "workspace-b")
+        credentials.codexStaleSharedCredentialFingerprints = [CodexAuthStore.credentialFingerprint("older")]
+        try fixture.switcher.saveSnapshot(credentials, for: target)
+        let config = fixture.root.appendingPathComponent(".codex/config.toml")
+        try FileManager.default.createDirectory(
+            at: config.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data("cli_auth_credentials_store = 'keyring'".utf8).write(to: config)
+        let later = fixture.credential("token-c", account: "workspace-c")
+        let auth = fixture.root.appendingPathComponent(".codex/auth.json")
+        keychain.onNextWrite = {
+            try later.credential.write(to: auth, atomically: true, encoding: .utf8)
+            throw KeychainError.writeFailed("Fixture write failure")
+        }
+        do {
+            try await AccountSelectionSwitcher(switcher: fixture.switcher)
+                .switchAuthentication(to: target, in: fixture.store)
+            XCTFail("The target snapshot could not be saved")
+        } catch is KeychainError {}
+        XCTAssertEqual(try fixture.switcher.readSharedAuthentication(family: "codex"), later)
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), "cli_auth_credentials_store = 'file'")
+    }
+
+    func testVerifiedReplacementSurvivesCleanupFailure() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let displaced = fixture.root.appendingPathComponent("config.toml.egasu-recovery")
+        let target = fixture.root.appendingPathComponent("config.toml")
+        let original = Data("cli_auth_credentials_store = 'auto'".utf8)
+        let updated = Data("cli_auth_credentials_store = 'file'".utf8)
+        try original.write(to: displaced)
+        try updated.write(to: target)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: displaced.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: displaced.path) }
+
+        var cleanupFailure: Error?
+        let verified = try LocalTextFileAccessor.verifyExchangedFile(
+            at: displaced,
+            target: target,
+            expected: original,
+            updated: updated,
+            onCleanupFailure: { cleanupFailure = $0 }
+        )
+
+        XCTAssertTrue(verified)
+        XCTAssertNotNil(cleanupFailure)
+        XCTAssertEqual(try Data(contentsOf: target), updated)
+        XCTAssertEqual(try Data(contentsOf: displaced), original)
     }
 
     func testRollbackPreservesSubsequentEditsAndTheHomeSymlink() throws {
