@@ -120,6 +120,8 @@ Spotlight에서도 `egasu`, `openusage`, `usage`로 검색해 앱 실행 가능.
   계정명 가림 상태 변경을 이미 열린 대시보드 계정 알림에도 즉시 반영.
   [프로바이더 섹션 공유 이미지](/docs/dashboard.md#공유)는 표시 중인 모든 계정과 지표 순서를 반영.
 - **[계정 전환](/docs/cli.md#계정).** Claude·Codex의 기본 인증 저장소를 쓰는 새 CLI 세션에 선택한 로그인 적용.
+  Codex 계정 전환마다 `~/.codex/config.toml`의 `cli_auth_credentials_store`가 `auto` 또는 `keyring`이면 `file`로 변경.
+  프로젝트에서 별도로 지정한 인증 저장소가 홈 설정보다 우선.
   업데이트 후 첫 실행에서 이전 OpenUsage의 Claude 셸 함수를 확인하고 [CLI 로그인 이전](/docs/accounts.md#이전-claude-셸-함수-정리)을 완료하면 해당 함수 제거.
   이전이 보류되면 Accounts에서 사유 안내.
   계정 전환 시 셸 설정 파일과 터미널 환경 유지.
