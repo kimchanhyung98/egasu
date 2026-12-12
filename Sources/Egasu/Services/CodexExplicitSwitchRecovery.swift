@@ -49,10 +49,10 @@ enum CodexExplicitSwitchRecovery {
             try store.commitPreferredSelection(family: "codex", profileID: target.id)
             try complete(plan, in: store, using: switcher)
         } catch {
-            configurationChange?.rollback()
             if let rollback {
                 do {
                     try restoreSharedAuthentication(rollback, using: switcher)
+                    configurationChange?.rollback()
                 } catch {
                     AppDiagnostics.failure(
                         .accountRollback,

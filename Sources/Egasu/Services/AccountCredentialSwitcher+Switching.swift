@@ -158,16 +158,17 @@ extension AccountCredentialSwitcher {
             }
             return configurationChange
         } catch {
-            configurationChange?.rollback()
-            if selected.family == "codex", let active {
+            if selected.family == "codex", active != nil || configurationChange != nil {
                 do {
                     let current = try readSharedAuthentication(family: "codex")
                         .map { AccountSwitchJournal.fingerprint($0.credential) }
                     if current == AccountSwitchJournal.fingerprint(target.credential) {
-                        try applySharedAuthentication(active, family: selected.family)
-                    } else if current != AccountSwitchJournal.fingerprint(active.credential) {
+                        if let active { try applySharedAuthentication(active, family: selected.family) }
+                    } else if current != active.map({ AccountSwitchJournal.fingerprint($0.credential) }) {
                         throw CodexAuthError.credentialsChanged
                     }
+                    // 이후의 CLI 로그인이 파일 인증을 계속 쓰도록 인증 복원 확인 뒤에만 설정 복원.
+                    configurationChange?.rollback()
                 } catch {
                     AppDiagnostics.failure(
                         .accountRollback,

@@ -8,7 +8,7 @@ struct CodexCredentialStoreChange {
         var errorDescription: String? { presentationMessage.key }
         var presentationMessage: LocalizedMessage {
             .init(
-                "Check ~/.codex/config.toml and set cli_auth_credentials_store to \"file\" before switching accounts."
+                "Check the TOML syntax and file permissions for ~/.codex/config.toml. Set cli_auth_credentials_store to \"file\" before switching accounts."
             )
         }
     }
@@ -42,12 +42,17 @@ struct CodexCredentialStoreChange {
         if store == "file" { return nil }
         guard store == "auto" || store == "keyring" else { throw ConfigurationError() }
 
-        // 주석·줄바꿈을 유지하고, 여러 줄 문자열이나 하위 테이블 속 예시는 루트 값 재검증으로 제외.
+        // 디코딩된 키와 값으로 후보를 확인하고, 문자열이나 하위 테이블 안의 예시는 루트 값 재검증으로 제외.
         let text = String(decoding: data, as: UTF8.self)
-        let assignment = /(?m)^[ \t]*["']?cli_auth_credentials_store["']?[ \t]*=[ \t]*["']+(?:\R)?([^"'\r\n]+)["']+/
+        let assignment = /(?m)^[ \t]*(?:'?cli_auth_credentials_store'?|"[^"\r\n]+")[ \t]*=[ \t]*("""|'''|"|')/
         for match in text.matches(of: assignment) {
+            let start = match.range.upperBound
+            guard let end = text[start...].firstRange(of: match.1),
+                let parsed = try? TOMLTable(source: String(text[match.range.lowerBound..<end.upperBound])),
+                (try? parsed.string(forKey: key)) == store
+            else { continue }
             var candidate = text
-            candidate.replaceSubrange(match.1.startIndex..<match.1.endIndex, with: "file")
+            candidate.replaceSubrange(start..<end.lowerBound, with: "file")
             if try TOMLTable(source: candidate).string(forKey: key) == "file" {
                 return Data(candidate.utf8)
             }
@@ -77,7 +82,15 @@ struct CodexCredentialStoreChange {
                 at: temporary,
                 target: target,
                 expected: expected,
-                updated: replacement
+                updated: replacement,
+                onCleanupFailure: { error in
+                    AppDiagnostics.failure(
+                        .accountSwitch,
+                        error: error,
+                        providerID: "codex",
+                        localContext: "remove displaced Codex configuration"
+                    )
+                }
             )
         else { throw ConfigurationError() }
     }

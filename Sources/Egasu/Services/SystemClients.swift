@@ -99,7 +99,8 @@ struct LocalTextFileAccessor: TextFileAccessing {
         at displaced: URL,
         target: URL,
         expected: Data,
-        updated: Data
+        updated: Data,
+        onCleanupFailure: ((Error) -> Void)? = nil
     ) throws -> Bool {
         guard (try? readRegularFile(displaced)) == expected else {
             if (try? readRegularFile(target)) == updated {
@@ -110,7 +111,12 @@ struct LocalTextFileAccessor: TextFileAccessing {
             }
             return false
         }
-        try FileManager.default.removeItem(at: displaced)
+        do {
+            try FileManager.default.removeItem(at: displaced)
+        } catch {
+            guard let onCleanupFailure else { throw error }
+            onCleanupFailure(error)
+        }
         return true
     }
 
