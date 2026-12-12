@@ -37,8 +37,9 @@ enum CodexExplicitSwitchRecovery {
         let preferred = store.preferredProfile(family: "codex")
         let previous = plan.profile.id == preferred?.id ? nil : preferred
         var rollback: (previous: String?, target: String)?
+        var configurationChange: CodexCredentialStoreChange?
         do {
-            try switcher.switchAuthentication(
+            configurationChange = try switcher.switchAuthentication(
                 to: target,
                 from: previous,
                 validateTarget: { entry in
@@ -51,6 +52,7 @@ enum CodexExplicitSwitchRecovery {
             if let rollback {
                 do {
                     try restoreSharedAuthentication(rollback, using: switcher)
+                    configurationChange?.rollback()
                 } catch {
                     AppDiagnostics.failure(
                         .accountRollback,

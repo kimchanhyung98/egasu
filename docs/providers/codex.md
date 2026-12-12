@@ -394,8 +394,10 @@ Ultrafast도 프로바이더·날짜별 명시 단가 우선 — 같은 요청�
 추가 Codex 계정은 [**Accounts**](/docs/accounts.md)에서 등록.
 첫 계정은 새 로그인 없이 `~/.codex/auth.json`, 레거시 `~/.config/codex/auth.json`, `Codex Auth` 키체인 항목의 현재 로그인 가져오기.
 추가 계정은 앱 소유 작업 공간 안에서 공식 절차로 로그인하므로 활성 로그인에 영향 없음.
-**Accounts**에서 계정을 전환해도 공유 Codex 설정 홈은 그대로 두고 `auth.json`만 교체.
-기존 `config.toml`, 스킬, 세션 기록은 계속 공유.
+[계정 전환](/docs/accounts.md#계정-전환)마다 `~/.codex/config.toml`에서 인증 저장소 확인.
+`cli_auth_credentials_store`가 `auto` 또는 `keyring`이면 `file`로 변경 후 공유 `auth.json` 교체.
+프로젝트별 인증 설정이 홈 설정보다 우선.
+다른 설정과 스킬, 세션 기록은 계속 공유.
 계정을 관리하고 공유 `auth.json`이 존재하는 동안 공유 홈 런타임은 해당 파일만 읽음 — 등록 계정에 연결된 경우에만 그 계정명으로 대시보드에 표시.
 Accounts에서 전환 시 해당 파일에 기록하며, 파일 기반 Codex 로그인이 파일을 최신 상태로 유지.
 오래된 `Codex Auth` 키체인 항목이 다른 계정을 대신 응답하는 문제 방지.

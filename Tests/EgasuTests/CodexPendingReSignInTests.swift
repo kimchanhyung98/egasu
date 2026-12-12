@@ -77,6 +77,9 @@ final class CodexPendingReSignInTests: XCTestCase {
         defer { fixture.cleanUp() }
         let external = fixture.credential("external-c", account: "workspace-c")
         try fixture.prepareInterruptedSignIn(replacementWasSaved: true, shared: external)
+        let config = fixture.root.appendingPathComponent(".codex/config.toml")
+        let original = Data("cli_auth_credentials_store = 'auto'".utf8)
+        try original.write(to: config)
         let journal = try fixture.store.pendingIdentityReplacement()
 
         do {
@@ -86,11 +89,13 @@ final class CodexPendingReSignInTests: XCTestCase {
         } catch {}
 
         XCTAssertEqual(try fixture.switcher.readSharedAuthentication(family: "codex"), external)
+        XCTAssertEqual(try Data(contentsOf: config), original)
         XCTAssertEqual(try fixture.store.pendingIdentityReplacement(), journal)
         XCTAssertEqual(fixture.store.profile(id: fixture.profile.id), fixture.profile)
         canSave = true
         try await AccountSelectionSwitcher(switcher: fixture.switcher)
             .switchAuthentication(to: fixture.profile, in: fixture.store)
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), "cli_auth_credentials_store = 'file'")
         XCTAssertNil(try fixture.store.pendingIdentityReplacement())
     }
 
@@ -140,6 +145,8 @@ final class CodexPendingReSignInTests: XCTestCase {
         try fixture.prepareInterruptedSignIn(replacementWasSaved: true, shared: external)
         let journal = try fixture.store.pendingIdentityReplacement()
         sharedURL = fixture.root.appendingPathComponent(".codex/auth.json")
+        let config = fixture.root.appendingPathComponent(".codex/config.toml")
+        try Data("cli_auth_credentials_store = 'keyring'".utf8).write(to: config)
 
         do {
             try await AccountSelectionSwitcher(switcher: fixture.switcher)
@@ -148,6 +155,7 @@ final class CodexPendingReSignInTests: XCTestCase {
         } catch {}
 
         XCTAssertEqual(try fixture.switcher.readSharedAuthentication(family: "codex")?.credential, later)
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), "cli_auth_credentials_store = 'file'")
         XCTAssertEqual(try fixture.store.pendingIdentityReplacement(), journal)
         XCTAssertEqual(fixture.store.profile(id: fixture.profile.id), fixture.profile)
     }
@@ -167,6 +175,8 @@ final class CodexPendingReSignInTests: XCTestCase {
         try fixture.switcher.saveSnapshot(staged, for: fixture.profile)
         let later = fixture.credential("later-e", account: "workspace-e")
         let sharedURL = fixture.root.appendingPathComponent(".codex/auth.json")
+        let config = fixture.root.appendingPathComponent(".codex/config.toml")
+        try Data("cli_auth_credentials_store = 'auto'".utf8).write(to: config)
         keychain.onNextWrite = {
             try later.credential.write(to: sharedURL, atomically: true, encoding: .utf8)
             throw KeychainError.readFailed("Fixture metadata cleanup failure")
@@ -179,6 +189,7 @@ final class CodexPendingReSignInTests: XCTestCase {
         } catch {}
 
         XCTAssertEqual(try fixture.switcher.readSharedAuthentication(family: "codex"), later)
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), "cli_auth_credentials_store = 'file'")
         XCTAssertNotNil(try fixture.store.pendingIdentityReplacement())
         XCTAssertEqual(fixture.store.profile(id: fixture.profile.id), fixture.profile)
     }

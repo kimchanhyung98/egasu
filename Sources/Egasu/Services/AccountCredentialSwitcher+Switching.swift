@@ -6,6 +6,7 @@ extension AccountCredentialSwitcher {
     /// 이전 계정의 갱신된 인증을 보존하고 대상 계정의 인증을 적용.
     /// 선택 계정은 이 함수의 검증이 끝난 뒤 호출자가 저장.
     /// Codex 추천의 출발 콜백에는 사용자·워크스페이스 키 전달.
+    @discardableResult
     func switchAuthentication(
         to selected: AccountProfile,
         from current: AccountProfile?,
@@ -14,12 +15,12 @@ extension AccountCredentialSwitcher {
         expectedClaudeState: AccountSwitchJournal.SharedState? = nil,
         validateCodexDeparture: ((String?) throws -> Void)? = nil,
         validateTarget: ((AccountCredentialVault.Entry) throws -> Void)? = nil
-    ) throws {
+    ) throws -> CodexCredentialStoreChange? {
         guard AccountProfilesStore.isSupportedFamily(selected.family) else {
             throw Error.unsupportedFamily(selected.family)
         }
         // 활성 profile 재선택 시 쓰기 1건도 발생 금지.
-        guard current?.id != selected.id else { return }
+        guard current?.id != selected.id else { return nil }
         AccountCredentialMutationLock.acquire(family: selected.family)
         defer { AccountCredentialMutationLock.release(family: selected.family) }
         if selected.family == "claude" { try AccountCredentialMutationLock.requireIdleClaudeRotation() }
@@ -139,6 +140,9 @@ extension AccountCredentialSwitcher {
             }
         }
         try validateCodexRecommendation()
+        let configurationChange =
+            selected.family == "codex"
+            ? try CodexCredentialStoreChange.apply(in: sharedHomePath(family: "codex")) : nil
         do {
             try applySharedAuthentication(target, family: selected.family, expectedClaudeState: initialClaudeState)
             let applied = try readSharedAuthentication(family: selected.family)
@@ -152,16 +156,19 @@ extension AccountCredentialSwitcher {
                 synchronized.codexStaleSharedCredentialFingerprints = nil
                 try saveSnapshot(synchronized, for: selected)
             }
+            return configurationChange
         } catch {
-            if selected.family == "codex", let active {
+            if selected.family == "codex", active != nil || configurationChange != nil {
                 do {
                     let current = try readSharedAuthentication(family: "codex")
                         .map { AccountSwitchJournal.fingerprint($0.credential) }
                     if current == AccountSwitchJournal.fingerprint(target.credential) {
-                        try applySharedAuthentication(active, family: selected.family)
-                    } else if current != AccountSwitchJournal.fingerprint(active.credential) {
+                        if let active { try applySharedAuthentication(active, family: selected.family) }
+                    } else if current != active.map({ AccountSwitchJournal.fingerprint($0.credential) }) {
                         throw CodexAuthError.credentialsChanged
                     }
+                    // 이후의 CLI 로그인이 파일 인증을 계속 쓰도록 인증 복원 확인 뒤에만 설정 복원.
+                    configurationChange?.rollback()
                 } catch {
                     AppDiagnostics.failure(
                         .accountRollback,

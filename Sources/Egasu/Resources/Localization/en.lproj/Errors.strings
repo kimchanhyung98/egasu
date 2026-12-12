@@ -43,6 +43,7 @@
 "Codex CLI could not be found for the weekly timer message." = "Codex CLI could not be found for the usage timer message.";
 "Codex auth data is invalid." = "Codex auth data is invalid.";
 "Codex sign-in changed during this operation. Reload the current account and try again." = "Codex sign-in changed during this operation. Reload the current account and try again.";
+"Check the TOML syntax and file permissions for ~/.codex/config.toml. Set cli_auth_credentials_store to \"file\" before switching accounts." = "Check the TOML syntax and file permissions for ~/.codex/config.toml. Set cli_auth_credentials_store to \"file\" before switching accounts.";
 "Codex sign-in was saved, but shared sign-in synchronization did not finish." = "Codex sign-in was saved, but shared sign-in synchronization did not finish.";
 "Codex weekly timer account changed before the message started." = "Codex usage timer account changed before the message started.";
 "Codex weekly timer credentials could not be prepared." = "Codex usage timer credentials could not be prepared.";

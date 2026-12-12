@@ -43,6 +43,7 @@
 "Codex CLI could not be found for the weekly timer message." = "사용량 타이머 메시지를 보낼 Codex CLI를 찾지 못했습니다.";
 "Codex auth data is invalid." = "Codex 인증 데이터가 올바르지 않습니다.";
 "Codex sign-in changed during this operation. Reload the current account and try again." = "작업 중 Codex 로그인 정보가 변경되었습니다. 현재 계정을 다시 불러온 뒤 시도하세요.";
+"Check the TOML syntax and file permissions for ~/.codex/config.toml. Set cli_auth_credentials_store to \"file\" before switching accounts." = "~/.codex/config.toml의 TOML 문법과 파일 접근 권한을 확인하세요. cli_auth_credentials_store를 \"file\"로 설정한 뒤 계정을 전환하세요.";
 "Codex sign-in was saved, but shared sign-in synchronization did not finish." = "Codex 로그인 정보는 저장했지만 공유 로그인 정보 동기화를 완료하지 못했습니다.";
 "Codex weekly timer account changed before the message started." = "메시지 전송을 시작하기 전에 Codex 사용량 타이머 계정이 변경되었습니다.";
 "Codex weekly timer credentials could not be prepared." = "Codex 사용량 타이머의 인증 정보를 준비하지 못했습니다.";

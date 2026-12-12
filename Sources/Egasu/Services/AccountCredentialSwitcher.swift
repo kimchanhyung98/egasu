@@ -1,7 +1,7 @@
 import Foundation
 
 /// 계정 전환의 유일한 credential 이동 경로 — 한 profile의 인증만 family의 Shared Runtime Home(`~/.claude`, `~/.codex`)에 적용.
-/// configuration·MCP·memory·plugin·세션 history 불변. reader는 첫 import·re-login·registry migration이 재사용 — 제2의 credential parser 금지.
+/// Codex 전환은 공유 홈의 CLI 인증 저장소도 확인. 첫 가져오기·재로그인·이전은 같은 인증 판독 경로 사용.
 /// 내부 `FileManager` delegate 미사용 — background credential read와 main-actor transaction에서 공유 가능.
 struct AccountCredentialSwitcher: @unchecked Sendable {
     enum Error: LocalizedError, Equatable {
