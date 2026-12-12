@@ -77,6 +77,9 @@ final class CodexPendingReSignInTests: XCTestCase {
         defer { fixture.cleanUp() }
         let external = fixture.credential("external-c", account: "workspace-c")
         try fixture.prepareInterruptedSignIn(replacementWasSaved: true, shared: external)
+        let config = fixture.root.appendingPathComponent(".codex/config.toml")
+        let original = Data("cli_auth_credentials_store = 'auto'".utf8)
+        try original.write(to: config)
         let journal = try fixture.store.pendingIdentityReplacement()
 
         do {
@@ -86,11 +89,13 @@ final class CodexPendingReSignInTests: XCTestCase {
         } catch {}
 
         XCTAssertEqual(try fixture.switcher.readSharedAuthentication(family: "codex"), external)
+        XCTAssertEqual(try Data(contentsOf: config), original)
         XCTAssertEqual(try fixture.store.pendingIdentityReplacement(), journal)
         XCTAssertEqual(fixture.store.profile(id: fixture.profile.id), fixture.profile)
         canSave = true
         try await AccountSelectionSwitcher(switcher: fixture.switcher)
             .switchAuthentication(to: fixture.profile, in: fixture.store)
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), "cli_auth_credentials_store = 'file'")
         XCTAssertNil(try fixture.store.pendingIdentityReplacement())
     }
 
