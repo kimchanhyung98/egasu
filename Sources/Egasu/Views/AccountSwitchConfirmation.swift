@@ -55,13 +55,22 @@ private struct AccountSwitchConfirmation: ViewModifier {
                 .disabled(container.accountSwitch.isSwitching || container.popover.signingInAgainAccountID != nil)
                 Button(L10n.accounts("Cancel"), role: .cancel) {}
             } message: { profile in
-                Text(
-                    L10n.accounts(
-                        "New %@ sessions using the default sign-in will use %@. Your settings, memory, and sessions stay in place. Custom terminal authentication settings still apply.",
-                        profile.family,
-                        displayName(for: profile)
+                if profile.family == "codex" {
+                    Text(
+                        L10n.accounts(
+                            "New Codex sessions will use %@ by default. In ~/.codex/config.toml, egasu will change auto or keyring to file for credential storage. Project and terminal settings can override this.",
+                            displayName(for: profile)
+                        )
                     )
-                )
+                } else {
+                    Text(
+                        L10n.accounts(
+                            "New %@ sessions using the default sign-in will use %@. Your settings, memory, and sessions stay in place. Custom terminal authentication settings still apply.",
+                            profile.family,
+                            displayName(for: profile)
+                        )
+                    )
+                }
             }
     }
 

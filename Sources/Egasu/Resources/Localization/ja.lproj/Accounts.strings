@@ -34,6 +34,7 @@
 "Use %@: %@" = "%@: %@ を使用";
 "Waiting for the %@ sign-in to finish…" = "%@ のログイン完了を待っています…";
 "New %@ sessions using the default sign-in will use %@. Your settings, memory, and sessions stay in place. Custom terminal authentication settings still apply." = "デフォルトのログイン情報を使う新しい %1$@ セッションでは、%2$@ が使用されます。設定、メモリ、セッションは維持されます。ターミナルで個別に指定した認証設定は引き続き適用されます。";
+"New Codex sessions will use %@ by default. In ~/.codex/config.toml, egasu will change auto or keyring to file for credential storage. Project and terminal settings can override this." = "新しい Codex セッションでは、デフォルトで %@ を使用します。~/.codex/config.toml の認証情報の保存先が auto または keyring の場合は file に変更します。プロジェクトやターミナルの設定が優先される場合があります。";
 
 "Account Settings" = "アカウント設定";
 "Add %@" = "%@を追加";
