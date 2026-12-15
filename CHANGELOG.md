@@ -2,6 +2,31 @@
 
 This changelog starts with v0.8.0, the first release of this fork.
 
+## v1.1.7
+
+### Bug Fixes
+
+- Codex의 대용량 압축 세션 기록에서 사용량이 누락되고 한도 조회 후에도 **Refresh Failed**가 표시되는 문제 수정.
+  압축 해제 후 파일당 1 GiB, 행당 256 MiB까지 지원.
+  [#372](https://github.com/kimchanhyung98/egasu/pull/372) by @Coldsewoo
+- Codex 한도 조회 재시도 중 토큰 갱신에 실패하면 확인된 만료·재사용·철회 사유 또는 HTTP 상태 코드 표시.
+  [#373](https://github.com/kimchanhyung98/egasu/pull/373) by @kimchanhyung98
+
+### Chores
+
+- Codex 일반 세션 기록을 8 MiB씩 나누어 읽고 시각 해석과 일별 사용량 집계 최적화.
+  [#374](https://github.com/kimchanhyung98/egasu/pull/374) by @kimchanhyung98
+- 오프라인 가격표에 모델·공급 경로 44개 추가 및 기존 요율 23개 갱신.
+  [#375](https://github.com/kimchanhyung98/egasu/pull/375) by @kimchanhyung98
+- PostHog SDK와 웹사이트의 Astro 및 Node.js 타입 정의 업데이트.
+  [#366](https://github.com/kimchanhyung98/egasu/pull/366) · [#367](https://github.com/kimchanhyung98/egasu/pull/367) · [#368](https://github.com/kimchanhyung98/egasu/pull/368) by @dependabot
+- 개발용 Codex 설정 동기화.
+  [ecb48e7](https://github.com/kimchanhyung98/egasu/commit/ecb48e70e830807fba289926f2e1abf1e80f5ad9) by @kimchanhyung98
+
+### Changelog
+
+**Full Changelog**: [v1.1.6...v1.1.7](https://github.com/kimchanhyung98/egasu/compare/35cca75ed06368de59feef1dc3c58a8c430c58fa...5817448ce6031b94fec9d2c7d0da4574efcd3daa)
+
 ## v1.1.6
 
 ### New Features
