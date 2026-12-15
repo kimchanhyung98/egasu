@@ -19,7 +19,7 @@ final class DailyUsageAccumulatorTests: XCTestCase {
     func testDayKeyMatchesFormatSpecifierOutputAcrossCalendars() {
         // `Calendar.current`는 사용자 설정에 따라 그레고리력이 아닐 수 있음 — 작은 연도도 기존 `%04d` 결과 유지.
         let identifiers: [Calendar.Identifier] = [.gregorian, .japanese, .buddhist, .hebrew, .islamicCivil, .chinese]
-        var generator = SystemRandomNumberGenerator()
+        var generator = LogTestRandomGenerator(seed: 0xDA7E)
         for identifier in identifiers {
             var calendar = Calendar(identifier: identifier)
             calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
@@ -59,7 +59,8 @@ final class DailyUsageAccumulatorTests: XCTestCase {
                 }
             }
             // 시간순·무작위 순서 모두 확인 — 캐시 적중과 교체가 섞이는 순서.
-            for ordered in [dates.sorted(), dates.shuffled()] {
+            var generator = LogTestRandomGenerator(seed: 0xD57)
+            for ordered in [dates.sorted(), dates.shuffled(using: &generator)] {
                 var cache = DailyUsageAccumulator.DayKeyCache(calendar: calendar)
                 for date in ordered {
                     XCTAssertEqual(

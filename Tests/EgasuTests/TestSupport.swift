@@ -2,6 +2,16 @@ import XCTest
 
 @testable import Egasu
 
+/// 같은 시드로 날짜 표본과 순회 순서 재현.
+struct LogTestRandomGenerator: RandomNumberGenerator {
+    var seed: UInt64
+
+    mutating func next() -> UInt64 {
+        seed = seed &* 6_364_136_223_846_793_005 &+ 1
+        return seed
+    }
+}
+
 /// 번들 pricing 리소스를 offline으로 1회 로드한 ModelPricing — production의 `ModelPricingStore.current()` 대응
 enum TestPricing {
     static let bundled: ModelPricing = {

@@ -45,7 +45,7 @@ struct EgasuISO8601Tests {
             Self.expectBitIdentical(boundary, to: formatter)
         }
 
-        var generator = SystemRandomNumberGenerator()
+        var generator = LogTestRandomGenerator(seed: 0x8601)
         for _ in 0..<5_000 {
             let seconds = Int.random(in: 0..<4_133_980_800, using: &generator)  // 1970-01-01 ..< 2101-01-01
             let millisecond = Int.random(in: 0...999, using: &generator)
