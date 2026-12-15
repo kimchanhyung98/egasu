@@ -13,7 +13,36 @@ struct DailyUsageAccumulator {
     /// 로컬 캘린더 기준 `yyyy-MM-dd` day key — accumulator·`SpendTileMapper`·Cursor 사용 이벤트 집계가 공유하는 단일 계약.
     static func dayKey(from date: Date, calendar: Calendar = .current) -> String {
         let components = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", components.year ?? 0, components.month ?? 0, components.day ?? 0)
+        let (year, month, day) = (components.year ?? 0, components.month ?? 0, components.day ?? 0)
+        // 기록 행마다 호출 — `String(format:)` 대신 직접 0 채움. 음수는 같은 서식 결과를 위해 기존 서식 사용.
+        guard year >= 0, month >= 0, day >= 0 else {
+            return String(format: "%04d-%02d-%02d", year, month, day)
+        }
+        return zeroPadded(year, width: 4) + "-" + zeroPadded(month, width: 2) + "-" + zeroPadded(day, width: 2)
+    }
+
+    private static func zeroPadded(_ value: Int, width: Int) -> String {
+        let digits = String(value)
+        return digits.count < width ? String(repeating: "0", count: width - digits.count) + digits : digits
+    }
+
+    /// 같은 날짜 범위의 연속 시각에 day key 재사용 — 기록 행마다 날짜 계산 반복 방지.
+    /// 범위는 캘린더가 계산한 하루라 DST·30분 단위 시간대에서도 `dayKey(from:calendar:)`와 같은 결과.
+    struct DayKeyCache {
+        private let calendar: Calendar
+        private var day: DateInterval?
+        private var cachedKey = ""
+
+        init(calendar: Calendar = .current) {
+            self.calendar = calendar
+        }
+
+        mutating func key(for date: Date) -> String {
+            if let day, day.start <= date, date < day.end { return cachedKey }
+            cachedKey = DailyUsageAccumulator.dayKey(from: date, calendar: calendar)
+            day = calendar.dateInterval(of: .day, for: date)
+            return cachedKey
+        }
     }
 
     mutating func add(day: String, tokens: Int, cost: Double?, model: String) {

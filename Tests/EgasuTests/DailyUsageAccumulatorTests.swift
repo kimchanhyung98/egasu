@@ -16,6 +16,63 @@ final class DailyUsageAccumulatorTests: XCTestCase {
         XCTAssertEqual(DailyUsageAccumulator.dayKey(from: date, calendar: tokyo), "2024-03-08")
     }
 
+    func testDayKeyMatchesFormatSpecifierOutputAcrossCalendars() {
+        // `Calendar.current`는 사용자 설정에 따라 그레고리력이 아닐 수 있음 — 작은 연도도 기존 `%04d` 결과 유지.
+        let identifiers: [Calendar.Identifier] = [.gregorian, .japanese, .buddhist, .hebrew, .islamicCivil, .chinese]
+        var generator = LogTestRandomGenerator(seed: 0xDA7E)
+        for identifier in identifiers {
+            var calendar = Calendar(identifier: identifier)
+            calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
+            for _ in 0..<200 {
+                let seconds = Int.random(in: 0..<4_102_444_800, using: &generator)  // 1970 ..< 2100
+                let date = Date(timeIntervalSince1970: TimeInterval(seconds))
+                let components = calendar.dateComponents([.year, .month, .day], from: date)
+                let expected = String(
+                    format: "%04d-%02d-%02d",
+                    components.year ?? 0,
+                    components.month ?? 0,
+                    components.day ?? 0
+                )
+                XCTAssertEqual(DailyUsageAccumulator.dayKey(from: date, calendar: calendar), expected, "\(identifier)")
+            }
+        }
+    }
+
+    func testDayKeyCacheMatchesDayKeyAcrossDSTAndPartialHourOffsets() throws {
+        // 2026년 3–4월·9–11월 — 미국·칠레(자정 전환)·로드하우(30분 전환) DST와 +5:30·+5:45 시간대 포함.
+        let zones = ["America/New_York", "America/Santiago", "Australia/Lord_Howe", "Asia/Kolkata", "Asia/Kathmandu"]
+        let ranges: [(start: TimeInterval, end: TimeInterval)] = [
+            (1_772_323_200, 1_776_211_200),  // 2026-03-01 ..< 2026-04-15 UTC
+            (1_788_220_800, 1_794_268_800),  // 2026-09-01 ..< 2026-11-10 UTC
+        ]
+        for identifier in zones {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try XCTUnwrap(TimeZone(identifier: identifier))
+            var dates: [Date] = []
+            for range in ranges {
+                // 17분 간격 순회와 하루 경계 직전·직후 시각.
+                dates += stride(from: range.start, to: range.end, by: 17 * 60).map { Date(timeIntervalSince1970: $0) }
+                var day = try XCTUnwrap(calendar.dateInterval(of: .day, for: Date(timeIntervalSince1970: range.start)))
+                while day.start.timeIntervalSince1970 < range.end {
+                    dates += [day.start, day.start.addingTimeInterval(0.001), day.end.addingTimeInterval(-0.001)]
+                    day = try XCTUnwrap(calendar.dateInterval(of: .day, for: day.end))
+                }
+            }
+            // 시간순·무작위 순서 모두 확인 — 캐시 적중과 교체가 섞이는 순서.
+            var generator = LogTestRandomGenerator(seed: 0xD57)
+            for ordered in [dates.sorted(), dates.shuffled(using: &generator)] {
+                var cache = DailyUsageAccumulator.DayKeyCache(calendar: calendar)
+                for date in ordered {
+                    XCTAssertEqual(
+                        cache.key(for: date),
+                        DailyUsageAccumulator.dayKey(from: date, calendar: calendar),
+                        "\(identifier) \(date)"
+                    )
+                }
+            }
+        }
+    }
+
     func testBuildSortsDaysNewestFirstAndSumsPerModel() {
         var accumulator = DailyUsageAccumulator()
         accumulator.add(day: "2024-06-01", tokens: 100, cost: 1.0, model: "sonnet")

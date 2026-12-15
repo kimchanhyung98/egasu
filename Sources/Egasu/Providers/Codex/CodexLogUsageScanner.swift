@@ -147,9 +147,11 @@ actor CodexLogUsageScanner {
                 onDiskCacheHit: {
                     UsageLogNumbers.reportRejectedRows($0.filter(\.invalidNumericValues).count, source: "codex")
                 },
-                parse: { data, path in
-                    if compressedPaths.contains(path) { return try Self.parseCompressedFile(data) }
-                    return Self.parseFile(data)
+                parseFile: { path in
+                    if compressedPaths.contains(path) {
+                        return try Self.parseCompressedFile(JSONLScanning.contents(atPath: path))
+                    }
+                    return try Self.parseFile(atPath: path)
                 }
             ), !Task.isCancelled
         else { return nil }
@@ -328,9 +330,17 @@ actor CodexLogUsageScanner {
         // 요청 경계는 사본 선택 순서에 영향받지 않으며 중복 식별에는 사용하지 않음.
         var requestEvents: Set<EventKey> = []
         var requestSnapshots: [LegacySnapshot: Set<EventKey>] = [:]
+        // 대조 증거는 원장 ID 없는 잔여 이벤트의 판정에만 사용 — 판정할 구간의 사용량 시각만 먼저 수집.
+        var queriedSnapshotTimes: Set<Date> = []
+        for event in events where event.usageRecordID == nil && !event.invalidNumericValues && !event.invalidMetadata {
+            if let snapshot = event.reconciliation?.snapshot { queriedSnapshotTimes.insert(snapshot.usage.timestamp) }
+        }
         // 원장 사본의 중복 제거·기간 필터 전에 더 완전한 대조 증거 수집.
+        // 같은 구간은 사용량 시각도 같으므로 시각으로 거른 증거만으로 판정 결과 동일.
         for event in events where !event.invalidNumericValues && !event.invalidMetadata {
-            if let reconciliation = event.reconciliation {
+            if let reconciliation = event.reconciliation,
+                queriedSnapshotTimes.contains(reconciliation.snapshot.usage.timestamp)
+            {
                 coverage[reconciliation.snapshot, default: []].insert(reconciliation.recordIDs)
             }
             if event.granularity == .request, event.usageRecordID == nil {
@@ -342,6 +352,7 @@ actor CodexLogUsageScanner {
             }
         }
         var accumulator = DailyUsageAccumulator()
+        var dayKeys = DailyUsageAccumulator.DayKeyCache()
         var rejectedNumericRows = 0
         var rejectedMetadataRows = 0
         var costEstimator = CodexUsagePricing.Resolver(pricing: pricing)
@@ -366,7 +377,7 @@ actor CodexLogUsageScanner {
                 guard seen.insert(EventKey(event)).inserted else { continue }
             }
 
-            let day = DailyUsageAccumulator.dayKey(from: event.timestamp)
+            let day = dayKeys.key(for: event.timestamp)
             // 경고·내역은 원래 모델명 유지, 자동 리뷰의 날짜별 참조 모델은 가격 계산에만 사용.
             let trimmedModel = event.model.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
 

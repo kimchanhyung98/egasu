@@ -9,6 +9,13 @@ extension CodexLogUsageScanner {
         }
     }
 
+    /// 일반 원장을 블록 단위로 읽어 파싱 — 파일 전체를 메모리에 올리지 않음. 읽기 실패는 오류.
+    static func parseFile(atPath path: String) throws -> [Event] {
+        try parseLines { visit in
+            try JSONLScanning.forEachLine(inFileAt: path, visit)
+        }
+    }
+
     static func parseCompressedFile(_ data: Data) throws -> [Event] {
         try parseLines { visit in
             try UsageZstandard.forEachLine(
@@ -24,15 +31,12 @@ extension CodexLogUsageScanner {
     /// Child session의 replay된 parent history는 첫 live `task_started`까지 skip. tier 기록이 없는 session은 standard.
     /// Tier는 session 자체 log에서만 추적 — 현재 `config.toml` 참조 시 toggle이 전체 history를 소급 재산정.
     private static func parseLines(_ forEachLine: (_ visit: (Data) -> Void) throws -> Void) rethrows -> [Event] {
-        let turnContextMarker = Data(#""type":"turn_context""#.utf8)
-        let tokenCountMarker = Data(#""type":"token_count""#.utf8)
-        let usageRecordMarker = Data(#""type":"token_usage_record""#.utf8)
-        let compactedMarker = Data(#""type":"compacted""#.utf8)
+        let usageTypes = JSONLScanning.TypeMarkers([
+            "turn_context", "token_count", "token_usage_record", "compacted", "task_started",
+            "thread_settings_applied", "task_complete", "turn_aborted",
+        ])
         let sessionMetaMarker = Data(#""type":"session_meta""#.utf8)
-        let taskStartedMarker = Data(#""type":"task_started""#.utf8)
         let threadSettingsMarker = Data(#""type":"thread_settings_applied""#.utf8)
-        let taskCompleteMarker = Data(#""type":"task_complete""#.utf8)
-        let turnAbortedMarker = Data(#""type":"turn_aborted""#.utf8)
 
         var events: [Event] = []
         var legacyScopes: [Int: (scope: String, boundary: Int, modelOverride: String?, isCumulativeDelta: Bool)] = [:]
@@ -58,19 +62,9 @@ extension CodexLogUsageScanner {
         // child session의 replay된 parent history 구간 동안 non-nil.
         var replayGate: ChildReplayGate?
 
-        try forEachLine { line in
-            let isTurnContext = line.range(of: turnContextMarker) != nil
+        func parseLine(_ line: Data) {
             let isSessionMeta = !sawSessionMeta && line.range(of: sessionMetaMarker) != nil
-            let isTaskStarted = line.range(of: taskStartedMarker) != nil
-            let isThreadSettings = line.range(of: threadSettingsMarker) != nil
-            guard
-                isTurnContext || isSessionMeta || isTaskStarted || isThreadSettings
-                    || line.range(of: tokenCountMarker) != nil
-                    || line.range(of: usageRecordMarker) != nil
-                    || line.range(of: compactedMarker) != nil
-                    || line.range(of: taskCompleteMarker) != nil
-                    || line.range(of: turnAbortedMarker) != nil
-            else { return }
+            guard isSessionMeta || usageTypes.matches(line) else { return }
             guard let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { return }
 
             let type = object["type"] as? String
@@ -114,8 +108,8 @@ extension CodexLogUsageScanner {
                 }
                 return
             }
-            if isThreadSettings, type == "event_msg",
-                payload?["type"] as? String == "thread_settings_applied"
+            if type == "event_msg", payload?["type"] as? String == "thread_settings_applied",
+                line.range(of: threadSettingsMarker) != nil
             {
                 if let tier = serviceTier(in: payload) {
                     currentTierIsFast = tier == "fast" || tier == "priority"
@@ -324,6 +318,8 @@ extension CodexLogUsageScanner {
                 )
             )
         }
+        // 행마다 해석한 JSON 객체를 바로 해제 — autorelease 객체가 파일 끝까지 쌓이지 않게 함.
+        try forEachLine { line in autoreleasepool { parseLine(line) } }
         let recordsByBoundary = Dictionary(grouping: recordedEvents.keys.sorted()) { recordedEvents[$0]!.boundary }
         var matchedRecords: Set<Int> = []
         let retainedIndices = events.indices.filter { index in

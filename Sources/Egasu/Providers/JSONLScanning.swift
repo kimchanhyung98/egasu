@@ -16,6 +16,67 @@ enum JSONLScanning {
         }
     }
 
+    /// 파일 전체 읽기. 읽을 수 없으면 오류.
+    static func contents(atPath path: String) throws -> Data {
+        guard let data = FileManager.default.contents(atPath: path) else { throw CocoaError(.fileReadUnknown) }
+        return data
+    }
+
+    /// 파일을 블록 단위로 읽어 `lines(in:)`과 같은 행 전달 — 파일 전체를 메모리에 올리지 않음.
+    /// 읽기 오류는 그대로 전달. 호출자는 이미 받은 행의 처리 결과를 폐기.
+    static func forEachLine(
+        inFileAt path: String,
+        blockSize: Int = 8 * 1024 * 1024,
+        _ visit: (Data) throws -> Void
+    ) throws {
+        precondition(blockSize > 0)
+        let handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: path))
+        defer { try? handle.close() }
+        let newline = Data([0x0A])
+        var pending = Data()
+        // 읽은 블록이 autorelease 객체로 남아 파일 끝까지 쌓이지 않게 블록마다 해제.
+        while let block = try autoreleasepool(invoking: { try handle.read(upToCount: blockSize) }), !block.isEmpty {
+            var start = block.startIndex
+            while let end = block.range(of: newline, in: start..<block.endIndex)?.lowerBound {
+                if !pending.isEmpty {
+                    pending.append(block[start..<end])
+                    try visit(pending)
+                    pending = Data()
+                } else if start < end {
+                    try visit(block[start..<end])
+                }
+                start = end + 1
+            }
+            pending.append(block[start..<block.endIndex])
+        }
+        if !pending.isEmpty { try visit(pending) }
+    }
+
+    /// `"type":"<이름>"` 표시 포함 여부를 한 번의 순회로 확인.
+    /// 모든 표시가 `"type":"`로 시작하므로 그 위치마다 이름을 비교한 결과는 표시별 `Data.range(of:)` 검색과 같음.
+    struct TypeMarkers: Sendable {
+        private static let prefix = Data(#""type":""#.utf8)
+        private let names: [Data]
+
+        init(_ names: [String]) {
+            self.names = names.map { Data(($0 + "\"").utf8) }
+        }
+
+        func matches(_ line: Data) -> Bool {
+            var start = line.startIndex
+            while let found = line.range(of: Self.prefix, in: start..<line.endIndex) {
+                let nameStart = found.upperBound
+                for name in names
+                where line.endIndex - nameStart >= name.count && line[nameStart..<nameStart + name.count] == name {
+                    return true
+                }
+                // 표시끼리 겹칠 수 있는 길이는 따옴표 1바이트뿐이라 다음 바이트부터 다시 검색.
+                start = found.lowerBound + 1
+            }
+            return false
+        }
+    }
+
     /// 발견한 로그 경로와 파싱 캐시 검증용 파일 정보.
     struct DiscoveredFile: Sendable {
         var path: String
