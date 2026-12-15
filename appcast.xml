@@ -3,6 +3,14 @@
     <channel>
         <title>OpenUsage</title>
         <item>
+            <title>1.1.7</title>
+            <pubDate>Tue, 15 Dec 2026 14:02:20 +0000</pubDate>
+            <sparkle:version>2620</sparkle:version>
+            <sparkle:shortVersionString>1.1.7</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/kimchanhyung98/egasu/releases/download/v1.1.7/egasu-1.1.7.dmg" length="43260207" type="application/octet-stream" sparkle:edSignature="pQjB6qz1eV4Am3M9sVRsdiMu/XOsSI9uyhig8iXnfY2vpSAQDjxaDEiliVcIzcuquZVi4Sobti4fou8YqF64Dg=="/>
+        </item>
+        <item>
             <title>1.1.6</title>
             <pubDate>Mon, 14 Dec 2026 15:38:45 +0000</pubDate>
             <sparkle:version>2603</sparkle:version>
