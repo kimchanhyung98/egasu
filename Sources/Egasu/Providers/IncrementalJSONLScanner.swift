@@ -88,6 +88,25 @@ actor IncrementalJSONLScanner<Item: Codable & Sendable> {
         onDiskCacheHit: (@Sendable ([Item]) -> Void)? = nil,
         parse: @Sendable @escaping (Data, String) throws -> [Item]?
     ) async -> ScanResult? {
+        await scan(
+            from: files,
+            since: since,
+            cacheIdentity: cacheIdentity,
+            canReuseCachedFile: canReuseCachedFile,
+            onDiskCacheHit: onDiskCacheHit,
+            parseFile: { path in try parse(JSONLScanning.contents(atPath: path), path) }
+        )
+    }
+
+    /// 파일 읽기를 호출자가 맡는 `scan` — 대용량 파일을 나눠 읽을 때 사용. 읽기 실패는 오류로 전달.
+    func scan(
+        from files: [JSONLScanning.DiscoveredFile],
+        since: Date,
+        cacheIdentity: String = "default",
+        canReuseCachedFile: (@Sendable (String) -> Bool)? = nil,
+        onDiskCacheHit: (@Sendable ([Item]) -> Void)? = nil,
+        parseFile parse: @Sendable @escaping (String) throws -> [Item]?
+    ) async -> ScanResult? {
         precondition(!cacheIdentity.isEmpty)
         guard await acquire(cacheIdentity) else { return nil }
         defer { release(cacheIdentity) }
@@ -424,7 +443,7 @@ actor IncrementalJSONLScanner<Item: Codable & Sendable> {
         _ files: [JSONLScanning.DiscoveredFile],
         maxConcurrentParses: Int,
         permitPool: JSONLParsePermitPool,
-        parse: @Sendable @escaping (Data, String) throws -> [Item]?
+        parse: @Sendable @escaping (String) throws -> [Item]?
     ) async -> [(file: JSONLScanning.DiscoveredFile, items: [Item]?, readAttempted: Bool, readFailed: Bool)] {
         await withTaskGroup(
             of: (Int, [Item]?, Bool, Bool).self,
@@ -438,17 +457,15 @@ actor IncrementalJSONLScanner<Item: Codable & Sendable> {
                     let result: (Int, [Item]?, Bool, Bool)
                     if Task.isCancelled {
                         result = (index, nil, false, false)
-                    } else if let data = FileManager.default.contents(atPath: file.path) {
+                    } else {
                         do {
-                            let parsed = try parse(data, file.path)
+                            let parsed = try parse(file.path)
                             result = Task.isCancelled ? (index, nil, false, false) : (index, parsed, true, false)
                         } catch is CancellationError {
                             result = (index, nil, false, false)
                         } catch {
                             result = Task.isCancelled ? (index, nil, false, false) : (index, nil, true, true)
                         }
-                    } else {
-                        result = Task.isCancelled ? (index, nil, false, false) : (index, nil, true, true)
                     }
                     await permitPool.release()
                     return result

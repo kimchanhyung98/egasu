@@ -56,6 +56,105 @@ final class JSONLParsingWorkTests: XCTestCase {
         XCTAssertEqual(Array(lines), expected)
     }
 
+    func testFileLineReaderMatchesInMemoryLinesAcrossBlockBoundaries() throws {
+        var inputs = [
+            Data(), Data([0x0A]), Data("\n\n".utf8), Data("first".utf8),
+            Data("\nfirst\n\nlast".utf8), Data("first\r\nlast\r\n".utf8),
+            Data([0xFF, 0x0A, 0x00, 0xFE, 0x0A]), Data("한국어\n日本語\n".utf8),
+        ]
+        var seed: UInt64 = 0xF11E
+        for length in stride(from: 1, to: 200, by: 7) {
+            var bytes: [UInt8] = []
+            for _ in 0..<length {
+                seed = seed &* 6_364_136_223_846_793_005 &+ 1
+                bytes.append(seed % 5 == 0 ? 0x0A : UInt8(truncatingIfNeeded: seed >> 32))
+            }
+            inputs.append(Data(bytes))
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("egasu-lines-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: url) }
+        for input in inputs {
+            try input.write(to: url)
+            let expected = Array(JSONLScanning.lines(in: input))
+            for blockSize in [1, 2, 3, 5, 8, 64, 8 * 1024 * 1024] {
+                var actual: [Data] = []
+                try JSONLScanning.forEachLine(inFileAt: url.path, blockSize: blockSize) { actual.append($0) }
+                XCTAssertEqual(actual, expected, "blockSize=\(blockSize)")
+            }
+        }
+    }
+
+    func testFileLineReaderThrowsWhenFileCannotBeRead() {
+        let directory = FileManager.default.temporaryDirectory
+        let missing = directory.appendingPathComponent("egasu-missing-\(UUID().uuidString)")
+        XCTAssertThrowsError(try JSONLScanning.forEachLine(inFileAt: missing.path) { _ in })
+        XCTAssertThrowsError(try JSONLScanning.forEachLine(inFileAt: directory.path) { _ in })
+        XCTAssertThrowsError(try JSONLScanning.contents(atPath: missing.path))
+    }
+
+    func testTypeMarkersMatchSeparateMarkerSearch() {
+        let names = ["token_count", "turn_context", "compacted"]
+        let markers = JSONLScanning.TypeMarkers(names)
+        let fragments = [
+            #""type":""#, "token_count", "turn_context", "compacted", #"""#, #""type":"token_count""#,
+            #""type": "token_count""#, "token_counts", #"\""#, "x", ":", "type", "{", "}",
+        ]
+        var lines = [
+            #"{"type":"event_msg","payload":{"type":"token_count"}}"#,
+            #"{"type":"type":"token_count"}"#,
+            #"{"type":"turn_context"#,
+            #"{"type":"token_counts"}"#,
+            #"{"type": "token_count"}"#,
+            #"{"type":"response_item","payload":{"type":"message"}}"#,
+            #""type":"compacted""#,
+            "",
+        ]
+        var seed: UInt64 = 0x7E57
+        for _ in 0..<2_000 {
+            var line = ""
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1
+            for _ in 0..<(seed >> 60) {
+                seed = seed &* 6_364_136_223_846_793_005 &+ 1
+                line += fragments[Int(seed >> 33) % fragments.count]
+            }
+            lines.append(line)
+        }
+        for line in lines {
+            var padded = Data([0xAA])
+            padded.append(Data(line.utf8))
+            padded.append(0xBB)
+            for data in [Data(line.utf8), padded[1..<(padded.count - 1)]] {
+                let expected = names.contains { data.range(of: Data(("\"type\":\"" + $0 + "\"").utf8)) != nil }
+                XCTAssertEqual(markers.matches(data), expected, line)
+            }
+        }
+    }
+
+    func testCodexFileParsingMatchesInMemoryParsing() throws {
+        let row = "{\"type\":\"response_item\",\"payload\":\"" + String(repeating: "x", count: 1_024) + "\"}\n"
+        let lines = [
+            CodexLogFixture.turnContext(timestamp: "2026-05-12T08:00:00.000Z", model: "gpt-5.2"),
+            CodexLogFixture.threadSettingsApplied(timestamp: "2026-05-12T08:00:00.000Z", serviceTier: "fast"),
+            CodexLogFixture.tokenCount(
+                timestamp: "2026-05-12T08:01:00.000Z",
+                totals: CodexLogFixture.usage(input: 100, output: 20)
+            ),
+            CodexLogFixture.tokenCount(
+                timestamp: "2026-05-12T08:02:00.000Z",
+                totals: CodexLogFixture.usage(input: 150, output: 30)
+            ),
+        ]
+        let input = Data((lines.joined(separator: "\n" + row) + "\n" + row).utf8)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("egasu-codex-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try input.write(to: url)
+        let expected = CodexLogUsageScanner.parseFile(input)
+        XCTAssertEqual(expected.map(\.input), [100, 50])
+        XCTAssertTrue(expected.allSatisfy(\.isFast))
+        XCTAssertEqual(try CodexLogUsageScanner.parseFile(atPath: url.path), expected)
+        XCTAssertThrowsError(try CodexLogUsageScanner.parseFile(atPath: url.path + ".missing"))
+    }
+
     func testCodexRetainsModelTierAndTotalsAcrossUnusedRows() {
         let timestamp = "2026-05-12T08:00:00.000Z"
         let lines = [
