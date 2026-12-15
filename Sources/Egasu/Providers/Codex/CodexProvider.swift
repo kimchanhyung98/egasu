@@ -543,7 +543,7 @@ final class CodexProvider: ProviderRuntime {
                     throw error
                 } catch {
                     try ProviderAuthRetry.rethrowCancellation(error)
-                    throw CodexUsageError.connectionFailed
+                    throw (error as? CodexUsageError) ?? .connectionFailed
                 }
             },
             connectionFailed: CodexUsageError.connectionFailed,

@@ -25,6 +25,43 @@ final class CredentialRefreshDiagnosticsTests: XCTestCase {
         }
     }
 
+    func testCodexAuthRetryPreservesTokenEndpointHTTPFailure() async {
+        for status in [400, 429, 503] {
+            let fixture = fixture(.codex, expired: false) { _ in
+                HTTPResponse(statusCode: status, headers: [:], body: Data())
+            }
+            let original = fixture.writtenToken()
+
+            let snapshot = await fixture.provider.refresh()
+
+            XCTAssertEqual(fixture.usageRequests.count, 1)
+            XCTAssertEqual(fixture.refreshRequests.count, 1)
+            XCTAssertEqual(snapshot.errorCategory, ErrorCategory.http(status))
+            XCTAssertEqual(snapshot.errorPresentation, CodexUsageError.requestFailed(status).presentationMessage)
+            XCTAssertNil(snapshot.authenticationIssue)
+            XCTAssertEqual(fixture.writtenToken(), original)
+        }
+    }
+
+    func testCancelledCodexRetryKeepsCancellationAfterLateHTTPResponse() async {
+        let started = expectation(description: "refresh started")
+        let (responses, finish) = AsyncStream<Void>.makeStream()
+        let fixture = fixture(.codex, expired: false) { _ in
+            started.fulfill()
+            for await _ in responses { break }
+            return HTTPResponse(statusCode: 503, headers: [:], body: Data())
+        }
+        let provider = fixture.provider
+        let request = Task { await provider.refresh() }
+        await fulfillment(of: [started], timeout: 5)
+        request.cancel()
+        finish.finish()
+        let snapshot = await request.value
+        XCTAssertEqual(snapshot.errorPresentation, UserFacingErrors.presentation(CancellationError()))
+        XCTAssertEqual(fixture.usageRequests.count, 1)
+        XCTAssertEqual(fixture.refreshRequests.count, 1)
+    }
+
     func testMalformedTokenResponsesAreRecordedBeforeExistingFailureFallback() async throws {
         for kind in Kind.allCases {
             let events = DiagnosticEventRecorder()
