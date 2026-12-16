@@ -212,6 +212,17 @@ final class AntigravityProviderTests: XCTestCase {
         XCTAssertEqual(AntigravityUsageMapper.parseLoadCodeAssistPlan(Data(json.utf8)), "Pro")
     }
 
+    func testFreeTierSurvivesMissingOrGenericDisplayNames() {
+        for json in [
+            #"{"currentTier":{"id":"free-tier"}}"#,
+            #"{"currentTier":{"id":"free-tier","name":"Gemini Code Assist"}}"#,
+        ] {
+            XCTAssertEqual(AntigravityUsageMapper.parseLoadCodeAssistPlan(Data(json.utf8)), "Free")
+        }
+        let status = #"{"userStatus":{"userTier":{"name":" "},"planStatus":{"planInfo":{"planName":"Free"}}}}"#
+        XCTAssertEqual(AntigravityUsageMapper.parseUserStatus(Data(status.utf8))?.plan, "Free")
+    }
+
     func testParseQuotaBuckets() {
         let json = """
             {"buckets":[{"modelId":"gemini-3-pro-preview","remainingFraction":0.5,"resetTime":"2026-06-27T04:44:01Z"},

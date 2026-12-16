@@ -142,7 +142,7 @@ enum AntigravityUsageMapper {
             return nil
         }
         // Windsurf에서 물려받은 `planInfo.planName`(유료 tier 전부 "Pro"로 표기)보다 Google 자체 `userTier` 우선.
-        let plan = formatPlan(status.userTier?.name ?? status.planStatus?.planInfo?.planName)
+        let plan = formatPlan(status.userTier?.name) ?? formatPlan(status.planStatus?.planInfo?.planName)
         let configs = (status.cascadeModelConfigData?.clientModelConfigs ?? []).compactMap(config(fromLS:))
         return (plan, configs)
     }
@@ -189,7 +189,7 @@ enum AntigravityUsageMapper {
         }
     }
 
-    /// Cloud Code 요금제 — 알려진 paid tier ID, paid tier 이름, current tier 이름 순서.
+    /// Cloud Code 요금제 — 결제 등급을 우선하고, 현재 등급의 무료 ID는 공통 서비스명보다 우선.
     static func parseLoadCodeAssistPlan(_ data: Data) -> String? {
         guard let envelope = try? JSONDecoder().decode(CCLoadEnvelope.self, from: data) else {
             AppLog.warn(LogTag.plugin("antigravity"), "loadCodeAssist response could not be decoded; plan unavailable")
@@ -200,7 +200,13 @@ enum AntigravityUsageMapper {
         case "g1-ultra-tier", "g1-ultra-lite-tier": return "Ultra"
         default: break
         }
-        let plan = formatPlan(envelope.paidTier?.name) ?? formatPlan(envelope.currentTier?.name)
+        if let paidPlan = formatPlan(envelope.paidTier?.name) { return paidPlan }
+        if envelope.currentTier?.id == "free-tier",
+            envelope.paidTier?.id?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty == nil
+        {
+            return "Free"
+        }
+        let plan = formatPlan(envelope.currentTier?.name)
         if plan == nil {
             AppLog.warn(
                 LogTag.plugin("antigravity"),
