@@ -141,6 +141,15 @@ enum ClaudeUsageMapper {
         return nil
     }
 
+    /// 이전 버전이 저장한 요금제 이름만 복원하고, 알 수 없는 등급은 원문 유지.
+    static func restoredPlan(_ saved: String) -> String {
+        switch saved {
+        case "Max 5x": return "Max"
+        case "Max 20x": return "Ultra"
+        default: return saved.wholeMatch(of: /Free \d+x/) == nil ? saved : "Free"
+        }
+    }
+
     static func formatPlan(subscriptionType: String?, rateLimitTier: String?) -> String? {
         guard let raw = subscriptionType?.trimmingCharacters(in: .whitespacesAndNewlines),
             !raw.isEmpty
@@ -148,7 +157,7 @@ enum ClaudeUsageMapper {
             return nil
         }
         let base = raw.titleCased(separator: { $0 == " " }, lowercasingTail: true)
-        if base == "Ultra" { return base }
+        if base == "Free" || base == "Ultra" { return base }
 
         guard let tier = rateLimitTier?.lowercased(),
             let match = tier.range(of: #"\d+x"#, options: .regularExpression)

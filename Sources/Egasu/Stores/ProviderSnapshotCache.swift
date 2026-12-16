@@ -348,6 +348,11 @@ struct ProviderSnapshotCache {
                     Date(timeIntervalSinceReferenceDate: $0)
                 }
             }
+            for id in payload.snapshots.keys where ProviderAccountID.family(of: id) == "claude" {
+                if let plan = payload.snapshots[id]?.plan {
+                    payload.snapshots[id]?.plan = ClaudeUsageMapper.restoredPlan(plan)
+                }
+            }
             for id in payload.snapshots.keys where ProviderAccountID.family(of: id) == "cursor" {
                 if payload.snapshots[id]?.usageHistory?.estimatedCost == nil {
                     payload.snapshots[id]?.usageHistory?.estimatedCost = true

@@ -152,10 +152,8 @@ struct ClaudeUsageStateStore: Sendable {
                     record.authenticationFailure == nil || (record.lastFailure == nil && record.completedAt != nil),
                     record.lastGood.map({ $0.quotaObservedAt != nil && $0.retryAfter == nil }) ?? true
                 else { throw StoreError.invalidRecord }
-                switch record.lastGood?.plan {
-                case "Max 5x": record.lastGood?.plan = "Max"
-                case "Max 20x": record.lastGood?.plan = "Ultra"
-                default: break
+                if let plan = record.lastGood?.plan {
+                    record.lastGood?.plan = ClaudeUsageMapper.restoredPlan(plan)
                 }
                 return record
             } catch {
