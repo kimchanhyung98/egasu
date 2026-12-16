@@ -67,6 +67,7 @@ Spotlight에서도 `egasu`, `openusage`, `usage`로 검색해 앱 실행 가능.
 - **[OpenAI API](/docs/providers/openai-api.md)** — 현재 관리자 키의 조직이나 선택한 프로젝트의 최근 30일 API 비용.
   전체 프로젝트 ID는 계정 상세의 **Edit Billing Connection… → Project IDs**에서 확인·편집.
 - **[OpenCode](/docs/providers/opencode.md)** — Go 서버의 세션·주간·월간 사용률, Console과 Go의 로컬 지출·토큰.
+  Go 접근이 거부되면 API 키 확인이나 재로그인을 안내하고 로컬 이력 유지.
   과거 Zen 기록도 Console 집계에 포함.
 - **[OpenRouter](/docs/providers/openrouter.md)** — 크레딧 잔액, 일간·주간·월간 지출, 키 한도와 초기화 시각.
   일반 키로 사용액 조회에 성공하고 잔액 조회만 실패하면 403은 잔액 생략, 401은 경고 표시.
