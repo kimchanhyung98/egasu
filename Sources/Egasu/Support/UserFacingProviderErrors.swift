@@ -285,6 +285,8 @@ extension CopilotUsageError: UserPresentableError {
             .init("Couldn't reach GitHub. Check your connection.")
         case .requestFailed(let status):
             .init("Copilot usage request failed (HTTP %@). Try again later.", [String(status)])
+        case .rateLimited:
+            .init("Copilot usage updates are rate limited by GitHub. Try again later.")
         case .quotaUnavailable:
             .init("Copilot usage data is unavailable for this account.")
         }

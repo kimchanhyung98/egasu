@@ -153,6 +153,7 @@ final class CopilotProvider: ProviderRuntime {
         do {
             let response = try await usageClient.fetchUsage(token: token.value)
 
+            if CopilotUsageError.isRateLimit(response) { throw CopilotUsageError.rateLimited }
             if response.statusCode == 401 || response.statusCode == 403 {
                 throw CopilotAuthError.tokenInvalid
             }
@@ -225,6 +226,7 @@ final class CopilotProvider: ProviderRuntime {
 
         let response = try await orgBillingClient.fetchUserOrgs(token: token)
         try Task.checkCancellation()
+        if CopilotUsageError.isRateLimit(response) { throw CopilotUsageError.rateLimited }
         switch response.statusCode {
         case 200: break
         case 403, 404: return []
@@ -242,6 +244,8 @@ final class CopilotProvider: ProviderRuntime {
                 }
             } catch {
                 try ProviderAuthRetry.rethrowCancellation(error)
+                // rate limit 중에는 다른 조직 조회도 같은 제한을 받으므로 즉시 중단.
+                if case .rateLimited? = error as? CopilotUsageError { throw error }
                 if lookupError == nil { lookupError = error }
                 AppLog.debug(
                     LogTag.plugin("copilot"),
@@ -254,10 +258,11 @@ final class CopilotProvider: ProviderRuntime {
         return []
     }
 
-    /// 조직의 청구 자료가 없거나 접근 권한이 없으면 nil. 일시적인 오류와 잘못된 응답은 호출부에 전달.
+    /// 조직의 청구 자료가 없거나 접근 권한이 없으면 nil. rate limit·일시적인 오류·잘못된 응답은 호출부에 전달.
     private func usageLines(org: String, token: String) async throws -> [MetricLine]? {
         let response = try await orgBillingClient.fetchUsageSummary(org: org, token: token)
         try Task.checkCancellation()
+        if CopilotUsageError.isRateLimit(response) { throw CopilotUsageError.rateLimited }
         switch response.statusCode {
         case 200: return try CopilotOrgBillingMapper.usageLines(response)
         case 403, 404: return nil

@@ -61,6 +61,7 @@
 "Copilot usage data is unavailable for this account." = "このアカウントの Copilot 使用量データを取得できません。";
 "Copilot usage request failed (HTTP %@). Try again later." = "Copilot の使用量の取得に失敗しました（HTTP %@）。しばらくしてから、もう一度お試しください。";
 "Copilot usage response invalid. Try again later." = "Copilot の使用量の応答が無効です。しばらくしてから、もう一度お試しください。";
+"Copilot usage updates are rate limited by GitHub. Try again later." = "GitHub のリクエスト制限により Copilot の使用量を取得できません。しばらくしてから、もう一度お試しください。";
 "Some Claude weekly limits are unavailable. Try refreshing again later." = "Claude の週間上限の一部を確認できません。しばらくしてから更新してください。";
 "Copilot organization billing is unavailable. Try refreshing again later." = "Copilot の組織の請求情報を確認できません。しばらくしてから更新してください。";
 "Some Copilot quota data is unavailable. Try refreshing again later." = "Copilot の一部の利用枠を確認できません。しばらくしてからもう一度更新してください。";

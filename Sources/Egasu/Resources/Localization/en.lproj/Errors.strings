@@ -61,6 +61,7 @@
 "Copilot usage data is unavailable for this account." = "Copilot usage data is unavailable for this account.";
 "Copilot usage request failed (HTTP %@). Try again later." = "Copilot usage request failed (HTTP %@). Try again later.";
 "Copilot usage response invalid. Try again later." = "Copilot usage response invalid. Try again later.";
+"Copilot usage updates are rate limited by GitHub. Try again later." = "Copilot usage updates are rate limited by GitHub. Try again later.";
 "Some Claude weekly limits are unavailable. Try refreshing again later." = "Some Claude weekly limits are unavailable. Try refreshing again later.";
 "Copilot organization billing is unavailable. Try refreshing again later." = "Copilot organization billing is unavailable. Try refreshing again later.";
 "Some Copilot quota data is unavailable. Try refreshing again later." = "Some Copilot quota data is unavailable. Try refreshing again later.";
