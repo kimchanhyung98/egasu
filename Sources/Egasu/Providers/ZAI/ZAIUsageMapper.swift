@@ -28,6 +28,15 @@ enum ZAIUsageMapper {
         return ((root["msg"] as? String) ?? "").lowercased().contains("coding plan")
     }
 
+    /// 2xx quota body가 key 거부 신호(`{"success":false,"code":401,…}`)인지 판정.
+    /// `success:false`와 `code: 401`이 함께 있을 때만 매칭 — 그 밖의 business 실패는 invalid response 유지.
+    static func isRejectedKey(_ body: Data) -> Bool {
+        guard let root = ProviderParse.jsonObject(body),
+            (root["success"] as? Bool) == false
+        else { return false }
+        return ProviderParse.number(root["code"]) == 401
+    }
+
     /// 응답에 있는 기간별 할당량과 웹 검색 한도 생성.
     /// 필수 값 누락은 0 사용량이 아닌 invalid response — 명시적 빈 배열은 유효한 no-data 상태.
     static func mapQuota(_ body: Data) throws -> [MetricLine] {

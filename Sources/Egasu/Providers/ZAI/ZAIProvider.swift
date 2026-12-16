@@ -279,7 +279,7 @@ final class ZAIProvider: ProviderRuntime {
         }
     }
 
-    /// 필수 quota 호출 실행 후 결과 분류 — 2xx는 body, 401/403은 auth failure, 그 외는 typed failure.
+    /// 필수 quota 호출 실행 후 결과 분류 — 2xx는 body, 401/403과 2xx body의 401 거부는 auth failure, 그 외는 typed failure.
     private func load(_ call: () async throws -> HTTPResponse) async -> QuotaResult {
         do {
             let response = try await call()
@@ -287,6 +287,7 @@ final class ZAIProvider: ProviderRuntime {
             guard (200..<300).contains(response.statusCode) else {
                 return .failed(.requestFailed(response.statusCode))
             }
+            if ZAIUsageMapper.isRejectedKey(response.body) { return .authFailure }
             return .success(response.body)
         } catch {
             return .failed(.connectionFailed)
