@@ -17,6 +17,26 @@ final class ProviderSnapshotCacheTests: XCTestCase {
         )
     }
 
+    func testRestoredClaudePlanDoesNotCarryAPaidMultiplierIntoFreeUsage() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let cache = ProviderSnapshotCache(userDefaults: defaults, now: { now })
+        for id in ["claude", "claude@work", "codex"] {
+            var saved = snapshot(id, used: 10, now: now)
+            saved.plan = "Free 20x"
+            cache.store(saved, producedByIdentityKey: id)
+        }
+
+        let restored = ProviderSnapshotCache(userDefaults: defaults, allowsPersistedFreshness: true, now: { now })
+        for id in ["claude", "claude@work", "codex"] {
+            var expected = snapshot(id, used: 10, now: now)
+            expected.plan = id == "codex" ? "Free 20x" : "Free"
+            XCTAssertEqual(restored.snapshot(providerID: id, currentIdentityKey: id), expected)
+            XCTAssertTrue(restored.hasStaleAccountStamp(providerID: id, currentIdentityKey: "other"))
+        }
+    }
+
     func testProviderCadenceAppliesToAppAndPersistedCLICaches() {
         let (defaults, suite) = makeDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }

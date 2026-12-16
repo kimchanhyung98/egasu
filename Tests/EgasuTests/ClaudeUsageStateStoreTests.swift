@@ -43,7 +43,10 @@ final class ClaudeUsageStateStoreTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: store.directory) }
         let now = Date()
         let lease = try await store.acquire(accountKey: "account", usageURL: usageURL)
-        for (savedPlan, expectedPlan) in [("Max 5x", "Max"), ("Max 20x", "Ultra"), ("Ultra", "Ultra"), ("Pro", "Pro")] {
+        for (savedPlan, expectedPlan) in [
+            ("Max 5x", "Max"), ("Max 20x", "Ultra"), ("Ultra", "Ultra"), ("Pro", "Pro"),
+            ("Free 20x", "Free"), ("Free 5x", "Free"), ("Free Trial", "Free Trial"), ("Team 5x", "Team 5x"),
+        ] {
             let saved = ClaudeMappedUsage(
                 plan: savedPlan,
                 lines: [.text(label: "Note", value: "Saved")],
