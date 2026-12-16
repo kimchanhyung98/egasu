@@ -280,6 +280,8 @@ final class ClaudeUsageMapperTests: XCTestCase {
             ("ultra", "claude_max_subscription_20x", "Ultra"),
             ("ultra", nil, "Ultra"),
             ("max", nil, "Max"),
+            ("free", nil, "Free"),
+            (" FREE ", "claude_max_subscription_20x", "Free"),
             ("pro", nil, "Pro"),
             ("team", "team_5x", "Team 5x"),
             ("max", "claude_max_subscription_50x", "Max 50x"),
