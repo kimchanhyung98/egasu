@@ -126,6 +126,39 @@ final class CursorOptionalEndpointTests: XCTestCase {
         XCTAssertTrue(logs.contains("optional plan response contained invalid plan metadata"), logs)
     }
 
+    func testEnabledFreePlanWithoutPlanUsageCanReportRequestQuota() async {
+        for enabled in [true, false] {
+            let provider = makeProvider { request in
+                if request.url.absoluteString.hasPrefix(CursorUsageClient.restUsageURL.absoluteString) {
+                    XCTAssertTrue(enabled)
+                    let usage = #"{"gpt-4":{"maxRequestUsage":50,"numRequests":0}}"#
+                    return HTTPResponse(statusCode: 200, headers: [:], body: Data(usage.utf8))
+                }
+                switch request.url {
+                case CursorUsageClient.usageURL:
+                    let usage = #"{"enabled":\#(enabled)}"#
+                    return HTTPResponse(statusCode: 200, headers: [:], body: Data(usage.utf8))
+                case CursorUsageClient.planURL:
+                    let plan = #"{"planInfo":{"planName":"free"}}"#
+                    return HTTPResponse(statusCode: 200, headers: [:], body: Data(plan.utf8))
+                default:
+                    return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+                }
+            }
+
+            let snapshot = await provider.refresh()
+            if enabled {
+                XCTAssertNil(snapshot.errorCategory)
+                XCTAssertEqual(snapshot.plan, "Free")
+                XCTAssertEqual(progress(snapshot.lines, "Requests")?.used, 0)
+                XCTAssertEqual(progress(snapshot.lines, "Requests")?.limit, 50)
+            } else {
+                XCTAssertEqual(snapshot.errorCategory, .notAvailable)
+                XCTAssertNil(snapshot.line(label: "Requests"))
+            }
+        }
+    }
+
     func testEnterpriseOnDemandSpendAloneDoesNotSupplyASubscriptionObservation() async throws {
         let provider = makeProvider { request in
             switch request.url {

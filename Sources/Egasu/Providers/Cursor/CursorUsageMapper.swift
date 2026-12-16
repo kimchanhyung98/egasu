@@ -338,6 +338,9 @@ enum CursorUsageMapper {
         if needsPlanFallback && normalizedPlan == "team" {
             return (true, "Team request-based usage data unavailable. Try again later.")
         }
+        if normalizedPlan == "free" && !facts.hasPlanUsage {
+            return (true, "Cursor request-based usage data unavailable. Try again later.")
+        }
         if !facts.hasUsageMeter && normalizedPlan.isEmpty && planInfoUnavailable {
             return (true, "Cursor request-based usage data unavailable. Try again later.")
         }
