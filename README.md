@@ -46,6 +46,7 @@ Spotlight에서도 `egasu`, `openusage`, `usage`로 검색해 앱 실행 가능.
   회복 알림은 구독 한도·요청 수·월간 추가 지출 상한을 개별 판정하고 개인·팀 한도를 따로 비교.
   이력 조회 실패 시 같은 계정으로 확인한 마지막 정상 이력 유지.
 - **[Antigravity](/docs/providers/antigravity.md)** — Gemini 풀과 Claude 등 다른 모델 풀의 5시간·주간 한도, 계정별 Argon 주간 한도와 로컬 사용 이력.
+  유료 등급 정보가 없으면 Cloud Code의 `free-tier` ID로 무료 요금제 확인.
   agyresets.com 공개 API 기반 Reset Watch 예측 표시.
   보관된 초기화권(Banked Resets)의 보유 수량과 만료 시각 표시.
   사용 가능한 초기화권은 팝오버에서 확인 후 사용.

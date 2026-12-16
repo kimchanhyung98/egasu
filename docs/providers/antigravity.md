@@ -241,9 +241,11 @@ Cloud Code의 요금제·이전 할당량 요청도 daily 서버 우선 조회.
 이전 엔드포인트의 모델별 할당량은 풀마다 가장 낮은 잔여 비율로 합쳐 표시.
 이 경로에서는 5시간 데이터만 표시.
 요약 응답을 정상적으로 해석한 경우에는 항목이 비어 있어도 이전 엔드포인트로 전환하지 않음.
-요금제 이름은 상속된 Windsurf 요금제 필드보다 Antigravity 자체 `userTier` 우선.
+언어 서버의 `userTier.name`이 비어 있으면 `planStatus.planInfo.planName` 사용.
 Cloud Code 요금제 요청에는 Antigravity 클라이언트 정보 포함.
-응답의 알려진 `paidTier.id`를 먼저 해석하고, 해당하지 않으면 `paidTier.name`과 `currentTier.name` 순서로 확인.
+알려진 `paidTier.id`를 먼저 해석하고, 해당하지 않으면 `paidTier.name` 확인.
+유료 등급 ID와 이름이 모두 없고 `currentTier.id`가 `free-tier`이면 Free로 표시.
+등급을 확인하지 못하면 `currentTier.name` 사용.
 요금제를 확인하지 못해도 정상 사용량은 유지하며, 원인은 로그에 기록.
 
 > 앱과 언어 서버 바이너리의 리버스 엔지니어링 결과로, 엔드포인트와 저장 방식은 예고 없이 변경될 수 있음.
