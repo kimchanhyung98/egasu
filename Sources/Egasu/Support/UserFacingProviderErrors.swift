@@ -362,6 +362,8 @@ extension OpenCodeUsageError: UserPresentableError {
             .init("OpenCode not detected. Log in with OpenCode Go or use OpenCode locally first.")
         case .credentialsUnreadable:
             .init("Couldn't read OpenCode's auth.json. Check its file permissions or log into OpenCode Go again.")
+        case .requestFailed(401), .requestFailed(403):
+            .init("OpenCode Go access denied. Check your API key or sign in again.")
         case .requestFailed(let status):
             .init("Usage request failed (HTTP %@). Try again later.", [String(status)])
         case .invalidResponse:

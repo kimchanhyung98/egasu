@@ -326,6 +326,8 @@ extension OpenCodeUsageError: CategorizedError {
         case .notLoggedIn: .notLoggedIn
         case .credentialsUnreadable: .credentialAccess
         case .databaseUnreadable: .storage
+        case .requestFailed(401): .authInvalid
+        case .requestFailed(403): .permission
         case .requestFailed(let status): ErrorCategory.http(status)
         case .invalidResponse: .decoding
         }
