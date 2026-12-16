@@ -148,7 +148,7 @@ enum ClaudeUsageMapper {
             return nil
         }
         let base = raw.titleCased(separator: { $0 == " " }, lowercasingTail: true)
-        if base == "Ultra" { return base }
+        if base == "Free" || base == "Ultra" { return base }
 
         guard let tier = rateLimitTier?.lowercased(),
             let match = tier.range(of: #"\d+x"#, options: .regularExpression)
