@@ -20,6 +20,21 @@ final class ZAIQuotaValidationMapperTests: XCTestCase {
         }
     }
 
+    func testOnlyFailedEnvelopeWithCode401ReadsAsRejectedKey() {
+        XCTAssertTrue(
+            ZAIUsageMapper.isRejectedKey(Data(#"{"code":401,"msg":"token expired or incorrect","success":false}"#.utf8))
+        )
+        for body in [
+            #"{"code":401}"#,
+            #"{"code":401,"success":true}"#,
+            #"{"code":500,"msg":"internal error","success":false}"#,
+            #"{"code":500,"msg":"当前用户不存在coding plan","success":false}"#,
+            #"{"code":200,"success":true,"data":{"limits":[]}}"#,
+        ] {
+            XCTAssertFalse(ZAIUsageMapper.isRejectedKey(Data(body.utf8)), body)
+        }
+    }
+
     func testQuotaLevelPreservesPlanWhenSubscriptionIsUnavailable() throws {
         let quota = Data(#"{"code":200,"success":true,"data":{"level":" MAX ","limits":[]}}"#.utf8)
         XCTAssertEqual(try ZAIUsageMapper.map(quotaBody: quota, subscriptionBody: nil).plan, "GLM Coding Max")
@@ -260,6 +275,26 @@ final class ZAIQuotaValidationProviderTests: XCTestCase {
         XCTAssertEqual(snapshot.errorCategory, .decoding)
         XCTAssertNil(snapshot.usageHistory)
         XCTAssertNil(snapshot.totalSpendLines)
+    }
+
+    func testHTTP200KeyRejectionReportsInvalidKeyLikeHTTP401() async {
+        let http = RoutingHTTPClient { request in
+            let body =
+                request.url == ZAIUsageClient.quotaURL
+                ? #"{"code":401,"msg":"token expired or incorrect","success":false}"# : #"{"data":[]}"#
+            return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+        }
+        let provider = ZAIProvider(
+            authStore: ZAIAuthStore(files: FakeFiles(), environment: FakeEnvironment(["ZAI_API_KEY": "zai-expired"])),
+            usageClient: ZAIUsageClient(http: http),
+            pricing: { .empty }
+        )
+
+        let snapshot = await provider.refresh()
+
+        XCTAssertEqual(snapshot.errorCategory, .authInvalid)
+        XCTAssertNil(snapshot.totalSpendLines)
+        XCTAssertTrue(provider.usageTimerObservations.isEmpty)
     }
 
     func testCreditRefreshSurvivesSubscriptionFailureAndExportsExistingResources() async throws {
