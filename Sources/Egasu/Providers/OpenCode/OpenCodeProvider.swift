@@ -15,7 +15,7 @@ enum OpenCodeUsageError: Error, LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .credentialsChanged: return "OpenCode sign-in changed during refresh. Refresh this account and try again."
-        case .requestFailed(let status): return ProviderUsageErrorText.requestFailed(statusCode: status)
+        case .requestFailed: return String(format: presentationMessage.key, arguments: presentationMessage.arguments)
         case .invalidResponse: return ProviderUsageErrorText.invalidResponse
         case .notLoggedIn:
             return "OpenCode not detected. Log in with OpenCode Go or use OpenCode locally first."
@@ -216,7 +216,10 @@ final class OpenCodeProvider: ProviderRuntime {
         }
         MetricLine.appendNoDataIfNeeded(&lines)
 
-        let plan: String? = live != nil || scan?.goWindows != nil ? "Go" : nil
+        // 접근이 거부되면 과거 Go 기록만으로 현재 구독을 표시하지 않음.
+        let quotaCategory = (quotaError as? OpenCodeUsageError)?.errorCategory
+        let accessDenied = quotaCategory == .authInvalid || quotaCategory == .permission
+        let plan: String? = live != nil || (scan?.goWindows != nil && !accessDenied) ? "Go" : nil
         let errors: [Error] = [quotaError, nativeScanError, authReadError].compactMap { $0 }
         let warningPresentations =
             errors.map(UserFacingErrors.presentation) + (logScan?.readWarning.map { [.init($0)] } ?? [])
@@ -231,6 +234,7 @@ final class OpenCodeProvider: ProviderRuntime {
             usageHistory: logScan?.usageHistory,
             warning: warning.nilIfEmpty,
             warningPresentation: warningPresentations.isEmpty ? nil : warningPresentations,
+            authenticationIssue: quotaError.flatMap { ProviderAuthenticationIssue(error: $0) },
             isDegraded: errors.isEmpty ? nil : true,
             incompleteQuotaWindows: live?.missingWindows,
             liveQuotaObservedAt: observedAt,

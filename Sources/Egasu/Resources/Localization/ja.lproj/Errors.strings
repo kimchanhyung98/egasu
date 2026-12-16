@@ -150,6 +150,7 @@
 "This Codex account isn't signed in." = "この Codex アカウントにはサインインしていません。";
 "Not logged in. Sign in via Cursor app or run `agent login`." = "ログインしていません。Cursor アプリでログインするか、`agent login` を実行してください。";
 "Only tasks on the connected local Codex App Server are protected. Other Codex sessions may still run." = "接続中のローカルCodexアプリサーバーのタスクのみが保護されます。他のCodexセッションは実行し続ける場合があります。";
+"OpenCode Go access denied. Check your API key or sign in again." = "OpenCode Go へのアクセスが拒否されました。API キーを確認するか、再度ログインしてください。";
 "OpenCode not detected. Log in with OpenCode Go or use OpenCode locally first." = "OpenCode が見つかりません。先に OpenCode Go にログインするか、ローカルで OpenCode を使用してください。";
 "OpenRouter API key invalid. Check your key at openrouter.ai/keys." = "OpenRouter API キーが無効です。openrouter.ai/keys でキーを確認してください。";
 "OpenRouter request failed (HTTP %@)." = "OpenRouter へのリクエストに失敗しました（HTTP %@）。";

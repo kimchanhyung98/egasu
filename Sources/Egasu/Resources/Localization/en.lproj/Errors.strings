@@ -150,6 +150,7 @@
 "This Codex account isn't signed in." = "This Codex account isn't signed in.";
 "Not logged in. Sign in via Cursor app or run `agent login`." = "Not logged in. Sign in via Cursor app or run `agent login`.";
 "Only tasks on the connected local Codex App Server are protected. Other Codex sessions may still run." = "Only tasks on the connected local Codex App Server are protected. Other Codex sessions may still run.";
+"OpenCode Go access denied. Check your API key or sign in again." = "OpenCode Go access denied. Check your API key or sign in again.";
 "OpenCode not detected. Log in with OpenCode Go or use OpenCode locally first." = "OpenCode not detected. Log in with OpenCode Go or use OpenCode locally first.";
 "OpenRouter API key invalid. Check your key at openrouter.ai/keys." = "OpenRouter API key invalid. Check your key at openrouter.ai/keys.";
 "OpenRouter request failed (HTTP %@)." = "OpenRouter request failed (HTTP %@).";
