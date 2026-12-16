@@ -5,6 +5,114 @@ import os
 
 @MainActor
 final class AccountExternalLoginCommitTests: XCTestCase {
+    private func sharedAuth(_ fixture: AccountSwitchRecoveryFixture) -> ClaudeAuthStore {
+        ClaudeAuthStore(
+            environment: FakeEnvironment(),
+            files: FakeFiles([:]),
+            keychain: fixture.keychain,
+            allowsDesktopFallback: false,
+            pinsSharedHome: true,
+            sharedLoginHome: fixture.root
+        )
+    }
+
+    func testRejectedUsageAfterClaudeRotationSyncsWithoutAnotherAccountRefresh() async throws {
+        let fixture = try AccountSwitchRecoveryFixture(test: self)
+        let auth = sharedAuth(fixture)
+        fixture.keychain.currentUserValues[fixture.baseService] = try ClaudeAccountLoginCredentials.replacingLogin(
+            in: #"{"mcpOAuth":{"fixture":true}}"#,
+            with: fixture.entryA.credential
+        )
+        let http = RoutingHTTPClient { request in
+            switch request.url.path {
+            case "/api/oauth/profile":
+                let profile = #"{"account":{"uuid":"acct-a"},"organization":{"uuid":"org-a"}}"#
+                return HTTPResponse(statusCode: 200, headers: [:], body: Data(profile.utf8))
+            case "/v1/oauth/token":
+                let tokens = #"{"access_token":"rotated-access-a","refresh_token":"rotated-refresh-a"}"#
+                return HTTPResponse(statusCode: 200, headers: [:], body: Data(tokens.utf8))
+            default:
+                XCTAssertEqual(request.url.path, "/api/oauth/usage")
+                return HTTPResponse(statusCode: 403, headers: [:], body: Data())
+            }
+        }
+        let provider = ClaudeProvider(
+            authStore: auth,
+            usageClient: ClaudeUsageClient(httpClient: http),
+            usageStateStore: ClaudeUsageStateStore(directory: fixture.root.appendingPathComponent("usage"))
+        )
+        let load = auth.loadCredentialSet()
+        var state = try XCTUnwrap(load.candidates.first)
+        var generation = load.generation
+        var rejectedGrant: ClaudeUsageStateStore.AuthenticationFailure?
+        do {
+            _ = try await provider.fetchLiveUsage(
+                state: &state,
+                credentialGeneration: &generation,
+                rejectedGrant: &rejectedGrant,
+                requestedAt: Date()
+            )
+            XCTFail("Expected the repeated HTTP 403 to remain visible")
+        } catch {
+            XCTAssertEqual(error as? ClaudeAuthError, .tokenExpired)
+        }
+        XCTAssertEqual(http.requests.filter { $0.url.path == "/v1/oauth/token" }.count, 1)
+        let rotated = try XCTUnwrap(fixture.switcher.readSharedAuthentication(family: "claude"))
+        XCTAssertNotEqual(rotated, fixture.entryA)
+        let result = try await fixture.importer.reconcileSelectedClaudeSharedAuthenticationAfterStartup(
+            in: fixture.store
+        )
+        XCTAssertEqual(result, .updated(profileID: fixture.a.id))
+        XCTAssertEqual(try fixture.switcher.loadSnapshot(for: fixture.a), rotated)
+        let home = try fixture.workspace.directory(family: "claude", profileID: fixture.a.id)
+        XCTAssertEqual(try fixture.switcher.readAuthentication(family: "claude", home: home.path), rotated)
+        XCTAssertEqual(fixture.store.authenticationRevision, 1)
+        XCTAssertNil(fixture.store.authenticationRevisionsByProfileID[fixture.a.id])
+        let next = try await fixture.importer.reconcileSelectedClaudeSharedAuthenticationAfterStartup(in: fixture.store)
+        XCTAssertEqual(next, .unchanged)
+    }
+
+    func testExternalLoginReplacingRotatedRefreshTokenStillRefreshesSameAccount() async throws {
+        let fixture = try AccountSwitchRecoveryFixture(test: self)
+        let auth = sharedAuth(fixture)
+        let load = auth.loadCredentialSet()
+        var state = try XCTUnwrap(load.candidates.first)
+        state.oauth.accessToken = "rotated-access-a"
+        XCTAssertTrue(try auth.save(state, ifUnchanged: load.generation))
+
+        let external = AccountSwitchRecoveryFixture.entry("a", token: "rotated-access-a")
+        fixture.keychain.currentUserValues[fixture.baseService] = external.credential
+        let result = try await fixture.importer.reconcileSelectedClaudeSharedAuthenticationAfterStartup(
+            in: fixture.store
+        )
+
+        XCTAssertEqual(result, .updated(profileID: fixture.a.id))
+        XCTAssertEqual(try fixture.switcher.loadSnapshot(for: fixture.a), external)
+        XCTAssertEqual(fixture.store.authenticationRevisionsByProfileID[fixture.a.id], 1)
+        XCTAssertNil(fixture.store.authenticationRevisionsByProfileID[fixture.b.id])
+    }
+
+    func testFailedRotationWriteDoesNotSuppressExternalClaudeLogin() async throws {
+        let fixture = try AccountSwitchRecoveryFixture(test: self)
+        let auth = sharedAuth(fixture)
+        let load = auth.loadCredentialSet()
+        var state = try XCTUnwrap(load.candidates.first)
+        state.oauth.accessToken = "rotated-access-a"
+        state.oauth.refreshToken = "refresh-rotated-access-a"
+        fixture.keychain.beforeWrite = { _, _ in throw SwitchRecoveryKeychain.Failure.injected }
+        XCTAssertThrowsError(try auth.save(state, ifUnchanged: load.generation))
+        fixture.keychain.beforeWrite = nil
+        fixture.keychain.currentUserValues[fixture.baseService] =
+            AccountSwitchRecoveryFixture.entry("a", token: "rotated-access-a").credential
+
+        let result = try await fixture.importer.reconcileSelectedClaudeSharedAuthenticationAfterStartup(
+            in: fixture.store
+        )
+
+        XCTAssertEqual(result, .updated(profileID: fixture.a.id))
+        XCTAssertEqual(fixture.store.authenticationRevisionsByProfileID[fixture.a.id], 1)
+    }
+
     func testManualReconciliationKeepsKeychainWritesAndApprovalReadsOffMain() async throws {
         for persistsSelection in [true, false] {
             let fixture = try AccountSwitchRecoveryFixture(test: self, synchronize: { persistsSelection })
