@@ -292,7 +292,8 @@ final class OpenCodeProviderTests: XCTestCase {
     }
 
     func testFailedGoRequestWithoutHistoryDoesNotPublishZeroDollars() async {
-        for status in [401, 429] {
+        let cases: [(Int, ErrorCategory)] = [(401, .authInvalid), (403, .permission), (429, .rateLimited)]
+        for (status, category) in cases {
             let provider = OpenCodeProvider(
                 http: RoutingHTTPClient { _ in .init(statusCode: status, headers: [:], body: Data()) },
                 authStore: authStore(files: FakeFiles(["/oc/auth.json": authJSON])),
@@ -300,10 +301,38 @@ final class OpenCodeProviderTests: XCTestCase {
                 sharedUsage: .init(collectors: [])
             )
             let snapshot = await provider.refresh()
-            XCTAssertEqual(snapshot.errorCategory, ErrorCategory.http(status))
+            XCTAssertEqual(snapshot.errorCategory, category)
+            XCTAssertEqual(snapshot.authenticationIssue, status == 401 ? .signInNeeded : nil)
+            if status != 429 {
+                XCTAssertEqual(
+                    snapshot.errorPresentation,
+                    .init("OpenCode Go access denied. Check your API key or sign in again.")
+                )
+            }
             XCTAssertNil(snapshot.liveQuotaObservedAt)
             XCTAssertNil(snapshot.line(label: "Weekly"))
         }
+    }
+
+    func testRejectedGoKeyKeepsLocalHistoryWithSignInWarning() async {
+        let now = d("2026-07-12T12:00:00.000Z")
+        let db = "[" + row("2026-07-12T11:00:00.000Z", "2.0", 1000, "glm-5.2", "opencode-go") + "]"
+        let provider = OpenCodeProvider(
+            http: RoutingHTTPClient { _ in .init(statusCode: 401, headers: [:], body: Data()) },
+            authStore: authStore(files: FakeFiles(["/oc/auth.json": authJSON])),
+            usageScanner: OpenCodeUsageScanner(
+                sqlite: StubSQLite(data: ["/oc/opencode.db": db]),
+                databasePaths: { ["/oc/opencode.db"] }
+            ),
+            sharedUsage: .init(collectors: []),
+            now: { now }
+        )
+        let snapshot = await provider.refresh()
+        XCTAssertEqual(snapshot.authenticationIssue, .signInNeeded)
+        XCTAssertEqual(snapshot.warning, "OpenCode Go access denied. Check your API key or sign in again.")
+        XCTAssertNil(snapshot.plan)
+        XCTAssertNil(snapshot.liveQuotaObservedAt)
+        XCTAssertEqual(snapshot.usageHistory?.series.daily.first?.totalTokens, 1000)
     }
 
     func testRefreshErrorsWhenAllDatabasesUnreadable() async {
