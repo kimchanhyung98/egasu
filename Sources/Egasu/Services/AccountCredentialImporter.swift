@@ -386,7 +386,17 @@ struct AccountCredentialImporter {
                         }
                         attemptedSelection = true
                         try store.commitPreferredSelection(family: "claude", profileID: target.id)
-                        if let transaction { _ = try store.commitIdentityReplacement(transaction) }
+                        let rotated = AccountCredentialMutationLock.consumeClaudeRotation(
+                            home: homeDirectory,
+                            login: observation.snapshot.credential
+                        )
+                        if let transaction {
+                            let sameAccount = target.id == profile.id && target.identityKey == observation.identityKey
+                            try store.commitIdentityReplacement(
+                                transaction,
+                                requiresUsageRefresh: !rotated || !sameAccount
+                            )
+                        }
                     }
                 )
             else { throw ClaudeAuthError.credentialsChanged }

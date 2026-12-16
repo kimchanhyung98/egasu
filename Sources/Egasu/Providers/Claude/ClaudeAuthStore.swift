@@ -309,6 +309,8 @@ struct ClaudeAuthStore: Sendable {
         document["claudeAiOauth"] = oauth
         let data = try JSONSerialization.data(withJSONObject: document, options: [.sortedKeys])
         let text = String(decoding: data, as: UTF8.self)
+        let sharedHome = pinsSharedHome ? sharedRotationHome(for: state) : nil
+        let sharedLogin = try sharedHome.map { _ in try ClaudeAccountLoginCredentials.loginOnly(text) }
 
         switch state.source {
         case .file:
@@ -328,6 +330,9 @@ struct ClaudeAuthStore: Sendable {
             return false
         case .environment:
             return false
+        }
+        if let sharedHome, let sharedLogin {
+            AccountCredentialMutationLock.recordClaudeRotation(home: sharedHome, login: sharedLogin)
         }
         // credential blob·토큰 로깅 금지 — rotation 발생 사실과 대상 source만 기록.
         AppLog.debug(LogTag.auth("claude"), "persisted rotated credentials (source=\(state.source.label))")

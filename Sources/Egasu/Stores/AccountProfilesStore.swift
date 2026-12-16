@@ -396,7 +396,10 @@ public final class AccountProfilesStore {
     }
 
     @discardableResult
-    func commitIdentityReplacement(_ transaction: AccountIdentityReplacement) throws -> AccountProfile {
+    func commitIdentityReplacement(
+        _ transaction: AccountIdentityReplacement,
+        requiresUsageRefresh: Bool = true
+    ) throws -> AccountProfile {
         guard try pendingIdentityReplacement() == transaction else {
             throw AccountIdentityReplacementError.invalidTransaction
         }
@@ -406,7 +409,10 @@ public final class AccountProfilesStore {
         )
         defaults.removeObject(forKey: Self.identityReplacementKey)
         authenticationRevision &+= 1
-        authenticationRevisionsByProfileID[profile.id] = authenticationRevision
+        // 자체 토큰 갱신도 인증 세대에 반영하되 재로그인으로 처리해 조회 대기를 해제하지 않음.
+        if requiresUsageRefresh {
+            authenticationRevisionsByProfileID[profile.id] = authenticationRevision
+        }
         return profile
     }
 

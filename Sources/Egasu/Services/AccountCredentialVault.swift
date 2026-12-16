@@ -187,6 +187,22 @@ enum AccountCredentialMutationLock {
     nonisolated(unsafe) private static var claudeSwitchInProgress = false
     nonisolated(unsafe) private static var codexGeneration: UInt64 = 0
     nonisolated(unsafe) private static var claudeGeneration: UInt64 = 0
+    nonisolated(unsafe) private static var lastClaudeRotation: (homePath: String, fingerprint: String)?
+
+    /// 공유 로그인 저장에 성공한 경우에만 다음 계정 동기화까지 OAuth 지문을 메모리에 보관.
+    static func recordClaudeRotation(home: URL, login: String) {
+        claudeLock.withLock {
+            lastClaudeRotation = (home.resolvingSymlinksInPath().path, AccountSwitchJournal.fingerprint(login))
+        }
+    }
+
+    static func consumeClaudeRotation(home: URL, login: String) -> Bool {
+        claudeLock.withLock {
+            guard let rotation = lastClaudeRotation, rotation.homePath == home.path else { return false }
+            lastClaudeRotation = nil
+            return rotation.fingerprint == AccountSwitchJournal.fingerprint(login)
+        }
+    }
 
     static func revision(for family: String) -> UInt64 {
         if family == "claude" { return claudeLock.withLock { claudeGeneration } }
