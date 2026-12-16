@@ -135,6 +135,7 @@ Z.ai 구독 UI와 공식 ZCode가 사용하는 내부 엔드포인트 사용:
 
 제공자가 응답 형식이나 접근 방법을 변경하면 조회 실패 가능.
 HTTP 200이어도 `success=false` 또는 실패 `code`가 있으면 할당량을 반영하지 않고 마지막 정상 값 유지.
+`success=false`와 `code: 401`이 함께 있으면 HTTP 401과 같은 키 거부로 처리.
 성공 코드는 `0`·`200` 지원.
 
 일별 토큰은 [공식 ZCode 문서](https://github.com/zai-org/ZCode/blob/a9fe401eede6e6e5e01be9048679c206fe6f02d9/docs/bigmodel-coding-plan-usage-quota.md#L120-L127)에 설명된 Coding Plan 활동 응답에서 조회.
@@ -175,7 +176,7 @@ Bearer 접두사는 추가하지 않음.
 - **"Couldn't read the saved API key"** — 설정 파일 권한을 확인하고 필요하면 계정 추가 시 새 키 입력.
 - **"No Z.ai API key"** — Accounts의 **Add New Account**에서 Z.ai 키 추가, 또는 계정 상세에서 **Add API Key…** 선택.
   환경 변수를 사용하면 위 설정 절차에 따라 앱 재실행.
-- **"Z.ai API key invalid"** — 국제 서비스 `api.z.ai`에서 키 거부(401/403).
+- **"Z.ai API key invalid"** — 국제 서비스 `api.z.ai`에서 키 거부(HTTP 401/403 또는 HTTP 200 본문의 `success: false`·`code: 401`).
   중국 BigModel과 Z.ai는 별도 서비스이므로 Z.ai에서 발급한 키 확인.
   [Z.ai 콘솔](https://z.ai/manage-apikey/apikey-list)에서 다시 생성.
 - **"No active GLM Coding Plan"**(계정 줄의 경고 삼각형에 포인터를 올려 확인) — 키는 유효하지만 계정에 GLM Coding Plan이 없어 측정할 항목이 없는 상태.
