@@ -28,8 +28,8 @@ Credits·Chat·Completions는 각 지표의 `quota_reset_at`(Unix 초) 우선 �
 날짜만 있으면 UTC 자정으로 해석.
 한도 없이 개수로만 표시하는 개인·조직 크레딧에는 백분율과 초기화 시각 미표시.
 요금제 이름(Pro, Business, Free, …)은 대시보드 계정 줄의 배지에 표시.
-응답의 `access_type_sku=free_limited_copilot`은 `Free`로 표시.
-이 값이 없거나 다른 값이면 `copilot_plan` 이름 사용.
+응답의 `access_type_sku=free_limited_copilot` 또는 `copilot_plan=free`는 `Free`로 표시.
+그 외에는 `copilot_plan` 이름 사용.
 `individual`만으로 무료 여부를 추정하지 않음.
 확인된 Free 응답에 표시할 할당량이 없으면 사용량 확인 불가로 처리하며, 조직 청구 정보는 조회하지 않음.
 현행 Free·Student·Pro·Pro+·Max·Business·Enterprise·Copilot access의 가격과 크레딧은 [구독 요금제](/docs/pricing.md#구독-요금제) 참조.
@@ -153,10 +153,14 @@ Copilot이 활성화돼 있으면 실행 시, 활성화 시, 5분마다, 대시�
 
 - **"Sign in to GitHub Copilot…"** — 토큰을 찾지 못한 상태.
   편집기에서 Copilot에 로그인하거나 `gh auth login` 실행.
-- **"GitHub token invalid or expired"** — 토큰이 거부된 상태(401/403).
+- **"GitHub token invalid or expired"** — 토큰이 거부된 상태(401, 또는 요청 제한 신호가 없는 403).
   편집기 토큰을 사용 중이면 해당 편집기에서 Copilot 재로그인.
   GitHub CLI 토큰을 사용 중이면 `gh auth login` 실행.
   편집기 토큰이 남아 있으면 GitHub CLI 재로그인 후에도 편집기 토큰을 먼저 사용.
+- **"Copilot usage updates are rate limited by GitHub"** — GitHub 요청 제한 상태(429, 또는 `x-ratelimit-remaining: 0`이나 `retry-after`가 있는 403).
+  재로그인 불필요.
+  할당량은 마지막 정상값이 있을 때 보존.
+  `retry-after` 대기 시간은 사용하지 않고 [일반 조회 실패](/docs/refreshing.md#가져오기에-실패한-경우)와 같이 다음 5분 주기 조회에서 재시도.
 - **개인 또는 조직 크레딧 행 없음** — 개인 할당량이 없는 조직 관리 좌석에서 개인 사용 크레딧이 0이거나 미제공이면 Credits 행 숨김.
   조직 청구 정보를 가져오지 못하면 Org Credits와 Org Spend 행도 숨김.
   표시할 행·로딩·오류가 모두 없으면 All Usage에서 계정 섹션 숨김.
@@ -174,10 +178,12 @@ Copilot이 활성화돼 있으면 실행 시, 활성화 시, 5분마다, 대시�
 개인 수치를 달러로 환산하거나 조직 전체 값과 합산하지 않음.
 상단 통계의 달러 환산은 날짜가 있는 CLI 요청 기록에만 적용.
 
-조직 관리 좌석(Free SKU를 제외한 토큰 기반 청구 자리표시자 응답)은 공개 REST 청구 API도 호출: `GET /user/orgs`로 조직 목록을 가져온 뒤 Copilot AI 크레딧 사용량이 나올 때까지 조직별 `GET /orgs/{org}/settings/billing/usage/summary` 호출.
+Free로 확인된 계정을 제외한 토큰 기반 청구 자리표시자 응답은 조직 관리 좌석으로 처리.
+조직 관리 좌석은 `GET /user/orgs`로 조직 목록을 가져온 뒤 Copilot AI 크레딧 사용량이 나올 때까지 조직별 `GET /orgs/{org}/settings/billing/usage/summary` 호출.
 일치하는 조직을 기억해 이후 새로 고침에서는 추가 호출 한 번만 수행.
 저장한 조직에 접근할 수 없거나 Copilot 크레딧 항목이 없으면 조직 목록을 다시 탐색.
 저장한 조직의 청구 조회에서 서버 오류, 요청 제한, 네트워크 오류, 응답 형식 오류가 발생하면 그 조직을 유지.
+요청 제한은 429와 `x-ratelimit-remaining: 0`·`retry-after`가 있는 403이며, 권한 없음 403과 달리 남은 조직 탐색도 중단.
 다른 조직에서 정상 청구 정보를 얻으면 해당 조직을 표시.
 최종 조회가 실패하면 개인 사용량과 요금제를 유지하고 조직 청구 경고 표시.
 조직 권한이 없거나 청구 내역이 비어 있으면 경고 없이 개인 사용량과 요금제만 표시.

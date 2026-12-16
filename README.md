@@ -53,6 +53,7 @@ Spotlight에서도 `egasu`, `openusage`, `usage`로 검색해 앱 실행 가능.
   사용 요청의 응답이 유실되면 같은 앱 실행 중에는 원래 출처와 요청 ID로만 재시도.
   앱·`agy`·Cloud Code 사이에서 조회 경로가 바뀌면 같은 초기화권의 재시도 중단.
 - **[Copilot](/docs/providers/copilot.md)** — AI 크레딧, 추가 사용량, 조직 사용량·청구액, 채팅·코드 완성 할당량과 지표별 초기화 시각.
+  무료 계정은 조직 청구 조회에서 제외하고 GitHub 요청 제한 시 재로그인 없이 안내.
 - **[DeepSeek](/docs/providers/deepseek.md)** — API 계정의 통화별 잔액(원래 소수 자릿수 유지), 충전액·지급액과 API 사용 가능 여부.
 - **[Devin](/docs/providers/devin.md)** — 일간·주간 할당량, 추가 사용 잔액.
 - **[Grok](/docs/providers/grok.md)** — 결제 기간별 주간·월간 공유 한도, 종량제 지출 상한, 로컬 기록의 일별 지출·토큰.
