@@ -140,6 +140,18 @@ final class CopilotPlanTests: XCTestCase {
         XCTAssertEqual(mapped.plan, "Free")
     }
 
+    func testExplicitFreePlanWithoutSKUIsNeverAnOrganizationSeat() throws {
+        var body = freeQuotaBody()
+        body["copilot_plan"] = " FREE "
+        body["token_based_billing"] = true
+        XCTAssertEqual(try CopilotUsageMapper.map(body: body).plan, "Free")
+
+        body.removeValue(forKey: "quota_snapshots")
+        XCTAssertThrowsError(try CopilotUsageMapper.map(body: body)) { error in
+            XCTAssertEqual(error as? CopilotUsageError, .quotaUnavailable)
+        }
+    }
+
     func testOrganizationPlansAndCreditsSurviveMissingOrUnknownSKU() throws {
         for (plan, label) in [("business", "Business"), ("enterprise", "Enterprise")] {
             for sku in [nil, "unknown_sku"] as [String?] {

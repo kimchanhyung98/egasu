@@ -489,6 +489,29 @@ final class CopilotProviderTests: XCTestCase {
         XCTAssertEqual(snapshot.errorCategory, .authExpired)
     }
 
+    func testGitHubRateLimit403IsNotReportedAsExpiredSignIn() async {
+        let cases: [([String: String], ErrorCategory)] = [
+            (["x-ratelimit-remaining": "0"], .rateLimited),
+            (["retry-after": "60"], .rateLimited),
+            (["x-ratelimit-remaining": "12"], .authExpired),
+            ([:], .authExpired),
+        ]
+        for (headers, category) in cases {
+            let provider = CopilotProvider(
+                authStore: editorTokenStore(),
+                usageClient: CopilotUsageClient(
+                    http: FakeHTTPClient(response: HTTPResponse(statusCode: 403, headers: headers, body: Data()))
+                ),
+                usageScanner: .init(databasePath: { nil }),
+                sharedUsage: .init(collectors: [])
+            )
+
+            let snapshot = await provider.refresh()
+
+            XCTAssertEqual(snapshot.errorCategory, category, "\(headers)")
+        }
+    }
+
     func testMapsLinesAndSendsTokenHeaderOnSuccess() async throws {
         let http = FakeHTTPClient(response: ok(makePaidBody()))
         let provider = CopilotProvider(
@@ -674,6 +697,36 @@ final class CopilotProviderTests: XCTestCase {
         XCTAssertTrue(snapshot.lines.isEmpty)
         XCTAssertEqual(defaults.string(forKey: CopilotProvider.billingOrgDefaultsKey), "acme")
         XCTAssertFalse(http.requests.contains { $0.url.absoluteString.contains("/user/orgs") })
+    }
+
+    func testRateLimited403OnOrgBillingKeepsCachedOrgAndStopsDiscovery() async {
+        // 권한 없음 403과 달리 GitHub rate limit 403은 저장한 조직을 지우거나 다른 조직을 계속 조회하지 않음
+        let limited = HTTPResponse(statusCode: 403, headers: ["x-ratelimit-remaining": "0"], body: Data())
+        let cachedHTTP = routedClient([
+            ("/copilot_internal/user", ok(makeBusinessPlaceholderBody())),
+            ("/orgs/acme/settings/billing/usage/summary", limited),
+        ])
+        let cachedDefaults = freshDefaults()
+        cachedDefaults.set("acme", forKey: CopilotProvider.billingOrgDefaultsKey)
+
+        let cached = await makeOrgProvider(http: cachedHTTP, defaults: cachedDefaults).refresh()
+
+        XCTAssertNil(cached.errorCategory)
+        XCTAssertEqual(cached.partialRefreshErrorCategory, .rateLimited)
+        XCTAssertEqual(cachedDefaults.string(forKey: CopilotProvider.billingOrgDefaultsKey), "acme")
+        XCTAssertFalse(cachedHTTP.requests.contains { $0.url.absoluteString.contains("/user/orgs") })
+
+        let discoveryHTTP = routedClient([
+            ("/copilot_internal/user", ok(makeBusinessPlaceholderBody())),
+            ("/user/orgs", okJSON([["login": "first"], ["login": "acme"]])),
+            ("/orgs/first/settings/billing/usage/summary", limited),
+            ("/orgs/acme/settings/billing/usage/summary", ok(makeOrgSummaryBody())),
+        ])
+
+        let discovered = await makeOrgProvider(http: discoveryHTTP, defaults: freshDefaults()).refresh()
+
+        XCTAssertEqual(discovered.partialRefreshErrorCategory, .rateLimited)
+        XCTAssertFalse(discoveryHTTP.requests.contains { $0.url.absoluteString.contains("/orgs/acme/") })
     }
 
     func testOrganizationLookupPreservesPersonalCreditsAndReportsOnlyUnexpectedFailures() async throws {

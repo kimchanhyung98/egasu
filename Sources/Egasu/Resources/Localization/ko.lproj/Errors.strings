@@ -61,6 +61,7 @@
 "Copilot usage data is unavailable for this account." = "이 계정의 Copilot 사용량 데이터를 확인할 수 없습니다.";
 "Copilot usage request failed (HTTP %@). Try again later." = "Copilot 사용량 요청에 실패했습니다(HTTP %@). 잠시 후 다시 시도하세요.";
 "Copilot usage response invalid. Try again later." = "Copilot 사용량 응답이 올바르지 않습니다. 잠시 후 다시 시도하세요.";
+"Copilot usage updates are rate limited by GitHub. Try again later." = "GitHub의 요청 제한으로 Copilot 사용량을 확인할 수 없습니다. 잠시 후 다시 시도하세요.";
 "Some Claude weekly limits are unavailable. Try refreshing again later." = "Claude 주간 한도 일부를 확인할 수 없습니다. 잠시 후 새로고침하세요.";
 "Copilot organization billing is unavailable. Try refreshing again later." = "Copilot 조직 청구 정보를 확인할 수 없습니다. 잠시 후 새로고침하세요.";
 "Some Copilot quota data is unavailable. Try refreshing again later." = "일부 Copilot 할당량을 확인할 수 없습니다. 잠시 후 다시 새로고침하세요.";

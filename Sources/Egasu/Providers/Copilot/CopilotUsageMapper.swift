@@ -24,8 +24,8 @@ enum CopilotUsageMapper {
     }
 
     static func map(body: [String: Any]) throws -> CopilotMappedUsage {
-        let isKnownFree = body["access_type_sku"] as? String == "free_limited_copilot"
-        let plan = isKnownFree ? "Free" : planLabel(body["copilot_plan"])
+        let hasFreeSKU = body["access_type_sku"] as? String == "free_limited_copilot"
+        let plan = hasFreeSKU ? "Free" : planLabel(body["copilot_plan"])
         let resetsAt =
             parseResetDate(body["quota_reset_date_utc"])
             ?? parseResetDate(body["quota_reset_date"])
@@ -72,7 +72,7 @@ enum CopilotUsageMapper {
         }
         if !incompleteLabels.isEmpty { throw CopilotUsageError.invalidResponse }
         // 실제 quota가 없는 org 관리 좌석만 개인 count로 보완 — 할당량·초기화 시각을 임의 생성하지 않음.
-        guard !isKnownFree, ProviderParse.bool(body["token_based_billing"]) == true else {
+        guard plan != "Free", ProviderParse.bool(body["token_based_billing"]) == true else {
             throw CopilotUsageError.quotaUnavailable
         }
         var mapped = CopilotMappedUsage(plan: plan, lines: [], isOrgManagedSeat: true)
@@ -216,7 +216,16 @@ enum CopilotUsageError: Error, LocalizedError, Equatable {
     case invalidResponse
     case connectionFailed
     case requestFailed(Int)
+    case rateLimited
     case quotaUnavailable
+
+    /// GitHub rate limit 응답 판정 — 429, 또는 `x-ratelimit-remaining: 0`·`retry-after`가 있는 403.
+    /// 권한·인증 403과 구분해 재로그인 안내나 저장한 조직 삭제로 이어지지 않게 함.
+    static func isRateLimit(_ response: HTTPResponse) -> Bool {
+        response.statusCode == 429
+            || (response.statusCode == 403
+                && (response.header("x-ratelimit-remaining") == "0" || response.header("retry-after") != nil))
+    }
 
     var errorDescription: String? {
         switch self {
@@ -226,6 +235,8 @@ enum CopilotUsageError: Error, LocalizedError, Equatable {
             return "Couldn't reach GitHub. Check your connection."
         case .requestFailed(let status):
             return "Copilot usage request failed (HTTP \(status)). Try again later."
+        case .rateLimited:
+            return "Copilot usage updates are rate limited by GitHub. Try again later."
         case .quotaUnavailable:
             return "Copilot usage data is unavailable for this account."
         }
