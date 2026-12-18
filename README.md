@@ -235,6 +235,7 @@ Spotlight에서도 `egasu`, `openusage`, `usage`로 검색해 앱 실행 가능.
   기존 Claude 조회가 진행 중이면 완료 후 재시도.
 - **[로컬 HTTP API](/docs/local-http-api.md).** 같은 Mac의 다른 앱에서 `127.0.0.1:6736/v1/limits`로 한도 조회.
   기존 UI 연동용 `/v1/usage`도 지원.
+  기본값은 켜짐이며 설정 → 고급 → 개인정보 보호에서 CLI와 별도로 끄기 가능.
   브라우저의 `Origin` 헤더가 있는 요청은 거부하고 응답에서 인증 정보 제외.
 - **[프록시](/docs/proxy.md).** `~/.openusage/config.json`에 설정한 SOCKS5·HTTP·HTTPS 프록시로 프로바이더 요청 전달.
   지정한 포트는 1~65535 범위에서 사용.
