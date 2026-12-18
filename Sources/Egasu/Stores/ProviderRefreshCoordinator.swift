@@ -382,10 +382,17 @@ final class ProviderRefreshCoordinator {
         var authenticationGeneration = authenticationGenerations[providerID, default: 0]
         var boundCredentialGeneration = credentialGenerations[providerID, default: 0]
         var start: TimeInterval = 0
+        var requestIdentity: Data?
         guard
             let result = await refreshWork.run(
                 lease,
-                provider: provider,
+                refresh: {
+                    if force, let copilot = provider as? CopilotProvider {
+                        // 시간 초과로 응답을 폐기해도 실제 요청의 로그인으로 기존 대기 해제 여부 판정.
+                        return await copilot.refresh { requestIdentity = $0 }
+                    }
+                    return await provider.refresh()
+                },
                 trigger: trigger,
                 isCurrent: isCurrent,
                 prepare: {
@@ -413,6 +420,7 @@ final class ProviderRefreshCoordinator {
                 presentation: .init("Refresh timed out. Retrying is available after the previous request finishes.")
             )
             snapshot = timeout
+            snapshot.failureRetryIdentity = requestIdentity
             if let runtime = provider as? any CredentialBoundSnapshotProvider {
                 // 제한 시간 뒤에는 현재 로그인만 짧게 확인. 확인한 계정의 캐시만 표시.
                 let verification = await ProviderRefreshDeadline.run(timeout: .seconds(1)) {

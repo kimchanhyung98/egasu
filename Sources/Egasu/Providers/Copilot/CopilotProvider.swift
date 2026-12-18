@@ -80,11 +80,16 @@ final class CopilotProvider: ProviderRuntime {
     }
 
     func refresh() async -> ProviderSnapshot {
+        await refresh(onRequestIdentity: nil)
+    }
+
+    func refresh(onRequestIdentity: ((Data) -> Void)?) async -> ProviderSnapshot {
         let refreshedAt = now()
         let token = await loadOffMainActor { [authStore] in authStore.loadToken() }
         var snapshot: ProviderSnapshot
         do {
             guard let token else { throw CopilotAuthError.notLoggedIn }
+            onRequestIdentity?(token.retryIdentity)
             snapshot = try await quotaSnapshot(token: token, refreshedAt: refreshedAt)
         } catch {
             snapshot = ProviderSnapshot.error(provider: provider, error: error)

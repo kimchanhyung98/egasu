@@ -45,44 +45,27 @@ struct CopilotAuthStore: Sendable {
 
     /// 첫 non-empty source 승리. blocking(Keychain) — main actor 밖에서 호출.
     func loadToken(allowInteraction: Bool = true) -> CopilotToken? {
-        loadFromEditorConfig() ?? loadFromGhConfig() ?? loadFromGhKeychain(allowInteraction: allowInteraction)
-    }
-
-    // MARK: - Sources
-
-    func loadFromEditorConfig() -> CopilotToken? {
-        for path in [Self.editorAppsPath, Self.editorHostsPath] {
-            guard files.exists(path),
-                let text = try? files.readText(path),
-                let token = Self.oauthToken(fromEditorJSON: text)
-            else {
+        var username: String?
+        for path in [Self.editorAppsPath, Self.editorHostsPath, Self.ghHostsPath] where files.exists(path) {
+            guard let text = try? files.readText(path) else {
+                // 우선하는 로그인 파일을 읽지 못하면 하위 출처로 토큰 교체를 확정하지 않음.
+                if !allowInteraction { return nil }
                 continue
             }
-            return CopilotToken(value: token)
+            if path == Self.ghHostsPath {
+                if let token = Self.yamlValue(text, key: "oauth_token") { return CopilotToken(value: token) }
+                username = Self.yamlValue(text, key: "user")
+            } else if let token = Self.oauthToken(fromEditorJSON: text) {
+                return CopilotToken(value: token)
+            }
         }
-        return nil
-    }
-
-    func loadFromGhConfig() -> CopilotToken? {
-        guard files.exists(Self.ghHostsPath),
-            let text = try? files.readText(Self.ghHostsPath),
-            let token = Self.yamlValue(text, key: "oauth_token")
-        else {
-            return nil
-        }
-        return CopilotToken(value: token)
-    }
-
-    func loadFromGhKeychain(allowInteraction: Bool = true) -> CopilotToken? {
-        guard let raw = readGhKeychainRaw(allowInteraction: allowInteraction),
+        guard let raw = readGhKeychainRaw(username: username, allowInteraction: allowInteraction),
             let token = ProviderParse.unwrapGoKeyring(raw)
-        else {
-            return nil
-        }
+        else { return nil }
         return CopilotToken(value: token)
     }
 
-    private func readGhKeychainRaw(allowInteraction: Bool) -> String? {
+    private func readGhKeychainRaw(username: String?, allowInteraction: Bool) -> String? {
         if !allowInteraction {
             // 승인 없이 활성 항목을 확인할 수 없으면 다른 로그인이 감지된 것으로 간주하지 않음.
             func read(_ account: String) throws -> String? {
@@ -92,24 +75,15 @@ struct CopilotAuthStore: Sendable {
                     allowInteraction: false
                 )
             }
-            return try? ghUsername().flatMap(read) ?? read("")
+            return try? username.flatMap(read) ?? read("")
         }
         // 활성 username 우선, 이후 `gh`의 빈 account 활성 항목 조회 — 계정 조건 없는 조회는 다른 사용자 선택 가능.
-        if let account = ghUsername(),
+        if let account = username,
             let raw = try? keychain.readGenericPassword(service: Self.ghKeychainService, account: account)
         {
             return raw
         }
         return try? keychain.readGenericPassword(service: Self.ghKeychainService, account: "")
-    }
-
-    private func ghUsername() -> String? {
-        guard files.exists(Self.ghHostsPath),
-            let text = try? files.readText(Self.ghHostsPath)
-        else {
-            return nil
-        }
-        return Self.yamlValue(text, key: "user")
     }
 
     // MARK: - Parsing (pure)
