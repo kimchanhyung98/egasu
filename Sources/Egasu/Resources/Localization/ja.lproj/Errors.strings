@@ -365,3 +365,4 @@
 "Move the credentials file to a new, private location outside the QwenCloud CLI configuration folder. If you need to sign in again, use Keychain or encrypted file storage." = "credentials ファイルを QwenCloud CLI の設定フォルダの外にある、自分だけがアクセスできる新しい場所に移して保管してください。再ログインが必要な場合は、キーチェーンまたは暗号化ファイルを使用してください。";
 "Unset QWENCLOUD_KEYRING=plaintext and restart egasu." = "QWENCLOUD_KEYRING=plaintext の設定を解除し、egasu を再起動してください。";
 "QwenCloud sign-in changed while refreshing. Refresh again to use the current account." = "更新中に QwenCloud のログインが変わりました。現在のアカウントで再度更新してください。";
+"Next automatic retry at or after %@." = "%@ 以降に自動で再試行します。";

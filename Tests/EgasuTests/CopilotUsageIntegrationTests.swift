@@ -42,6 +42,57 @@ final class CopilotUsageIntegrationTests: XCTestCase {
         XCTAssertFalse(total(fixture).projection(for: .cost).isEmpty, "Sub-cent usage must remain in Cost")
     }
 
+    func testLoginChangeClearsQuotaButKeepsMachineHistoryUntilNextRefresh() async throws {
+        let fixture = try makeFixture(rows: [row()])
+        await fixture.store.refreshAll(force: true)
+        let original = try XCTUnwrap(fixture.store.localSnapshots["copilot"])
+        let history = try XCTUnwrap(original.usageHistory)
+        XCTAssertNotNil(original.plan)
+        XCTAssertNotNil(original.line(label: "Credits"))
+
+        fixture.store.credentialsDidChange(for: "copilot")
+
+        let retained = try XCTUnwrap(fixture.store.localSnapshots["copilot"])
+        XCTAssertNil(retained.plan)
+        XCTAssertNil(retained.line(label: "Credits"))
+        XCTAssertNil(retained.quotaObservedAt)
+        XCTAssertEqual(retained.usageHistory, history)
+        XCTAssertEqual(fixture.store.snapshots["copilot"]?.line(label: "Today"), original.line(label: "Today"))
+    }
+
+    func testLoginChangeKeepsHistoryWarningWithoutRateLimitNoticeUntilScanRecovers() async throws {
+        let quota = try response([
+            "copilot_plan": "pro",
+            "quota_snapshots": ["premium_interactions": ["entitlement": 100, "remaining": 75]],
+        ])
+        let http = FakeHTTPClient(response: quota)
+        let fixture = try makeFixture(rows: [row()], quotaHTTP: http)
+        await fixture.store.refreshAll(force: true)
+        let history = try XCTUnwrap(fixture.store.localSnapshots["copilot"]?.usageHistory)
+        http.response = HTTPResponse(statusCode: 429, headers: ["Retry-After": "300"], body: Data())
+        fixture.sqlite.failReads = true
+        await fixture.store.refreshAll(force: true)
+        XCTAssertNotNil(fixture.store.providerErrors["copilot"])
+
+        fixture.store.credentialsDidChange(for: "copilot")
+
+        XCTAssertEqual(fixture.store.localSnapshots["copilot"]?.usageHistory, history)
+        XCTAssertNil(fixture.store.providerErrors["copilot"])
+        for language in [LanguageSetting.english, .korean, .japanese] {
+            L10n.withLanguage(language) {
+                XCTAssertEqual(
+                    fixture.store.headerNotice(for: "copilot"),
+                    UserFacingErrors.message(CopilotHistoryError.databaseUnreadable)
+                )
+            }
+        }
+
+        fixture.sqlite.failReads = false
+        http.response = quota
+        await fixture.store.refreshAll(force: true)
+        XCTAssertNil(fixture.store.headerNotice(for: "copilot"))
+    }
+
     func testLocalHistorySurvivesMissingTokenInvalidTokenAndNetworkFailure() async throws {
         let unavailable = RoutingHTTPClient { _ in throw URLError(.notConnectedToInternet) }
         let unauthorized = FakeHTTPClient(response: HTTPResponse(statusCode: 401, headers: [:], body: Data()))

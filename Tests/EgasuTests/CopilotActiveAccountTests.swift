@@ -125,6 +125,18 @@ final class CopilotActiveAccountTests: XCTestCase {
         XCTAssertEqual(keychain.serviceOnlyReads, 0)
     }
 
+    func testNoninteractiveLookupUsesTheAliasOnlyWhenTheNamedItemIsMissing() {
+        for denied in [false, true] {
+            let keychain = CopilotAccountKeychain(
+                accounts: ["": wrapped("fixture-active-token")],
+                unreadableAccounts: denied ? ["active-user"] : []
+            )
+            let store = makeStore(hosts: "github.com:\n  user: active-user", keychain: keychain)
+            XCTAssertEqual(store.loadToken(allowInteraction: false)?.value, denied ? nil : "fixture-active-token")
+            XCTAssertEqual(keychain.requestedAccounts, denied ? ["active-user"] : ["active-user", ""])
+        }
+    }
+
     func testUnreadableNamedKeychainItemUsesExplicitActiveAlias() {
         let keychain = CopilotAccountKeychain(
             accounts: ["": wrapped("fixture-active-token")],
@@ -206,6 +218,11 @@ private final class CopilotAccountKeychain: KeychainAccessing, @unchecked Sendab
         self.accounts = accounts
         self.serviceOnlyValue = serviceOnlyValue
         self.unreadableAccounts = unreadableAccounts
+    }
+
+    func readGenericPassword(service: String, account: String, allowInteraction: Bool) throws -> String? {
+        XCTAssertFalse(allowInteraction)
+        return try readGenericPassword(service: service, account: account)
     }
 
     func readGenericPassword(service: String, account: String) throws -> String? {

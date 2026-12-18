@@ -45,6 +45,10 @@ struct ProviderSnapshot: Hashable, Sendable, Codable {
     var localHistoryOnlyWarning: String? = nil
     /// 현재 quota 응답에서 확인한 계정. 디스크 캐시·공유 출력에서 제외.
     var liveQuotaAccountKey: String?
+    /// 실패 응답이 지정한 재시도 시각. 자동 갱신 일정에만 사용하고 저장하지 않음.
+    var failureRetryAt: Date? = nil
+    /// 서버 대기를 지정받은 로그인 식별값. 디스크 캐시·공유 출력에서 제외.
+    var failureRetryIdentity: Data? = nil
     /// 계정 단독 한도가 아닌 행의 집계 범위. 현재 응답의 회복 판정에만 사용.
     var quotaRecoveryScopes: [String: QuotaRecoveryScope] = [:]
     /// 마지막 정상 한도 조회 시각 — 캐시 재사용 중에도 보존하며 자동 전환용 관측과 구분.

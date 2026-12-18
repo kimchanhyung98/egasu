@@ -158,7 +158,102 @@ final class FailureBackoffTests: XCTestCase {
         )
     }
 
-    private func makeFailingRuntime() -> CountingProviderRuntime {
+    func testServerRetryTimeHoldsAutomaticRefreshButNotManualRefresh() async {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var clock = start
+        let runtime = makeFailingRuntime(serverRetryAt: start.addingTimeInterval(600))
+        let store = makeStore(runtime: runtime, clock: { clock })
+
+        await store.refreshAll()
+        XCTAssertEqual(runtime.refreshCount, 1)
+        XCTAssertEqual(store.scheduledRefreshDate(for: runtime.provider.id), start.addingTimeInterval(600))
+
+        let retryTime = Formatters.monthDayTimeLabel(start.addingTimeInterval(600))
+        XCTAssertTrue(store.headerNotice(for: runtime.provider.id)?.contains(retryTime) == true)
+
+        // 일반 실패 대기 60초가 지나도 서버가 지정한 시각 전에는 자동 조회 보류
+        clock = start.addingTimeInterval(120)
+        await store.refreshAll()
+        XCTAssertEqual(runtime.refreshCount, 1)
+
+        await store.refreshAll(force: true, trigger: .manual)
+        XCTAssertEqual(runtime.refreshCount, 2)
+
+        clock = start.addingTimeInterval(601)
+        XCTAssertEqual(store.headerNotice(for: runtime.provider.id), store.errorMessage(for: runtime.provider.id))
+        await store.refreshAll()
+        XCTAssertEqual(runtime.refreshCount, 3)
+    }
+
+    func testServerRetryTimeIsCappedAtOneHourAndPastTimesUseTheDefaultWait() async {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        for (retryAt, reprobeAfter) in [
+            (start.addingTimeInterval(7_200), ProviderRefreshSchedule.maximumServerRetryWait),
+            (start.addingTimeInterval(-10), ProviderRefreshSchedule.failureRetryBackoff),
+        ] {
+            var clock = start
+            let runtime = makeFailingRuntime(serverRetryAt: retryAt)
+            let store = makeStore(runtime: runtime, clock: { clock })
+            await store.refreshAll()
+
+            clock = start.addingTimeInterval(reprobeAfter - 1)
+            await store.refreshAll()
+            XCTAssertEqual(runtime.refreshCount, 1, "\(retryAt)")
+
+            clock = start.addingTimeInterval(reprobeAfter + 1)
+            await store.refreshAll()
+            XCTAssertEqual(runtime.refreshCount, 2, "\(retryAt)")
+        }
+    }
+
+    func testLaterFailureInvalidatesAnEarlierLoginCheckEvenWhenTheDeadlineStaysTheSame() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let schedule = ProviderRefreshSchedule(now: { now }, monotonicNow: { 0 })
+        let deadline = now.addingTimeInterval(600)
+        let identity = Data("login".utf8)
+        schedule.failed("copilot", serverRetryAt: deadline, identity: identity)
+        let previous = try XCTUnwrap(schedule.activeServerRetry(for: "copilot"))
+
+        schedule.failed("copilot", serverRetryAt: now.addingTimeInterval(300), identity: identity)
+
+        let current = try XCTUnwrap(schedule.activeServerRetry(for: "copilot"))
+        XCTAssertEqual(current.deadline, deadline)
+        XCTAssertEqual(current.identity, identity)
+        XCTAssertNotEqual(previous, current)
+    }
+
+    func testServerRetryTimeIsRecappedAfterClockChangeAndClearedWithFailureBackoff() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var clock = start
+        let schedule = ProviderRefreshSchedule(now: { clock }, monotonicNow: { 0 })
+        schedule.failed("copilot", serverRetryAt: start.addingTimeInterval(600))
+
+        // 시계가 하루 뒤로 가도 서버 지정 대기는 새 시각 기준 최대 1시간
+        let earlier = start.addingTimeInterval(-86_400)
+        clock = earlier
+        schedule.rebase(providerIDs: ["copilot"], at: earlier, clockChangedAt: 0)
+        clock = earlier.addingTimeInterval(ProviderRefreshSchedule.maximumServerRetryWait - 1)
+        XCTAssertTrue(schedule.isBackedOff("copilot", force: false))
+        XCTAssertFalse(schedule.isBackedOff("copilot", force: true))
+        clock = earlier.addingTimeInterval(ProviderRefreshSchedule.maximumServerRetryWait + 1)
+        XCTAssertFalse(schedule.isBackedOff("copilot", force: false))
+
+        // 재활성화·자격 증명 교체의 대기 해제는 서버 지정 대기에도 적용
+        clock = start
+        schedule.failed("copilot", serverRetryAt: start.addingTimeInterval(600))
+        schedule.clear("copilot")
+        XCTAssertFalse(schedule.isBackedOff("copilot", force: false))
+
+        schedule.failed("copilot", serverRetryAt: start.addingTimeInterval(600))
+        schedule.succeeded(
+            ProviderSnapshot(providerID: "copilot", displayName: "Copilot", lines: []),
+            trigger: .scheduled,
+            unresolvedIdentity: false
+        )
+        XCTAssertFalse(schedule.isBackedOff("copilot", force: false))
+    }
+
+    private func makeFailingRuntime(serverRetryAt: Date? = nil) -> CountingProviderRuntime {
         let provider = Provider(id: "devin", displayName: "Devin", icon: .providerMark("devin"))
         let descriptor = WidgetDescriptor(
             id: "devin.weekly",
@@ -166,11 +261,9 @@ final class FailureBackoffTests: XCTestCase {
             metricLabel: "Weekly quota",
             sample: WidgetData(title: "Weekly", icon: provider.icon, kind: .percent, used: 0, limit: 100)
         )
-        return CountingProviderRuntime(
-            provider: provider,
-            descriptors: [descriptor],
-            snapshot: .error(provider: provider, message: "Not logged in")
-        )
+        var snapshot = ProviderSnapshot.error(provider: provider, message: "Not logged in")
+        snapshot.failureRetryAt = serverRetryAt
+        return CountingProviderRuntime(provider: provider, descriptors: [descriptor], snapshot: snapshot)
     }
 
     private func makeStore(

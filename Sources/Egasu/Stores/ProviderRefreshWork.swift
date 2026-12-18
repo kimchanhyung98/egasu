@@ -48,7 +48,7 @@ final class ProviderRefreshWork {
     /// 큐 대기 뒤 실행 직전에 현재 카탈로그·인증 연결을 확인.
     func run(
         _ lease: Lease,
-        provider: ProviderRuntime,
+        refresh: @escaping @MainActor () async -> ProviderSnapshot,
         trigger: RefreshTrigger,
         isCurrent: @escaping @MainActor () -> Bool = { true },
         prepare: @MainActor () -> Bool
@@ -71,7 +71,7 @@ final class ProviderRefreshWork {
             }
             return await ProviderRefreshContext.$isManual.withValue(trigger == .manual) {
                 await ProviderRefreshContext.$isResetClaim.withValue(trigger == .resetClaim) {
-                    await provider.refresh()
+                    await refresh()
                 }
             }
         }

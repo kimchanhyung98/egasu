@@ -26,11 +26,17 @@ final class UsageTimerRouterRevalidationTests: XCTestCase {
         let work = ProviderRefreshWork(queue: BackgroundWorkQueue(), timeout: 3)
         let lease = try XCTUnwrap(work.begin(provider, trigger: .weeklyTimerCheck))
         let isCurrent = router.scheduledCheckValidity()
-        let result = await work.run(lease, provider: provider, trigger: .weeklyTimerCheck, isCurrent: isCurrent) {
-            setting.isEnabled = false
-            setting.isEnabled = true
-            return true
-        }
+        let result = await work.run(
+            lease,
+            refresh: { await provider.refresh() },
+            trigger: .weeklyTimerCheck,
+            isCurrent: isCurrent,
+            prepare: {
+                setting.isEnabled = false
+                setting.isEnabled = true
+                return true
+            }
+        )
         work.finish(lease, wakeSchedule: false)
 
         XCTAssertEqual(provider.refreshCount, 0)

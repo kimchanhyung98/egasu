@@ -94,7 +94,12 @@ final class ProviderRefreshCoordinator {
         let providerIDs = registry.providers.map(\.id).filter { id in
             guard isProviderEnabled(id) else { return false }
             guard let cadence else { return true }
-            return RefreshSetting.cadence(for: id) == cadence && (scheduledRefreshDate(for: id) ?? now()) <= now()
+            guard RefreshSetting.cadence(for: id) == cadence else { return false }
+            // 정기 조회 시각이 되면 서버 대기 중에도 로컬 로그인 교체 여부 확인.
+            if refreshSchedule.activeServerRetry(for: id)?.identity != nil {
+                return (refreshSchedule.dates[id] ?? now()) <= now()
+            }
+            return (scheduledRefreshDate(for: id) ?? now()) <= now()
         }
         guard !providerIDs.isEmpty else { return }
         let batchID = UUID()
@@ -162,6 +167,10 @@ final class ProviderRefreshCoordinator {
         }
     }
 
+    func pendingServerRetry(for providerID: String) -> Date? {
+        refreshSchedule.pendingServerRetry(for: providerID)
+    }
+
     func scheduledRefreshDate(for providerID: String) -> Date? {
         refreshSchedule.date(for: providerID, usageRetryAfter: localSnapshots[providerID]?.usageRetryAfter)
     }
@@ -191,8 +200,13 @@ final class ProviderRefreshCoordinator {
     func credentialsDidChange(for providerID: String) -> Int {
         let generation = credentialGenerations[providerID, default: 0] + 1
         credentialGenerations[providerID] = generation
-        if providersByID[providerID] is DeepSeekProvider || providersByID[providerID] is OpenAICostsProvider,
-            snapshotStore.discardMismatchedReading(for: providerID, currentIdentityKey: nil)
+        if providersByID[providerID] is DeepSeekProvider || providersByID[providerID] is OpenAICostsProvider
+            || providersByID[providerID] is CopilotProvider,
+            snapshotStore.discardMismatchedReading(
+                for: providerID,
+                currentIdentityKey: nil,
+                failure: refreshResults[providerID]?.failure
+            )
         {
             rebuildRenderedSnapshots()
         }
@@ -306,6 +320,21 @@ final class ProviderRefreshCoordinator {
     ) async -> RefreshOutcome {
         guard !Task.isCancelled, isCurrent(), isProviderEnabled(providerID) else { return .skipped }
         guard isRefreshSuspended?(providerID, trigger) != true else { return .skipped }
+        if !force, let retry = refreshSchedule.activeServerRetry(for: providerID), let identity = retry.identity,
+            let copilot = providersByID[providerID] as? CopilotProvider
+        {
+            guard !refreshingProviderIDs.contains(providerID), !refreshWork.isPending(copilot) else { return .skipped }
+            let current = await loadOffMainActor { [auth = copilot.authStore] in
+                auth.loadToken(allowInteraction: false)?.retryIdentity
+            }
+            guard !Task.isCancelled, isCurrent(), isProviderEnabled(providerID),
+                isRefreshSuspended?(providerID, trigger) != true, providersByID[providerID] === copilot,
+                !refreshingProviderIDs.contains(providerID), !refreshWork.isPending(copilot),
+                refreshSchedule.activeServerRetry(for: providerID) == retry
+            else { return .skipped }
+            guard let current, current != identity else { return .backedOff }
+            credentialsDidChange(for: providerID)
+        }
         let family = AppLog.providerFamily(providerID)
         var cacheIdentity = snapshotStore.identityKeys[providerID]
         if !force || providerID == "openai-api",
@@ -359,10 +388,17 @@ final class ProviderRefreshCoordinator {
         var authenticationGeneration = authenticationGenerations[providerID, default: 0]
         var boundCredentialGeneration = credentialGenerations[providerID, default: 0]
         var start: TimeInterval = 0
+        var requestIdentity: Data?
         guard
             let result = await refreshWork.run(
                 lease,
-                provider: provider,
+                refresh: {
+                    if force, let copilot = provider as? CopilotProvider {
+                        // 시간 초과로 응답을 폐기해도 실제 요청의 로그인으로 기존 대기 해제 여부 판정.
+                        return await copilot.refresh { requestIdentity = $0 }
+                    }
+                    return await provider.refresh()
+                },
                 trigger: trigger,
                 isCurrent: isCurrent,
                 prepare: {
@@ -390,6 +426,7 @@ final class ProviderRefreshCoordinator {
                 presentation: .init("Refresh timed out. Retrying is available after the previous request finishes.")
             )
             snapshot = timeout
+            snapshot.failureRetryIdentity = requestIdentity
             if let runtime = provider as? any CredentialBoundSnapshotProvider {
                 // 제한 시간 뒤에는 현재 로그인만 짧게 확인. 확인한 계정의 캐시만 표시.
                 let verification = await ProviderRefreshDeadline.run(timeout: .seconds(1)) {
@@ -444,6 +481,12 @@ final class ProviderRefreshCoordinator {
                 )
             )
         }
+        // 강제 조회는 별도 키체인 확인 없이 실제 요청에 사용한 로그인으로 이전 대기 해제.
+        if force, let current = snapshot.failureRetryIdentity,
+            let previous = refreshSchedule.activeServerRetry(for: providerID)?.identity, current != previous
+        {
+            credentialsDidChange(for: providerID)
+        }
         refreshSchedule.attempted(providerID, trigger: trigger)
         let durationMs = durationMilliseconds(since: start)
         if TimeInterval(durationMs) >= slowProviderRefreshThreshold * 1000 {
@@ -456,7 +499,11 @@ final class ProviderRefreshCoordinator {
         switch snapshotStore.accept(snapshot, from: provider) {
         case .failed(let failure, let render, let historyChanged):
             refreshResults[providerID] = .failed(failure)
-            refreshSchedule.failed(providerID)
+            refreshSchedule.failed(
+                providerID,
+                serverRetryAt: snapshot.failureRetryAt,
+                identity: snapshot.failureRetryIdentity
+            )
             if snapshot.invalidatesQuotaIdentity { onQuotaInvalidated?([providerID]) }
             if render { rebuildRenderedSnapshots() }
             if historyChanged, notifyHistoryChange { onLocalHistoryChanged?() }
