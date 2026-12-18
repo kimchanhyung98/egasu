@@ -59,6 +59,40 @@ final class LocalUsageServerSettingsTests: XCTestCase {
         XCTAssertEqual(server.activeConnectionCount, 0)
     }
 
+    func testBusyResponseClosesOnlyTheExcessConnection() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let server = server(defaults)
+        defer { server.isEnabled = false }
+        server.start()
+        try await waitFor { server.boundPort != nil }
+        let port = try XCTUnwrap(server.boundPort.flatMap(NWEndpoint.Port.init(rawValue:)))
+        let clients = (0..<16).map { _ in NWConnection(host: "127.0.0.1", port: port, using: .tcp) }
+        defer { for client in clients { client.cancel() } }
+        for client in clients {
+            client.start(queue: .global())
+            client.send(content: Data("GET /v1/limits HTTP/1.1\r\n".utf8), completion: .idempotent)
+        }
+        try await waitFor { server.activeConnectionCount == clients.count }
+
+        let extra = NWConnection(host: "127.0.0.1", port: port, using: .tcp)
+        defer { extra.cancel() }
+        extra.start(queue: .global())
+        let expected = LocalUsageServer.serializedResponse(LocalUsageAPI.busy)
+        let busy = XCTestExpectation(description: "HTTP 503")
+        extra.receive(minimumIncompleteLength: expected.count, maximumLength: expected.count) { data, _, _, error in
+            XCTAssertNil(error)
+            XCTAssertEqual(data, expected)
+            busy.fulfill()
+        }
+        let result = await XCTWaiter.fulfillment(of: [busy], timeout: 3)
+        XCTAssertEqual(result, .completed)
+        try await waitFor { server.activeConnectionCount == clients.count }
+        for client in clients { client.cancel() }
+        try await waitFor { server.activeConnectionCount == 0 }
+    }
+
     func testListenerConflictIsVisibleAndCanBeRetried() async throws {
         let suite = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
