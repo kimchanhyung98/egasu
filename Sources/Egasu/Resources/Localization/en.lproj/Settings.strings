@@ -237,3 +237,16 @@
 "Antigravity Banked Reset Expiry" = "Antigravity Banked Reset Expiry";
 "Notify 24 and 12 hours before an unused Antigravity banked reset expires." = "Notify 24 and 12 hours before an unused Antigravity banked reset expires.";
 "One or more unused resets expire in %lld hours." = "One or more unused resets expire in %lld hours.";
+"Example" = "Example";
+"Privacy Mode is hiding usage while the screen is shared or recorded." = "Privacy Mode is hiding usage while the screen is shared or recorded.";
+"No accounts to display. Check Accounts." = "No accounts to display. Check Accounts.";
+"Choose Text to show metrics without an upper limit." = "Choose Text to show metrics without an upper limit.";
+"Only the app icon is enabled. Increase Max Items In Menu Bar to show usage." = "Only the app icon is enabled. Increase Max Items In Menu Bar to show usage.";
+"No metrics are pinned. Pin a metric in All Usage." = "No metrics are pinned. Pin a metric in All Usage.";
+"Waiting for usage data." = "Waiting for usage data.";
+"Usage is unavailable. Check the account status in All Usage." = "Usage is unavailable. Check the account status in All Usage.";
+"No metrics meet the current selection. Check Menu Bar Items." = "No metrics meet the current selection. Check Menu Bar Items.";
+"No selected metrics have current values. Check All Usage." = "No selected metrics have current values. Check All Usage.";
+"These values have no upper limit. Choose Text in Icon Style." = "These values have no upper limit. Choose Text in Icon Style.";
+"Showing %d of %d metrics. Check Max Items In Menu Bar." = "Showing %d of %d metrics. Check Max Items In Menu Bar.";
+"Metrics shown in the menu bar: %d" = "Metrics shown in the menu bar: %d";

@@ -439,6 +439,85 @@ final class MenuBarContentTests: XCTestCase {
         }
     }
 
+    func testDisplayStatusExplainsHiddenAndLimitedItemsWithoutChangingSelection() {
+        let busy = makeBoard(lines: [line("codex.weekly", used: 95), line("codex.session", used: 90)])
+        let calm = makeBoard(lines: [line("codex.weekly", used: 10)])
+        func status(
+            _ board: PriorityBoard,
+            limit: MenuBarLimit = .upToOne,
+            mode: MenuBarSelection = .runningOut,
+            pins: Bool = false,
+            concealed: Bool = false
+        ) -> MenuBarContentBuilder.DisplayStatus {
+            MenuBarContentBuilder.displayStatus(
+                board: board,
+                limit: limit,
+                selection: mode,
+                style: .text,
+                hasPins: pins,
+                concealed: concealed,
+                now: now
+            )
+        }
+        XCTAssertEqual(status(busy, concealed: true), .concealed)
+        XCTAssertEqual(status(busy, limit: .iconOnly), .iconOnly)
+        XCTAssertEqual(status(busy, mode: .pinnedOnly), .noPins)
+        XCTAssertEqual(status(busy, mode: .pinnedOnly, pins: true), .missingData)
+        XCTAssertEqual(status(calm), .noMatches)
+        XCTAssertEqual(status(.make(accounts: [], now: now)), .noAccounts)
+        let loading = PriorityBoard.make(accounts: [account("codex", [])], now: now) { _ in .waiting }
+        XCTAssertEqual(status(loading), .waiting)
+        let failed = PriorityBoard.make(accounts: [account("codex", [])], now: now) { _ in .unavailable("error") }
+        XCTAssertEqual(status(failed), .unavailable)
+        let accounts = [account("codex", [line("codex.spent", used: 100)]), account("claude", [])]
+        let partial = PriorityBoard.make(accounts: accounts, now: now) {
+            $0.id == "claude" ? .waiting : .current
+        }
+        XCTAssertEqual(partial.summary, .listed)
+        XCTAssertEqual(status(partial), .waiting)
+        let unavailable = PriorityBoard.make(accounts: accounts, now: now) {
+            $0.id == "claude" ? .unavailable("error") : .current
+        }
+        XCTAssertEqual(status(unavailable), .unavailable)
+        XCTAssertEqual(status(busy), .showing(1, overflow: 1))
+        XCTAssertEqual(status(busy, limit: .upToThree), .showing(2, overflow: 0))
+    }
+
+    func testDisplayStatusSuggestsTextOnlyWhenAnUnboundedPinCanBeShownAsText() {
+        let spend = WidgetData(title: "Today", icon: .providerMark("codex"), kind: .dollars, used: 12, limit: nil)
+        let row = DashboardLine(descriptor: descriptor("codex.today"), data: spend)
+        let board = PriorityBoard.make(accounts: [account("codex", [row])], pinned: [row.id], now: now)
+        for style in [MenuBarStyle.bars, .text] {
+            let status = MenuBarContentBuilder.displayStatus(
+                board: board,
+                limit: .upToOne,
+                selection: .pinnedOnly,
+                style: style,
+                hasPins: true,
+                concealed: false,
+                now: now
+            )
+            XCTAssertEqual(status, style == .bars ? .needsText : .showing(1, overflow: 0))
+        }
+
+        let quota = line("codex.weekly", used: 30)
+        let mixed = PriorityBoard.make(
+            accounts: [account("codex", [quota, row])],
+            pinned: [quota.id, row.id],
+            now: now
+        )
+        let bars = MenuBarContentBuilder.displayStatus(
+            board: mixed,
+            limit: .upToThree,
+            selection: .pinnedOnly,
+            style: .bars,
+            hasPins: true,
+            concealed: false,
+            now: now
+        )
+        XCTAssertEqual(bars, .showing(1, overflow: 0, hidesUnbounded: true))
+    }
+
     // MARK: - Fixtures
 
     private func makeBoard(lines: [DashboardLine]) -> PriorityBoard {

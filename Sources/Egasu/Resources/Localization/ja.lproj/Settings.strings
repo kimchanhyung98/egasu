@@ -237,3 +237,16 @@
 "Antigravity Banked Reset Expiry" = "Antigravityの保存済みリセットの有効期限";
 "Notify 24 and 12 hours before an unused Antigravity banked reset expires." = "Antigravityの保存済みリセットの有効期限の24時間前と12時間前に通知します。";
 "One or more unused resets expire in %lld hours." = "未使用のリセット権の有効期限まであと%lld時間です。";
+"Example" = "表示例";
+"Privacy Mode is hiding usage while the screen is shared or recorded." = "画面の共有中または録画中はプライバシーモードで使用量を非表示にしています。";
+"No accounts to display. Check Accounts." = "表示するアカウントがありません。アカウントを確認してください。";
+"Choose Text to show metrics without an upper limit." = "上限のない指標を表示するにはテキストを選択してください。";
+"Only the app icon is enabled. Increase Max Items In Menu Bar to show usage." = "アプリアイコンのみ表示中です。メニューバーの最大項目数を増やすと使用量が表示されます。";
+"No metrics are pinned. Pin a metric in All Usage." = "ピン留めした指標がありません。「すべての使用量」で指標をピン留めしてください。";
+"Waiting for usage data." = "使用量データを待っています。";
+"Usage is unavailable. Check the account status in All Usage." = "使用量を取得できません。すべての使用量でアカウントの状態を確認してください。";
+"No metrics meet the current selection. Check Menu Bar Items." = "表示条件に合う指標がありません。メニューバー項目の設定を確認してください。";
+"No selected metrics have current values. Check All Usage." = "選択した指標に表示できる値がありません。すべての使用量を確認してください。";
+"These values have no upper limit. Choose Text in Icon Style." = "上限のない指標です。アイコンスタイルでテキストを選択してください。";
+"Showing %d of %d metrics. Check Max Items In Menu Bar." = "指標を%d件表示中（全%d件）。メニューバーの最大項目数を確認してください。";
+"Metrics shown in the menu bar: %d" = "メニューバーに指標を%d件表示中";

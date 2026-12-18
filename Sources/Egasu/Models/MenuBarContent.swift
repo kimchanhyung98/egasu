@@ -133,10 +133,9 @@ enum MenuBarContentBuilder {
             _ candidates: [(DashboardAccount, DashboardLine)]
         ) -> [(DashboardAccount, DashboardLine, WidgetData)] {
             candidates.compactMap { account, line in
-                let presented = line.data.presented(at: now)
-                guard presented.hasData, style != .bars || presented.isBounded,
-                    !presented.showsResetExpiries || presented.resetCreditCount > 0
-                else { return nil }
+                guard let presented = displayableData(line, now: now), style != .bars || presented.isBounded else {
+                    return nil
+                }
                 return (account, line, presented)
             }
         }
@@ -189,6 +188,78 @@ enum MenuBarContentBuilder {
             overflow: max(0, countedEntries.count - items.count),
             nextInvalidation: (deadlines + tick + [priorityDeadline, nextCountdownTick].compactMap { $0 }).min()
         )
+    }
+
+    private static func displayableData(_ line: DashboardLine, now: Date) -> WidgetData? {
+        let data = line.data.presented(at: now)
+        guard data.hasData, !data.showsResetExpiries || data.resetCreditCount > 0 else { return nil }
+        return data
+    }
+
+    enum DisplayStatus: Equatable {
+        case concealed, iconOnly, noAccounts, noPins, waiting, unavailable, noMatches, missingData, needsText
+        case showing(Int, overflow: Int, hidesUnbounded: Bool = false)
+
+        var label: String {
+            switch self {
+            case .concealed: L10n.settings("Privacy Mode is hiding usage while the screen is shared or recorded.")
+            case .iconOnly: L10n.settings("Only the app icon is enabled. Increase Max Items In Menu Bar to show usage.")
+            case .noPins: L10n.settings("No metrics are pinned. Pin a metric in All Usage.")
+            case .noAccounts: L10n.settings("No accounts to display. Check Accounts.")
+            case .waiting: L10n.settings("Waiting for usage data.")
+            case .unavailable: L10n.settings("Usage is unavailable. Check the account status in All Usage.")
+            case .noMatches: L10n.settings("No metrics meet the current selection. Check Menu Bar Items.")
+            case .missingData: L10n.settings("No selected metrics have current values. Check All Usage.")
+            case .needsText: L10n.settings("These values have no upper limit. Choose Text in Icon Style.")
+            case .showing(let count, let overflow, let hidesUnbounded):
+                (overflow > 0
+                    ? L10n.settings("Showing %d of %d metrics. Check Max Items In Menu Bar.", count, count + overflow)
+                    : L10n.settings("Metrics shown in the menu bar: %d", count))
+                    + (hidesUnbounded ? " " + L10n.settings("Choose Text to show metrics without an upper limit.") : "")
+            }
+        }
+    }
+
+    /// 실제 표시 기준 적용 — 계정 이름과 한도 값은 설정에 노출하지 않음.
+    static func displayStatus(
+        board: PriorityBoard,
+        limit: MenuBarLimit,
+        selection: MenuBarSelection,
+        style: MenuBarStyle,
+        hasPins: Bool,
+        concealed: Bool,
+        now: Date
+    ) -> DisplayStatus {
+        if concealed { return .concealed }
+        if limit == .iconOnly { return .iconOnly }
+        if selection == .pinnedOnly && !hasPins { return .noPins }
+        func content(_ style: MenuBarStyle) -> MenuBarContent {
+            build(
+                board: board,
+                limit: limit,
+                selection: selection,
+                style: style,
+                hideAccountNames: true,
+                now: now
+            )
+        }
+        let visible = content(style)
+        if !visible.isEmpty {
+            let hidesUnbounded =
+                style == .bars && selection != .runningOut
+                && board.pinned.contains { displayableData($0.line, now: now)?.isBounded == false }
+            return .showing(visible.items.count, overflow: visible.overflow, hidesUnbounded: hidesUnbounded)
+        }
+        if style == .bars && !content(.text).isEmpty { return .needsText }
+        if !board.notices.isEmpty { return .unavailable }
+        if !board.waiting.isEmpty { return .waiting }
+        if board.summary == .waitingForUsage { return .noAccounts }
+        if selection == .pinnedOnly || board.summary == .noReportedLimits
+            || (selection == .priority && !board.pinned.isEmpty)
+        {
+            return .missingData
+        }
+        return .noMatches
     }
 
     /// 계정이 둘 이상인 패밀리 — 메뉴 막대에서 계정 이니셜 배지로 구분.

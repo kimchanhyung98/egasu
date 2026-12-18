@@ -108,7 +108,7 @@ test('Settings follows the native tab order and covers its named sections', () =
   assert.deepEqual(settingsTabs.map((tab) => tab.toLowerCase()), cases.split(',').map((name) => name.trim()));
   for (const tab of settingsTabs) {
     const body = englishSource(`Views/Settings/Settings${tab}Tab.swift`);
-    const titles = [...body.matchAll(/Section\(\s*"([^"]+)"\s*\)|}\s*header:\s*\{\s*Text\(\s*"([^"]+)"\s*\)/g)]
+    const titles = [...body.matchAll(/Section\(\s*"([^"]+)"\s*\)|}\s*header:\s*\{\s*(?:HStack\s*\{\s*)?Text\(\s*"([^"]+)"\s*\)/g)]
       .map((match) => match[1] ?? match[2]);
     const groups = settingGroups.filter((group) => group.tab === tab);
     if (tab === 'Display') assert.ok(titles.includes('Menu Bar Icons'));
