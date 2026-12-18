@@ -71,7 +71,11 @@ struct SettingsAdvancedSections: View {
             HStack {
                 Spacer(minLength: 0)
                 Button(L10n.settings("Copy Log Path")) {
-                    copy(LogFile.url.path, failure: L10n.settings("Couldn't copy the log path to the clipboard."))
+                    copy(
+                        LogFile.url.path,
+                        item: "log path",
+                        failure: L10n.settings("Couldn't copy the log path to the clipboard.")
+                    )
                 }
                 Button(L10n.settings("Reveal in Finder")) {
                     NSWorkspace.shared.activateFileViewerSelecting([LogFile.url])
@@ -87,6 +91,7 @@ struct SettingsAdvancedSections: View {
                     Button(L10n.settings("Copy")) {
                         copy(
                             systemInformation,
+                            item: "system information",
                             failure: L10n.settings("Couldn't copy system information to the clipboard.")
                         )
                     }
@@ -104,12 +109,12 @@ struct SettingsAdvancedSections: View {
         }
     }
 
-    private func copy(_ text: String, failure: String) {
+    private func copy(_ text: String, item: StaticString, failure: String) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         guard pasteboard.setString(text, forType: .string) else {
             logActionError = failure
-            AppLog.warn(.config, "Copy to clipboard failed")
+            AppLog.warn(.config, "Failed to copy \(item) to clipboard")
             return
         }
         logActionError = nil
