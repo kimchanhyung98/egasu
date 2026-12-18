@@ -69,10 +69,26 @@ final class AccountHistoryIncompleteStatusTests: XCTestCase {
         XCTAssertEqual(status(in: store), .historyIncomplete(readWarning))
     }
 
+    func testCodexResetCreditFailureAndUnreadableLogStillReportRefreshFailed() async throws {
+        let store = try codexStoreWithUnreadableLog(
+            body:
+                #"{"rate_limit":{"primary_window":{"used_percent":15,"limit_window_seconds":18000,"reset_after_seconds":60},"secondary_window":{"used_percent":40,"limit_window_seconds":604800,"reset_after_seconds":3600}}}"#,
+            resetStatus: 503
+        )
+
+        await store.refresh(providerID: "codex", force: true)
+
+        let snapshot = try XCTUnwrap(store.localSnapshots["codex"])
+        XCTAssertNil(snapshot.incompleteQuotaWindows)
+        XCTAssertEqual(snapshot.isDegraded, true)
+        XCTAssertEqual(status(in: store), .refreshFailed(readWarning))
+    }
+
     func testMissingOrInvalidCodexQuotaWithUnreadableLogStillReportsRefreshFailed() async throws {
         for body in [
             "{}",
             #"{"rate_limit_reset_credits":{"available_count":2}}"#,
+            #"{"rate_limit":{"primary_window":{"used_percent":15,"limit_window_seconds":18000,"reset_after_seconds":60},"secondary_window":{"used_percent":40,"limit_window_seconds":604800,"reset_after_seconds":3600}},"additional_rate_limits":[{"limit_name":"GPT-5.3-Codex-Spark","rate_limit":"invalid"}]}"#,
             #"{"rate_limit":{"primary_window":{"limit_window_seconds":18000,"used_percent":"unknown"}}}"#,
             #"{"rate_limit":{"primary_window":{"limit_window_seconds":18000,"used_percent":"unknown"},"secondary_window":{"limit_window_seconds":604800,"used_percent":5}}}"#,
         ] {
@@ -82,14 +98,19 @@ final class AccountHistoryIncompleteStatusTests: XCTestCase {
         }
     }
 
-    private func codexStoreWithUnreadableLog(body: String) throws -> WidgetDataStore {
+    private func codexStoreWithUnreadableLog(body: String, resetStatus: Int = 200) throws -> WidgetDataStore {
         let now = try XCTUnwrap(EgasuISO8601.date(from: "2026-11-06T01:01:00Z"))
         let home = try CodexLogFixture.makeHome()
         addTeardownBlock { try FileManager.default.removeItem(at: home) }
         let sessions = home.appendingPathComponent("sessions")
         try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
         try Data("invalid compressed log".utf8).write(to: sessions.appendingPathComponent("unreadable.jsonl.zst"))
-        let http = FakeHTTPClient(response: .init(statusCode: 200, headers: [:], body: Data(body.utf8)))
+        let http = RoutingHTTPClient { request in
+            if request.url == CodexUsageClient.resetCreditsURL {
+                return .init(statusCode: resetStatus, headers: [:], body: Data(#"{"available_count":0}"#.utf8))
+            }
+            return .init(statusCode: 200, headers: [:], body: Data(body.utf8))
+        }
         let provider = CodexProvider(
             authStore: CodexAuthStore(
                 environment: FakeEnvironment(["CODEX_HOME": home.path]),
