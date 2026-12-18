@@ -97,6 +97,7 @@ struct AccountMetricSettings: View {
 }
 
 struct CodexAutoResetRow: View {
+    @Environment(WidgetDataStore.self) private var dataStore
     @Environment(\.concealsAccountNames) private var concealsAccountNames
     let card: String
     let profile: AccountProfile?
@@ -133,21 +134,30 @@ struct CodexAutoResetRow: View {
             }
             .accountActionRowPadding()
             if let account {
+                if autoReset.sharesSetting(for: account) {
+                    SettingsNote(sharedSettingNote).accountActionRowPadding()
+                }
                 if isOn.wrappedValue, autoReset.isPaused(for: account) {
                     SettingsNote(
                         L10n.accounts(
                             "Automatic resets paused because the last result is unknown. Check Codex usage, then turn this setting off and back on to resume."
                         )
                     ).accountActionRowPadding()
-                } else if isOn.wrappedValue, let result = autoReset.result(for: account) {
-                    Text(status(result)).font(.caption).foregroundStyle(.secondary).accountActionRowPadding()
+                } else if isOn.wrappedValue {
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        let next = autoReset.nextUse(for: account).summary(now: context.date)
+                        let details = [autoReset.result(for: account).map(status), next].compactMap { $0 }
+                        Text(details.joined(separator: "\n"))
+                            .font(.caption).foregroundStyle(.secondary).accountActionRowPadding()
+                    }
                 }
             } else if profile != nil, autoReset.accountKey(for: card) != nil {
                 SettingsNote(
                     L10n.accounts("Verify that the saved login and the account used to fetch usage match.")
                 ).accountActionRowPadding()
             } else {
-                SettingsNote(L10n.accounts("Refresh usage to verify this account.")).accountActionRowPadding()
+                let issue = CodexAutoReset.verificationIssue(for: dataStore.localSnapshots[card]) ?? .refresh
+                SettingsNote(issue.message).accountActionRowPadding()
             }
         }
         .cardSurface()
@@ -163,12 +173,15 @@ struct CodexAutoResetRow: View {
             }
             Button(L10n.accounts("Cancel"), role: .cancel) {}
         } message: { _ in
-            Text(
-                L10n.accounts(
-                    "While egasu is running, it will try to use a reset on this account 5 minutes before it expires. This can change your next reset time and cannot be undone."
-                )
+            let warning = L10n.accounts(
+                "While egasu is running, it will try to use a reset on this account 5 minutes before it expires. This can change your next reset time and cannot be undone."
             )
+            Text(warning + "\n\n" + sharedSettingNote)
         }
+    }
+
+    private var sharedSettingNote: String {
+        L10n.accounts("This setting applies to all cards for the same user and workspace on this Mac.")
     }
 
     private var confirmationTitle: String {
