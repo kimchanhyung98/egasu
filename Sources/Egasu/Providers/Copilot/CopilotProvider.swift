@@ -81,12 +81,19 @@ final class CopilotProvider: ProviderRuntime {
 
     func refresh() async -> ProviderSnapshot {
         let refreshedAt = now()
+        let token = await loadOffMainActor { [authStore] in authStore.loadToken() }
         var snapshot: ProviderSnapshot
         do {
-            snapshot = try await quotaSnapshot(refreshedAt: refreshedAt)
+            guard let token else { throw CopilotAuthError.notLoggedIn }
+            snapshot = try await quotaSnapshot(token: token, refreshedAt: refreshedAt)
         } catch {
             snapshot = ProviderSnapshot.error(provider: provider, error: error)
             snapshot.refreshedAt = refreshedAt
+            snapshot.failureRetryIdentity = token?.retryIdentity
+            // 기본 한도 조회의 요청 제한은 GitHub가 지정한 시각까지 자동 조회를 보류하도록 일정에 전달.
+            if case .rateLimited(let retryAt)? = error as? CopilotUsageError {
+                snapshot.failureRetryAt = retryAt
+            }
         }
 
         var native: LogUsageScan?
@@ -144,16 +151,11 @@ final class CopilotProvider: ProviderRuntime {
         snapshot.isDegraded = true
     }
 
-    private func quotaSnapshot(refreshedAt: Date) async throws -> ProviderSnapshot {
-        let token = await loadOffMainActor { [authStore] in authStore.loadToken() }
-        guard let token else {
-            throw CopilotAuthError.notLoggedIn
-        }
-
+    private func quotaSnapshot(token: CopilotToken, refreshedAt: Date) async throws -> ProviderSnapshot {
         do {
             let response = try await usageClient.fetchUsage(token: token.value)
 
-            if CopilotUsageError.isRateLimit(response) { throw CopilotUsageError.rateLimited }
+            if CopilotUsageError.isRateLimit(response) { throw rateLimited(response) }
             if response.statusCode == 401 || response.statusCode == 403 {
                 throw CopilotAuthError.tokenInvalid
             }
@@ -226,7 +228,7 @@ final class CopilotProvider: ProviderRuntime {
 
         let response = try await orgBillingClient.fetchUserOrgs(token: token)
         try Task.checkCancellation()
-        if CopilotUsageError.isRateLimit(response) { throw CopilotUsageError.rateLimited }
+        if CopilotUsageError.isRateLimit(response) { throw rateLimited(response) }
         switch response.statusCode {
         case 200: break
         case 403, 404: return []
@@ -262,11 +264,15 @@ final class CopilotProvider: ProviderRuntime {
     private func usageLines(org: String, token: String) async throws -> [MetricLine]? {
         let response = try await orgBillingClient.fetchUsageSummary(org: org, token: token)
         try Task.checkCancellation()
-        if CopilotUsageError.isRateLimit(response) { throw CopilotUsageError.rateLimited }
+        if CopilotUsageError.isRateLimit(response) { throw rateLimited(response) }
         switch response.statusCode {
         case 200: return try CopilotOrgBillingMapper.usageLines(response)
         case 403, 404: return nil
         default: throw CopilotUsageError.requestFailed(response.statusCode)
         }
+    }
+
+    private func rateLimited(_ response: HTTPResponse) -> CopilotUsageError {
+        .rateLimited(retryAt: CopilotUsageError.rateLimitRetryDate(response, now: now()))
     }
 }

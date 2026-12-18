@@ -683,7 +683,12 @@ final class WidgetDataStore {
     /// 프로바이더 제목 옆 경고 — 현재 조회 오류, 자동 제어 경고, 마지막 정상 결과의 경고 순서.
     /// 이전 경고가 현재 실패를 가리지 않도록 우선순위 적용.
     func headerNotice(for providerID: String) -> String? {
-        errorMessage(for: providerID) ?? refreshCoordinator.automationWarnings[providerID].map {
+        if let error = errorMessage(for: providerID) {
+            guard let retry = refreshCoordinator.pendingServerRetry(for: providerID) else { return error }
+            let notice = L10n.errors("Next automatic retry at or after %@.", Formatters.monthDayTimeLabel(retry))
+            return error + " " + notice
+        }
+        return refreshCoordinator.automationWarnings[providerID].map {
             $0.map { L10n.errors($0) }.joined(separator: " ")
         }
             ?? warningMessage(for: providerID)

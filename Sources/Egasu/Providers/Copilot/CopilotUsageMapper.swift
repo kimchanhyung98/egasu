@@ -216,7 +216,8 @@ enum CopilotUsageError: Error, LocalizedError, Equatable {
     case invalidResponse
     case connectionFailed
     case requestFailed(Int)
-    case rateLimited
+    /// GitHub 요청 제한. `retryAt`은 응답 헤더가 지정한 재시도 시각이며 없거나 해석할 수 없으면 nil.
+    case rateLimited(retryAt: Date?)
     case quotaUnavailable
 
     /// GitHub rate limit 응답 판정 — 429, 또는 `x-ratelimit-remaining: 0`·`retry-after`가 있는 403.
@@ -225,6 +226,22 @@ enum CopilotUsageError: Error, LocalizedError, Equatable {
         response.statusCode == 429
             || (response.statusCode == 403
                 && (response.header("x-ratelimit-remaining") == "0" || response.header("retry-after") != nil))
+    }
+
+    /// GitHub가 지정한 재시도 시각 — `retry-after`(초 또는 HTTP 날짜) 우선, 잔여 요청 0이면 `x-ratelimit-reset`(UTC epoch 초).
+    /// 해석할 수 없으면 nil이며 호출부는 기본 실패 대기 사용.
+    static func rateLimitRetryDate(_ response: HTTPResponse, now: Date) -> Date? {
+        if let raw = response.header("retry-after")?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
+            if let seconds = TimeInterval(raw), seconds.isFinite, seconds >= 0 {
+                return now.addingTimeInterval(seconds)
+            }
+            if let date = HTTPDateFormatter.date(from: raw) { return date }
+        }
+        guard response.header("x-ratelimit-remaining") == "0",
+            let raw = response.header("x-ratelimit-reset")?.trimmingCharacters(in: .whitespacesAndNewlines),
+            let epoch = TimeInterval(raw), epoch.isFinite, epoch > 0
+        else { return nil }
+        return Date(timeIntervalSince1970: epoch)
     }
 
     var errorDescription: String? {

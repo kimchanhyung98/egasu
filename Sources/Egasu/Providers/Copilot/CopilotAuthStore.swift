@@ -1,8 +1,12 @@
+import CryptoKit
 import Foundation
 
 /// 기기에 이미 있는 GitHub token — Copilot usage endpoint에 사용 가능.
 struct CopilotToken: Hashable, Sendable {
     var value: String
+
+    /// 서버 대기 중 같은 로그인인지 확인하는 메모리 전용 값.
+    var retryIdentity: Data { Data(SHA256.hash(data: Data(value.utf8))) }
 }
 
 enum CopilotAuthError: Error, LocalizedError, Equatable {
@@ -40,8 +44,8 @@ struct CopilotAuthStore: Sendable {
     }
 
     /// 첫 non-empty source 승리. blocking(Keychain) — main actor 밖에서 호출.
-    func loadToken() -> CopilotToken? {
-        loadFromEditorConfig() ?? loadFromGhConfig() ?? loadFromGhKeychain()
+    func loadToken(allowInteraction: Bool = true) -> CopilotToken? {
+        loadFromEditorConfig() ?? loadFromGhConfig() ?? loadFromGhKeychain(allowInteraction: allowInteraction)
     }
 
     // MARK: - Sources
@@ -69,8 +73,8 @@ struct CopilotAuthStore: Sendable {
         return CopilotToken(value: token)
     }
 
-    func loadFromGhKeychain() -> CopilotToken? {
-        guard let raw = readGhKeychainRaw(),
+    func loadFromGhKeychain(allowInteraction: Bool = true) -> CopilotToken? {
+        guard let raw = readGhKeychainRaw(allowInteraction: allowInteraction),
             let token = ProviderParse.unwrapGoKeyring(raw)
         else {
             return nil
@@ -78,7 +82,18 @@ struct CopilotAuthStore: Sendable {
         return CopilotToken(value: token)
     }
 
-    private func readGhKeychainRaw() -> String? {
+    private func readGhKeychainRaw(allowInteraction: Bool) -> String? {
+        if !allowInteraction {
+            // 승인 없이 활성 항목을 확인할 수 없으면 다른 로그인이 감지된 것으로 간주하지 않음.
+            func read(_ account: String) throws -> String? {
+                try keychain.readGenericPassword(
+                    service: Self.ghKeychainService,
+                    account: account,
+                    allowInteraction: false
+                )
+            }
+            return try? ghUsername().flatMap(read) ?? read("")
+        }
         // 활성 username 우선, 이후 `gh`의 빈 account 활성 항목 조회 — 계정 조건 없는 조회는 다른 사용자 선택 가능.
         if let account = ghUsername(),
             let raw = try? keychain.readGenericPassword(service: Self.ghKeychainService, account: account)
