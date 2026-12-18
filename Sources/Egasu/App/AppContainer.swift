@@ -59,8 +59,8 @@ final class AppContainer {
     private var accountAssembly: ProviderAccountAssembly
     /// 온디맨드 credential 재탐지(Customize "Reset All")용으로 보관하는 provider runtime 목록.
     private(set) var providers: [ProviderRuntime]
-    /// 127.0.0.1:6736의 읽기 전용 로컬 usage API (포트 점유 시 조용히 비활성).
-    private let localAPI: LocalUsageServer
+    /// 127.0.0.1:6736의 읽기 전용 로컬 사용량 API. 수신 실패 시 고급 설정에 안내.
+    let localAPI: LocalUsageServer
     /// 주기 refresh와 shared-home 재인증 reconciliation task 수명.
     private let refreshTask = AccountRefreshTaskHolder()
     private let usageTimerCheckTask = AccountRefreshTaskHolder()

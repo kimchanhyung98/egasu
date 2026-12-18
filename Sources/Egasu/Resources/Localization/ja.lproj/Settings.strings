@@ -178,6 +178,9 @@
 "Other Notifications" = "その他の通知";
 "Over 50% left a day before its reset" = "リセットの1日前に50%以上残っている";
 "Pace Marks" = "ペースの目安";
+"Local HTTP API" = "ローカル HTTP API";
+"Lets other apps on this Mac read usage at 127.0.0.1:6736. Turning this off closes existing connections and keeps the CLI available." = "このMacのほかのアプリが127.0.0.1:6736で使用量を取得できます。オフにすると既存の接続が切断されます。CLIは引き続き使用できます。";
+"The local API could not start. Check port 6736, then turn the API off and back on." = "ローカルAPIを開始できませんでした。ポート6736を確認し、APIをオフにしてから再度オンにしてください。";
 "Privacy Mode" = "プライバシーモード";
 "Receive Alerts" = "通知を受け取る";
 "Show in Priority" = "優先表示";

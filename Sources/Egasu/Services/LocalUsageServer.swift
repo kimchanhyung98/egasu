@@ -1,9 +1,10 @@
 import Foundation
 import Network
+import Observation
 
-/// `127.0.0.1:6736`의 read-only usage API용 loopback 전용 HTTP/1.1 listener — 앱과 함께 시작.
-/// port 선점 시 오류 기록 후 세션 동안 비활성. 동시 요청 최대 16 — 초과 연결은 즉시 `503 {"error":"server_busy"}`.
+/// 로컬 사용량 API — 설정을 켠 동안 루프백에서만 수신. 동시 요청 최대 16개.
 @MainActor
+@Observable
 final class LocalUsageServer {
     static let port: UInt16 = 6736
     private static let maxConcurrentConnections = 16
@@ -11,46 +12,83 @@ final class LocalUsageServer {
 
     private let state: @MainActor () -> LocalUsageAPI.State
     private let queue = DispatchQueue(label: "egasu.local-api")
-    private var listener: NWListener?
-    private var activeConnections = 0
+    private let defaults: UserDefaults
+    private static let enabledKey = "localHTTPAPIEnabled"
+    private let requestedPort: UInt16
+    @ObservationIgnored private var listener: NWListener?
+    @ObservationIgnored private var connections: [ObjectIdentifier: NWConnection] = [:]
+    private(set) var listenFailed = false
+    private(set) var boundPort: UInt16?
+    var activeConnectionCount: Int { connections.count }
 
-    init(state: @escaping @MainActor () -> LocalUsageAPI.State) {
+    var isEnabled: Bool {
+        didSet {
+            guard oldValue != isEnabled else { return }
+            defaults.set(isEnabled, forKey: Self.enabledKey)
+            if isEnabled { start() } else { stop() }
+        }
+    }
+
+    init(
+        defaults: UserDefaults = .standard,
+        port: UInt16 = LocalUsageServer.port,
+        state: @escaping @MainActor () -> LocalUsageAPI.State
+    ) {
+        self.defaults = defaults
+        self.requestedPort = port
         self.state = state
+        isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
+    }
+
+    /// 이전 수신기에서 대기하던 요청은 다시 켠 뒤에도 처리하지 않음.
+    private func stop() {
+        listener?.cancel()
+        listener = nil
+        boundPort = nil
+        listenFailed = false
+        for connection in connections.values { connection.forceCancel() }
+        connections.removeAll()
     }
 
     func start() {
+        guard isEnabled, listener == nil else { return }
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = NWEndpoint.hostPort(
             host: "127.0.0.1",
-            port: NWEndpoint.Port(rawValue: Self.port)!
+            port: NWEndpoint.Port(rawValue: requestedPort)!
         )
 
         let listener: NWListener
         do {
             listener = try NWListener(using: parameters)
         } catch {
+            listenFailed = true
             AppDiagnostics.failure(
                 .localAPIListen,
                 error: error,
-                localContext: "Local API listener could not be created; disabled for this session"
+                localContext: "Local API listener could not be created"
             )
             return
         }
 
-        listener.stateUpdateHandler = { state in
-            if case .ready = state { AppDiagnostics.record(.localAPIListen, result: .success) }
-            if case .failed(let error) = state {
-                // 대부분 port 선점 — 이번 세션 동안 비활성.
-                AppDiagnostics.failure(
-                    .localAPIListen,
-                    error: error,
-                    localContext: "Local API listener failed; disabled for this session"
-                )
+        listener.stateUpdateHandler = { [weak self, weak listener] state in
+            Task { @MainActor [weak self, weak listener] in
+                guard let self, let listener, self.listener === listener else { return }
+                switch state {
+                case .ready:
+                    boundPort = listener.port?.rawValue
+                    AppDiagnostics.record(.localAPIListen, result: .success)
+                case .failed(let error):
+                    boundPort = nil
+                    listenFailed = true
+                    AppDiagnostics.failure(.localAPIListen, error: error, localContext: "Local API listener failed")
+                default: break
+                }
             }
         }
-        listener.newConnectionHandler = { [weak self] connection in
-            Task { @MainActor [weak self] in
-                guard let self else {
+        listener.newConnectionHandler = { [weak self, weak listener] connection in
+            Task { @MainActor [weak self, weak listener] in
+                guard let self, let listener, self.listener === listener else {
                     connection.cancel()
                     return
                 }
@@ -63,12 +101,12 @@ final class LocalUsageServer {
 
     private func accept(_ connection: NWConnection) {
         connection.start(queue: queue)
-        guard activeConnections < Self.maxConcurrentConnections else {
+        connections[ObjectIdentifier(connection)] = connection
+        guard activeConnectionCount <= Self.maxConcurrentConnections else {
             AppDiagnostics.record(.localAPIRequest, result: .failure, category: .rateLimited)
-            Self.send(LocalUsageAPI.busy, over: connection)
+            finish(connection, with: LocalUsageAPI.busy)
             return
         }
-        activeConnections += 1
         receiveHead(connection, buffered: Data())
     }
 
@@ -77,7 +115,7 @@ final class LocalUsageServer {
         connection.receive(minimumIncompleteLength: 1, maximumLength: Self.headLimit) {
             [weak self] data, _, isComplete, error in
             Task { @MainActor [weak self] in
-                guard let self else {
+                guard let self, connections[ObjectIdentifier(connection)] != nil else {
                     connection.cancel()
                     return
                 }
@@ -109,7 +147,9 @@ final class LocalUsageServer {
 
     /// 로컬 Host와 Origin 부재를 확인한 뒤 계정명을 제거한 조회 상태만 응답.
     func route(head: String) -> LocalUsageAPI.Response {
-        guard let request = Self.parseRequestHead(head), Self.isAllowedHost(request.headers["host"]) else {
+        guard let request = Self.parseRequestHead(head),
+            Self.isAllowedHost(request.headers["host"], port: boundPort ?? requestedPort)
+        else {
             AppDiagnostics.record(.localAPIRequest, result: .failure, category: .http4xx)
             return LocalUsageAPI.badRequest
         }
@@ -179,7 +219,7 @@ final class LocalUsageServer {
         return RequestHead(method: method, path: path, headers: headers)
     }
 
-    nonisolated static func isAllowedHost(_ values: [String]?) -> Bool {
+    nonisolated static func isAllowedHost(_ values: [String]?, port: UInt16) -> Bool {
         guard let values, values.count == 1 else { return false }
         switch values[0].lowercased() {
         case "127.0.0.1", "127.0.0.1:\(port)", "localhost", "localhost:\(port)":
@@ -190,10 +230,12 @@ final class LocalUsageServer {
     }
 
     private func finish(_ connection: NWConnection, with response: LocalUsageAPI.Response?) {
-        activeConnections -= 1
         if let response {
-            Self.send(response, over: connection)
+            Self.send(response, over: connection) { [weak self] in
+                Task { @MainActor [weak self] in self?.connections[ObjectIdentifier(connection)] = nil }
+            }
         } else {
+            connections[ObjectIdentifier(connection)] = nil
             connection.cancel()
         }
     }
@@ -222,12 +264,17 @@ final class LocalUsageServer {
         }
     }
 
-    private nonisolated static func send(_ response: LocalUsageAPI.Response, over connection: NWConnection) {
+    private nonisolated static func send(
+        _ response: LocalUsageAPI.Response,
+        over connection: NWConnection,
+        completion: @escaping @Sendable () -> Void
+    ) {
         connection.send(
             content: serializedResponse(response),
             completion: .contentProcessed { error in
                 if let error { Self.recordTransportFailure(error) }
                 connection.cancel()
+                completion()
             }
         )
     }

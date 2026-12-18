@@ -178,6 +178,9 @@
 "Other Notifications" = "별도 알림";
 "Over 50% left a day before its reset" = "초기화 하루 전에 50% 넘게 남음";
 "Pace Marks" = "사용 속도 표시";
+"Local HTTP API" = "로컬 HTTP API";
+"Lets other apps on this Mac read usage at 127.0.0.1:6736. Turning this off closes existing connections and keeps the CLI available." = "이 Mac의 다른 앱에서 127.0.0.1:6736을 통해 사용량을 읽을 수 있습니다. 끄면 기존 연결을 종료하고 CLI는 계속 사용할 수 있습니다.";
+"The local API could not start. Check port 6736, then turn the API off and back on." = "로컬 API를 시작하지 못했습니다. 6736 포트를 확인한 뒤 API를 껐다가 다시 켜세요.";
 "Privacy Mode" = "개인정보 보호 모드";
 "Receive Alerts" = "알림 받기";
 "Show in Priority" = "우선순위 표시";

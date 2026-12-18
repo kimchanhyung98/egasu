@@ -14,6 +14,14 @@ test('subscription timer automation defaults on and restores the saved choice', 
   assert.equal(restorePreviewState({ preferences: {}, activeAccounts: {} }).preferences.autoStartSubscriptionTimers, true);
 });
 
+test('the local HTTP API defaults on and keeps a disabled preview setting', () => {
+  const initial = initialPreviewState();
+  assert.equal(initial.preferences.localHTTPAPI, true);
+  assert.equal(restorePreviewState({ preferences: {}, activeAccounts: {} }).preferences.localHTTPAPI, true);
+  const disabled = changePreference(initial, 'localHTTPAPI', false);
+  assert.equal(restorePreviewState(JSON.parse(JSON.stringify(disabled))).preferences.localHTTPAPI, false);
+});
+
 test('automatic update checks default off and preserve saved choices', () => {
   assert.equal(initialPreviewState().preferences.updateAutomatically, false);
   assert.equal(restorePreviewState({ preferences: {}, activeAccounts: {} }).preferences.updateAutomatically, false);
