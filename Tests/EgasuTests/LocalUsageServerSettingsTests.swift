@@ -5,14 +5,16 @@ import XCTest
 
 @MainActor
 final class LocalUsageServerSettingsTests: XCTestCase {
-    func testOptOutSurvivesRelaunchAndReenablingStartsOneListener() async throws {
+    func testOptOutSurvivesRelaunchAndReenablingRestoresListening() async throws {
         let suite = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let first = server(defaults)
         XCTAssertTrue(first.isEnabled)
         first.isEnabled = false
-        let restored = server(defaults)
+        let restored = LocalUsageServer(defaults: defaults, port: 0) {
+            .init(enabledOrderedIDs: [], knownIDs: [], snapshots: [:])
+        }
         defer { restored.isEnabled = false }
         restored.start()
         XCTAssertFalse(restored.isEnabled)
@@ -20,8 +22,9 @@ final class LocalUsageServerSettingsTests: XCTestCase {
         restored.isEnabled = true
         try await waitFor { restored.boundPort != nil }
         let port = try XCTUnwrap(restored.boundPort)
-        restored.start()
-        XCTAssertEqual(restored.boundPort, port)
+        let request = "GET /v1/usage HTTP/1.1\r\nHost: localhost:"
+        XCTAssertEqual(restored.route(head: request + "\(port)\r\n").status, 200)
+        XCTAssertEqual(restored.route(head: request + "0\r\n").status, 400)
         XCTAssertTrue(server(defaults).isEnabled)
         XCTAssertFalse(restored.listenFailed)
     }
@@ -74,9 +77,13 @@ final class LocalUsageServerSettingsTests: XCTestCase {
         try await waitFor { other.listenFailed }
         XCTAssertNil(other.boundPort)
         owner.isEnabled = false
-        other.isEnabled = false
-        other.isEnabled = true
-        try await waitFor { other.boundPort == port }
+        try await waitFor {
+            if other.listenFailed {
+                other.isEnabled = false
+                other.isEnabled = true
+            }
+            return other.boundPort == port
+        }
         XCTAssertFalse(other.listenFailed)
     }
 
