@@ -101,12 +101,12 @@ final class LocalUsageServer {
 
     private func accept(_ connection: NWConnection) {
         connection.start(queue: queue)
-        guard activeConnectionCount < Self.maxConcurrentConnections else {
+        connections[ObjectIdentifier(connection)] = connection
+        guard activeConnectionCount <= Self.maxConcurrentConnections else {
             AppDiagnostics.record(.localAPIRequest, result: .failure, category: .rateLimited)
-            Self.send(LocalUsageAPI.busy, over: connection)
+            finish(connection, with: LocalUsageAPI.busy)
             return
         }
-        connections[ObjectIdentifier(connection)] = connection
         receiveHead(connection, buffered: Data())
     }
 
@@ -147,7 +147,9 @@ final class LocalUsageServer {
 
     /// 로컬 Host와 Origin 부재를 확인한 뒤 계정명을 제거한 조회 상태만 응답.
     func route(head: String) -> LocalUsageAPI.Response {
-        guard let request = Self.parseRequestHead(head), Self.isAllowedHost(request.headers["host"]) else {
+        guard let request = Self.parseRequestHead(head),
+            Self.isAllowedHost(request.headers["host"], port: boundPort ?? requestedPort)
+        else {
             AppDiagnostics.record(.localAPIRequest, result: .failure, category: .http4xx)
             return LocalUsageAPI.badRequest
         }
@@ -217,7 +219,7 @@ final class LocalUsageServer {
         return RequestHead(method: method, path: path, headers: headers)
     }
 
-    nonisolated static func isAllowedHost(_ values: [String]?) -> Bool {
+    nonisolated static func isAllowedHost(_ values: [String]?, port: UInt16) -> Bool {
         guard let values, values.count == 1 else { return false }
         switch values[0].lowercased() {
         case "127.0.0.1", "127.0.0.1:\(port)", "localhost", "localhost:\(port)":
@@ -265,7 +267,7 @@ final class LocalUsageServer {
     private nonisolated static func send(
         _ response: LocalUsageAPI.Response,
         over connection: NWConnection,
-        completion: @escaping @Sendable () -> Void = {}
+        completion: @escaping @Sendable () -> Void
     ) {
         connection.send(
             content: serializedResponse(response),
