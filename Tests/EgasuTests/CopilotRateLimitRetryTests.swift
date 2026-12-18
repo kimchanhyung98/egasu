@@ -114,6 +114,56 @@ final class CopilotRateLimitRetryTests: XCTestCase {
     }
 
     @MainActor
+    func testTimedOutManualRefreshUsesTheLoginThatSentTheRequest() async throws {
+        for changed in [false, true] {
+            let count = OSAllocatedUnfairLock(initialState: 0)
+            let client = RoutingHTTPClient { _ in
+                if count.withLock({
+                    $0 += 1
+                    return $0
+                }) == 1 {
+                    return .init(statusCode: 429, headers: ["retry-after": "1800"], body: Data())
+                }
+                try await Task.sleep(for: .seconds(10))
+                throw URLError(.timedOut)
+            }
+            let fixture = try makeFixture(http: client, timeout: 1)
+            await fixture.store.refreshAll(cadence: .regular)
+            let deadline = now.addingTimeInterval(1_800)
+            XCTAssertEqual(fixture.store.scheduledRefreshDate(for: "copilot"), deadline)
+            fixture.clock = now.addingTimeInterval(20)
+            if changed {
+                try fixture.files.writeText(
+                    CopilotAuthStore.editorAppsPath,
+                    #"{"github.com":{"oauth_token":"gho_new"}}"#
+                )
+            }
+            await fixture.store.refreshAll(force: true, trigger: .manual)
+            XCTAssertEqual(client.requests.count, 2)
+            XCTAssertEqual(
+                fixture.store.scheduledRefreshDate(for: "copilot"),
+                changed ? fixture.clock.addingTimeInterval(RefreshSetting.interval) : deadline
+            )
+        }
+    }
+
+    @MainActor
+    func testUnreadableCredentialFileCannotConfirmAChangeToTheKeychainLogin() async throws {
+        for path in [CopilotAuthStore.editorAppsPath, CopilotAuthStore.editorHostsPath, CopilotAuthStore.ghHostsPath] {
+            let fixture = try makeFixture()
+            await fixture.store.refreshAll(cadence: .regular)
+            fixture.clock = now.addingTimeInterval(301)
+            try fixture.files.remove(CopilotAuthStore.editorAppsPath)
+            try fixture.files.writeText(path, "unreadable")
+            fixture.files.unreadablePaths.insert(path)
+            fixture.keychain.value = "gho_other"
+            let outcome = await fixture.store.refresh(providerID: "copilot")
+            XCTAssertEqual(outcome, .backedOff, path)
+            XCTAssertEqual(fixture.http.requests.count, 1, path)
+        }
+    }
+
+    @MainActor
     func testUnconfirmedLoginKeepsWaitAndChangedKeychainLoginAllowsRefresh() async throws {
         let fixture = try makeFixture()
         try fixture.files.remove(CopilotAuthStore.editorAppsPath)
@@ -147,7 +197,10 @@ final class CopilotRateLimitRetryTests: XCTestCase {
     }
 
     @MainActor
-    private func makeFixture() throws -> Fixture {
+    private func makeFixture(
+        http: HTTPClient? = nil,
+        timeout: TimeInterval = WidgetDataStore.defaultProviderRefreshTimeout
+    ) throws -> Fixture {
         let suite = "EgasuTests.CopilotRetry.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
@@ -155,7 +208,7 @@ final class CopilotRateLimitRetryTests: XCTestCase {
         let time = fixture.time
         let provider = CopilotProvider(
             authStore: .init(files: fixture.files, keychain: fixture.keychain),
-            usageClient: .init(http: fixture.http),
+            usageClient: .init(http: http ?? fixture.http),
             usageScanner: .init(databasePath: { nil }),
             sharedUsage: .init(collectors: []),
             defaults: defaults,
@@ -166,7 +219,8 @@ final class CopilotRateLimitRetryTests: XCTestCase {
             providers: [provider],
             cache: ProviderSnapshotCache(userDefaults: defaults, now: { time.withLock { $0 } }),
             defaults: defaults,
-            now: { time.withLock { $0 } }
+            now: { time.withLock { $0 } },
+            providerRefreshTimeout: timeout
         )
         return fixture
     }

@@ -176,7 +176,7 @@ final class FailureBackoffTests: XCTestCase {
         await store.refreshAll()
         XCTAssertEqual(runtime.refreshCount, 1)
 
-        await store.refreshAll(force: true)
+        await store.refreshAll(force: true, trigger: .manual)
         XCTAssertEqual(runtime.refreshCount, 2)
 
         clock = start.addingTimeInterval(601)
