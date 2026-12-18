@@ -11,6 +11,7 @@ final class StatusItemImageUpdater {
     private let delay: @MainActor () async -> Void
     private let deadlineDelay: @MainActor (Date) async -> Void
     private let apply: (NSImage) -> Void
+    private var lastApplied: NSImage?
     private var delayedUpdateTask: Task<Void, Never>?
     private var deadlineUpdateTask: Task<Void, Never>?
 
@@ -77,6 +78,9 @@ final class StatusItemImageUpdater {
     /// 모든 apply 경로가 경유 — 렌더마다 가장 가까운 deadline으로 예약을 교체.
     private func applyRendered(_ rendered: RenderedButtonImage) {
         scheduleDeadlineUpdate(at: rendered.nextInvalidation)
+        // 같은 캐시 이미지여도 다음 시각 예약과 관찰 재등록은 유지.
+        guard lastApplied !== rendered.image else { return }
+        lastApplied = rendered.image
         apply(rendered.image)
     }
 
