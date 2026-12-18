@@ -174,6 +174,9 @@
 "Other Notifications" = "Other Notifications";
 "Over 50% left a day before its reset" = "Over 50% left a day before its reset";
 "Pace Marks" = "Pace Marks";
+"Local HTTP API" = "Local HTTP API";
+"Lets other apps on this Mac read usage at 127.0.0.1:6736. Turning this off closes existing connections and keeps the CLI available." = "Lets other apps on this Mac read usage at 127.0.0.1:6736. Turning this off closes existing connections and keeps the CLI available.";
+"The local API could not start. Check port 6736, then turn the API off and back on." = "The local API could not start. Check port 6736, then turn the API off and back on.";
 "Privacy Mode" = "Privacy Mode";
 "Receive Alerts" = "Receive Alerts";
 "Show in Priority" = "Show in Priority";

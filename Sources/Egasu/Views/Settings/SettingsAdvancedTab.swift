@@ -8,6 +8,7 @@ struct SettingsAdvancedTab: View {
     var body: some View {
         SettingsAdvancedSections(
             privacy: container.privacy,
+            localAPI: container.localAPI,
             telemetry: container.telemetry,
             tokscaleSync: container.tokscaleSync
         )
@@ -16,6 +17,7 @@ struct SettingsAdvancedTab: View {
 
 struct SettingsAdvancedSections: View {
     @Bindable var privacy: MenuBarPrivacyStore
+    @Bindable var localAPI: LocalUsageServer
     let telemetry: TelemetryRecorder
     let tokscaleSync: TokscaleSyncStore
     @AppStorage(LogLevelSetting.key) private var logLevel = LogLevelSetting.fallback
@@ -29,6 +31,19 @@ struct SettingsAdvancedSections: View {
                     info: L10n.settings(
                         "Hides dashboard account names and disables renaming. Dashboard account actions show masked emails. Accounts stays visible and editable. During screen sharing or recording, the menu bar shows only the egasu icon."
                     )
+                )
+            }
+            Toggle(isOn: $localAPI.isEnabled) {
+                SettingsTitle(
+                    title: L10n.settings("Local HTTP API"),
+                    info: L10n.settings(
+                        "Lets other apps on this Mac read usage at 127.0.0.1:6736. Turning this off closes existing connections and keeps the CLI available."
+                    )
+                )
+            }
+            if localAPI.listenFailed {
+                SettingsNote(
+                    L10n.settings("The local API could not start. Check port 6736, then turn the API off and back on.")
                 )
             }
             Toggle(
