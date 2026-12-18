@@ -42,6 +42,24 @@ final class CopilotUsageIntegrationTests: XCTestCase {
         XCTAssertFalse(total(fixture).projection(for: .cost).isEmpty, "Sub-cent usage must remain in Cost")
     }
 
+    func testLoginChangeClearsQuotaButKeepsMachineHistoryUntilNextRefresh() async throws {
+        let fixture = try makeFixture(rows: [row()])
+        await fixture.store.refreshAll(force: true)
+        let original = try XCTUnwrap(fixture.store.localSnapshots["copilot"])
+        let history = try XCTUnwrap(original.usageHistory)
+        XCTAssertNotNil(original.plan)
+        XCTAssertNotNil(original.line(label: "Credits"))
+
+        fixture.store.credentialsDidChange(for: "copilot")
+
+        let retained = try XCTUnwrap(fixture.store.localSnapshots["copilot"])
+        XCTAssertNil(retained.plan)
+        XCTAssertNil(retained.line(label: "Credits"))
+        XCTAssertNil(retained.quotaObservedAt)
+        XCTAssertEqual(retained.usageHistory, history)
+        XCTAssertEqual(fixture.store.snapshots["copilot"]?.line(label: "Today"), original.line(label: "Today"))
+    }
+
     func testLocalHistorySurvivesMissingTokenInvalidTokenAndNetworkFailure() async throws {
         let unavailable = RoutingHTTPClient { _ in throw URLError(.notConnectedToInternet) }
         let unauthorized = FakeHTTPClient(response: HTTPResponse(statusCode: 401, headers: [:], body: Data()))

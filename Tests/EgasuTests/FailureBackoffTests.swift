@@ -206,6 +206,22 @@ final class FailureBackoffTests: XCTestCase {
         }
     }
 
+    func testLaterFailureInvalidatesAnEarlierLoginCheckEvenWhenTheDeadlineStaysTheSame() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let schedule = ProviderRefreshSchedule(now: { now }, monotonicNow: { 0 })
+        let deadline = now.addingTimeInterval(600)
+        let identity = Data("login".utf8)
+        schedule.failed("copilot", serverRetryAt: deadline, identity: identity)
+        let previous = try XCTUnwrap(schedule.activeServerRetry(for: "copilot"))
+
+        schedule.failed("copilot", serverRetryAt: now.addingTimeInterval(300), identity: identity)
+
+        let current = try XCTUnwrap(schedule.activeServerRetry(for: "copilot"))
+        XCTAssertEqual(current.deadline, deadline)
+        XCTAssertEqual(current.identity, identity)
+        XCTAssertNotEqual(previous, current)
+    }
+
     func testServerRetryTimeIsRecappedAfterClockChangeAndClearedWithFailureBackoff() {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         var clock = start
