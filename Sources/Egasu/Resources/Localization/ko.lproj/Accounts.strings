@@ -110,6 +110,16 @@
 "Enable" = "켜기";
 "While egasu is running, it will try to use a reset on this account 5 minutes before it expires. This can change your next reset time and cannot be undone." = "egasu가 실행 중이면 이 계정의 초기화권을 만료 5분 전에 자동으로 사용합니다. 다음 한도 초기화 시각이 바뀔 수 있으며 사용 후에는 되돌릴 수 없습니다.";
 "Last automatic reset succeeded." = "마지막 자동 초기화에 성공했습니다.";
+"Will try the next reset at %@, 5 minutes before it expires." = "만료 5분 전인 %@에 다음 초기화권 사용을 시도합니다.";
+"The next expiring reset was already tried." = "만료 예정인 다음 초기화권은 이미 사용을 시도했습니다.";
+"Cannot verify which resets are eligible for automatic use." = "자동으로 사용할 수 있는 초기화권을 확인할 수 없습니다.";
+"No expiring resets to use." = "사용할 만료 예정 초기화권이 없습니다.";
 "Codex did not need a reset." = "Codex에서 초기화가 필요하지 않다고 응답했습니다.";
 "The expiring reset was no longer available." = "만료 예정인 초기화권을 더 이상 사용할 수 없습니다.";
 "Could not confirm the automatic reset. Check usage before trying again." = "자동 초기화 결과를 확인하지 못했습니다. 다시 시도하기 전에 사용량을 확인하세요.";
+"Automatic resets require a verified Codex login for this account." = "자동 사용하려면 이 계정의 Codex 로그인 정보를 확인해야 합니다.";
+"Cannot verify the workspace for this reset. Check the Codex login." = "초기화권을 사용할 워크스페이스를 확인할 수 없습니다. Codex 로그인을 확인하세요.";
+"Will recheck eligibility before the reset expires at %@." = "%@ 만료 전까지 사용 조건을 다시 확인합니다.";
+"Expires at %@." = "%@에 만료됩니다.";
+"Checking this account’s reset…" = "이 계정의 초기화권 확인 중…";
+"This setting applies to all cards for the same user and workspace on this Mac." = "이 Mac에서 사용자와 워크스페이스가 모두 같은 카드는 이 설정을 공유합니다.";

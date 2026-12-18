@@ -110,6 +110,16 @@
 "Enable" = "Enable";
 "While egasu is running, it will try to use a reset on this account 5 minutes before it expires. This can change your next reset time and cannot be undone." = "While egasu is running, it will try to use a reset on this account 5 minutes before it expires. This can change your next reset time and cannot be undone.";
 "Last automatic reset succeeded." = "Last automatic reset succeeded.";
+"Will try the next reset at %@, 5 minutes before it expires." = "Will try the next reset at %@, 5 minutes before it expires.";
+"The next expiring reset was already tried." = "The next expiring reset was already tried.";
+"Cannot verify which resets are eligible for automatic use." = "Cannot verify which resets are eligible for automatic use.";
+"No expiring resets to use." = "No expiring resets to use.";
 "Codex did not need a reset." = "Codex did not need a reset.";
 "The expiring reset was no longer available." = "The expiring reset was no longer available.";
 "Could not confirm the automatic reset. Check usage before trying again." = "Could not confirm the automatic reset. Check usage before trying again.";
+"Automatic resets require a verified Codex login for this account." = "Automatic resets require a verified Codex login for this account.";
+"Cannot verify the workspace for this reset. Check the Codex login." = "Cannot verify the workspace for this reset. Check the Codex login.";
+"Will recheck eligibility before the reset expires at %@." = "Will recheck eligibility before the reset expires at %@.";
+"Expires at %@." = "Expires at %@.";
+"Checking this account’s reset…" = "Checking this account’s reset…";
+"This setting applies to all cards for the same user and workspace on this Mac." = "This setting applies to all cards for the same user and workspace on this Mac.";

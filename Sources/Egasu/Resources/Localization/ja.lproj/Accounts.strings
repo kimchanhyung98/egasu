@@ -110,6 +110,16 @@
 "Enable" = "有効にする";
 "While egasu is running, it will try to use a reset on this account 5 minutes before it expires. This can change your next reset time and cannot be undone." = "egasu の起動中、このアカウントのリセットを期限の5分前に自動で使用します。次回の上限リセット時刻が変わる場合があります。この操作は取り消せません。";
 "Last automatic reset succeeded." = "前回の自動リセットは成功しました。";
+"Will try the next reset at %@, 5 minutes before it expires." = "期限の5分前の%@に次のリセットの使用を試みます。";
+"The next expiring reset was already tried." = "期限が近い次のリセットはすでに使用を試みました。";
+"Cannot verify which resets are eligible for automatic use." = "自動使用できるリセットを確認できません。";
+"No expiring resets to use." = "使用できる期限付きのリセットはありません。";
 "Codex did not need a reset." = "Codex はリセットが不要と判断しました。";
 "The expiring reset was no longer available." = "期限が近いリセットは利用できなくなりました。";
 "Could not confirm the automatic reset. Check usage before trying again." = "自動リセットの結果を確認できませんでした。再試行する前に使用量を確認してください。";
+"Automatic resets require a verified Codex login for this account." = "自動使用には、このアカウントの Codex ログイン情報の確認が必要です。";
+"Cannot verify the workspace for this reset. Check the Codex login." = "リセット先のワークスペースを確認できません。Codex のログインを確認してください。";
+"Will recheck eligibility before the reset expires at %@." = "%@ の有効期限までに使用条件を再確認します。";
+"Expires at %@." = "有効期限は %@ です。";
+"Checking this account’s reset…" = "このアカウントのリセットを確認中…";
+"This setting applies to all cards for the same user and workspace on this Mac." = "この Mac でユーザーとワークスペースが同じカードには、この設定が共通で適用されます。";

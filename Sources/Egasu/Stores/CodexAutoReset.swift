@@ -14,6 +14,7 @@ final class CodexAutoReset {
         let key: String
         let binding: CodexResetClaimBinding
         let credits: [CodexResetCredit]
+        let hasUnverifiedCredits: Bool
     }
 
     private struct Candidate {
@@ -62,6 +63,77 @@ final class CodexAutoReset {
         return account.key
     }
 
+    /// 이 Mac에서 같은 사용자와 워크스페이스로 확인한 카드끼리만 동의 공유.
+    func sharesSetting(for key: String) -> Bool {
+        accounts.values.lazy.filter { $0.key == key }.prefix(2).count == 2
+    }
+
+    enum VerificationIssue: Equatable {
+        case refresh, identity, workspace
+
+        var message: String {
+            switch self {
+            case .refresh: L10n.accounts("Refresh usage to verify this account.")
+            case .identity: L10n.accounts("Automatic resets require a verified Codex login for this account.")
+            case .workspace: L10n.accounts("Cannot verify the workspace for this reset. Check the Codex login.")
+            }
+        }
+    }
+
+    static func verificationIssue(for snapshot: ProviderSnapshot?) -> VerificationIssue? {
+        guard let snapshot, snapshot.liveQuotaObservedAt != nil else { return .refresh }
+        guard snapshot.authenticationIssue == nil,
+            let binding = snapshot.codexResetClaimBinding, let key = binding.verifiedAccountKey,
+            snapshot.liveQuotaAccountKey == key
+        else { return .identity }
+        guard let workspace = binding.automaticWorkspaceID, snapshot.codexSwitchIdentity == workspace else {
+            return .workspace
+        }
+        return nil
+    }
+
+    /// 계정의 다음 자동 사용 대상 미리보기.
+    enum NextUse: Equatable {
+        case scheduled(expiry: Date)
+        case inProgress
+        case alreadyTried
+        case unverified
+        case none
+
+        /// 만료 전 5분 안에는 시도 시각을 확정하지 않고 재확인 안내.
+        @MainActor func summary(now: Date) -> String {
+            switch self {
+            case .scheduled(let expiry):
+                let start = expiry.addingTimeInterval(-CodexAutoReset.lead)
+                let end = Formatters.monthDayTimeLabel(expiry)
+                if start <= now {
+                    return L10n.accounts("Will recheck eligibility before the reset expires at %@.", end)
+                }
+                let attempt = L10n.accounts(
+                    "Will try the next reset at %@, 5 minutes before it expires.",
+                    Formatters.monthDayTimeLabel(start)
+                )
+                return attempt + " " + L10n.accounts("Expires at %@.", end)
+            case .inProgress: return L10n.accounts("Checking this account’s reset…")
+            case .alreadyTried: return L10n.accounts("The next expiring reset was already tried.")
+            case .unverified: return L10n.accounts("Cannot verify which resets are eligible for automatic use.")
+            case .none: return L10n.accounts("No expiring resets to use.")
+            }
+        }
+    }
+
+    /// 다음 자동 사용 대상 — 서버 요청·사용 기록·설정 저장 없이 이 계정의 현재 목록과 사용 기록만 읽음.
+    /// 같은 초에 만료되는 권은 하나로 판정하고 다른 사용자·워크스페이스와 비활성 카드의 권은 제외.
+    func nextUse(for key: String) -> NextUse {
+        if active.contains(key) { return .inProgress }
+        let date = now()
+        let cards = accounts.filter { $0.value.key == key && isCardEnabled($0.key) }.values
+        let expiries = cards.flatMap(\.credits).map(\.expiry).filter { $0 > date }
+        if let next = expiries.filter({ attempts[bucket(key, $0)] == nil }).min() { return .scheduled(expiry: next) }
+        if cards.contains(where: \.hasUnverifiedCredits) { return .unverified }
+        return expiries.isEmpty ? .none : .alreadyTried
+    }
+
     func isEnabled(for key: String) -> Bool { enabled.contains(key) }
     func result(for key: String) -> ResetClaimOutcome? { results[key] }
     func isPaused(for key: String) -> Bool { unconfirmed.contains(key) && !active.contains(key) }
@@ -87,15 +159,26 @@ final class CodexAutoReset {
     func receive(_ snapshot: ProviderSnapshot) {
         let card = snapshot.providerID
         guard ProviderAccountID.family(of: card) == "codex" else { return }
-        guard let binding = snapshot.codexResetClaimBinding, let key = binding.verifiedAccountKey,
-            let workspace = binding.automaticWorkspaceID, snapshot.codexSwitchIdentity == workspace,
-            snapshot.liveQuotaAccountKey == key, snapshot.liveQuotaObservedAt != nil,
-            snapshot.authenticationIssue == nil
+        guard Self.verificationIssue(for: snapshot) == nil,
+            let binding = snapshot.codexResetClaimBinding, let key = binding.verifiedAccountKey
         else {
             invalidate([card])
             return
         }
-        accounts[card] = Account(key: key, binding: binding, credits: snapshot.codexResetCredits)
+        // 보유량 조회 실패 또는 ID·만료 시각이 빠진 권을 보유량 0개와 구분.
+        let credits = snapshot.codexResetCredits
+        let hasUnverifiedCredits: Bool
+        if case .values(_, let values, _, _, _, _) = snapshot.line(label: "Rate Limit Resets") {
+            hasUnverifiedCredits = values.first?.number != Double(credits.count)
+        } else {
+            hasUnverifiedCredits = credits.isEmpty
+        }
+        accounts[card] = Account(
+            key: key,
+            binding: binding,
+            credits: credits,
+            hasUnverifiedCredits: hasUnverifiedCredits
+        )
         signal.wake()
     }
 
