@@ -441,6 +441,12 @@ final class CodexProvider: ProviderRuntime {
             liveQuotaAccountKey: binding?.verifiedAccountKey,
             codexResetClaimBinding: binding
         )
+        // 한도 정상 응답에서 남은 경고가 로컬 이력 읽기 실패뿐이면 계정 상태를 갱신 실패와 구분.
+        if sharedCredentialWarning == nil, mapped.incompleteQuotaWindows.isEmpty,
+            !mapped.switchQuota.incomplete, !mapped.switchQuota.windows.isEmpty
+        {
+            snapshot.localHistoryOnlyWarning = warning
+        }
         snapshot.codexResetCredits = mapped.resetCredits
         snapshot.codexSwitchQuota = mapped.switchQuota
         snapshot.codexSwitchIdentity = DefaultAccountObserver.codexIdentity(for: authState.auth)?.identityKey

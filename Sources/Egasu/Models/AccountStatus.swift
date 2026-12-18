@@ -8,6 +8,8 @@ enum AccountStatus: Equatable {
     case sessionExpired(String)
     case signInNeeded(String? = nil)
     case refreshFailed(String)
+    /// 한도는 새로 받았고 로컬 이력 일부만 읽지 못한 상태 — 재로그인 불필요.
+    case historyIncomplete(String)
 
     var title: String {
         switch self {
@@ -17,12 +19,13 @@ enum AccountStatus: Equatable {
         case .sessionExpired: L10n.errors("Session Expired")
         case .signInNeeded: L10n.errors("Sign-In Needed")
         case .refreshFailed: L10n.errors("Refresh Failed")
+        case .historyIncomplete: L10n.errors("History Incomplete")
         }
     }
 
     var message: String? {
         switch self {
-        case .sessionExpired(let message), .refreshFailed(let message): message
+        case .sessionExpired(let message), .refreshFailed(let message), .historyIncomplete(let message): message
         case .signInNeeded(let message): message
         case .notChecked, .checking, .ready: nil
         }
@@ -31,7 +34,7 @@ enum AccountStatus: Equatable {
     var canSwitch: Bool {
         switch self {
         case .sessionExpired, .signInNeeded: false
-        case .notChecked, .checking, .ready, .refreshFailed: true
+        case .notChecked, .checking, .ready, .refreshFailed, .historyIncomplete: true
         }
     }
 }

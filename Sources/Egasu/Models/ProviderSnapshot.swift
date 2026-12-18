@@ -41,6 +41,8 @@ struct ProviderSnapshot: Hashable, Sendable, Codable {
     var reportedPartialFailure: ErrorCategory?
     /// 실제 quota 응답 시각 — 내부 last-good 재사용 시 제거, nil이면 자동 취소 판정 제외.
     var liveQuotaObservedAt: Date?
+    /// 한도를 새로 받았고 경고가 로컬 이력 읽기 실패뿐일 때의 경고 원문. 계정 상태 표시에만 사용하고 저장하지 않음.
+    var localHistoryOnlyWarning: String? = nil
     /// 현재 quota 응답에서 확인한 계정. 디스크 캐시·공유 출력에서 제외.
     var liveQuotaAccountKey: String?
     /// 계정 단독 한도가 아닌 행의 집계 범위. 현재 응답의 회복 판정에만 사용.
@@ -121,6 +123,13 @@ struct ProviderSnapshot: Hashable, Sendable, Codable {
     var localizedWarning: String? {
         guard let warning else { return nil }
         return warningPresentation?.map(\.localized).joined(separator: " ") ?? warning
+    }
+
+    /// 이번 응답의 한도는 정상이고 남은 경고가 로컬 이력 읽기 실패뿐인지 여부.
+    /// 이후 단계에서 다른 경고가 붙어 원문이 달라지면 false.
+    var hasOnlyLocalHistoryWarning: Bool {
+        guard let localHistoryOnlyWarning, liveQuotaObservedAt != nil, authenticationIssue == nil else { return false }
+        return warning == localHistoryOnlyWarning
     }
 
     /// 부분 조회의 원인은 응답 상태로 판정. 사용자에게 표시하는 경고 문구는 진단 분류에서 제외.

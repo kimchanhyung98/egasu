@@ -175,6 +175,7 @@
 "Re-login for live usage. Run `claude` and sign in again to restore session and weekly limits." = "실시간 사용량을 확인하려면 다시 로그인하세요. `claude`를 실행하고 재로그인하면 세션 및 주간 한도를 다시 표시할 수 있습니다.";
 "Ready" = "준비됨";
 "Refresh Failed" = "새로고침 실패";
+"History Incomplete" = "이력 일부 누락";
 "Refresh failed. Waiting for fresh quota data before cancelling more tasks." = "새로고침에 실패했습니다. 작업을 추가로 취소하기 전에 최신 사용량 한도 데이터를 기다립니다.";
 "Refresh timed out. Retrying is available after the previous request finishes." = "새로고침 시간이 초과되었습니다. 이전 요청이 끝나면 다시 시도할 수 있습니다.";
 "Refreshed Kimi credentials could not be saved." = "갱신된 Kimi 인증 정보를 저장할 수 없습니다.";
