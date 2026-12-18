@@ -126,6 +126,41 @@ final class StatusItemImageUpdaterTests: XCTestCase {
         XCTAssertEqual(gate.resumedCount, 1)
     }
 
+    func testReusingTheRenderedImageSkipsOnlyTheButtonWrite() async {
+        let privacy = makePrivacyStore("cached", capture: CaptureFlag(isOn: false), enabled: false)
+        let first = image(named: "first")
+        let second = image(named: "second")
+        let recorder = Recorder()
+        let gate = DelayGate()
+        let deadline = Date(timeIntervalSince1970: 1_800_000_000)
+        let updater = StatusItemImageUpdater(
+            privacy: privacy,
+            renderButtonImage: { _ in
+                recorder.renderCount += 1
+                return .init(
+                    image: recorder.renderCount <= 2 ? first : second,
+                    nextInvalidation: recorder.renderCount == 2 ? deadline : nil
+                )
+            },
+            delay: {},
+            deadlineDelay: { date in
+                XCTAssertEqual(date, deadline)
+                await gate.wait()
+            },
+            apply: { recorder.applied.append($0.accessibilityDescription ?? "") }
+        )
+
+        updater.update()
+        updater.update()
+        await waitForPendingDelay(gate)
+        XCTAssertEqual(recorder.applied, ["first"])
+
+        gate.releaseAll()
+        await waitForAppliedCount(2, recorder: recorder)
+        XCTAssertEqual(recorder.renderCount, 3)
+        XCTAssertEqual(recorder.applied, ["first", "second"])
+    }
+
     func testCaptureTransitionsApplyPostMutationStateAndRearmObservation() async {
         let capture = CaptureFlag(isOn: false)
         let privacy = makePrivacyStore("captureTransitions", capture: capture)
