@@ -126,29 +126,39 @@ final class StatusItemImageUpdaterTests: XCTestCase {
         XCTAssertEqual(gate.resumedCount, 1)
     }
 
-    func testReusingTheRenderedImageSkipsOnlyTheButtonWrite() {
+    func testReusingTheRenderedImageSkipsOnlyTheButtonWrite() async {
         let privacy = makePrivacyStore("cached", capture: CaptureFlag(isOn: false), enabled: false)
-        let first = NSImage(size: NSSize(width: 12, height: 12))
-        let second = NSImage(size: first.size)
-        var applied: [NSImage] = []
-        var renders = 0
+        let first = image(named: "first")
+        let second = image(named: "second")
+        let recorder = Recorder()
+        let gate = DelayGate()
+        let deadline = Date(timeIntervalSince1970: 1_800_000_000)
         let updater = StatusItemImageUpdater(
             privacy: privacy,
             renderButtonImage: { _ in
-                renders += 1
-                return .init(image: renders <= 3 ? first : second, nextInvalidation: nil)
+                recorder.renderCount += 1
+                return .init(
+                    image: recorder.renderCount <= 2 ? first : second,
+                    nextInvalidation: recorder.renderCount == 2 ? deadline : nil
+                )
             },
             delay: {},
-            apply: { applied.append($0) }
+            deadlineDelay: { date in
+                XCTAssertEqual(date, deadline)
+                await gate.wait()
+            },
+            apply: { recorder.applied.append($0.accessibilityDescription ?? "") }
         )
+
         updater.update()
         updater.update()
-        updater.deadlineDidFire()
-        XCTAssertEqual(renders, 3)
-        XCTAssertEqual(applied.count, 1)
-        updater.deadlineDidFire()
-        XCTAssertEqual(applied.count, 2)
-        XCTAssertTrue(applied.last === second)
+        await waitForPendingDelay(gate)
+        XCTAssertEqual(recorder.applied, ["first"])
+
+        gate.releaseAll()
+        await waitForAppliedCount(2, recorder: recorder)
+        XCTAssertEqual(recorder.renderCount, 3)
+        XCTAssertEqual(recorder.applied, ["first", "second"])
     }
 
     func testCaptureTransitionsApplyPostMutationStateAndRearmObservation() async {
