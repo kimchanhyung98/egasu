@@ -145,7 +145,11 @@ struct DefaultAccountObserver: Sendable {
         // `CodexProvider.refresh`는 file auth 실패 시 keychain으로 fallback — 항목이 있거나 probe 실패(nil)면 파일 identity를 증명할 수 없어 unresolved 처리. secret은 절대 읽지 않음(attributes-only 존재 probe, 프롬프트 위험 회피).
         // 관리형 전환 모드는 shared auth file 고정이라 fallback이 없으므로 probe 생략.
         if !pinsCodexSharedHome,
-            keychain.genericPasswordExists(service: CodexAuthStore.keychainService) != false
+            let home = homes.last,
+            keychain.genericPasswordExists(
+                service: CodexAuthStore.keychainService,
+                account: CodexAuthStore.keychainAccount(home: expandTilde(home))
+            ) != false
         {
             return .unresolved(reason: "keychain credential present or unverifiable — identity unresolved this launch")
         }

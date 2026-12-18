@@ -560,9 +560,11 @@ final class CodexProvider: ProviderRuntime {
             switch source {
             case .file(let path):
                 return try authStore.readAuth(at: path)
-            case .keychain:
-                if isResetClaim { return try authStore.loadKeychainAuth(allowInteraction: false) }
-                return try authStore.readKeychainAuth()
+            case .keychain(let account):
+                return try authStore.readKeychainAuth(
+                    expectedAccount: account,
+                    allowInteraction: isResetClaim ? false : nil
+                )
             case .accountSnapshot(let profileID):
                 return try authStore.loadAccountSnapshot(profileID: profileID, allowInteraction: allowInteraction)
             }

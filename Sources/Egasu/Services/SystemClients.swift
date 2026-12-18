@@ -380,6 +380,9 @@ protocol KeychainAccessing: Sendable {
     func readCLISharedPassword(service: String, forCurrentUser: Bool) throws -> String?
     /// 명시적 account(`-a`) 스코프의 generic password read — 타 앱이 특정 account 이름으로 저장한 item용.
     func readGenericPassword(service: String, account: String) throws -> String?
+    func readGenericPassword(service: String, account: String, allowInteraction: Bool) throws -> String?
+    func writeGenericPassword(service: String, account: String, value: String) throws
+    func genericPasswordExists(service: String, account: String?) -> Bool?
     /// secret을 읽지 않고 generic password item의 마지막 수정 시각 조회.
     func genericPasswordModificationDate(service: String) throws -> Date?
     func genericPasswordModificationDateForCurrentUser(service: String) throws -> Date?
@@ -414,11 +417,6 @@ extension KeychainAccessing {
 
     func writeGenericPasswordForCurrentUser(service: String, value: String) throws {
         try writeGenericPassword(service: service, value: value)
-    }
-
-    /// account 미모델 mock용 기본 구현 — service-only 조회 fallback; 실제 `SecurityKeychainAccessor`는 `-a <account>` 전달.
-    func readGenericPassword(service: String, account: String) throws -> String? {
-        try readGenericPassword(service: service)
     }
 
     func genericPasswordModificationDate(service: String) throws -> Date? { nil }
@@ -508,6 +506,14 @@ struct SecurityKeychainAccessor: KeychainAccessing {
 
     func readGenericPasswordForCurrentUser(service: String, allowInteraction: Bool) throws -> String? {
         try appPasswordReader.read(service: service, account: currentUserAccount(), allowInteraction: allowInteraction)
+    }
+
+    func readGenericPassword(service: String, account: String, allowInteraction: Bool) throws -> String? {
+        try appPasswordReader.read(service: service, account: account, allowInteraction: allowInteraction)
+    }
+
+    func writeGenericPassword(service: String, account: String, value: String) throws {
+        try writePassword(service: service, account: account, value: value)
     }
 
     func readGenericPassword(service: String, account: String) throws -> String? {
