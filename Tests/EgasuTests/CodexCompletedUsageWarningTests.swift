@@ -56,6 +56,8 @@ final class CodexCompletedUsageWarningTests: XCTestCase {
         try Data("invalid compressed log".utf8).write(to: home.appendingPathComponent("sessions/unreadable.jsonl.zst"))
         let failedRead = await provider.refresh()
         XCTAssertEqual(failedRead.warning, "Some local usage files could not be read. Usage history may be incomplete.")
+        // 응답에 주간·월간 기간이 없어 한도가 불완전하므로 계정 상태의 이력 일부 누락 대상에서 제외
+        XCTAssertFalse(failedRead.hasOnlyLocalHistoryWarning)
         XCTAssertNotNil(failedRead.line(label: "Session"))
         XCTAssertEqual(failedRead.usageHistory, snapshot.usageHistory)
     }

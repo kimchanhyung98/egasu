@@ -175,6 +175,7 @@
 "Re-login for live usage. Run `claude` and sign in again to restore session and weekly limits." = "Re-login for live usage. Run `claude` and sign in again to restore session and weekly limits.";
 "Ready" = "Ready";
 "Refresh Failed" = "Refresh Failed";
+"History Incomplete" = "History Incomplete";
 "Refresh failed. Waiting for fresh quota data before cancelling more tasks." = "Refresh failed. Waiting for fresh quota data before cancelling more tasks.";
 "Refresh timed out. Retrying is available after the previous request finishes." = "Refresh timed out. Retrying is available after the previous request finishes.";
 "Refreshed Kimi credentials could not be saved." = "Refreshed Kimi credentials could not be saved.";

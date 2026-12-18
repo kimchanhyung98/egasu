@@ -350,12 +350,15 @@ final class ClaudeProvider: ProviderRuntime {
             ? await UsageCollectionCoordinator.shared.scan(providerID: provider.id, now: now(), pricing: pricing)
             : nil
         var usageHistory: ProviderUsageHistory?
+        let quotaWarning = warning
+        var historyReadWarning: String?
         // 두 스캔 사이에 취소되면 부분 결과로 마지막 정상 이력을 교체하지 않음.
         if !Task.isCancelled, let scan = DailyUsageAccumulator.merged([nativeScan, sharedScan]) {
             let note =
                 sharedScan == nil
                 ? "From your Claude usage history (estimated)"
                 : "From your Claude usage history and local tools (estimated)"
+            historyReadWarning = scan.readWarning
             warning =
                 [warning, scan.readWarning]
                 .compactMap { $0 }.joined(separator: " ").nilIfEmpty
@@ -435,6 +438,12 @@ final class ClaudeProvider: ProviderRuntime {
             quotaObservedAt: mapped.quotaObservedAt,
             usageRetryAfter: mapped.retryAfter
         )
+        // 한도 정상 응답에서 남은 경고가 로컬 이력 읽기 실패뿐이면 계정 상태를 갱신 실패와 구분.
+        if let historyReadWarning, quotaWarning == nil, authenticationIssue == nil, mapped.retryAfter == nil,
+            mapped.hasIncompleteWeeklyQuota != true, !AccountSwitchQuota.claude(lines: mapped.lines).windows.isEmpty
+        {
+            snapshot.localHistoryOnlyWarning = historyReadWarning
+        }
         snapshot.legacyClaudeSwitchIdentity = mapped.legacySwitchIdentity
         if identityChanged { snapshot.invalidateQuotaIdentity() }
         snapshot.claudeResetCredits = credits
