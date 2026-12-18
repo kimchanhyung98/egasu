@@ -464,9 +464,21 @@ final class MenuBarContentTests: XCTestCase {
         XCTAssertEqual(status(busy, mode: .pinnedOnly), .noPins)
         XCTAssertEqual(status(busy, mode: .pinnedOnly, pins: true), .missingData)
         XCTAssertEqual(status(calm), .noMatches)
-        XCTAssertEqual(status(.make(accounts: [], now: now)), .waiting)
+        XCTAssertEqual(status(.make(accounts: [], now: now)), .noAccounts)
+        let loading = PriorityBoard.make(accounts: [account("codex", [])], now: now) { _ in .waiting }
+        XCTAssertEqual(status(loading), .waiting)
         let failed = PriorityBoard.make(accounts: [account("codex", [])], now: now) { _ in .unavailable("error") }
         XCTAssertEqual(status(failed), .unavailable)
+        let accounts = [account("codex", [line("codex.spent", used: 100)]), account("claude", [])]
+        let partial = PriorityBoard.make(accounts: accounts, now: now) {
+            $0.id == "claude" ? .waiting : .current
+        }
+        XCTAssertEqual(partial.summary, .listed)
+        XCTAssertEqual(status(partial), .waiting)
+        let unavailable = PriorityBoard.make(accounts: accounts, now: now) {
+            $0.id == "claude" ? .unavailable("error") : .current
+        }
+        XCTAssertEqual(status(unavailable), .unavailable)
         XCTAssertEqual(status(busy), .showing(1, overflow: 1))
         XCTAssertEqual(status(busy, limit: .upToThree), .showing(2, overflow: 0))
     }
@@ -487,6 +499,23 @@ final class MenuBarContentTests: XCTestCase {
             )
             XCTAssertEqual(status, style == .bars ? .needsText : .showing(1, overflow: 0))
         }
+
+        let quota = line("codex.weekly", used: 30)
+        let mixed = PriorityBoard.make(
+            accounts: [account("codex", [quota, row])],
+            pinned: [quota.id, row.id],
+            now: now
+        )
+        let bars = MenuBarContentBuilder.displayStatus(
+            board: mixed,
+            limit: .upToThree,
+            selection: .pinnedOnly,
+            style: .bars,
+            hasPins: true,
+            concealed: false,
+            now: now
+        )
+        XCTAssertEqual(bars, .showing(1, overflow: 0, hidesUnbounded: true))
     }
 
     // MARK: - Fixtures
