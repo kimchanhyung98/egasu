@@ -16,7 +16,7 @@ const notificationPreferences = [
   'claudeCreditExpiry', 'codexCreditExpiry', 'antigravityCreditExpiry', 'codexResetWatch', 'antigravityResetWatch',
 ];
 const appOnlyPreferences = new Set([
-  'launchAtLogin', 'autoStartSubscriptionTimers', ...notificationPreferences, 'shareAnonymousUsage', 'updateAutomatically', 'betaUpdates', 'logLevel',
+  'launchAtLogin', 'autoStartSubscriptionTimers', ...notificationPreferences, 'localHTTPAPI', 'shareAnonymousUsage', 'updateAutomatically', 'betaUpdates', 'logLevel',
 ]);
 
 function report(error: unknown, message: string): void {
