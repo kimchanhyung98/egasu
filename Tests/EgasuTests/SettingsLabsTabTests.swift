@@ -135,7 +135,7 @@ final class SettingsLabsTabTests: XCTestCase {
                     .contentMargins(.horizontal, PanelMetrics.margin - 20, for: .scrollContent)
                     .contentMargins(.top, DashboardContentView.barGap - 20, for: .scrollContent)
                 }
-                .frame(width: PanelMetrics.width, height: tab == .labs ? 740 : 500)
+                .frame(width: PanelMetrics.width, height: tab == .labs ? 740 : 580)
                 .background(Theme.panelBody)
                 .environment(state)
                 .environment(updater)
@@ -150,10 +150,11 @@ final class SettingsLabsTabTests: XCTestCase {
             let text = try await recognizedText(in: image, language: language)
             for key in [
                 "Soft Limit", "Weekly and Monthly", "Quota Status", "Terminal Commands", "Copy Command",
-                "Terminal Helper", "Privacy Mode", "Account Recommendations",
+                "Terminal Helper", "Privacy Mode", "Copy System Information…", "Account Recommendations",
             ] {
                 let label = L10n.withLanguage(language) { L10n.settings(key).filter(\.isLetter).lowercased() }
-                let expected = tab == (key == "Privacy Mode" ? .advanced : .labs)
+                let advanced = ["Privacy Mode", "Copy System Information…"].contains(key)
+                let expected = tab == (advanced ? .advanced : .labs)
                 XCTAssertEqual(text.contains(label), expected, "\(key): \(text)")
             }
             if let output = ProcessInfo.processInfo.environment["EGASU_LABS_RENDER_DIR"] {
