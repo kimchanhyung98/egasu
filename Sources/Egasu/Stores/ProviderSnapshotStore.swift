@@ -56,7 +56,29 @@ final class ProviderSnapshotStore {
         guard let local = localSnapshots[providerID] else { return false }
         let previousIdentity = local.producedByIdentityKey ?? cache.producedByIdentityKey(providerID: providerID)
         guard currentIdentityKey == nil || currentIdentityKey != previousIdentity else { return false }
-        localSnapshots[providerID] = nil
+        if providerID == "copilot", let history = local.usageHistory,
+            let descriptor = registry.historyDescriptorsByProvider[providerID], descriptor.scope == .machineLocal
+        {
+            // Copilot CLI 이력은 GitHub 로그인과 무관하므로 새 한도를 기다리는 중에도 유지.
+            let retained = ProviderSnapshot(
+                providerID: providerID,
+                displayName: local.displayName,
+                plan: nil,
+                lines: [],
+                refreshedAt: local.refreshedAt,
+                usageHistory: history,
+                isDegraded: true
+            )
+            localSnapshots[providerID] = UsageHistorySnapshotRenderer.render(
+                local: retained,
+                history: history,
+                descriptor: descriptor,
+                now: now(),
+                combined: false
+            )
+        } else {
+            localSnapshots[providerID] = nil
+        }
         return true
     }
 

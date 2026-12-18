@@ -319,11 +319,13 @@ final class ProviderRefreshCoordinator {
         if !force, let retry = refreshSchedule.activeServerRetry(for: providerID), let identity = retry.identity,
             let copilot = providersByID[providerID] as? CopilotProvider
         {
+            guard !refreshingProviderIDs.contains(providerID), !refreshWork.isPending(copilot) else { return .skipped }
             let current = await loadOffMainActor { [auth = copilot.authStore] in
                 auth.loadToken(allowInteraction: false)?.retryIdentity
             }
             guard !Task.isCancelled, isCurrent(), isProviderEnabled(providerID),
                 isRefreshSuspended?(providerID, trigger) != true, providersByID[providerID] === copilot,
+                !refreshingProviderIDs.contains(providerID), !refreshWork.isPending(copilot),
                 refreshSchedule.activeServerRetry(for: providerID) == retry
             else { return .skipped }
             guard let current, current != identity else { return .backedOff }

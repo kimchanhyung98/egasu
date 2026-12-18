@@ -19,6 +19,8 @@ final class ProviderRefreshSchedule {
     struct ServerRetry: Equatable {
         var deadline: Date
         let identity: Data?
+        // 같은 로그인·기한이라도 다음 실패 전에 시작한 로그인 확인 결과는 폐기.
+        var attemptID = UUID()
     }
     private var serverRetries: [String: ServerRetry] = [:]
     @ObservationIgnored private var needsScheduledRefresh: Set<String> = []
@@ -70,6 +72,7 @@ final class ProviderRefreshSchedule {
     func failed(_ providerID: String, serverRetryAt retryAt: Date? = nil, identity: Data? = nil) {
         let now = now()
         retryAfter[providerID] = now.addingTimeInterval(Self.failureRetryBackoff)
+        serverRetries[providerID]?.attemptID = UUID()
         // 수동 재시도의 일시적인 실패로 같은 로그인에 적용된 서버 대기를 단축하지 않음.
         guard let retryAt, retryAt > now else {
             if let previous = serverRetries[providerID], previous.deadline <= now { serverRetries[providerID] = nil }
