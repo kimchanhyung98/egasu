@@ -93,8 +93,11 @@ final class CodexResetClaimService {
                     case .file(let path):
                         guard authStore.authPaths().contains(path) else { return nil }
                         return authStore.loadAuth(at: path)
-                    case .keychain:
-                        return try authStore.loadKeychainAuth(allowInteraction: allowInteraction)
+                    case .keychain(let account):
+                        return try authStore.readKeychainAuth(
+                            expectedAccount: account,
+                            allowInteraction: allowInteraction
+                        )
                     case .accountSnapshot(let profileID):
                         guard authStore.scope == .accountSnapshot(profileID: profileID) else { return nil }
                         return try authStore.loadAccountSnapshot(

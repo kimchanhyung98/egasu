@@ -79,7 +79,8 @@ struct AccountCredentialImporter {
                 return legacy
             }
             // 파일에서 계정을 확인하지 못한 경우에만 Keychain 접근. 조회 실패는 호출자에게 전달.
-            if let value = try keychain.readGenericPassword(service: CodexAuthStore.keychainService),
+            let account = CodexAuthStore.keychainAccount(home: homeDirectory.appendingPathComponent(".codex").path)
+            if let value = try keychain.readGenericPassword(service: CodexAuthStore.keychainService, account: account),
                 CodexAuthStore.parseAuth(value)?.tokens?.accessToken?.nilIfEmpty != nil,
                 let stored = identified(.init(credential: value, claudeOAuthAccount: nil))
             {

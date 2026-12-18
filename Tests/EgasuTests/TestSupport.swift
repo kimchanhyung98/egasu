@@ -286,6 +286,29 @@ final class FakeFiles: TextFileAccessing, @unchecked Sendable {
     }
 }
 
+/// 단일 항목만 지원하는 테스트 대역의 기본 동작.
+extension KeychainAccessing {
+    func readGenericPassword(service: String, account: String) throws -> String? {
+        try readGenericPassword(service: service)
+    }
+
+    func readGenericPassword(service: String, account: String, allowInteraction: Bool) throws -> String? {
+        try readGenericPassword(service: service, allowInteraction: allowInteraction)
+    }
+
+    func writeGenericPassword(service: String, account: String, value: String) throws {
+        try writeGenericPassword(service: service, value: value)
+    }
+
+    func genericPasswordExists(service: String, account: String?) -> Bool? {
+        genericPasswordExists(service: service)
+    }
+}
+
+extension CodexAuthState.Source {
+    static var keychain: Self { .keychain(account: CodexAuthStore.keychainAccount(home: "~/.codex")) }
+}
+
 final class FakeKeychain: KeychainAccessing, @unchecked Sendable {
     var value: String?
 

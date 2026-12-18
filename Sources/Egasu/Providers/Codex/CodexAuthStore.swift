@@ -30,7 +30,7 @@ struct CodexAuth: Codable, Hashable, Sendable {
 struct CodexAuthState: Hashable, Sendable {
     enum Source: Hashable, Sendable {
         case file(path: String)
-        case keychain
+        case keychain(account: String)
         case accountSnapshot(profileID: String)
     }
 
@@ -190,34 +190,6 @@ struct CodexAuthStore: Sendable {
         return CodexAuthState(auth: auth, source: .file(path: path), sourceText: text)
     }
 
-    func loadKeychainAuth() -> CodexAuthState? {
-        try? readKeychainAuth()
-    }
-
-    func readKeychainAuth() throws -> CodexAuthState? {
-        // scoped 카드는 공유 "Codex Auth" item 접근 금지 — 다른 카드의 login이고, 읽기만으로도 Keychain prompt 유발 가능.
-        guard case .standard = scope else { return nil }
-        guard let value = try keychain.readGenericPassword(service: Self.keychainService),
-            let auth = Self.parseAuth(value),
-            Self.hasTokenLikeAuth(auth)
-        else {
-            return nil
-        }
-        return CodexAuthState(auth: auth, source: .keychain, sourceText: value)
-    }
-
-    func loadKeychainAuth(allowInteraction: Bool) throws -> CodexAuthState? {
-        guard case .standard = scope else { return nil }
-        guard
-            let value = try keychain.readGenericPassword(
-                service: Self.keychainService,
-                allowInteraction: allowInteraction
-            ),
-            let auth = Self.parseAuth(value), Self.hasTokenLikeAuth(auth)
-        else { return nil }
-        return CodexAuthState(auth: auth, source: .keychain, sourceText: value, usesNativeKeychainRead: true)
-    }
-
     /// 앱 내부 writer와 비교·쓰기 직렬화 — 협조하지 않는 외부 CLI의 쓰기까지 원자화하지 않음.
     @discardableResult
     func save(_ state: CodexAuthState, allowInteraction: Bool = false) throws -> CodexAuthState {
@@ -245,8 +217,9 @@ struct CodexAuthStore: Sendable {
         switch state.source {
         case .file(let path):
             try files.writeText(path, text)
-        case .keychain:
-            try keychain.writeGenericPassword(service: Self.keychainService, value: text)
+        case .keychain(let account):
+            guard account == keychainAccount else { throw CodexAuthError.credentialsChanged }
+            try keychain.writeGenericPassword(service: Self.keychainService, account: account, value: text)
         case .accountSnapshot(let profileID):
             synchronizationError = try saveSnapshotCredential(
                 text,
@@ -360,14 +333,12 @@ struct CodexAuthStore: Sendable {
         switch state.source {
         case .file(let path):
             return try files.readTextIfPresent(path)
-        case .keychain:
-            if state.usesNativeKeychainRead {
-                return try keychain.readGenericPassword(
-                    service: Self.keychainService,
-                    allowInteraction: allowInteraction
-                )
-            }
-            return try keychain.readGenericPassword(service: Self.keychainService)
+        case .keychain(let account):
+            guard scope == .standard, account == keychainAccount else { return nil }
+            return try readKeychainValue(
+                account: account,
+                allowInteraction: state.usesNativeKeychainRead ? allowInteraction : nil
+            )
         case .accountSnapshot(let profileID):
             return try AccountCredentialVault(keychain: keychain).load(
                 family: "codex",
@@ -402,8 +373,10 @@ struct CodexAuthStore: Sendable {
 
     /// 기본 파일은 대체 경로가 있고, 외부 인증은 갱신 주체를 확인할 수 없어 제외.
     func manualSignInExpiry(for state: CodexAuthState) -> Date? {
-        guard scope != .standard || state.source == .keychain,
-            let tokens = state.auth.tokens, tokens.refreshToken?.isEmpty ?? true,
+        if scope == .standard {
+            guard case .keychain = state.source else { return nil }
+        }
+        guard let tokens = state.auth.tokens, tokens.refreshToken?.isEmpty ?? true,
             state.auth.apiKey?.nilIfEmpty == nil, let token = tokens.accessToken,
             let text = state.sourceText, let document = ProviderParse.jsonObjectWithHexFallback(text),
             document["auth_mode"] == nil || document["auth_mode"] as? String == "chatgpt",
