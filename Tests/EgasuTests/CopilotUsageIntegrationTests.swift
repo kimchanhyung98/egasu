@@ -60,6 +60,39 @@ final class CopilotUsageIntegrationTests: XCTestCase {
         XCTAssertEqual(fixture.store.snapshots["copilot"]?.line(label: "Today"), original.line(label: "Today"))
     }
 
+    func testLoginChangeKeepsHistoryWarningWithoutRateLimitNoticeUntilScanRecovers() async throws {
+        let quota = try response([
+            "copilot_plan": "pro",
+            "quota_snapshots": ["premium_interactions": ["entitlement": 100, "remaining": 75]],
+        ])
+        let http = FakeHTTPClient(response: quota)
+        let fixture = try makeFixture(rows: [row()], quotaHTTP: http)
+        await fixture.store.refreshAll(force: true)
+        let history = try XCTUnwrap(fixture.store.localSnapshots["copilot"]?.usageHistory)
+        http.response = HTTPResponse(statusCode: 429, headers: ["Retry-After": "300"], body: Data())
+        fixture.sqlite.failReads = true
+        await fixture.store.refreshAll(force: true)
+        XCTAssertNotNil(fixture.store.providerErrors["copilot"])
+
+        fixture.store.credentialsDidChange(for: "copilot")
+
+        XCTAssertEqual(fixture.store.localSnapshots["copilot"]?.usageHistory, history)
+        XCTAssertNil(fixture.store.providerErrors["copilot"])
+        for language in [LanguageSetting.english, .korean, .japanese] {
+            L10n.withLanguage(language) {
+                XCTAssertEqual(
+                    fixture.store.headerNotice(for: "copilot"),
+                    UserFacingErrors.message(CopilotHistoryError.databaseUnreadable)
+                )
+            }
+        }
+
+        fixture.sqlite.failReads = false
+        http.response = quota
+        await fixture.store.refreshAll(force: true)
+        XCTAssertNil(fixture.store.headerNotice(for: "copilot"))
+    }
+
     func testLocalHistorySurvivesMissingTokenInvalidTokenAndNetworkFailure() async throws {
         let unavailable = RoutingHTTPClient { _ in throw URLError(.notConnectedToInternet) }
         let unauthorized = FakeHTTPClient(response: HTTPResponse(statusCode: 401, headers: [:], body: Data()))
