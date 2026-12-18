@@ -34,7 +34,12 @@ final class AppDiagnosticsTests: XCTestCase {
         let architecture = "x86_64"
         #endif
         XCTAssertEqual(preview, "egasu 1.2.3 (42)\nmacOS \(TelemetryConfig.osVersion)\n\(architecture)")
-        XCTAssertTrue(AppInfo.systemInformation(info: [:]).hasPrefix("egasu 0.0.0-dev\n"))
+        let noBuild = AppInfo.systemInformation(info: ["CFBundleShortVersionString": "1.2.3"])
+        XCTAssertEqual(noBuild, "egasu 1.2.3\nmacOS \(TelemetryConfig.osVersion)\n\(architecture)")
+        XCTAssertEqual(
+            AppInfo.systemInformation(info: [:]),
+            "egasu 0.0.0-dev\nmacOS \(TelemetryConfig.osVersion)\n\(architecture)"
+        )
     }
 
     private func lines() throws -> [String] {
