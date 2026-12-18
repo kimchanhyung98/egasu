@@ -126,5 +126,6 @@ export const settingGroups: SettingGroup[] = [
     { id: 'logLevel', label: 'Log Level', control: { kind: 'picker', value: 'Info', options: ['Error', 'Warning', 'Info', 'Debug'] }, info: 'How much detail egasu writes to its log file. Choose Debug while you reproduce a problem.' },
     { id: 'copyLogPath', label: '', control: { kind: 'action', label: 'Copy Log Path', message: 'Copy the actual log file path from Settings → Advanced in the Mac app.' } },
     { id: 'revealLog', label: '', control: { kind: 'action', label: 'Reveal in Finder', message: 'Reveal the app log in Finder from the Mac app.' } },
+    { id: 'copySystemInformation', label: '', control: { kind: 'action', label: 'Copy System Information…', message: 'Open the Mac app to use this feature.' } },
   ] },
 ];

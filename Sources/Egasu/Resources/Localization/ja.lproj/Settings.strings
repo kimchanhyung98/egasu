@@ -26,6 +26,10 @@
 "Command Output" = "コマンド出力";
 "Compact" = "コンパクト";
 "Connect Codex" = "Codexを接続";
+"Copy System Information…" = "システム情報をコピー…";
+"Copy System Information?" = "システム情報をコピーしますか？";
+"Copy" = "コピー";
+"Couldn't copy system information to the clipboard." = "システム情報をクリップボードにコピーできませんでした。";
 "Copy Log Path" = "ログのパスをコピー";
 "Couldn't copy the log path to the clipboard." = "ログのパスをクリップボードにコピーできませんでした。";
 "Countdown" = "残り時間";

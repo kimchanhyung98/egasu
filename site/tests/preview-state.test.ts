@@ -356,7 +356,7 @@ test('Settings includes the native Log Level options and app actions', () => {
   assert.equal(logLevel.kind, 'picker');
   if (logLevel.kind === 'picker') assert.deepEqual(logLevel.options, expected);
   const actions = settingGroups.flatMap((group) => group.rows).flatMap((row) => row.control.kind === 'action' ? [row.control.label] : []);
-  for (const action of ['Record Shortcut', 'Sync', 'Copy Log Path', 'Reveal in Finder', 'Check for Updates…']) assert.ok(actions.includes(action), action);
+  for (const action of ['Record Shortcut', 'Sync', 'Copy Log Path', 'Reveal in Finder', 'Copy System Information…', 'Check for Updates…']) assert.ok(actions.includes(action), action);
 });
 
 test('Language offers the three app languages and starts in English', () => {

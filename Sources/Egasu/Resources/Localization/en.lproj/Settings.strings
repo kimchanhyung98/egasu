@@ -28,6 +28,10 @@
 "Command Output" = "Command Output";
 "Compact" = "Compact";
 "Connect Codex" = "Connect Codex";
+"Copy System Information…" = "Copy System Information…";
+"Copy System Information?" = "Copy System Information?";
+"Copy" = "Copy";
+"Couldn't copy system information to the clipboard." = "Couldn't copy system information to the clipboard.";
 "Copy Log Path" = "Copy Log Path";
 "Couldn't copy the log path to the clipboard." = "Couldn't copy the log path to the clipboard.";
 "Countdown" = "Countdown";

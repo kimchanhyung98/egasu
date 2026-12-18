@@ -23,6 +23,25 @@ final class AppDiagnosticsTests: XCTestCase {
         try FileManager.default.removeItem(at: directory)
     }
 
+    func testSystemInformationIncludesOnlyVersionBuildOSAndArchitecture() {
+        let preview = AppInfo.systemInformation(info: [
+            "CFBundleShortVersionString": "1.2.3", "CFBundleVersion": "42",
+            "account": "private@example.invalid", "token": "secret", "path": "/Users/private/log",
+        ])
+        #if arch(arm64)
+        let architecture = "arm64"
+        #else
+        let architecture = "x86_64"
+        #endif
+        XCTAssertEqual(preview, "egasu 1.2.3 (42)\nmacOS \(TelemetryConfig.osVersion)\n\(architecture)")
+        let noBuild = AppInfo.systemInformation(info: ["CFBundleShortVersionString": "1.2.3"])
+        XCTAssertEqual(noBuild, "egasu 1.2.3\nmacOS \(TelemetryConfig.osVersion)\n\(architecture)")
+        XCTAssertEqual(
+            AppInfo.systemInformation(info: [:]),
+            "egasu 0.0.0-dev\nmacOS \(TelemetryConfig.osVersion)\n\(architecture)"
+        )
+    }
+
     private func lines() throws -> [String] {
         try String(contentsOf: directory.appendingPathComponent("diagnostics.log"), encoding: .utf8)
             .split(separator: "\n").map(String.init)
