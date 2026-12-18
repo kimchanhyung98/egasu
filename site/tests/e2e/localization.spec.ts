@@ -243,7 +243,9 @@ test('localized switch actions preserve the saved custom account name', async ({
     await page.reload();
     await allUsage(page);
     const card = app.locator('[data-card="codex-account-2"]');
-    await card.locator('[data-account-actions-trigger]').click({ button: 'right' });
+    const trigger = card.locator('[data-account-actions-trigger]');
+    await trigger.scrollIntoViewIfNeeded();
+    await trigger.click({ button: 'right' });
     const action = card.locator('[data-account-switch]');
     await expect(action).toHaveText(menuText);
     await action.click();
