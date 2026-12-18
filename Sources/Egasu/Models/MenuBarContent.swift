@@ -191,6 +191,63 @@ enum MenuBarContentBuilder {
         )
     }
 
+    enum DisplayStatus: Equatable {
+        case concealed, iconOnly, noPins, waiting, unavailable, noMatches, missingData, needsText
+        case showing(Int, overflow: Int)
+
+        var label: String {
+            switch self {
+            case .concealed: L10n.settings("Privacy Mode is hiding usage while the screen is shared.")
+            case .iconOnly: L10n.settings("Only the app icon is enabled. Increase Max Items In Menu Bar to show usage.")
+            case .noPins: L10n.settings("No metrics are pinned. Pin a metric in All Usage.")
+            case .waiting: L10n.settings("Waiting for usage data.")
+            case .unavailable: L10n.settings("Usage is unavailable. Check the account status in All Usage.")
+            case .noMatches: L10n.settings("No metrics meet the current selection. Check Menu Bar Items.")
+            case .missingData: L10n.settings("No selected metrics have current values. Check All Usage.")
+            case .needsText: L10n.settings("These values have no upper limit. Choose Text in Icon Style.")
+            case .showing(let count, let overflow) where overflow > 0:
+                L10n.settings("Showing %d of %d metrics. Check Max Items In Menu Bar.", count, count + overflow)
+            case .showing(let count, _): L10n.settings("Metrics shown in the menu bar: %d", count)
+            }
+        }
+    }
+
+    /// 실제 표시 기준 적용 — 계정 이름과 한도 값은 설정에 노출하지 않음.
+    static func displayStatus(
+        board: PriorityBoard,
+        limit: MenuBarLimit,
+        selection: MenuBarSelection,
+        style: MenuBarStyle,
+        hasPins: Bool,
+        concealed: Bool,
+        now: Date
+    ) -> DisplayStatus {
+        if concealed { return .concealed }
+        if limit == .iconOnly { return .iconOnly }
+        if selection == .pinnedOnly && !hasPins { return .noPins }
+        func content(_ style: MenuBarStyle) -> MenuBarContent {
+            build(
+                board: board,
+                limit: limit,
+                selection: selection,
+                style: style,
+                hideAccountNames: true,
+                now: now
+            )
+        }
+        let visible = content(style)
+        if !visible.isEmpty { return .showing(visible.items.count, overflow: visible.overflow) }
+        if style == .bars && !content(.text).isEmpty { return .needsText }
+        if board.summary == .waitingForUsage { return .waiting }
+        if board.summary == .unavailable { return .unavailable }
+        if selection == .pinnedOnly || board.summary == .noReportedLimits
+            || (selection == .priority && !board.pinned.isEmpty)
+        {
+            return .missingData
+        }
+        return .noMatches
+    }
+
     /// 계정이 둘 이상인 패밀리 — 메뉴 막대에서 계정 이니셜 배지로 구분.
     static func multiAccountFamilies(_ accounts: [DashboardAccount]) -> Set<String> {
         let counts = Dictionary(grouping: accounts, by: { AppContainer.dashboardFamilyID(for: $0.id) }).mapValues(

@@ -43,7 +43,13 @@ struct SettingsDisplayTab: View {
                 )
             }
         } header: {
-            Text(L10n.settings("Menu Bar Icons"))
+            HStack {
+                Text(L10n.settings("Menu Bar Icons"))
+                Spacer()
+                Text(L10n.settings("Example")).font(.caption).foregroundStyle(.secondary)
+            }
+        } footer: {
+            MenuBarDisplayStatus()
         }
         Section(L10n.settings("Appearance")) {
             SettingsPicker(
@@ -75,6 +81,37 @@ struct SettingsDisplayTab: View {
                     title: L10n.settings("Show Total Spend"),
                     info: L10n.settings("Combined spend across your providers at the top of the dashboard")
                 )
+            }
+        }
+    }
+}
+
+/// 예시와 분리한 현재 표시 상태 — 설정 탭이 열려 있는 동안만 시간 조건 재평가.
+private struct MenuBarDisplayStatus: View {
+    @Environment(AppContainer.self) private var container: AppContainer?
+
+    var body: some View {
+        if let container {
+            TimelineView(.periodic(from: .now, by: MenuBarContentBuilder.rankingTick)) { context in
+                let pins = container.layout.priorityPinIDs
+                let display = container.dataStore.displaySettings
+                let board = container.dataStore.priorityBoard(
+                    accounts: container.dashboardAccounts(),
+                    pinned: pins,
+                    now: context.date
+                )
+                let status = MenuBarContentBuilder.displayStatus(
+                    board: board,
+                    limit: display.menuBarLimit,
+                    selection: display.menuBarSelection,
+                    style: display.menuBarStyle,
+                    hasPins: !pins.isEmpty,
+                    concealed: container.privacy.concealUsage,
+                    now: context.date
+                )
+                Text(status.label)
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
