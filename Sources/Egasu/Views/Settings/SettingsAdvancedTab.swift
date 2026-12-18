@@ -20,6 +20,8 @@ struct SettingsAdvancedSections: View {
     let tokscaleSync: TokscaleSyncStore
     @AppStorage(LogLevelSetting.key) private var logLevel = LogLevelSetting.fallback
     @State private var logActionError: String?
+    @State private var showingSystemInformation = false
+    private let systemInformation = AppInfo.systemInformation()
 
     var body: some View {
         Section(L10n.settings("Privacy")) {
@@ -68,10 +70,29 @@ struct SettingsAdvancedSections: View {
             }
             HStack {
                 Spacer(minLength: 0)
-                Button(L10n.settings("Copy Log Path"), action: copyLogPath)
+                Button(L10n.settings("Copy Log Path")) {
+                    copy(LogFile.url.path, failure: L10n.settings("Couldn't copy the log path to the clipboard."))
+                }
                 Button(L10n.settings("Reveal in Finder")) {
                     NSWorkspace.shared.activateFileViewerSelecting([LogFile.url])
                     logActionError = nil
+                }
+            }
+            HStack {
+                Spacer(minLength: 0)
+                Button(L10n.settings("Copy System Information…")) {
+                    showingSystemInformation = true
+                }
+                .alert(L10n.settings("Copy System Information?"), isPresented: $showingSystemInformation) {
+                    Button(L10n.settings("Copy")) {
+                        copy(
+                            systemInformation,
+                            failure: L10n.settings("Couldn't copy system information to the clipboard.")
+                        )
+                    }
+                    Button(L10n.settings("Cancel"), role: .cancel) {}
+                } message: {
+                    Text(verbatim: systemInformation)
                 }
             }
         } header: {
@@ -83,12 +104,12 @@ struct SettingsAdvancedSections: View {
         }
     }
 
-    private func copyLogPath() {
+    private func copy(_ text: String, failure: String) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        guard pasteboard.setString(LogFile.url.path, forType: .string) else {
-            logActionError = L10n.settings("Couldn't copy the log path to the clipboard.")
-            AppLog.warn(.config, "Copy log path failed")
+        guard pasteboard.setString(text, forType: .string) else {
+            logActionError = failure
+            AppLog.warn(.config, "Copy to clipboard failed")
             return
         }
         logActionError = nil

@@ -26,6 +26,10 @@
 "Command Output" = "명령 출력";
 "Compact" = "좁게";
 "Connect Codex" = "Codex 연결";
+"Copy System Information…" = "시스템 정보 복사…";
+"Copy System Information?" = "시스템 정보를 복사할까요?";
+"Copy" = "복사";
+"Couldn't copy system information to the clipboard." = "시스템 정보를 클립보드에 복사하지 못했습니다.";
 "Copy Log Path" = "로그 경로 복사";
 "Couldn't copy the log path to the clipboard." = "로그 경로를 클립보드에 복사하지 못했습니다.";
 "Countdown" = "남은 시간";
