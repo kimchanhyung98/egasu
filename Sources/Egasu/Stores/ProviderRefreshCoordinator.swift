@@ -202,7 +202,11 @@ final class ProviderRefreshCoordinator {
         credentialGenerations[providerID] = generation
         if providersByID[providerID] is DeepSeekProvider || providersByID[providerID] is OpenAICostsProvider
             || providersByID[providerID] is CopilotProvider,
-            snapshotStore.discardMismatchedReading(for: providerID, currentIdentityKey: nil)
+            snapshotStore.discardMismatchedReading(
+                for: providerID,
+                currentIdentityKey: nil,
+                failure: refreshResults[providerID]?.failure
+            )
         {
             rebuildRenderedSnapshots()
         }

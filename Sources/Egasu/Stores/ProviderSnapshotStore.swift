@@ -52,14 +52,19 @@ final class ProviderSnapshotStore {
         ProviderAccountID.family(of: providerID) == "claude" && identityKeys[providerID] == nil
     }
 
-    func discardMismatchedReading(for providerID: String, currentIdentityKey: String?) -> Bool {
+    func discardMismatchedReading(
+        for providerID: String,
+        currentIdentityKey: String?,
+        failure: ProviderRefreshFailure? = nil
+    ) -> Bool {
         guard let local = localSnapshots[providerID] else { return false }
         let previousIdentity = local.producedByIdentityKey ?? cache.producedByIdentityKey(providerID: providerID)
         guard currentIdentityKey == nil || currentIdentityKey != previousIdentity else { return false }
         if providerID == "copilot", let history = local.usageHistory,
             let descriptor = registry.historyDescriptorsByProvider[providerID], descriptor.scope == .machineLocal
         {
-            // Copilot CLI 이력은 GitHub 로그인과 무관하므로 새 한도를 기다리는 중에도 유지.
+            // 기본 한도 조회 실패 시 부가 경고는 이 Mac의 이력 읽기 오류만 포함.
+            let warnings = failure?.warningPresentations ?? []
             let retained = ProviderSnapshot(
                 providerID: providerID,
                 displayName: local.displayName,
@@ -67,6 +72,8 @@ final class ProviderSnapshotStore {
                 lines: [],
                 refreshedAt: local.refreshedAt,
                 usageHistory: history,
+                warning: warnings.isEmpty ? nil : warnings.map(\.key).joined(separator: " "),
+                warningPresentation: warnings.isEmpty ? nil : warnings,
                 isDegraded: true
             )
             localSnapshots[providerID] = UsageHistorySnapshotRenderer.render(
