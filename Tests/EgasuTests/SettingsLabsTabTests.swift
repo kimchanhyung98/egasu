@@ -125,6 +125,9 @@ final class SettingsLabsTabTests: XCTestCase {
                         } else {
                             SettingsAdvancedSections(
                                 privacy: privacy,
+                                localAPI: LocalUsageServer(defaults: defaults) {
+                                    .init(enabledOrderedIDs: [], knownIDs: [], snapshots: [:])
+                                },
                                 telemetry: telemetry,
                                 tokscaleSync: TokscaleSyncStore(defaults: defaults)
                             )

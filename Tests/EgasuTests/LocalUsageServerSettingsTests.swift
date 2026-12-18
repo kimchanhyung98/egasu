@@ -1,0 +1,97 @@
+import Network
+import XCTest
+
+@testable import Egasu
+
+@MainActor
+final class LocalUsageServerSettingsTests: XCTestCase {
+    func testOptOutSurvivesRelaunchAndReenablingStartsOneListener() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = server(defaults)
+        XCTAssertTrue(first.isEnabled)
+        first.isEnabled = false
+        let restored = server(defaults)
+        defer { restored.isEnabled = false }
+        restored.start()
+        XCTAssertFalse(restored.isEnabled)
+        XCTAssertNil(restored.boundPort)
+        restored.isEnabled = true
+        try await waitFor { restored.boundPort != nil }
+        let port = try XCTUnwrap(restored.boundPort)
+        restored.start()
+        XCTAssertEqual(restored.boundPort, port)
+        XCTAssertTrue(server(defaults).isEnabled)
+        XCTAssertFalse(restored.listenFailed)
+    }
+
+    func testOptOutClosesIncompleteRequestWithoutReadingUsageAndAllowsRestart() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let server = server(defaults)
+        defer { server.isEnabled = false }
+        server.start()
+        try await waitFor { server.boundPort != nil }
+        let port = try XCTUnwrap(server.boundPort.flatMap(NWEndpoint.Port.init(rawValue:)))
+        let connection = NWConnection(host: "127.0.0.1", port: port, using: .tcp)
+        defer { connection.cancel() }
+        connection.start(queue: .global())
+        connection.send(content: Data("GET /v1/limits HTTP/1.1\r\n".utf8), completion: .idempotent)
+        let closed = XCTestExpectation(description: "No response after opt-out")
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { bytes, _, complete, error in
+            XCTAssertTrue(bytes?.isEmpty ?? true)
+            XCTAssertTrue(complete || error != nil)
+            closed.fulfill()
+        }
+        try await waitFor { server.activeConnectionCount == 1 }
+        server.isEnabled = false
+        XCTAssertNil(server.boundPort)
+        XCTAssertEqual(server.activeConnectionCount, 0)
+        server.isEnabled = true
+        try await waitFor { server.boundPort != nil }
+        let outcome = await XCTWaiter.fulfillment(of: [closed], timeout: 3)
+        XCTAssertEqual(outcome, .completed)
+        XCTAssertEqual(server.activeConnectionCount, 0)
+    }
+
+    func testListenerConflictIsVisibleAndCanBeRetried() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let owner = server(defaults)
+        defer { owner.isEnabled = false }
+        owner.start()
+        try await waitFor { owner.boundPort != nil }
+        let port = try XCTUnwrap(owner.boundPort)
+        let other = LocalUsageServer(defaults: defaults, port: port) {
+            XCTFail("No usage should be read")
+            return .init(enabledOrderedIDs: [], knownIDs: [], snapshots: [:])
+        }
+        defer { other.isEnabled = false }
+        other.start()
+        try await waitFor { other.listenFailed }
+        XCTAssertNil(other.boundPort)
+        owner.isEnabled = false
+        other.isEnabled = false
+        other.isEnabled = true
+        try await waitFor { other.boundPort == port }
+        XCTAssertFalse(other.listenFailed)
+    }
+
+    private func server(_ defaults: UserDefaults) -> LocalUsageServer {
+        LocalUsageServer(defaults: defaults, port: 0) {
+            XCTFail("No usage should be read")
+            return .init(enabledOrderedIDs: [], knownIDs: [], snapshots: [:])
+        }
+    }
+
+    private func waitFor(_ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !condition() {
+            guard ContinuousClock.now < deadline else { throw URLError(.timedOut) }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+}
