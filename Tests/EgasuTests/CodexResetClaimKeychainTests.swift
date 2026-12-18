@@ -290,7 +290,7 @@ private final class SharedClaimPasswordReader: GenericPasswordReading, @unchecke
     func read(service: String, account: String?) throws -> String? {
         XCTAssertFalse(Thread.isMainThread, "Credential reads must not block the main thread")
         XCTAssertEqual(service, CodexAuthStore.keychainService)
-        XCTAssertNil(account)
+        XCTAssertEqual(account, CodexAuthStore.keychainAccount(home: "~/.codex"))
         var allowed: DarwinBoolean = false
         XCTAssertEqual(SecKeychainGetUserInteractionAllowed(&allowed), errSecSuccess)
         return try lock.withLock {
@@ -308,7 +308,7 @@ private struct SharedClaimPasswordWriter: GenericPasswordWriting {
 
     func write(service: String, account: String?, value: Data) throws {
         XCTAssertEqual(service, CodexAuthStore.keychainService)
-        XCTAssertNil(account)
+        XCTAssertEqual(account, CodexAuthStore.keychainAccount(home: "~/.codex"))
         reader.replace(String(decoding: value, as: UTF8.self))
     }
 }

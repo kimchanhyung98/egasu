@@ -409,13 +409,44 @@ final class CodexResetClaimRouterTests: XCTestCase {
         let outcome = await service.claim(
             creditExpiringAt: Self.expiry,
             redeemRequestID: "keychain",
-            binding: try binding(token: "keychain-token", accountID: "acct-keychain", source: .keychain)
+            binding: try binding(
+                token: "keychain-token",
+                accountID: "acct-keychain",
+                source: .keychain(account: CodexAuthStore.keychainAccount(home: "/tmp/shared"))
+            )
         )
 
         XCTAssertEqual(outcome, .success)
         XCTAssertEqual(http.requests.map(\.method), ["GET", "POST"])
         XCTAssertEqual(Set(http.requests.compactMap { $0.headers["Authorization"] }), ["Bearer keychain-token"])
         XCTAssertEqual(Set(http.requests.compactMap { $0.headers["ChatGPT-Account-Id"] }), ["acct-keychain"])
+    }
+
+    func testChangedKeychainHomeStopsBeforeAnyRequestEvenForIdenticalCredentials() async throws {
+        let http = makeHTTP()
+        let provider = CodexProvider(
+            authStore: CodexAuthStore(
+                environment: FakeEnvironment(["CODEX_HOME": "/tmp/other"]),
+                files: FakeFiles(),
+                keychain: ServiceKeychain(values: [
+                    CodexAuthStore.keychainService: Self.auth(token: "same-token", accountID: "acct-same")
+                ])
+            ),
+            usageClient: CodexUsageClient(http: http)
+        )
+        let router = CodexResetClaimRouter(providers: [provider], refreshAfterClaim: { _, _ in })
+        let service = try XCTUnwrap(router.service(for: "codex"))
+        let outcome = await service.claim(
+            creditExpiringAt: Self.expiry,
+            redeemRequestID: "changed-home",
+            binding: try binding(
+                token: "same-token",
+                accountID: "acct-same",
+                source: .keychain(account: CodexAuthStore.keychainAccount(home: "/tmp/shared"))
+            )
+        )
+        XCTAssertEqual(outcome, .failed)
+        XCTAssertTrue(http.requests.isEmpty)
     }
 
     func testScopedClaimsRejectSourcesOutsideTheirScope() async throws {
