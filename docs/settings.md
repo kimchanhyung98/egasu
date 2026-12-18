@@ -437,6 +437,7 @@ Bun은 있지만 사용 가능한 `bunx`가 없으면 재설치하지 않고 오
 | Log Level(로그 수준) | Error / Warning / Info / Debug | 앱이 로그 파일에 기록하는 상세 수준.<br>기본값은 Info이며 재실행 후에도 유지, 문제를 재현하는 동안에는 Debug로 올리기.<br>즉시 적용. |
 | Copy Log Path(로그 경로 복사) | 버튼 | 로그 파일 경로(`~/Library/Logs/egasu/egasu.log`)를 클립보드에 복사. |
 | Reveal in Finder(Finder에서 보기) | 버튼 | 로그 파일이 선택된 Finder 창 열기. |
+| Copy System Information…(시스템 정보 복사…) | 버튼 | 앱 버전·빌드 번호(있는 경우)·macOS 버전·앱 실행 아키텍처를 미리 확인한 뒤 **복사**를 누르면 클립보드에 저장. |
 
 로그의 서브시스템 태그, 파일 크기 상한, 민감 정보 마스킹 범위와 한계는 [로깅](/docs/logging.md) 참조.
 
