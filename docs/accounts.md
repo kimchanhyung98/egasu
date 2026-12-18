@@ -165,6 +165,7 @@ Claude와 Codex는 계정을 여럿 등록하고 기본 인증 저장소를 쓰�
 | Session Expired | 토큰 갱신에서 세션 만료 확인. |
 | Sign-In Needed | 만료된 액세스 토큰·폐기된 토큰·충돌한 토큰, 저장 로그인 부재·데이터 손상·신원 불일치. |
 | Refresh Failed | 연결·서버·사용량 확인 문제 또는 Keychain 읽기 실패.<br>세션 만료로 취급하지 않음. |
+| History Incomplete | Claude·Codex에서 이번 응답의 기본 한도 사용률을 확인했지만 일부 로컬 사용량 파일을 읽지 못한 상태.<br>기본 한도 값이 없거나 다른 조회 경고가 함께 있으면 **Refresh Failed** 표시. |
 | Checking | 저장 로그인 확인 중. |
 | Not Checked | 로컬 확인 후 사용량 조회 전 또는 재로그인 직후. |
 
@@ -267,7 +268,7 @@ Claude 재로그인과 계정 제거는 남은 전환 기록을 먼저 복구한
 자세한 내용은 [CLI](/docs/cli.md) 문서 참조 — `egasu` 명령줄 도구는 필요 없음.
 
 스위치는 로컬에서 사용 가능한 로그인 정보가 필요하며 **Session Expired**나 **Sign-In Needed**이면 비활성.
-**Not Checked**, **Checking**, 일시적인 **Refresh Failed** 자체로는 전환을 막지 않음.
+**Not Checked**, **Checking**, **History Incomplete**, 일시적인 **Refresh Failed** 자체로는 전환을 막지 않음.
 등록 계정이 남아 있는 한, 나중에 재로그인이 필요해져도 계정 하나는 선택 상태 유지.
 인증 실패만으로 다른 계정을 자동 선택하지 않음.
 
