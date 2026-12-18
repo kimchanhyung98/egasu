@@ -126,6 +126,31 @@ final class StatusItemImageUpdaterTests: XCTestCase {
         XCTAssertEqual(gate.resumedCount, 1)
     }
 
+    func testReusingTheRenderedImageSkipsOnlyTheButtonWrite() {
+        let privacy = makePrivacyStore("cached", capture: CaptureFlag(isOn: false), enabled: false)
+        let first = NSImage(size: NSSize(width: 12, height: 12))
+        let second = NSImage(size: first.size)
+        var applied: [NSImage] = []
+        var renders = 0
+        let updater = StatusItemImageUpdater(
+            privacy: privacy,
+            renderButtonImage: { _ in
+                renders += 1
+                return .init(image: renders <= 3 ? first : second, nextInvalidation: nil)
+            },
+            delay: {},
+            apply: { applied.append($0) }
+        )
+        updater.update()
+        updater.update()
+        updater.deadlineDidFire()
+        XCTAssertEqual(renders, 3)
+        XCTAssertEqual(applied.count, 1)
+        updater.deadlineDidFire()
+        XCTAssertEqual(applied.count, 2)
+        XCTAssertTrue(applied.last === second)
+    }
+
     func testCaptureTransitionsApplyPostMutationStateAndRearmObservation() async {
         let capture = CaptureFlag(isOn: false)
         let privacy = makePrivacyStore("captureTransitions", capture: capture)
