@@ -35,7 +35,7 @@ final class ClaudeResetAnnouncementTests: XCTestCase {
     private static let status = Data(
         #"""
         {"data":{"latest_reset":null,"latest_ambiguous":[
-          {"id":"first","kind":"usage_reset","event_status":"confirmed","announced_at":null,"first_published_at":"2026-12-01T01:00:00Z"},
+          {"id":"first","kind":"usage_reset","event_status":"confirmed","announced_at":null,"announced_on":"2026-11-29","first_published_at":"2026-12-01T01:00:00Z"},
           {"id":"second","kind":"usage_reset","event_status":"confirmed","announced_at":"2026-12-01T02:00:00Z","first_published_at":"2026-12-01T03:00:00Z"}],
           "announced_reset":{"id":"next","kind":"usage_reset","event_status":"announced","first_published_at":"2026-12-02T01:00:00Z","effective_at":"2026-12-05T06:00:00Z"},
           "active_watch":null,"reset_offers":[{"id":"offer"}]}}
@@ -45,8 +45,12 @@ final class ClaudeResetAnnouncementTests: XCTestCase {
     func testAmbiguousDateAndScheduledResetHaveSeparateIdentities() throws {
         let events = try ClaudeResetAnnouncement.decode(Self.status)
         XCTAssertEqual(events.map(\.eventID), ["confirmed:first", "confirmed:second", "announced:next"])
-        XCTAssertEqual(events.first?.announcedAt, EgasuISO8601.date(from: "2026-12-01T01:00:00Z"))
-        XCTAssertEqual(events[1].announcedAt, EgasuISO8601.date(from: "2026-12-01T02:00:00Z"))
+        let backfill = try XCTUnwrap(events.first)
+        XCTAssertEqual(backfill.announcedOn, "2026-11-29")
+        let optIn = try XCTUnwrap(EgasuISO8601.date(from: "2026-11-30T12:00:00Z"))
+        XCTAssertFalse(backfill.isNewConfirmation(since: optIn, now: start, wasPending: false))
+        XCTAssertTrue(backfill.isNewConfirmation(since: optIn, now: start, wasPending: true))
+        XCTAssertEqual(events[1].reportedAt, EgasuISO8601.date(from: "2026-12-01T02:00:00Z"))
         XCTAssertEqual(events.last?.effectiveAt, EgasuISO8601.date(from: "2026-12-05T06:00:00Z"))
     }
 
@@ -98,12 +102,12 @@ final class ClaudeResetAnnouncementTests: XCTestCase {
     func testActiveAnnouncementThenConfirmationAcrossRestartDoesNotReplayHistory() async {
         let defaults = makeDefaults()
         let earlier = start.addingTimeInterval(-100)
-        let upcoming = ClaudeResetAnnouncement(id: "known", announcedAt: earlier, isConfirmed: false, effectiveAt: nil)
-        let confirmed = ClaudeResetAnnouncement(id: "known", announcedAt: earlier, isConfirmed: true, effectiveAt: nil)
-        let old = ClaudeResetAnnouncement(id: "past", announcedAt: earlier, isConfirmed: true, effectiveAt: nil)
+        let upcoming = ClaudeResetAnnouncement(id: "known", reportedAt: earlier, isConfirmed: false, effectiveAt: nil)
+        let confirmed = ClaudeResetAnnouncement(id: "known", reportedAt: earlier, isConfirmed: true, effectiveAt: nil)
+        let old = ClaudeResetAnnouncement(id: "past", reportedAt: earlier, isConfirmed: true, effectiveAt: nil)
         let next = ClaudeResetAnnouncement(
             id: "new",
-            announcedAt: start.addingTimeInterval(1),
+            reportedAt: start.addingTimeInterval(1),
             isConfirmed: false,
             effectiveAt: nil
         )
@@ -134,10 +138,66 @@ final class ClaudeResetAnnouncementTests: XCTestCase {
         )
     }
 
+    func testConfirmedEffectiveTimeAfterOptInSurvivesInitialFetchFailure() async {
+        let defaults = makeDefaults()
+        let settings = NotificationSettingsStore(defaults: defaults)
+        var date = start
+        let evaluator = CodexResetWatchNotificationEvaluator(
+            feed: .claude,
+            defaults: defaults,
+            isEnabled: { settings.claudeResetAnnouncements },
+            now: { date },
+            post: { _, _, _, _, current in current() }
+        )
+        settings.claudeResetAnnouncements = true
+        await evaluator.receive(.init(refreshFailed: true)).value
+        func confirmed(_ id: String, _ offset: TimeInterval) -> ClaudeResetAnnouncement {
+            .init(
+                id: id,
+                reportedAt: start.addingTimeInterval(-3600),
+                isConfirmed: true,
+                effectiveAt: start.addingTimeInterval(offset)
+            )
+        }
+        date = start.addingTimeInterval(900)
+        let result = CodexResetWatchResult(announcements: [
+            confirmed("past", -1), confirmed("current", 60), confirmed("future", 901),
+        ])
+        await evaluator.receive(result).value
+        await evaluator.receive(result).value
+        XCTAssertEqual(defaults.stringArray(forKey: ResetWatchFeed.claude.deliveredKey), ["confirmed:current"])
+    }
+
+    func testFailedUpcomingDeliveryDoesNotReplayAnObsoleteAnnouncementAfterConfirmation() async {
+        let defaults = makeDefaults()
+        var attempts = 0
+        let evaluator = CodexResetWatchNotificationEvaluator(
+            feed: .claude,
+            defaults: defaults,
+            isEnabled: { true },
+            now: { [start] in start },
+            post: { _, _, _, _, _ in
+                attempts += 1
+                return attempts > 1
+            }
+        )
+        for isConfirmed in [false, true, true] {
+            let event = ClaudeResetAnnouncement(
+                id: "same",
+                reportedAt: start.addingTimeInterval(-60),
+                isConfirmed: isConfirmed,
+                effectiveAt: nil
+            )
+            await evaluator.receive(.init(announcements: [event])).value
+        }
+        XCTAssertEqual(attempts, 2)
+        XCTAssertEqual(defaults.stringArray(forKey: ResetWatchFeed.claude.deliveredKey), ["confirmed:same"])
+    }
+
     func testExpiredFailedAndCancelledResultsDoNotConsumeANewEvent() async {
         let defaults = makeDefaults()
-        let expired = ClaudeResetAnnouncement(id: "past", announcedAt: start, isConfirmed: false, effectiveAt: start)
-        let event = ClaudeResetAnnouncement(id: "new", announcedAt: start, isConfirmed: true, effectiveAt: nil)
+        let expired = ClaudeResetAnnouncement(id: "past", reportedAt: start, isConfirmed: false, effectiveAt: start)
+        let event = ClaudeResetAnnouncement(id: "new", reportedAt: start, isConfirmed: true, effectiveAt: nil)
         var attempts = 0
         let evaluator = CodexResetWatchNotificationEvaluator(
             feed: .claude,
@@ -176,12 +236,12 @@ final class ClaudeResetAnnouncementTests: XCTestCase {
         )
         let earlier = start.addingTimeInterval(-100)
         await evaluator.receive(
-            .init(announcements: [.init(id: "a", announcedAt: earlier, isConfirmed: false, effectiveAt: nil)])
+            .init(announcements: [.init(id: "a", reportedAt: earlier, isConfirmed: false, effectiveAt: nil)])
         ).value
         evaluator.configurationDidChange()
         settings.claudeResetAnnouncements = true
         await evaluator.receive(
-            .init(announcements: [.init(id: "a", announcedAt: earlier, isConfirmed: true, effectiveAt: nil)])
+            .init(announcements: [.init(id: "a", reportedAt: earlier, isConfirmed: true, effectiveAt: nil)])
         ).value
         XCTAssertEqual(attempts, 1)
     }

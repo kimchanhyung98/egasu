@@ -75,8 +75,13 @@ final class CodexResetWatchNotificationEvaluator {
         latestResult = result
         // 활성 기간에 본 예고는 공지 시각이 설정을 켜기 전이어도 확인 단계까지 추적.
         if feed == .claude, enabled, !result.refreshFailed, !result.refreshCancelled {
+            let date = now()
             let tracked = Set(
-                result.announcements.filter { !$0.isConfirmed || pendingClaude.contains($0.id) }.map(\.id)
+                result.announcements.compactMap { event -> String? in
+                    if pendingClaude.contains(event.id) { return event.id }
+                    guard !event.isConfirmed, event.effectiveAt.map({ $0 > date }) != false else { return nil }
+                    return event.id
+                }
             )
             if tracked != pendingClaude {
                 pendingClaude = tracked
@@ -155,7 +160,13 @@ final class CodexResetWatchNotificationEvaluator {
             guard let claudeStart else { return [] }
             return latestResult.announcements.compactMap { event in
                 if event.isConfirmed {
-                    guard event.announcedAt >= claudeStart || pendingClaude.contains(event.id) else { return nil }
+                    guard
+                        event.isNewConfirmation(
+                            since: claudeStart,
+                            now: date,
+                            wasPending: pendingClaude.contains(event.id)
+                        )
+                    else { return nil }
                 } else {
                     guard !deliveredIDs.contains(event.confirmedID),
                         event.effectiveAt.map({ $0 > date }) != false

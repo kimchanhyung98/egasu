@@ -3,13 +3,22 @@ import Foundation
 /// Claude Resets의 공개 한도 공지. 개인 한도와 초기화권 지급 내역은 제외.
 struct ClaudeResetAnnouncement: Equatable, Sendable {
     let id: String
-    let announcedAt: Date
+    let reportedAt: Date
+    var announcedOn: String? = nil
     let isConfirmed: Bool
     let effectiveAt: Date?
 
     var upcomingID: String { "announced:\(id)" }
     var confirmedID: String { "confirmed:\(id)" }
     var eventID: String { isConfirmed ? confirmedID : upcomingID }
+
+    /// 공식 적용 시각이 없고 일자만 공개된 경우 과거 공지의 뒤늦은 등록을 새 소식에서 제외.
+    func isNewConfirmation(since start: Date, now: Date, wasPending: Bool) -> Bool {
+        if let effectiveAt { return effectiveAt >= start && effectiveAt <= now }
+        if wasPending { return true }
+        if let announcedOn, announcedOn < start.formatted(.iso8601.year().month().day()) { return false }
+        return reportedAt >= start
+    }
 
     static func decode(_ body: Data) throws -> [Self] {
         let status = try JSONDecoder().decode(Response.self, from: body).data
@@ -48,6 +57,7 @@ struct ClaudeResetAnnouncement: Equatable, Sendable {
         let kind: String
         let event_status: String
         let announced_at: String?
+        let announced_on: String?
         let first_published_at: String
         let effective_at: String?
 
@@ -60,7 +70,13 @@ struct ClaudeResetAnnouncement: Equatable, Sendable {
             }
             let effective = effective_at.flatMap(EgasuISO8601.date)
             guard effective_at == nil || effective != nil else { throw URLError(.cannotParseResponse) }
-            return .init(id: id, announcedAt: announced, isConfirmed: confirmed, effectiveAt: effective)
+            return .init(
+                id: id,
+                reportedAt: announced,
+                announcedOn: announced_at == nil ? announced_on : nil,
+                isConfirmed: confirmed,
+                effectiveAt: effective
+            )
         }
     }
 }
