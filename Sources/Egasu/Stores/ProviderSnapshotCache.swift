@@ -103,7 +103,7 @@ struct ProviderSnapshotCache {
     func snapshot(providerID: String, currentIdentityKey: String? = nil) -> ProviderSnapshot? {
         let state = loadSession()
         guard canReadSnapshot(providerID, identity: currentIdentityKey, in: state),
-            let snapshot = state.payload?.snapshots[providerID]
+            let snapshot = state.payload?.snapshots[providerID], snapshot.isHistoryOnly != true
         else {
             return nil
         }
@@ -123,6 +123,30 @@ struct ProviderSnapshotCache {
             "\(AppLog.providerFamily(providerID)) staleness \(Int(age))s vs ttl \(Int(ttl))s -> \(reason)"
         )
         return fresh ? applyingQuotaInvalidation(snapshot) : nil
+    }
+
+    /// 로그인 교체가 확인된 조회만 무효화. 다른 프로세스가 저장한 새 한도는 유지.
+    func discardCopilotQuota(_ previous: ProviderSnapshot, keeping history: ProviderSnapshot?) {
+        let id = previous.providerID
+        session.withLock { state in
+            state.payload?.snapshots[id] = history
+            state.payload?.producedByIdentityKeys[id] = nil
+            state.freshIDs.remove(id)
+            state.unpublishedIDs.remove(id)
+        }
+        guard persistsWrites else { return }
+        do {
+            try withPersistenceLock {
+                guard userDefaults.synchronize() else { throw POSIXError(.EIO) }
+                var stored = decodeStoredPayload()
+                guard Self.matchesQuota(stored.snapshots[id], previous, codecs: (encoder, decoder)) else { return }
+                stored.snapshots[id] = history
+                stored.producedByIdentityKeys[id] = nil
+                guard save(stored), userDefaults.synchronize() else { throw POSIXError(.EIO) }
+            }
+        } catch {
+            AppLog.warn(.cache, "Copilot quota invalidation failed: \(AppLog.errorDetails(error))")
+        }
     }
 
     /// 다른 프로세스가 이전 캐시를 다시 저장해도 실패 전 한도를 실행 근거로 재사용하지 않도록 시각만 별도 보존.
@@ -269,7 +293,7 @@ struct ProviderSnapshotCache {
         _ edit: ProviderSnapshot,
         codecs: (JSONEncoder, JSONDecoder)? = nil
     ) -> Bool {
-        guard let candidate, candidate.refreshedAt == edit.refreshedAt,
+        guard let candidate, candidate.refreshedAt == edit.refreshedAt, candidate.isHistoryOnly == edit.isHistoryOnly,
             candidate.plan == edit.plan, candidate.incompleteQuotaWindows == edit.incompleteQuotaWindows,
             candidate.metricPresentations == edit.metricPresentations
         else { return false }

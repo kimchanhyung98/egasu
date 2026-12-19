@@ -58,6 +58,35 @@ final class CopilotUsageIntegrationTests: XCTestCase {
         XCTAssertNil(retained.quotaObservedAt)
         XCTAssertEqual(retained.usageHistory, history)
         XCTAssertEqual(fixture.store.snapshots["copilot"]?.line(label: "Today"), original.line(label: "Today"))
+
+        let restarted = ProviderSnapshotCache(
+            userDefaults: fixture.defaults,
+            storageKey: "snapshots",
+            allowsPersistedFreshness: true,
+            now: { fixture.clock.date }
+        )
+        let restored = try XCTUnwrap(restarted.loadSnapshots(providerIDs: ["copilot"])["copilot"])
+        XCTAssertNil(restored.plan)
+        XCTAssertNil(restored.line(label: "Credits"))
+        XCTAssertEqual(restored.usageHistory, history)
+        XCTAssertNil(restarted.snapshot(providerID: "copilot"))
+    }
+
+    func testLoginChangeDoesNotDiscardNewerQuotaWrittenByAnotherProcess() async throws {
+        let fixture = try makeFixture(rows: [row()])
+        await fixture.store.refreshAll(force: true)
+        var newer = try XCTUnwrap(fixture.store.localSnapshots["copilot"])
+        fixture.clock.date = now.addingTimeInterval(1)
+        newer.refreshedAt = fixture.clock.date
+        newer.plan = "Business"
+        let other = ProviderSnapshotCache(userDefaults: fixture.defaults, storageKey: "snapshots")
+        other.store(newer)
+
+        fixture.store.credentialsDidChange(for: "copilot")
+
+        XCTAssertNil(fixture.cache.loadSnapshots(providerIDs: ["copilot"])["copilot"]?.plan)
+        let disk = ProviderSnapshotCache(userDefaults: fixture.defaults, storageKey: "snapshots")
+        XCTAssertEqual(disk.loadSnapshots(providerIDs: ["copilot"])["copilot"]?.plan, newer.plan)
     }
 
     func testLoginChangeKeepsHistoryWarningWithoutRateLimitNoticeUntilScanRecovers() async throws {

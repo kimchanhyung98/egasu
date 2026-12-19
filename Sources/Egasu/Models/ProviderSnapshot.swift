@@ -19,6 +19,8 @@ struct ProviderSnapshot: Hashable, Sendable, Codable {
     var refreshedAt: Date
     /// 이 Mac에서 수집한 일별 사용 이력. 다른 기기의 이력은 표시 단계에서만 결합하고 캐시에서 제외.
     var usageHistory: ProviderUsageHistory?
+    /// 로그인 교체 후 기기 이력만 남은 캐시. 이전 저장본과의 호환을 위해 미설정 허용.
+    var isHistoryOnly: Bool?
     /// 성공 snapshot에 실리는 non-blocking 알림 (예: scope 부족 시 재로그인 안내).
     /// refresh는 성공 상태 — provider header의 amber triangle로 표출, snapshot과 함께 cache, 해소 시 다음 refresh에서 제거.
     var warning: String?
@@ -75,6 +77,7 @@ struct ProviderSnapshot: Hashable, Sendable, Codable {
 
     private enum CodingKeys: String, CodingKey {
         case providerID, displayName, plan, lines, totalSpendLines, totalSpendRefreshedAt, refreshedAt, usageHistory,
+            isHistoryOnly,
             warning
         case errorCategory, authenticationIssue, isDegraded, incompleteQuotaWindows, liveQuotaObservedAt
         case quotaObservedAt, usageRetryAfter, warningPresentation, metricPresentations

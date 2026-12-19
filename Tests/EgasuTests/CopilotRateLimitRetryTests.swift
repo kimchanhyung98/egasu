@@ -82,6 +82,25 @@ final class CopilotRateLimitRetryTests: XCTestCase {
     }
 
     @MainActor
+    func testUnchangedEditorLoginsRespectServerWaitAcrossRegularChecks() async throws {
+        let fixture = try makeFixture()
+        let path = CopilotAuthStore.editorAppsPath
+        let first = #""github.com:Iv1.alpha":{"oauth_token":"gho_first"}"#
+        let second = #""github.com:Iv1.beta":{"oauth_token":"gho_second"}"#
+        try fixture.files.writeText(path, "{\(second),\(first)}")
+        await fixture.store.refreshAll(cadence: .regular)
+        XCTAssertEqual(fixture.http.requests.first?.headers["Authorization"], "token gho_first")
+
+        try fixture.files.writeText(path, "{\(first),\(second)}")
+        for step in 1...5 {
+            fixture.clock = now.addingTimeInterval(Double(step * 300))
+            await fixture.store.refreshAll(cadence: .regular)
+        }
+        XCTAssertEqual(fixture.http.requests.count, 1)
+        XCTAssertEqual(fixture.store.scheduledRefreshDate(for: "copilot"), now.addingTimeInterval(1_800))
+    }
+
+    @MainActor
     func testRegularRefreshDetectsChangedEditorLoginDuringServerWait() async throws {
         let fixture = try makeFixture()
         await fixture.store.refreshAll(cadence: .regular)
@@ -111,6 +130,70 @@ final class CopilotRateLimitRetryTests: XCTestCase {
             fixture.store.scheduledRefreshDate(for: "copilot"),
             fixture.clock.addingTimeInterval(RefreshSetting.interval)
         )
+    }
+
+    @MainActor
+    func testChangedLoginCannotRestorePreviousQuotaAfterFailedRefresh() async throws {
+        for (elapsed, manual) in [(50.0, true), (310.0, false), (1_811.0, false)] {
+            let fixture = try makeFixture()
+            let start = Date().addingTimeInterval(-elapsed)
+            fixture.clock = start
+            fixture.http.response = quota
+            await fixture.store.refreshAll(cadence: .regular)
+            XCTAssertEqual(fixture.store.snapshots["copilot"]?.plan, "Pro")
+            XCTAssertNotNil(fixture.store.snapshots["copilot"]?.line(label: "Credits"))
+
+            fixture.clock = start.addingTimeInterval(10)
+            fixture.http.response = .init(statusCode: 429, headers: ["retry-after": "1800"], body: Data())
+            await fixture.store.refreshAll(force: true, trigger: .manual)
+            XCTAssertEqual(fixture.store.scheduledRefreshDate(for: "copilot"), start.addingTimeInterval(1_810))
+
+            try fixture.files.writeText(CopilotAuthStore.editorAppsPath, #"{"github.com":{"oauth_token":"gho_new"}}"#)
+            fixture.clock = start.addingTimeInterval(elapsed)
+            fixture.http.response = .init(statusCode: 401, headers: [:], body: Data())
+            if manual {
+                await fixture.store.refreshAll(force: true, trigger: .manual)
+            } else {
+                await fixture.store.refreshAll(cadence: .regular)
+            }
+            XCTAssertEqual(fixture.http.requests.count, 3)
+            XCTAssertEqual(fixture.http.requests.last?.headers["Authorization"], "token gho_new")
+            XCTAssertNotNil(fixture.store.providerErrors["copilot"])
+            XCTAssertNil(fixture.store.snapshots["copilot"]?.line(label: "Credits"), "elapsed=\(elapsed)")
+            XCTAssertNil(fixture.store.snapshots["copilot"]?.plan)
+
+            let restarted = fixture.makeStore()
+            XCTAssertNil(restarted.snapshots["copilot"]?.line(label: "Credits"), "elapsed=\(elapsed)")
+            await restarted.refreshAll(cadence: .regular)
+            XCTAssertNil(restarted.snapshots["copilot"]?.plan)
+            let reader = UsageReader(userDefaults: fixture.defaults, providers: [fixture.provider])
+            let result = try await reader.read(providerID: "copilot")
+            XCTAssertFalse(result.warnings.isEmpty)
+            XCTAssertFalse(String(decoding: result.data, as: UTF8.self).contains("premiumCredits"))
+        }
+    }
+
+    @MainActor
+    func testChangedLoginDuringCacheLifetimeDoesNotReusePreviousQuota() async throws {
+        let fixture = try makeFixture()
+        fixture.http.response = quota
+        await fixture.store.refreshAll(cadence: .regular)
+        fixture.clock = now.addingTimeInterval(5)
+        let unchanged = await fixture.store.refresh(providerID: "copilot")
+        XCTAssertEqual(unchanged, .cacheHit)
+        try fixture.files.writeText(CopilotAuthStore.editorAppsPath, #"{"github.com":{"oauth_token":"gho_new"}}"#)
+        fixture.http.response = .init(statusCode: 503, headers: [:], body: Data())
+        let outcome = await fixture.store.refresh(providerID: "copilot")
+        XCTAssertEqual(outcome, .failed)
+        XCTAssertEqual(fixture.http.requests.count, 2)
+        XCTAssertNil(fixture.store.snapshots["copilot"]?.plan)
+        XCTAssertNil(fixture.makeStore().snapshots["copilot"]?.plan)
+    }
+
+    private var quota: HTTPResponse {
+        let body =
+            #"{"copilot_plan":"pro","quota_snapshots":{"premium_interactions":{"entitlement":100,"remaining":75}}}"#
+        return .init(statusCode: 200, headers: [:], body: Data(body.utf8))
     }
 
     @MainActor
@@ -191,9 +274,35 @@ final class CopilotRateLimitRetryTests: XCTestCase {
             get { time.withLock { $0 } }
             set { time.withLock { $0 = newValue } }
         }
-        var store: WidgetDataStore!
+        let provider: CopilotProvider
+        let defaults: UserDefaults
+        let timeout: TimeInterval
+        lazy var store = makeStore()
 
-        init(clock: Date) { time = OSAllocatedUnfairLock(initialState: clock) }
+        init(clock: Date, defaults: UserDefaults, http client: HTTPClient?, timeout: TimeInterval) {
+            self.defaults = defaults
+            self.timeout = timeout
+            time = OSAllocatedUnfairLock(initialState: clock)
+            provider = CopilotProvider(
+                authStore: .init(files: files, keychain: keychain),
+                usageClient: .init(http: client ?? http),
+                usageScanner: .init(databasePath: { nil }),
+                sharedUsage: .init(collectors: []),
+                defaults: defaults,
+                now: { [time] in time.withLock { $0 } }
+            )
+        }
+
+        func makeStore() -> WidgetDataStore {
+            WidgetDataStore(
+                registry: .from([provider]),
+                providers: [provider],
+                cache: ProviderSnapshotCache(userDefaults: defaults, now: { [time] in time.withLock { $0 } }),
+                defaults: defaults,
+                now: { [time] in time.withLock { $0 } },
+                providerRefreshTimeout: timeout
+            )
+        }
     }
 
     @MainActor
@@ -204,24 +313,6 @@ final class CopilotRateLimitRetryTests: XCTestCase {
         let suite = "EgasuTests.CopilotRetry.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
-        let fixture = Fixture(clock: now)
-        let time = fixture.time
-        let provider = CopilotProvider(
-            authStore: .init(files: fixture.files, keychain: fixture.keychain),
-            usageClient: .init(http: http ?? fixture.http),
-            usageScanner: .init(databasePath: { nil }),
-            sharedUsage: .init(collectors: []),
-            defaults: defaults,
-            now: { time.withLock { $0 } }
-        )
-        fixture.store = WidgetDataStore(
-            registry: WidgetRegistry.from([provider]),
-            providers: [provider],
-            cache: ProviderSnapshotCache(userDefaults: defaults, now: { time.withLock { $0 } }),
-            defaults: defaults,
-            now: { time.withLock { $0 } },
-            providerRefreshTimeout: timeout
-        )
-        return fixture
+        return Fixture(clock: now, defaults: defaults, http: http, timeout: timeout)
     }
 }
