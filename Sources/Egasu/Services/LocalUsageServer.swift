@@ -37,7 +37,7 @@ final class LocalUsageServer {
         self.defaults = defaults
         self.requestedPort = port
         self.state = state
-        isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
+        isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? false
     }
 
     /// 이전 수신기에서 대기하던 요청은 다시 켠 뒤에도 처리하지 않음.

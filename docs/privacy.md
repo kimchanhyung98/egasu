@@ -165,8 +165,9 @@ Claude의 계정별 429 대기 시각·연속 제한 횟수·마지막 정상 �
 
 ## 로컬 HTTP API
 
-기본 설정에서 같은 Mac의 다른 앱은 [로컬 HTTP API](/docs/local-http-api.md)로 사용량 조회 가능.
-[고급 → 개인정보 보호](/docs/settings.md#개인정보-보호)에서 **로컬 HTTP API**를 끄면 수신 중단과 기존 연결 종료.
+[로컬 HTTP API](/docs/local-http-api.md)의 기본값은 꺼짐.
+[고급 → 개인정보 보호](/docs/settings.md#개인정보-보호)에서 **로컬 HTTP API**를 켜면 같은 Mac의 다른 앱에서 사용량 조회 가능.
+끄면 수신 중단과 기존 연결 종료.
 화면 공유 중 메뉴 막대를 가리는 개인정보 보호 모드와 별도 설정.
 
 ## Share Screenshot

@@ -25,7 +25,8 @@ SwiftPM 패키지는 공용 모듈 `Egasu`와 `DesktopWidgetSupport`, 실행 타
 
 `AppContainer`는 GUI 앱의 주요 구성 요소를 연결하는 지점.
 시작 시 `ProviderCatalog`의 프로바이더 목록으로 `WidgetRegistry` 구성.
-필요한 스토어를 생성한 뒤 주기적 새로 고침과 로컬 HTTP API 시작.
+필요한 스토어를 생성한 뒤 주기적 새로 고침 시작.
+로컬 HTTP API는 설정에서 켠 경우에만 시작.
 구성 요소 사이의 의존성은 여기서 전달해 개별 테스트 지원.
 프로바이더는 조회 결과를 `ProviderSnapshot`으로 반환하고 `ProviderRefreshCoordinator`는 현재 계정의 결과를 확정한 뒤 기록.
 인증 저장·계정 복구 등 개별 작업의 실패는 해당 단계에서 `AppDiagnostics`에 전달.

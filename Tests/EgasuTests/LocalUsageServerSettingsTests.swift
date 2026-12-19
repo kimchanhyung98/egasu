@@ -5,12 +5,15 @@ import XCTest
 
 @MainActor
 final class LocalUsageServerSettingsTests: XCTestCase {
-    func testOptOutSurvivesRelaunchAndReenablingRestoresListening() async throws {
+    func testDefaultsOffAndRestoresTheSavedChoiceOnRelaunch() async throws {
         let suite = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let first = server(defaults)
-        XCTAssertTrue(first.isEnabled)
+        first.start()
+        XCTAssertFalse(first.isEnabled)
+        XCTAssertNil(first.boundPort)
+        first.isEnabled = true
         first.isEnabled = false
         let restored = LocalUsageServer(defaults: defaults, port: 0) {
             .init(enabledOrderedIDs: [], knownIDs: [], snapshots: [:])
@@ -35,7 +38,7 @@ final class LocalUsageServerSettingsTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let server = server(defaults)
         defer { server.isEnabled = false }
-        server.start()
+        server.isEnabled = true
         try await waitFor { server.boundPort != nil }
         let port = try XCTUnwrap(server.boundPort.flatMap(NWEndpoint.Port.init(rawValue:)))
         let connection = NWConnection(host: "127.0.0.1", port: port, using: .tcp)
@@ -65,7 +68,7 @@ final class LocalUsageServerSettingsTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let server = server(defaults)
         defer { server.isEnabled = false }
-        server.start()
+        server.isEnabled = true
         try await waitFor { server.boundPort != nil }
         let port = try XCTUnwrap(server.boundPort.flatMap(NWEndpoint.Port.init(rawValue:)))
         let clients = (0..<16).map { _ in NWConnection(host: "127.0.0.1", port: port, using: .tcp) }
@@ -99,7 +102,7 @@ final class LocalUsageServerSettingsTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let owner = server(defaults)
         defer { owner.isEnabled = false }
-        owner.start()
+        owner.isEnabled = true
         try await waitFor { owner.boundPort != nil }
         let port = try XCTUnwrap(owner.boundPort)
         let other = LocalUsageServer(defaults: defaults, port: port) {

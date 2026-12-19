@@ -6,14 +6,14 @@ test('Local HTTP API changes only the preview and points to the Mac app', async 
   const app = page.locator('[data-mock]');
   await app.getByRole('tab', { name: 'Advanced', exact: true }).click();
   const setting = app.getByRole('switch', { name: 'Local HTTP API', exact: true });
-  await expect(setting).toHaveAttribute('aria-checked', 'true');
-  await setting.click();
   await expect(setting).toHaveAttribute('aria-checked', 'false');
+  await setting.click();
+  await expect(setting).toHaveAttribute('aria-checked', 'true');
   await expect(app.locator('[data-pill]')).toHaveText('Preview value changed. Apply this setting in the Mac app.');
   await page.reload();
   await openSettings(page);
   await app.getByRole('tab', { name: 'Advanced', exact: true }).click();
-  await expect(setting).toHaveAttribute('aria-checked', 'false');
+  await expect(setting).toHaveAttribute('aria-checked', 'true');
 });
 
 test('Accounts confirms switching and preserves both registered account limits', async ({ page }) => {

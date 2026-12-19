@@ -112,7 +112,7 @@ export const settingGroups: SettingGroup[] = [
   { id: 'privacy', title: 'Privacy', tab: 'Advanced', rows: [
     { id: 'privacyMode', label: 'Privacy Mode', control: { kind: 'toggle', on: false },
       info: 'Hides dashboard account names and disables renaming. Dashboard account actions show masked emails. Accounts stays visible and editable. During screen sharing or recording, the menu bar shows only the egasu icon.' },
-    { id: 'localHTTPAPI', label: 'Local HTTP API', control: { kind: 'toggle', on: true },
+    { id: 'localHTTPAPI', label: 'Local HTTP API', control: { kind: 'toggle', on: false },
       info: 'Lets other apps on this Mac read usage at 127.0.0.1:6736. Turning this off closes existing connections and keeps the CLI available.' },
     { id: 'shareAnonymousUsage', label: 'Share Anonymous Usage', control: { kind: 'toggle', on: false },
       info: 'Shares anonymous usage counts and error types to help improve egasu. No account details, credentials, or usage values are sent.' },
