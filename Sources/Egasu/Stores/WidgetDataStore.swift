@@ -705,6 +705,9 @@ final class WidgetDataStore {
         var result = result
         result.refreshCancelled = false
         switch feed {
+        case .claude:
+            // 공개 공지는 알림 전용. 확률 지표나 사용자 한도를 만들지 않음.
+            return
         case .codex:
             guard codexResetWatch != result else { return }
             codexResetWatch = result

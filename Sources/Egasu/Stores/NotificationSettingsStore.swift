@@ -8,6 +8,7 @@ import Observation
 final class NotificationSettingsStore {
     private let defaults: UserDefaults
 
+    private static let claudeResetAnnouncementsKey = "openusage.notifications.claudeResetAnnouncements"
     private static let codexResetWatchKey = "openusage.notifications.codexResetWatch"
     private static let antigravityResetWatchKey = "openusage.notifications.antigravityResetWatch"
 
@@ -40,6 +41,7 @@ final class NotificationSettingsStore {
         }
     }
 
+    var onClaudeResetAnnouncementsChange: (@MainActor () -> Void)?
     var onCodexResetWatchChange: (@MainActor () -> Void)?
     var onAntigravityResetWatchChange: (@MainActor () -> Void)?
 
@@ -72,6 +74,14 @@ final class NotificationSettingsStore {
         didSet { defaults.set(quotaRecovered, forKey: PaceMilestone.quotaRecovered.settingKey) }
     }
 
+    var claudeResetAnnouncements: Bool {
+        didSet {
+            guard oldValue != claudeResetAnnouncements else { return }
+            defaults.set(claudeResetAnnouncements, forKey: Self.claudeResetAnnouncementsKey)
+            onClaudeResetAnnouncementsChange?()
+        }
+    }
+
     var codexResetWatch: Bool {
         didSet {
             guard oldValue != codexResetWatch else { return }
@@ -90,6 +100,7 @@ final class NotificationSettingsStore {
 
     func isResetWatchOn(_ feed: ResetWatchFeed) -> Bool {
         switch feed {
+        case .claude: claudeResetAnnouncements
         case .codex: codexResetWatch
         case .antigravity: antigravityResetWatch
         }
@@ -106,6 +117,7 @@ final class NotificationSettingsStore {
         self.claudeCreditExpiry = defaults.bool(forKey: Self.claudeCreditExpiryKey)
         self.codexCreditExpiry = defaults.bool(forKey: Self.creditExpiryKey)
         self.antigravityCreditExpiry = defaults.bool(forKey: Self.antigravityCreditExpiryKey)
+        self.claudeResetAnnouncements = defaults.bool(forKey: Self.claudeResetAnnouncementsKey)
         self.codexResetWatch = defaults.bool(forKey: Self.codexResetWatchKey, default: false)
         self.antigravityResetWatch = defaults.bool(forKey: Self.antigravityResetWatchKey, default: false)
     }
@@ -123,6 +135,7 @@ final class NotificationSettingsStore {
     /// trigger 하나 이상 on 여부 — 권한 요청 시점과 Settings 권한 notice 표시 판단에 사용
     var anyEnabled: Bool {
         weeklyMonthlyResetReminders || claudeCreditExpiry || codexCreditExpiry || antigravityCreditExpiry
-            || PaceMilestone.allCases.contains(where: isOn) || codexResetWatch || antigravityResetWatch
+            || PaceMilestone.allCases.contains(where: isOn) || claudeResetAnnouncements || codexResetWatch
+            || antigravityResetWatch
     }
 }

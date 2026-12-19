@@ -47,6 +47,10 @@
 "Claude Weekly" = "Claude 週間";
 "Antigravity Reset Watch" = "Antigravityリセット予測";
 "Argon Weekly" = "Argon 週間";
+"Claude Reset Announcements" = "Claude リセットのお知らせ";
+"Reset Announcement" = "リセットのお知らせ";
+"Claude Resets reports an upcoming limit reset. Check which plans are included." = "Claude Resets に上限リセットの予告が掲載されました。対象プランをご確認ください。";
+"Claude Resets reports a limit reset. Check your account for availability." = "Claude Resets に上限リセットのお知らせが掲載されました。アカウントで適用状況をご確認ください。";
 "Codex Reset Watch" = "Codexリセット予測";
 "Completions" = "コード補完";
 "Cost" = "費用";

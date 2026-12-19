@@ -10,7 +10,7 @@ enum WidgetDataResolver {
     ) -> WidgetData {
         var result: WidgetData
         let metricID = ProviderAccountID.canonicalMetricID(descriptor.id)
-        if let feed = ResetWatchFeed.allCases.first(where: { $0.metricID == metricID }) {
+        if let feed = ResetWatchFeed.allCases.first(where: { $0 != .claude && $0.metricID == metricID }) {
             let resetWatch = feed == .antigravity ? antigravityResetWatch : codexResetWatch
             if let watch = resetWatch.watch {
                 result = WidgetData(

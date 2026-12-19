@@ -2,6 +2,7 @@ import Foundation
 
 /// 공개 Reset Watch 출처 — 프로바이더별 엔드포인트·응답 형식·알림 문구.
 enum ResetWatchFeed: String, CaseIterable, Sendable {
+    case claude
     case codex
     case antigravity
 
@@ -10,6 +11,7 @@ enum ResetWatchFeed: String, CaseIterable, Sendable {
 
     var statusEndpoint: URL {
         switch self {
+        case .claude: URL(string: "https://clauderesets.com/api/v1/status")!
         case .codex: URL(string: "https://codex-resets.com/api/v1/status")!
         case .antigravity: URL(string: "https://agyresets.com/api/v1/status")!
         }
@@ -19,7 +21,7 @@ enum ResetWatchFeed: String, CaseIterable, Sendable {
     var votesEndpoint: URL? {
         switch self {
         case .codex: URL(string: "https://codex-resets.com/api/watch/votes")!
-        case .antigravity: nil
+        case .claude, .antigravity: nil
         }
     }
 
@@ -27,6 +29,7 @@ enum ResetWatchFeed: String, CaseIterable, Sendable {
 
     var settingLabel: String {
         switch self {
+        case .claude: L10n.metrics("Claude Reset Announcements")
         case .codex: L10n.metrics("Codex Reset Watch")
         case .antigravity: L10n.metrics("Antigravity Reset Watch")
         }
@@ -37,13 +40,15 @@ enum ResetWatchFeed: String, CaseIterable, Sendable {
 
     var scheduledNotificationBody: String {
         switch self {
+        case .claude: L10n.metrics("Claude Resets reports an upcoming limit reset. Check which plans are included.")
         case .codex: L10n.metrics("A community report lists an upcoming Codex reset.")
         case .antigravity: L10n.metrics("A public report lists an upcoming Antigravity reset.")
         }
     }
 
-    var forecastNotificationBody: String {
+    var unscheduledNotificationBody: String {
         switch self {
+        case .claude: L10n.metrics("Claude Resets reports a limit reset. Check your account for availability.")
         case .codex: L10n.metrics("A new community forecast for a Codex reset is available.")
         case .antigravity: L10n.metrics("A new public forecast for an Antigravity reset is available.")
         }
