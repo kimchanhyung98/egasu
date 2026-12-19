@@ -9,6 +9,7 @@ struct SettingsLabsTab: View {
             settings: container.softLimitSettings,
             accounts: { quotaAccounts },
             commandLineTool: commandLineTool,
+            localAPI: container.localAPI,
             recommendations: container.accountRecommendationSettings
         )
     }
@@ -72,6 +73,7 @@ struct SettingsLabsSections: View {
     let settings: SoftLimitSettingsStore
     let accounts: () -> [SoftLimitAccountStatus]
     let commandLineTool: CommandLineToolInstaller
+    let localAPI: LocalUsageServer
     let recommendations: AccountRecommendationSettingsStore
 
     var body: some View {
@@ -80,6 +82,6 @@ struct SettingsLabsSections: View {
             .foregroundStyle(.secondary)
         AccountRecommendationSettingsSection(settings: recommendations)
         SoftLimitSettingsSection(settings: settings, accounts: accounts, commandLineTool: commandLineTool)
-        TerminalHelperSettingsSection(commandLineTool: commandLineTool)
+        TerminalHelperSettingsSection(localAPI: localAPI, commandLineTool: commandLineTool)
     }
 }

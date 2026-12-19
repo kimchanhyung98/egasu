@@ -120,14 +120,14 @@ final class SettingsLabsTabTests: XCTestCase {
                                 settings: settings,
                                 accounts: { [account] },
                                 commandLineTool: helper,
+                                localAPI: LocalUsageServer(defaults: defaults, labsAvailable: true) {
+                                    .init(enabledOrderedIDs: [], knownIDs: [], snapshots: [:])
+                                },
                                 recommendations: recommendations
                             )
                         } else {
                             SettingsAdvancedSections(
                                 privacy: privacy,
-                                localAPI: LocalUsageServer(defaults: defaults) {
-                                    .init(enabledOrderedIDs: [], knownIDs: [], snapshots: [:])
-                                },
                                 telemetry: telemetry,
                                 tokscaleSync: TokscaleSyncStore(defaults: defaults)
                             )
@@ -138,7 +138,7 @@ final class SettingsLabsTabTests: XCTestCase {
                     .contentMargins(.horizontal, PanelMetrics.margin - 20, for: .scrollContent)
                     .contentMargins(.top, DashboardContentView.barGap - 20, for: .scrollContent)
                 }
-                .frame(width: PanelMetrics.width, height: tab == .labs ? 740 : 580)
+                .frame(width: PanelMetrics.width, height: tab == .labs ? 830 : 580)
                 .background(Theme.panelBody)
                 .environment(state)
                 .environment(updater)
@@ -151,9 +151,15 @@ final class SettingsLabsTabTests: XCTestCase {
             }
             let image = try XCTUnwrap(bitmap.cgImage)
             let text = try await recognizedText(in: image, language: language)
+            if tab == .advanced {
+                XCTAssertFalse(text.contains("copylogpath"))
+                XCTAssertTrue(text.contains("usagesync"))
+                XCTAssertTrue(text.contains("revealinfinder"))
+            }
             for key in [
                 "Soft Limit", "Weekly and Monthly", "Quota Status", "Terminal Commands", "Copy Command",
-                "Terminal Helper", "Privacy Mode", "Copy System Information…", "Account Recommendations",
+                "Developer Tools", "Local HTTP API", "Terminal Helper", "Privacy Mode", "Copy System Information…",
+                "Switch Recommendations",
             ] {
                 let label = L10n.withLanguage(language) { L10n.settings(key).filter(\.isLetter).lowercased() }
                 let advanced = ["Privacy Mode", "Copy System Information…"].contains(key)

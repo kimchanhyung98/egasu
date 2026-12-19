@@ -7,14 +7,9 @@ struct AccountRecommendationSettingsSection: View {
         @Bindable var settings = settings
         Section {
             Toggle(isOn: $settings.enabled) {
-                SettingsTitle(
-                    title: L10n.settings("Enabled"),
-                    info: L10n.settings(
-                        "Suggest another Claude or Codex account. Switching always requires confirmation."
-                    )
-                )
+                Text(L10n.settings("Enabled"))
             }
-            .accessibilityLabel(L10n.settings("Enable Account Recommendations"))
+            .accessibilityLabel(L10n.settings("Enable Switch Recommendations"))
             if settings.enabled {
                 RecommendationPercentField(
                     title: L10n.settings("Recommend At"),
@@ -31,7 +26,7 @@ struct AccountRecommendationSettingsSection: View {
 
             }
         } header: {
-            Text(L10n.settings("Account Recommendations"))
+            Text(L10n.settings("Switch Recommendations"))
         }
     }
 }

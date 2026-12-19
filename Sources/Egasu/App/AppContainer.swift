@@ -59,7 +59,7 @@ final class AppContainer {
     private var accountAssembly: ProviderAccountAssembly
     /// 온디맨드 credential 재탐지(Customize "Reset All")용으로 보관하는 provider runtime 목록.
     private(set) var providers: [ProviderRuntime]
-    /// 127.0.0.1:6736의 읽기 전용 로컬 사용량 API. 수신 실패 시 고급 설정에 안내.
+    /// 127.0.0.1:6736의 읽기 전용 로컬 사용량 API. 수신 실패 시 실험실에 안내.
     let localAPI: LocalUsageServer
     /// 주기 refresh와 shared-home 재인증 reconciliation task 수명.
     private let refreshTask = AccountRefreshTaskHolder()
@@ -352,7 +352,7 @@ final class AppContainer {
         }
 
         self.privacy = MenuBarPrivacyStore()
-        self.localAPI = LocalUsageServer(state: { [layout, enablement, dataStore] in
+        self.localAPI = LocalUsageServer(labsAvailable: labsAvailable) { [layout, enablement, dataStore] in
             LocalUsageAPI.State(
                 enabledOrderedIDs: layout.orderedProviderIDs().filter { enablement.isEnabled($0) },
                 knownIDs: Set(dataStore.knownProviderIDs),
@@ -360,7 +360,7 @@ final class AppContainer {
                 limitDescriptors: dataStore.limitDescriptorsByProvider,
                 errors: dataStore.providerErrors
             )
-        })
+        }
         Self.configureQuotaNotificationNames(dataStore: dataStore, accounts: accounts, profiles: accountProfiles) {
             [weak self] in
             self?.accountProfileID(for: $0)

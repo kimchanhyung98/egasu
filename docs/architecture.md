@@ -25,7 +25,8 @@ SwiftPM 패키지는 공용 모듈 `Egasu`와 `DesktopWidgetSupport`, 실행 타
 
 `AppContainer`는 GUI 앱의 주요 구성 요소를 연결하는 지점.
 시작 시 `ProviderCatalog`의 프로바이더 목록으로 `WidgetRegistry` 구성.
-필요한 스토어를 생성한 뒤 주기적 새로 고침과 로컬 HTTP API 시작.
+필요한 스토어를 생성한 뒤 주기적 새로 고침 시작.
+로컬 HTTP API는 베타 업데이트와 실험실의 API 설정이 모두 켜진 경우에만 시작.
 구성 요소 사이의 의존성은 여기서 전달해 개별 테스트 지원.
 프로바이더는 조회 결과를 `ProviderSnapshot`으로 반환하고 `ProviderRefreshCoordinator`는 현재 계정의 결과를 확정한 뒤 기록.
 인증 저장·계정 복구 등 개별 작업의 실패는 해당 단계에서 `AppDiagnostics`에 전달.
@@ -512,6 +513,7 @@ macOS 26(Tahoe)에서 사용하는 Liquid Glass 등 최신 UI API는 이전 버�
 
 ## 로컬 HTTP API
 
+베타 업데이트를 끄면 API 설정을 해제하고 기존 연결 종료.
 로컬 HTTP API가 켜져 있으면 루프백 서버가 `127.0.0.1:6736`에서 현재 사용량을 JSON으로 제공.
 끄면 수신기와 연결을 종료하고 대기 중인 요청도 폐기.
 엔드포인트와 개인정보 보호상 고려 사항은 [로컬 HTTP API](/docs/local-http-api.md) 참조.

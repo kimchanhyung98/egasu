@@ -165,6 +165,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             )
         }
         updater.onBetaChannelChange = { [weak container] enabled in
+            container?.localAPI.setLabsAvailable(enabled)
             container?.softLimitSettings.setLabsAvailable(enabled)
             container?.accountRecommendationSettings.setLabsAvailable(enabled)
             container?.popover.reconcileSettingsTab(betaUpdatesEnabled: enabled)

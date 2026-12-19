@@ -235,7 +235,12 @@ final class CommandLineToolInstallerTests: XCTestCase {
                 return .cancelled
             }
         )
-        let host = NSHostingView(rootView: Form { TerminalHelperSettingsSection(commandLineTool: installer) })
+        let api = LocalUsageServer(labsAvailable: true) {
+            .init(enabledOrderedIDs: [], knownIDs: [], snapshots: [:])
+        }
+        let host = NSHostingView(
+            rootView: Form { TerminalHelperSettingsSection(localAPI: api, commandLineTool: installer) }
+        )
         let window = NSWindow(
             contentRect: .init(x: 0, y: 0, width: 360, height: 180),
             styleMask: [.titled],

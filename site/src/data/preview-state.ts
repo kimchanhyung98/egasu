@@ -46,7 +46,10 @@ export function changePreference(state: PreviewState, id: string, value: unknown
     throw new Error(`Invalid preview setting: ${id}`);
   }
   const preferences = { ...state.preferences, [id]: value as string | boolean };
-  if (!preferences.betaUpdates) preferences.softLimitEnabled = false;
+  if (!preferences.betaUpdates) {
+    preferences.softLimitEnabled = false;
+    preferences.localHTTPAPI = false;
+  }
   if (id === 'warning' && parseInt(String(preferences.critical)) >= parseInt(String(value))) {
     preferences.critical = `${parseInt(String(value)) - 5}% left`;
   }

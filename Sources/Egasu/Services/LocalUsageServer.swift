@@ -21,23 +21,36 @@ final class LocalUsageServer {
     private(set) var boundPort: UInt16?
     var activeConnectionCount: Int { connections.count }
 
+    private var labsAvailable: Bool
+    private var storedEnabled: Bool
+
     var isEnabled: Bool {
-        didSet {
-            guard oldValue != isEnabled else { return }
-            defaults.set(isEnabled, forKey: Self.enabledKey)
-            if isEnabled { start() } else { stop() }
+        get { storedEnabled }
+        set {
+            guard !newValue || labsAvailable, newValue != storedEnabled else { return }
+            storedEnabled = newValue
+            defaults.set(newValue, forKey: Self.enabledKey)
+            if newValue { start() } else { stop() }
         }
     }
 
     init(
         defaults: UserDefaults = .standard,
+        labsAvailable: Bool,
         port: UInt16 = LocalUsageServer.port,
         state: @escaping @MainActor () -> LocalUsageAPI.State
     ) {
         self.defaults = defaults
         self.requestedPort = port
         self.state = state
-        isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
+        self.labsAvailable = labsAvailable
+        storedEnabled = defaults.bool(forKey: Self.enabledKey)
+        if !labsAvailable { isEnabled = false }
+    }
+
+    func setLabsAvailable(_ available: Bool) {
+        labsAvailable = available
+        if !available { isEnabled = false }
     }
 
     /// 이전 수신기에서 대기하던 요청은 다시 켠 뒤에도 처리하지 않음.

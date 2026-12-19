@@ -1,4 +1,4 @@
-import { test, expect, openHome, openSettings, chooseSetting, allUsage, accountDetail, openAccounts } from './fixtures';
+import { test, expect, openHome, openSettings, enableLabs, chooseSetting, allUsage, accountDetail, openAccounts } from './fixtures';
 
 test('Local HTTP API changes only the preview and points to the Mac app', async ({ page }) => {
   await openHome(page);
@@ -6,13 +6,19 @@ test('Local HTTP API changes only the preview and points to the Mac app', async 
   const app = page.locator('[data-mock]');
   await app.getByRole('tab', { name: 'Advanced', exact: true }).click();
   const setting = app.getByRole('switch', { name: 'Local HTTP API', exact: true });
-  await expect(setting).toHaveAttribute('aria-checked', 'true');
-  await setting.click();
+  await expect(setting).toBeHidden();
+  await enableLabs(page);
   await expect(setting).toHaveAttribute('aria-checked', 'false');
+  await setting.click();
+  await expect(setting).toHaveAttribute('aria-checked', 'true');
   await expect(app.locator('[data-pill]')).toHaveText('Preview value changed. Apply this setting in the Mac app.');
   await page.reload();
   await openSettings(page);
-  await app.getByRole('tab', { name: 'Advanced', exact: true }).click();
+  await enableLabs(page);
+  await expect(setting).toHaveAttribute('aria-checked', 'true');
+  await app.getByRole('tab', { name: 'General', exact: true }).click();
+  await app.getByRole('switch', { name: 'Beta Updates', exact: true }).click();
+  await enableLabs(page);
   await expect(setting).toHaveAttribute('aria-checked', 'false');
 });
 

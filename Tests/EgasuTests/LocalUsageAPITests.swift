@@ -150,7 +150,7 @@ final class LocalUsageAPITests: XCTestCase {
             refreshedAt: EgasuISO8601.date(from: "2026-03-26T11:16:29.000Z")!
         )
         let resolved = state.resolvingDisplayNames(["claude@ab12cd34": "Claude — acme@example.com"])
-        let server = LocalUsageServer(state: { resolved })
+        let server = LocalUsageServer(labsAvailable: true) { resolved }
 
         let usage = server.route(head: "GET /v1/usage HTTP/1.1\r\nHost: localhost\r\n")
         let array = try XCTUnwrap(try json(usage.body) as? [[String: Any]])
@@ -253,7 +253,7 @@ final class LocalUsageServerRequestLineTests: XCTestCase {
     @MainActor
     func testQueryOnlyRequestRoutesToNotFound() {
         let state = LocalUsageAPI.State(enabledOrderedIDs: [], knownIDs: [], snapshots: [:])
-        let server = LocalUsageServer(state: { state })
+        let server = LocalUsageServer(labsAvailable: true) { state }
 
         let response = server.route(head: "GET ? HTTP/1.1\r\nHost: localhost\r\n")
 
@@ -284,10 +284,10 @@ final class LocalUsageServerRequestLineTests: XCTestCase {
     func testRouteAcceptsOnlyLoopbackHostWithoutOrigin() {
         var stateReads = 0
         let state = LocalUsageAPI.State(enabledOrderedIDs: [], knownIDs: [], snapshots: [:])
-        let server = LocalUsageServer(state: {
+        let server = LocalUsageServer(labsAvailable: true) {
             stateReads += 1
             return state
-        })
+        }
 
         for host in ["127.0.0.1", "127.0.0.1:6736", "localhost", "LOCALHOST:6736"] {
             XCTAssertEqual(server.route(head: "GET /v1/usage HTTP/1.1\r\nHost: \(host)\r\n").status, 200, host)

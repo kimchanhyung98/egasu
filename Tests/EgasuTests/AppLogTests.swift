@@ -173,9 +173,9 @@ final class AppLogTests: XCTestCase {
     @MainActor
     func testLocalAPIDoesNotLogUntrustedRequestText() throws {
         AppLog.reloadLevel(.debug)
-        let server = LocalUsageServer(state: {
+        let server = LocalUsageServer(labsAvailable: true) {
             LocalUsageAPI.State(enabledOrderedIDs: [], knownIDs: [], snapshots: [:], limitDescriptors: [:], errors: [:])
-        })
+        }
         _ = server.route(head: "GET /v1/limits?token=OPAQUE_PRIVATE_VALUE HTTP/1.1\r\nHost: localhost\r\n")
         _ = server.route(head: "GET /v1/limits/PRIVATE_LIMITS_ACCOUNT_ID HTTP/1.1\r\nHost: localhost\r\n")
         _ = server.route(head: "GET /v1/usage/PRIVATE_USAGE_ACCOUNT_ID HTTP/1.1\r\nHost: localhost\r\n")
@@ -194,9 +194,9 @@ final class AppLogTests: XCTestCase {
     @MainActor
     func testLocalAPIQueryOnlyTargetsLogUnknownRoute() throws {
         AppLog.reloadLevel(.debug)
-        let server = LocalUsageServer(state: {
+        let server = LocalUsageServer(labsAvailable: true) {
             LocalUsageAPI.State(enabledOrderedIDs: [], knownIDs: [], snapshots: [:])
-        })
+        }
 
         for path in ["?", "?/v1/usage", "?/v1/limits", "?/v1/usage/PRIVATE_ACCOUNT"] {
             XCTAssertEqual(server.route(head: "GET \(path) HTTP/1.1\r\nHost: localhost\r\n").status, 404)

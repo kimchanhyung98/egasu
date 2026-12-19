@@ -165,8 +165,9 @@ Claude의 계정별 429 대기 시각·연속 제한 횟수·마지막 정상 �
 
 ## 로컬 HTTP API
 
-기본 설정에서 같은 Mac의 다른 앱은 [로컬 HTTP API](/docs/local-http-api.md)로 사용량 조회 가능.
-[고급 → 개인정보 보호](/docs/settings.md#개인정보-보호)에서 **로컬 HTTP API**를 끄면 수신 중단과 기존 연결 종료.
+[로컬 HTTP API](/docs/local-http-api.md)의 기본값은 꺼짐.
+베타 업데이트를 켠 뒤 [실험실 → 개발자 도구](/docs/settings.md#개발자-도구)에서 **로컬 HTTP API**를 켜면 같은 Mac의 다른 앱에서 사용량 조회 가능.
+API 또는 베타 업데이트를 끄면 수신 중단과 기존 연결 종료.
 화면 공유 중 메뉴 막대를 가리는 개인정보 보호 모드와 별도 설정.
 
 ## Share Screenshot
@@ -246,7 +247,7 @@ Tokscale은 iCloud 동기화·익명 분석과 별개인 공개 공유 기능.
 iCloud 동기화나 Share Anonymous Usage를 켜도 Tokscale은 실행되지 않음.
 Tokscale 상태 변경도 두 설정에 영향을 주지 않음.
 앱 실행·일반 새로 고침·백그라운드 작업·위젯 갱신·`egasu` CLI·로컬 HTTP API 요청은 Bun 설치나 Tokscale 실행을 시작하지 않음.
-Settings의 **Usage Sync**에서 공개 공유임을 안내하고 공식 개인정보 처리방침 연결 제공.
+설정 → 고급 → 개인정보 보호의 **사용량 동기화**에서 공개 공유임을 안내하고 공식 개인정보 처리방침 연결 제공.
 
 Settings의 명시적 **Sync**에서만 다음 명령 실행:
 
