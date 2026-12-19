@@ -163,7 +163,8 @@ VoiceOver에서 조회 오류·오래됨 상태의 안내 확인.
 
 ## 총 지출
 
-대시보드 위쪽에 표시하는 카드.
+대시보드 위쪽의 합산 카드로 기본값은 끄기.
+[Settings → Display → Usage](/docs/settings.md#사용량)에서 **Show Total Spend**(총 지출 표시)로 켜기.
 켜진 프로바이더 중 하나라도 기간별 비용·토큰을 추적하면(Claude, Codex, Cursor, Antigravity, Copilot, Devin, Grok, Kimi, Kiro, OpenCode, OpenRouter, Z.ai) 표시.
 도넛 안쪽 원이나 오른쪽 범례 값을 클릭하면 **Cost**(비용) → **Cost/MTok** → **Tokens**(토큰) → **Cost** 순서로 전환.
 중앙 클릭 영역은 글자 주변의 빈 공간을 포함한 원 전체이며, 바깥의 색상 링은 전환 대상에서 제외.
@@ -208,8 +209,6 @@ Kiro는 로컬 CLI V3의 턴별 크레딧 환산 비용과 대화 길이 기반 
 실제 청구액이나 측정 토큰 수가 아니며, 응답 이력이 없는 유료 턴이 섞인 기간은 Cost만 표시.
 계산 기준과 범위는 [Kiro](/docs/providers/kiro.md#상단-통계-지원-범위) 참조.
 활성 지표에 보여 줄 값이 없는 기간에는 카드를 숨기지 않고 간결한 빈 상태 표시.
-카드가 아예 필요 없다면?
-[Settings → Display → Usage](/docs/settings.md#사용량)의 **Show Total Spend**(총 지출 표시)로 끄기.
 
 ## 행
 
@@ -231,6 +230,7 @@ Kiro는 로컬 CLI V3의 턴별 크레딧 환산 비용과 대화 길이 기반 
   초기화권 만료처럼 다른 곳의 남은 시간에도 같은 표기 적용.
 - 막대에 마우스를 올리면 초기화 시점 속도 예측(`~35% left at reset`, `~12% over limit at reset` 등).
 - **Pace Marks**를 켜면([Settings](/docs/settings.md#사용량)) 막대에 균등 속도 눈금 표시.
+  기본값은 켜기.
   유효한 초기화 시각·주기가 필요하며, 기간 시작 직후와 미시작·소진 상태는 제외.
 - **실험실 → 소프트 한도**(Labs → Soft Limit)를 켜면 해당 주간·월간 구독 한도의 사용량 막대 안에 기준선 표시.
   미니멀·카드 레이아웃과 공유 이미지에서 선을 막대 높이만큼 표시.

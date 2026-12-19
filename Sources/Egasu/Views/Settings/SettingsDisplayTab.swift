@@ -3,7 +3,7 @@ import SwiftUI
 /// Display 탭 — 메뉴 막대, All Usage 레이아웃, 사용량 표시.
 struct SettingsDisplayTab: View {
     @Environment(WidgetDataStore.self) private var dataStore
-    @AppStorage(TotalSpendSetting.key) private var showTotalSpend = true
+    @AppStorage(TotalSpendSetting.key) private var showTotalSpend = TotalSpendSetting.defaultValue
 
     var body: some View {
         @Bindable var store = dataStore

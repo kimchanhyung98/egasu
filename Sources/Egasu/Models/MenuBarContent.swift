@@ -110,7 +110,7 @@ enum MenuBarContentBuilder {
     static func build(
         board: PriorityBoard,
         limit: MenuBarLimit,
-        selection: MenuBarSelection = .runningOut,
+        selection: MenuBarSelection = .priority,
         multiAccountFamilies: Set<String> = [],
         style: MenuBarStyle = .text,
         showMetricLabels: Bool = true,

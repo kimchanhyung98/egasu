@@ -35,6 +35,15 @@ test('automatic update checks default on and preserve saved choices', () => {
   }
 });
 
+test('menu bar items default to Priority and preserve saved choices', () => {
+  assert.equal(initialPreviewState().preferences.menuBarItems, 'Priority');
+  assert.equal(restorePreviewState({ preferences: {}, activeAccounts: {} }).preferences.menuBarItems, 'Priority');
+  for (const menuBarItems of ['Running Out', 'Pinned Only']) {
+    const restored = restorePreviewState({ preferences: { menuBarItems }, activeAccounts: {} });
+    assert.equal(restored.preferences.menuBarItems, menuBarItems);
+  }
+});
+
 test('panel enlargement defaults off and restores either saved choice', () => {
   const initial = initialPreviewState();
   assert.equal(initial.preferences.panelZoom, false);

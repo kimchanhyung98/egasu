@@ -68,11 +68,14 @@ test('display settings and separate account cards survive a reload', async ({ pa
   await openHome(page);
   const app = page.locator('[data-mock]');
   await openSettings(page);
+  await expect(app).toHaveAttribute('data-pacing', 'true');
+  await expect(app.locator('.am-spend-card')).toHaveAttribute('hidden', '');
   await chooseSetting(page, 'Theme', 'Dark');
   await chooseSetting(page, 'All Usage Layout', 'Cards');
   await chooseSetting(page, 'Time Format', '12-hour');
   await chooseSetting(page, 'Show Usage As', 'Left');
   await chooseSetting(page, 'Reset Times', 'Countdown');
+  await app.getByRole('switch', { name: 'Pace Marks', exact: true }).click();
   await app.getByRole('switch', { name: 'Show Total Spend', exact: true }).click();
   await page.reload();
   await expect(app).toHaveAttribute('data-theme', 'dark');
@@ -80,7 +83,8 @@ test('display settings and separate account cards survive a reload', async ({ pa
   await expect(app).toHaveAttribute('data-mode', 'left');
   await expect(app).toHaveAttribute('data-reset', 'relative');
   await allUsage(page);
-  await expect(app.locator('.am-spend-card')).toBeHidden();
+  await expect(app).toHaveAttribute('data-pacing', 'false');
+  await expect(app.locator('.am-spend-card')).toBeVisible();
   await expect(app.locator('[data-family="claude"] .am-account-caption [data-account-name]')).toHaveText(['Account 1', 'Account 2']);
   await expect(app.locator('[data-card="claude-account-1"]')).toBeVisible();
   await expect(app.locator('[data-card="claude-account-2"]')).toBeVisible();
