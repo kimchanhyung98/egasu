@@ -181,7 +181,7 @@ final class ClaudeResetAnnouncementTests: XCTestCase {
                 return attempts > 1
             }
         )
-        for isConfirmed in [false, true, true] {
+        for isConfirmed in [false, true, true, false] {
             let event = ClaudeResetAnnouncement(
                 id: "same",
                 reportedAt: start.addingTimeInterval(-60),
