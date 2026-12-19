@@ -255,8 +255,8 @@ Settings의 권한 요청과 거부 안내는 이 스토어의 활성 설정을 
 flowchart LR
     Usage[사용량 스냅샷] --> Quota[QuotaNotificationEvaluator]
     Store[CodexResetWatchStore] --> Coordinator[CodexResetWatchCoordinator]
-    Coordinator --> Watch[CodexResetWatchNotificationEvaluator]
-    Coordinator --> Display[WidgetDataStore 표시]
+    Coordinator -->|Claude 공지와 Codex·Antigravity 예측| Watch[CodexResetWatchNotificationEvaluator]
+    Coordinator -->|Codex·Antigravity 예측| Display[WidgetDataStore 표시]
     Quota --> Notifications[AppNotifications]
     Watch --> Notifications
     Usage --> Reset[QuotaResetReminders]
@@ -273,7 +273,7 @@ flowchart LR
 권한 확인 대기 중에도 계정 연결·프로바이더 활성화·개별 알림 설정의 현재 상태 재확인.
 할당량 알림의 표시명은 카드에 연결된 등록 계정명을 매번 조회하며, 이름 변경·계정 전환 후에도 현재 매핑 사용.
 등록 계정 연결이 없는 카드는 기존 프로바이더 표시명 유지.
-`CodexResetWatchNotificationEvaluator`는 계정과 무관한 공개 예측·예정 이벤트 판정.
+`CodexResetWatchNotificationEvaluator`는 계정과 무관한 공개 예측·예정·확인 공지 판정.
 
 `QuotaResetReminders`는 Claude·Codex·Cursor의 계정별 주간·월간 한도 초기화 시각을 기준으로 예약.
 `CodexCreditExpiryReminders`는 조회한 사용자의 초기화권 만료 목록과 소비 영수증으로 예약 수량 판정.
