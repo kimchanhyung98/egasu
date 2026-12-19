@@ -2,6 +2,54 @@
 
 This changelog starts with v0.8.0, the first release of this fork.
 
+## v1.2.0
+
+### New Features
+
+- 초기화 알림을 공통 설정과 프로바이더별 설정으로 구분.
+  Claude의 **초기화 예측**을 켜면 Claude Resets에서 공개한 초기화 예고와 확인 공지를 알림으로 수신.
+  기본값은 꺼짐이며 개인 계정의 초기화 완료 여부와 별개.
+  [#393](https://github.com/kimchanhyung98/egasu/pull/393) by @kimchanhyung98
+- Codex 계정 상세에서 초기화권 자동 사용 예정 시각과 만료 시각, 사용 대상을 확인할 수 없는 사유 표시.
+  [#389](https://github.com/kimchanhyung98/egasu/pull/389) by @kimchanhyung98
+- 설정에서 현재 메뉴 막대의 지표 개수와 표시되지 않는 사유 안내.
+  [#385](https://github.com/kimchanhyung98/egasu/pull/385) by @kimchanhyung98
+- 앱·macOS 버전과 실행 아키텍처를 미리 확인한 뒤 시스템 정보 복사 가능.
+  [#388](https://github.com/kimchanhyung98/egasu/pull/388) by @kimchanhyung98
+- 개인정보 보호 섹션에서 사용량 동기화와 Tokscale 기기 이름을 함께 관리.
+  [#397](https://github.com/kimchanhyung98/egasu/pull/397) by @kimchanhyung98
+
+### Bug Fixes
+
+- Claude 토큰 갱신 후 사용량 조회가 반복되는 문제와 무료 플랜에 이전 사용량 배수가 남는 문제 수정.
+  [#376](https://github.com/kimchanhyung98/egasu/pull/376) · [#377](https://github.com/kimchanhyung98/egasu/pull/377) by @kimchanhyung98
+- Codex에서 선택한 홈의 키체인 로그인만 사용하도록 수정.
+  [#383](https://github.com/kimchanhyung98/egasu/pull/383) by @kimchanhyung98
+- Claude·Codex 한도 조회에 성공하고 일부 로컬 이력만 읽지 못하면 **History Incomplete**로 구분.
+  [#386](https://github.com/kimchanhyung98/egasu/pull/386) by @kimchanhyung98
+- Cursor 무료 계정의 요청 한도 누락과 Antigravity 무료 등급 표시 오류 수정.
+  [#378](https://github.com/kimchanhyung98/egasu/pull/378) · [#379](https://github.com/kimchanhyung98/egasu/pull/379) by @kimchanhyung98
+- Copilot 무료 계정의 불필요한 조직 조회 방지.
+  GitHub가 지정한 재시도 시각을 반영하고 로그인 변경 시 이전 계정의 한도와 플랜이 남는 문제 수정.
+  [#380](https://github.com/kimchanhyung98/egasu/pull/380) · [#391](https://github.com/kimchanhyung98/egasu/pull/391) · [#392](https://github.com/kimchanhyung98/egasu/pull/392) by @kimchanhyung98
+- OpenCode와 Z.ai에서 접근 거부 및 API 키 오류 안내 개선.
+  [#381](https://github.com/kimchanhyung98/egasu/pull/381) · [#382](https://github.com/kimchanhyung98/egasu/pull/382) by @kimchanhyung98
+
+### Chores
+
+- 메뉴 막대 아이콘이 같으면 중복 갱신 생략.
+  [#384](https://github.com/kimchanhyung98/egasu/pull/384) by @kimchanhyung98
+- 웹사이트 설정 미리보기와 계정 메뉴 테스트 개선 및 사이트 빌드 의존성 업데이트.
+  [#390](https://github.com/kimchanhyung98/egasu/pull/390) · [#393](https://github.com/kimchanhyung98/egasu/pull/393) · [#394](https://github.com/kimchanhyung98/egasu/pull/394) by @kimchanhyung98
+- 오프라인 가격표에 모델·공급 경로 추가 및 기존 요율 갱신.
+  LiteLLM 93개 추가·57개 변경, models.dev 136개 추가·173개 변경.
+  기존 모델 키는 모두 유지.
+  [#398](https://github.com/kimchanhyung98/egasu/pull/398) by @kimchanhyung98
+
+### Changelog
+
+**Full Changelog**: [v1.1.7...v1.2.0](https://github.com/kimchanhyung98/egasu/compare/73bcd534604b7ee27f12cdf524b27a0879b8de71...e43dd7a1c8fd79ed776c3f91e9f155b55937c8fa)
+
 ## v1.1.7
 
 ### Bug Fixes
