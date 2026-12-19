@@ -246,7 +246,7 @@ Mac 로컬 소스는 기기별 파일을 합산할 수 있지만, Cursor처럼 �
 ## 알림
 
 `NotificationSettingsStore`는 잔량·속도·한도 회복 알림과 주간·월간 한도 초기화 알림 설정 저장.
-초기화권 만료 알림은 Claude·Codex·Antigravity별로, Reset Watch 알림은 Codex·Antigravity별로 설정 저장.
+초기화권 만료와 공개 초기화 알림을 Claude·Codex·Antigravity별로 저장.
 `DisplaySettingsStore`는 공통 임계값과 사용 속도 표시 설정 저장.
 `PriorityLimits`의 기본값은 Warning 30%·Critical 10%이며 Priority 데이터 모델과 할당량 알림에서 같은 값 사용.
 Settings의 권한 요청과 거부 안내는 이 스토어의 활성 설정을 함께 확인.
@@ -288,20 +288,23 @@ Antigravity의 첫 사용이 성공하면 직전에 확인한 목록에서 한 �
 
 Reset Watch의 조회·응답 정규화·캐시는 기존 스토어가 소유.
 조정 객체는 표시·핀·알림 설정과 해당 프로바이더 활성 여부를 관찰하고 독립 15분 조회 유지.
-조정 객체가 게시한 결과는 화면 표시와 전역 알림 평가에 각각 전달.
+Codex·Antigravity의 공개 예측은 화면 표시와 전역 알림 평가에 각각 전달.
+Claude는 활성 계정이 있고 공개 알림을 켰을 때만 조회하며, 공개 공지는 알림 평가에만 전달.
+`ClaudeResetAnnouncement`는 공개 한도 초기화 예고와 확인 공지를 구분.
+활성화 시각과 추적 중인 예고 식별자는 재시작 후에도 유지하며 비활성화 시 제거.
 계정 카드 수만큼 알림 평가기를 만들지 않음.
 
 Reset Watch 평가기의 입력은 조회 결과인 `receive`와 설정 변경인 `configurationDidChange`.
 설정·프로바이더 비활성화 시 진행 중인 전달을 동기적으로 무효화.
 발송 성공 뒤에만 이벤트 식별자와 별칭을 저장하고, 실패한 전달은 다음 조회에서 재시도.
-최근 확인한 식별자 128개를 이 Mac에 저장해 재시작 후에도 중복 방지 기록 유지.
+출처별로 최근 통지한 식별자 128개를 이 Mac에 저장해 재시작 후에도 중복 방지 기록 유지.
 현재 시각·설정 저장소·발송 함수를 주입해 실제 시스템 알림 없이 판정과 전달 중 상태 변경 검증 가능.
 
 `AppNotifications.shared.post`는 할당량과 Reset Watch의 즉시 알림 발송 담당.
 권한 요청·재허용 확인, 배너·사운드·그룹화, 오류 기록, 무효 요청 제거와 알림 클릭 처리 담당.
 권한 요청 결과를 재사용하더라도 매 전달 전 시스템의 현재 허용 상태 확인.
 실제 배너 표시와 권한 창은 별도의 앱 실행 검증 대상.
-사용자 설정과 알림 조건은 [알림 설정](/docs/settings.md#alerts)과 [Reset Watch 알림](/docs/providers/codex.md#reset-watch-알림) 참조.
+사용자 설정과 알림 조건은 [알림 설정](/docs/settings.md#알림)과 [Reset Watch 알림](/docs/providers/codex.md#reset-watch-알림) 참조.
 
 ## 계정 표시
 
