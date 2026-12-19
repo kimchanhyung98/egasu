@@ -101,6 +101,7 @@ final class CopilotProvider: ProviderRuntime {
             }
         }
 
+        let quotaWarningCount = snapshot.warningPresentation?.count ?? 0
         var native: LogUsageScan?
         do {
             native = try await usageScanner.scan(now: refreshedAt)
@@ -142,6 +143,9 @@ final class CopilotProvider: ProviderRuntime {
                 }
             }
             if let warning = shared?.readWarning { appendWarning(warning, to: &snapshot) }
+        }
+        if let warnings = snapshot.warningPresentation {
+            snapshot.copilotHistoryWarnings = Array(warnings.dropFirst(quotaWarningCount))
         }
         return snapshot
     }

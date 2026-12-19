@@ -45,6 +45,8 @@ struct ProviderSnapshot: Hashable, Sendable, Codable {
     var liveQuotaObservedAt: Date?
     /// 한도를 새로 받았고 경고가 로컬 이력 읽기 실패뿐일 때의 경고 원문. 계정 상태 표시에만 사용하고 저장하지 않음.
     var localHistoryOnlyWarning: String? = nil
+    /// Copilot 계정 전환 시 이전 계정의 한도·조직 경고와 구분해 유지할 기기 이력 경고.
+    var copilotHistoryWarnings: [LocalizedMessage] = []
     /// 현재 quota 응답에서 확인한 계정. 디스크 캐시·공유 출력에서 제외.
     var liveQuotaAccountKey: String?
     /// 실패 응답이 지정한 재시도 시각. 자동 갱신 일정에만 사용하고 저장하지 않음.

@@ -89,6 +89,26 @@ final class CopilotUsageIntegrationTests: XCTestCase {
         XCTAssertEqual(disk.loadSnapshots(providerIDs: ["copilot"])["copilot"]?.plan, newer.plan)
     }
 
+    func testLoginChangeKeepsScanWarningAfterSuccessfulQuotaRefresh() async throws {
+        let fixture = try makeFixture(rows: [row()])
+        await fixture.store.refreshAll(force: true)
+        fixture.sqlite.failReads = true
+        await fixture.store.refreshAll(force: true)
+        XCTAssertNil(fixture.store.providerErrors["copilot"])
+        XCTAssertNotNil(fixture.store.localSnapshots["copilot"]?.line(label: "Credits"))
+
+        fixture.store.credentialsDidChange(for: "copilot")
+
+        XCTAssertNil(fixture.store.localSnapshots["copilot"]?.plan)
+        XCTAssertEqual(
+            fixture.store.headerNotice(for: "copilot"),
+            UserFacingErrors.message(CopilotHistoryError.databaseUnreadable)
+        )
+        fixture.sqlite.failReads = false
+        await fixture.store.refreshAll(force: true)
+        XCTAssertNil(fixture.store.headerNotice(for: "copilot"))
+    }
+
     func testLoginChangeKeepsHistoryWarningWithoutRateLimitNoticeUntilScanRecovers() async throws {
         let quota = try response([
             "copilot_plan": "pro",

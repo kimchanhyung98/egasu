@@ -125,7 +125,8 @@ struct ProviderSnapshotCache {
         return fresh ? applyingQuotaInvalidation(snapshot) : nil
     }
 
-    /// 로그인 교체가 확인된 조회만 무효화. 다른 프로세스가 저장한 새 한도는 유지.
+    /// 이 실행에서 이전 로그인으로 읽은 한도는 디스크 쓰기 성공 여부와 무관하게 제거.
+    /// 공유 저장본이 다른 프로세스의 새 한도라면 덮어쓰거나 현재 로그인에 귀속하지 않음.
     func discardCopilotQuota(_ previous: ProviderSnapshot, keeping history: ProviderSnapshot?) {
         let id = previous.providerID
         session.withLock { state in

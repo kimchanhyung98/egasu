@@ -64,7 +64,7 @@ final class ProviderSnapshotStore {
             let descriptor = registry.historyDescriptorsByProvider[providerID], descriptor.scope == .machineLocal
         {
             // 기본 한도 조회 실패 시 부가 경고는 이 Mac의 이력 읽기 오류만 포함.
-            let warnings = failure?.warningPresentations ?? []
+            let warnings = failure?.warningPresentations ?? local.copilotHistoryWarnings
             var retained = ProviderSnapshot(
                 providerID: providerID,
                 displayName: local.displayName,
@@ -77,6 +77,7 @@ final class ProviderSnapshotStore {
                 isDegraded: true
             )
             retained.isHistoryOnly = true
+            retained.copilotHistoryWarnings = warnings
             localSnapshots[providerID] = UsageHistorySnapshotRenderer.render(
                 local: retained,
                 history: history,

@@ -3,14 +3,15 @@ import XCTest
 @testable import Egasu
 
 final class CopilotActiveAccountTests: XCTestCase {
-    func testEditorTokenSelectionIsIndependentOfJSONKeyOrder() {
+    func testEditorTokenPrefersHostThenFirstValidApplicationKey() {
         let host = #""github.com":{"oauth_token":"host"}"#
         let first = #""github.com:Iv1.alpha":{"oauth_token":"first"}"#
         let second = #""github.com:Iv1.beta":{"oauth_token":"second"}"#
+        let third = #""github.com:Iv1.gamma":{"oauth_token":"third"}"#
         let empty = #""github.com":{"oauth_token":" "}"#
         let invalid = #""github.com:0":{"oauth_token":42}"#
         let enterprise = #""enterprise.example":{"oauth_token":"other"}"#
-        for entries in [[first, second], [second, first]] {
+        for entries in [[third, second, first], [second, first, third], [first, third, second]] {
             func select(_ extra: String) -> String? {
                 let json = "{" + (entries + [invalid, enterprise, extra]).joined(separator: ",") + "}"
                 return CopilotAuthStore.oauthToken(fromEditorJSON: json)
