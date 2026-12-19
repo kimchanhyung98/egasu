@@ -13,7 +13,7 @@ let verifyingTerminalHelper = false;
 const pending = new WeakMap<HTMLElement, { family: string; id: string; button: HTMLElement }>();
 const notificationPreferences = [
   'warningNotification', 'criticalNotification', 'closeToRunningOut', 'useItOrLoseItNotification', 'weeklyMonthlyResetReminders', 'quotaRecovered',
-  'claudeCreditExpiry', 'codexCreditExpiry', 'antigravityCreditExpiry', 'codexResetWatch', 'antigravityResetWatch',
+  'claudeCreditExpiry', 'codexCreditExpiry', 'antigravityCreditExpiry', 'claudeResetAnnouncements', 'codexResetWatch', 'antigravityResetWatch',
 ];
 const appOnlyPreferences = new Set([
   'launchAtLogin', 'autoStartSubscriptionTimers', ...notificationPreferences, 'localHTTPAPI', 'shareAnonymousUsage', 'updateAutomatically', 'betaUpdates', 'logLevel',

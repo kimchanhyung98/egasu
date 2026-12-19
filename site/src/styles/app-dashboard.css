@@ -141,6 +141,12 @@ button.am-account-label { cursor: pointer; }
 .am-setting-info[data-tooltip-above]:hover::before { inset-block: -2px 50%; transform: scaleY(-1); }
 .am-alert-columns { display: grid; grid-template-columns: 1fr 72px 72px; align-items: center; gap: 5px; padding: 9px 10px; }
 .am-alert-columns > :not(:first-child) { justify-self: center; text-align: center; font-size: 10px; padding: 0; }
+.am-item.am-reset-header { display: grid; padding: 0 10px; gap: 5px; color: var(--am-secondary); font-size: var(--am-fs-caption); font-weight: 600; }
+.am-reset-header .am-setting-info [role='tooltip'] { inset-inline-start: auto; inset-inline-end: 8px; }
+.am-reset-header > span, .am-reset-provider > span { display: flex; gap: 5px; align-items: center; }
+.am-reset-provider .am-mark { width: 16px; height: 16px; flex: none; }
+.am-reset-provider use[href="#pi-claude"] { color: #d97757; }
+.am-reset-provider use[href="#pi-antigravity"] { color: #4285f4; }
 .am-menu-bar-preview { padding: 10px; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 30px; }
 .am-menu-bar-preview:has(.am-menu-preview-countdown) { flex-wrap: wrap; }
 .am-menu-preview-countdown { white-space: nowrap; }

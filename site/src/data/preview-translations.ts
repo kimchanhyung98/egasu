@@ -15,6 +15,8 @@ export const previewTranslations: Record<string, { ko: string; ja: string }> = {
   "%@, Resets in %@": { ko: "%@, %@ 후 초기화", ja: "%@、%@後にリセット" },
   "%@, Show in Priority": { ko: "%@, 우선순위에 표시", ja: "%@、優先に表示" },
   "%@, Receive Alerts": { ko: "%@, 알림 받기", ja: "%@、通知を受け取る" },
+  "%@, Credit Expiry": { ko: "%@, 초기화권 만료", ja: "%@、リセット権の期限" },
+  "%@, Reset Forecast": { ko: "%@, 초기화 예측", ja: "%@、リセット予測" },
   "Unpin %@": { ko: "%@ 고정 해제", ja: "%@の固定を解除" },
   "Reorder %@": { ko: "%@ 순서 변경", ja: "%@の順序を変更" },
   'Show example email addresses on the dashboard.': { ko: '대시보드에 예시 이메일 주소를 표시합니다.', ja: 'ダッシュボードにサンプルのメールアドレスを表示します。' },
