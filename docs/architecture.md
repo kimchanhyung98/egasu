@@ -255,8 +255,8 @@ Settings의 권한 요청과 거부 안내는 이 스토어의 활성 설정을 
 flowchart LR
     Usage[사용량 스냅샷] --> Quota[QuotaNotificationEvaluator]
     Store[CodexResetWatchStore] --> Coordinator[CodexResetWatchCoordinator]
-    Coordinator -->|Claude 공지와 Codex·Antigravity 예측| Watch[CodexResetWatchNotificationEvaluator]
-    Coordinator -->|Codex·Antigravity 예측| Display[WidgetDataStore 표시]
+    Coordinator -->|Claude 공지와 Codex·Antigravity 예측·예정| Watch[CodexResetWatchNotificationEvaluator]
+    Coordinator -->|Codex·Antigravity 예측·예정| Display[WidgetDataStore 표시]
     Quota --> Notifications[AppNotifications]
     Watch --> Notifications
     Usage --> Reset[QuotaResetReminders]
