@@ -65,7 +65,7 @@ export const settingGroups: SettingGroup[] = [
       info: 'Shares usage history through iCloud, so you can see one combined summary for all your Macs.' },
   ] },
   { id: 'updates', title: 'Updates', tab: 'General', rows: [
-    { id: 'updateAutomatically', label: 'Check Automatically', control: { kind: 'toggle', on: false } },
+    { id: 'updateAutomatically', label: 'Check Automatically', control: { kind: 'toggle', on: true } },
     { id: 'betaUpdates', label: 'Beta Updates', control: { kind: 'toggle', on: false },
       info: 'Shows the Labs tab and includes beta versions when checking for updates.' },
     { id: 'checkForUpdates', label: '', control: { kind: 'action', label: 'Check for Updates…', message: 'Check for signed app updates in the Mac app.' } },
