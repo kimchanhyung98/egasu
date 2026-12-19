@@ -34,14 +34,12 @@ final class UpdaterSchedulingIntegrationTests: XCTestCase {
         try await waitUntil("loopback listener", state: { server.description }, { server.feedURL != nil })
         let feedURL = try XCTUnwrap(server.feedURL)
         let bundle = try makeBundle(root: root, identifier: identifier, feedURL: feedURL)
-        defaults.set(true, forKey: "SUEnableAutomaticChecks")
         defaults.set(Date(), forKey: "SULastCheckTime")
         updater = SPUUpdater(hostBundle: bundle, applicationBundle: bundle, userDriver: driver, delegate: observer)
         XCTAssertTrue(observer.responds(to: NSSelectorFromString("updater:willScheduleUpdateCheckAfterDelay:")))
-        XCTAssertTrue(
-            updater!.automaticallyChecksForUpdates,
-            "Sparkle must read this fixture's automatic-check preference"
-        )
+        XCTAssertTrue(updater!.automaticallyChecksForUpdates)
+        XCTAssertEqual(updater!.updateCheckInterval, 4 * 60 * 60)
+        XCTAssertFalse(updater!.automaticallyDownloadsUpdates)
         try updater!.start()
 
         func state() -> String {
@@ -397,11 +395,11 @@ final class UpdaterSchedulingIntegrationTests: XCTestCase {
             "CFBundleVersion": "1",
             "CFBundleShortVersionString": "1.0",
             "SUFeedURL": feedURL.absoluteString,
-            "SUEnableAutomaticChecks": false,
+            "SUEnableAutomaticChecks": true,
             "SUAllowsAutomaticUpdates": automaticallyDownloadsUpdates,
             "SUAutomaticallyUpdate": automaticallyDownloadsUpdates,
             "SURequireSignedFeed": false,
-            "SUScheduledCheckInterval": 3600,
+            "SUScheduledCheckInterval": 14400,
             "SUPublicEDKey": Data(repeating: 1, count: 32).base64EncodedString(),
         ]
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)

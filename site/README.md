@@ -269,7 +269,9 @@ scripts/og.html      OG 이미지 원본
 `Sources/Egasu/`의 SwiftUI 구성·문자열을 HTML/CSS로 재현.
 화면 구성 기준은 [디자인](/site/docs/design.md) 참조.
 Updates는 업데이트 피드가 포함된 배포판 기준으로 표시.
-**Check Automatically**는 기본값 꺼짐이며 브라우저에 저장된 선택 유지.
+**Check Automatically**는 기본값 켜짐이며 브라우저에 저장된 선택 유지.
+배포 앱은 실행 중 약 4시간마다 새 버전 확인.
+웹 미리보기에서는 설정값만 변경.
 
 - 지표 목록은 각 프로바이더의 `widgetDescriptors` 선언 순서.
   모든 지표는 기본 표시, 고정은 사용자 선택이며 개수 제한 없음.

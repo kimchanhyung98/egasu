@@ -190,6 +190,10 @@ Privacy Mode가 꺼져 있으면 이미지에 포함된 계정 별명을 받는 
 
 ## 기타 네트워크 요청
 
+배포 앱의 [업데이트 자동 확인](/docs/updates.md#동작-방식)은 기본 켜짐.
+앱 실행 중 Sparkle이 약 4시간마다 업데이트 피드를 조회.
+**설정 → 일반 → 업데이트**에서 **자동으로 확인**을 끄면 수동 확인만 가능.
+
 egasu는 프로바이더 API 조회 외에 공개 [모델 가격 목록](/docs/pricing.md)을 약 한 시간에 한 번 가져옴(`raw.githubusercontent.com`, `models.dev`, 이 프로젝트의 GitHub Pages에서).
 공개 데이터를 그대로 내려받는 요청이라 사용량·로그·계정 정보가 실리지 않으며, Share Anonymous Usage 설정과 무관하게 실행.
 지원되는 프로바이더가 활성화돼 있으면 egasu가 실행 시, 해당 프로바이더 활성화 시, 5분마다, 대시보드 수동 새로 고침 시 [Claude Status](https://status.claude.com/), [OpenAI Status](https://status.openai.com/), [Cursor Status](https://status.cursor.com/), [GitHub Status](https://www.githubstatus.com/)에서 공개 컴포넌트 상태도 가져옴.

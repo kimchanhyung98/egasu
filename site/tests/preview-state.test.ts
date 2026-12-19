@@ -22,9 +22,9 @@ test('the local HTTP API defaults on and keeps a disabled preview setting', () =
   assert.equal(restorePreviewState(JSON.parse(JSON.stringify(disabled))).preferences.localHTTPAPI, false);
 });
 
-test('automatic update checks default off and preserve saved choices', () => {
-  assert.equal(initialPreviewState().preferences.updateAutomatically, false);
-  assert.equal(restorePreviewState({ preferences: {}, activeAccounts: {} }).preferences.updateAutomatically, false);
+test('automatic update checks default on and preserve saved choices', () => {
+  assert.equal(initialPreviewState().preferences.updateAutomatically, true);
+  assert.equal(restorePreviewState({ preferences: {}, activeAccounts: {} }).preferences.updateAutomatically, true);
   for (const updateAutomatically of [true, false]) {
     const restored = restorePreviewState({ preferences: { updateAutomatically }, activeAccounts: {} });
     assert.equal(restored.preferences.updateAutomatically, updateAutomatically);
