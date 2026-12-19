@@ -174,6 +174,35 @@ final class CopilotRateLimitRetryTests: XCTestCase {
     }
 
     @MainActor
+    func testChangedLoginInvalidatesPreviousQuotaBeforeObservingNewQuota() async throws {
+        for manual in [true, false] {
+            let fixture = try makeFixture()
+            fixture.http.response = quota
+            await fixture.store.refreshAll(cadence: .regular)
+            let previous = try XCTUnwrap(fixture.store.snapshots["copilot"]?.liveQuotaObservedAt)
+            try fixture.files.writeText(CopilotAuthStore.editorAppsPath, #"{"github.com":{"oauth_token":"gho_new"}}"#)
+            fixture.clock = now.addingTimeInterval(manual ? 5 : 600)
+            var boundary: Date?
+            fixture.store.onQuotaInvalidated = { [weak fixture] ids in
+                guard ids?.contains("copilot") == true, let fixture else { return }
+                boundary = fixture.clock
+                fixture.clock.addTimeInterval(1)
+            }
+            let result = await fixture.store.refresh(
+                providerID: "copilot",
+                force: manual,
+                trigger: manual ? .manual : .scheduled
+            )
+            XCTAssertEqual(result, .refreshed)
+            let latest = try XCTUnwrap(fixture.store.snapshots["copilot"]?.liveQuotaObservedAt)
+            XCTAssertGreaterThan(latest, try XCTUnwrap(boundary))
+            let cache = ProviderSnapshotCache(userDefaults: fixture.defaults)
+            XCTAssertTrue(cache.isQuotaInvalidated(providerID: "copilot", observedAt: previous))
+            XCTAssertFalse(cache.isQuotaInvalidated(providerID: "copilot", observedAt: latest))
+        }
+    }
+
+    @MainActor
     func testChangedLoginDuringCacheLifetimeDoesNotReusePreviousQuota() async throws {
         let fixture = try makeFixture()
         fixture.http.response = quota

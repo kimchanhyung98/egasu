@@ -406,7 +406,19 @@ final class ProviderRefreshCoordinator {
                 lease,
                 refresh: {
                     if let copilot = provider as? CopilotProvider {
-                        return await copilot.refresh { requestIdentity = $0 }
+                        return await copilot.refresh { identity in
+                            guard !Task.isCancelled, isCurrent(), self.isProviderEnabled(providerID),
+                                self.catalogGeneration == boundGeneration,
+                                self.authenticationGenerations[providerID, default: 0] == authenticationGeneration,
+                                self.credentialGenerations[providerID, default: 0] == boundCredentialGeneration
+                            else { return }
+                            // 새 한도 관측 시각보다 먼저 이전 로그인의 한도와 서버 대기를 무효화.
+                            if let previous = self.copilotRequestIdentity, previous != identity {
+                                boundCredentialGeneration = self.credentialsDidChange(for: providerID)
+                            }
+                            self.copilotRequestIdentity = identity
+                            requestIdentity = identity
+                        }
                     }
                     return await provider.refresh()
                 },
@@ -491,13 +503,6 @@ final class ProviderRefreshCoordinator {
                     "The refreshed account no longer matches the reset confirmation. Refresh usage before trying again."
                 )
             )
-        }
-        // 대기 만료·시간 초과와 관계없이 실제 요청에 사용한 로그인끼리 비교.
-        if let requestIdentity {
-            if let previous = copilotRequestIdentity, previous != requestIdentity {
-                credentialsDidChange(for: providerID)
-            }
-            copilotRequestIdentity = requestIdentity
         }
         refreshSchedule.attempted(providerID, trigger: trigger)
         let durationMs = durationMilliseconds(since: start)
