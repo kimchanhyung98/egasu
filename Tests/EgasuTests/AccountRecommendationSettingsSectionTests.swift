@@ -18,11 +18,11 @@ final class AccountRecommendationSettingsSectionTests: XCTestCase {
         if let output { try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true) }
         let labels: [(LanguageSetting, String, [String])] = [
             (
-                .english, "Account Recommendations",
+                .english, "Switch Recommendations",
                 ["Recommend At", "Candidate Usage Below"]
             ),
-            (.korean, "계정 전환 추천", ["추천 시작 사용률", "후보 사용률 제한"]),
-            (.japanese, "アカウント切り替えの提案", ["提案開始使用率", "候補の使用率上限"]),
+            (.korean, "전환 추천", ["추천 시작 사용률", "후보 사용률 제한"]),
+            (.japanese, "切り替えの提案", ["提案開始使用率", "候補の使用率上限"]),
         ]
         for (language, heading, controlLabels) in labels {
             for scheme in [ColorScheme.light, .dark] {

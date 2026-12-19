@@ -2,10 +2,24 @@ import AppKit
 import SwiftUI
 
 struct TerminalHelperSettingsSection: View {
+    @Bindable var localAPI: LocalUsageServer
     @Bindable var commandLineTool: CommandLineToolInstaller
 
     var body: some View {
         Section {
+            Toggle(isOn: $localAPI.isEnabled) {
+                SettingsTitle(
+                    title: L10n.settings("Local HTTP API"),
+                    info: L10n.settings(
+                        "Lets other apps on this Mac read usage at 127.0.0.1:6736. Turning this off closes existing connections and keeps the CLI available."
+                    )
+                )
+            }
+            if localAPI.listenFailed {
+                SettingsNote(
+                    L10n.settings("The local API could not start. Check port 6736, then turn the API off and back on.")
+                )
+            }
             LabeledContent {
                 if commandLineTool.isVerifying {
                     Text(L10n.settings("Verifying…"))
@@ -28,7 +42,7 @@ struct TerminalHelperSettingsSection: View {
                 )
             }
         } header: {
-            Text(L10n.settings("Command Line"))
+            Text(L10n.settings("Developer Tools"))
         } footer: {
             if let errorMessage = commandLineTool.errorMessage {
                 SettingsNote(errorMessage)

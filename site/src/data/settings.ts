@@ -112,12 +112,8 @@ export const settingGroups: SettingGroup[] = [
   { id: 'privacy', title: 'Privacy', tab: 'Advanced', rows: [
     { id: 'privacyMode', label: 'Privacy Mode', control: { kind: 'toggle', on: false },
       info: 'Hides dashboard account names and disables renaming. Dashboard account actions show masked emails. Accounts stays visible and editable. During screen sharing or recording, the menu bar shows only the egasu icon.' },
-    { id: 'localHTTPAPI', label: 'Local HTTP API', control: { kind: 'toggle', on: false },
-      info: 'Lets other apps on this Mac read usage at 127.0.0.1:6736. Turning this off closes existing connections and keeps the CLI available.' },
     { id: 'shareAnonymousUsage', label: 'Share Anonymous Usage', control: { kind: 'toggle', on: false },
       info: 'Shares anonymous usage counts and error types to help improve egasu. No account details, credentials, or usage values are sent.' },
-  ] },
-  { id: 'tokscale', title: 'Tokscale', tab: 'Advanced', rows: [
     { id: 'usageSync', label: 'Usage Sync', control: { kind: 'action', label: 'Sync', message: 'Publish usage to your Tokscale profile from the Mac app. This preview does not upload data.' }, info: 'Sync local usage to your public Tokscale profile.' },
   ] },
   { id: 'softLimit', title: 'Soft Limit', tab: 'Labs', rows: [
@@ -127,14 +123,15 @@ export const settingGroups: SettingGroup[] = [
     { id: 'softLimitCommands', label: 'Terminal Commands', requires: 'softLimitEnabled',
       control: { kind: 'action', label: 'Copy Command', message: 'Open the Mac app to use this feature.' } },
   ] },
-  { id: 'commandLine', title: 'Command Line', tab: 'Labs', rows: [
+  { id: 'developerTools', title: 'Developer Tools', tab: 'Labs', rows: [
+    { id: 'localHTTPAPI', label: 'Local HTTP API', control: { kind: 'toggle', on: false },
+      info: 'Lets other apps on this Mac read usage at 127.0.0.1:6736. Turning this off closes existing connections and keeps the CLI available.' },
     { id: 'terminalHelper', label: 'Terminal Helper', control: { kind: 'terminalHelper' },
       info: 'Adds a global egasu command agents can use to monitor limits.' },
   ] },
   { id: 'debug', title: 'Debug', tab: 'Advanced', rows: [
     { id: 'logLevel', label: 'Log Level', control: { kind: 'picker', value: 'Info', options: ['Error', 'Warning', 'Info', 'Debug'] }, info: 'How much detail egasu writes to its log file. Choose Debug while you reproduce a problem.' },
-    { id: 'copyLogPath', label: '', control: { kind: 'action', label: 'Copy Log Path', message: 'Copy the actual log file path from Settings → Advanced in the Mac app.' } },
-    { id: 'revealLog', label: '', control: { kind: 'action', label: 'Reveal in Finder', message: 'Reveal the app log in Finder from the Mac app.' } },
     { id: 'copySystemInformation', label: '', control: { kind: 'action', label: 'Copy System Information…', message: 'Open the Mac app to use this feature.' } },
+    { id: 'revealLog', label: '', control: { kind: 'action', label: 'Reveal in Finder', message: 'Reveal the app log in Finder from the Mac app.' } },
   ] },
 ];

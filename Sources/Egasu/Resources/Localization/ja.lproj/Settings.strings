@@ -22,7 +22,7 @@
 "Check for Updates…" = "アップデートを確認…";
 "Choose what's visible and where" = "表示する項目と位置を選択";
 "Clear Shortcut" = "ショートカットを削除";
-"Command Line" = "コマンドライン";
+"Developer Tools" = "開発者ツール";
 "Command Output" = "コマンド出力";
 "Compact" = "コンパクト";
 "Connect Codex" = "Codexを接続";
@@ -30,8 +30,6 @@
 "Copy System Information?" = "システム情報をコピーしますか？";
 "Copy" = "コピー";
 "Couldn't copy system information to the clipboard." = "システム情報をクリップボードにコピーできませんでした。";
-"Copy Log Path" = "ログのパスをコピー";
-"Couldn't copy the log path to the clipboard." = "ログのパスをクリップボードにコピーできませんでした。";
 "Countdown" = "残り時間";
 "Customize" = "カスタマイズ";
 "Dark" = "ダーク";
@@ -216,11 +214,10 @@
 "Check Quota" = "使用量上限を確認";
 "Paste the command in Terminal. A new session starts only if the quota check allows it. The Codex start command uses the login saved in auth.json." = "コマンドをターミナルに貼り付けてください。上限の確認で許可された場合にだけ、新しいセッションを開始します。Codex の起動コマンドは auth.json に保存されたログインを使います。";
 "Couldn't copy the terminal command." = "ターミナルコマンドをコピーできませんでした。";
-"Account Recommendations" = "アカウント切り替えの提案";
-"Enable Account Recommendations" = "アカウント切り替えの提案を有効にする";
+"Switch Recommendations" = "切り替えの提案";
+"Enable Switch Recommendations" = "切り替えの提案を有効にする";
 "Recommend At" = "提案開始使用率";
 "Candidate Usage Below" = "候補の使用率上限";
-"Suggest another Claude or Codex account. Switching always requires confirmation." = "別のClaudeまたはCodexアカウントを提案します。切り替えには必ず確認が必要です。";
 "Suggest switching when any current base quota reaches this usage." = "現在のアカウントの基本利用枠のいずれかがこの使用率に達すると、切り替えを提案します。";
 "Every applicable base quota on a candidate must be below this usage." = "候補アカウントのすべての基本利用枠の使用率が、この値未満である必要があります。";
 "Limit Reset Reminder" = "上限リセットの事前通知";

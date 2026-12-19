@@ -22,7 +22,7 @@
 "Check for Updates…" = "Check for Updates…";
 "Choose what's visible and where" = "Choose what's visible and where";
 "Clear Shortcut" = "Clear Shortcut";
-"Command Line" = "Command Line";
+"Developer Tools" = "Developer Tools";
 "Couldn't restart egasu. Quit and reopen the app to apply the language change." = "Couldn't restart egasu. Quit and reopen the app to apply the language change.";
 "Couldn't restart egasu. Reopen the app to apply the language change." = "Couldn't restart egasu. Reopen the app to apply the language change.";
 "Command Output" = "Command Output";
@@ -32,8 +32,6 @@
 "Copy System Information?" = "Copy System Information?";
 "Copy" = "Copy";
 "Couldn't copy system information to the clipboard." = "Couldn't copy system information to the clipboard.";
-"Copy Log Path" = "Copy Log Path";
-"Couldn't copy the log path to the clipboard." = "Couldn't copy the log path to the clipboard.";
 "Countdown" = "Countdown";
 "Customize" = "Customize";
 "Dark" = "Dark";
@@ -216,11 +214,10 @@
 "Check Quota" = "Check Quota";
 "Paste the command in Terminal. A new session starts only if the quota check allows it. The Codex start command uses the login saved in auth.json." = "Paste the command in Terminal. A new session starts only if the quota check allows it. The Codex start command uses the login saved in auth.json.";
 "Couldn't copy the terminal command." = "Couldn't copy the terminal command.";
-"Account Recommendations" = "Account Recommendations";
-"Enable Account Recommendations" = "Enable Account Recommendations";
+"Switch Recommendations" = "Switch Recommendations";
+"Enable Switch Recommendations" = "Enable Switch Recommendations";
 "Recommend At" = "Recommend At";
 "Candidate Usage Below" = "Candidate Usage Below";
-"Suggest another Claude or Codex account. Switching always requires confirmation." = "Suggest another Claude or Codex account. Switching always requires confirmation.";
 "Suggest switching when any current base quota reaches this usage." = "Suggest switching when any current base quota reaches this usage.";
 "Every applicable base quota on a candidate must be below this usage." = "Every applicable base quota on a candidate must be below this usage.";
 "Limit Reset Reminder" = "Limit Reset Reminder";

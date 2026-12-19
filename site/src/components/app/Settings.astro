@@ -38,7 +38,7 @@ const groups = settingGroups.map((group) => ({ ...group, rows: group.rows.map((r
               ))}
             </div>
           ))}
-          {g.rows.filter(() => g.id !== 'conditions' && g.id !== 'resetProviders').map(({ id, label, control, info, note, requires }) => (
+          {g.rows.filter(row => g.id !== 'conditions' && g.id !== 'resetProviders' && !(g.id === 'debug' && !row.label)).map(({ id, label, control, info, note, requires }) => (
             <>
               <div class:list={['am-item', { 'am-action-row': !label }]} data-requires={requires} hidden={Boolean(requires)}>
                 {label && <span class="am-item-label">
@@ -57,6 +57,9 @@ const groups = settingGroups.map((group) => ({ ...group, rows: group.rows.map((r
                     ) : (
                       <span class:list={['am-toggle', { 'is-on': control.on }]} role="img" aria-label={control.on ? 'On' : 'Off'} />
                     ))}
+                  {id === 'usageSync' && <button type="button" class="am-icon-action" aria-label="Manage Tokscale Device Name" data-native-action="Manage the Tokscale device name in the Mac app.">
+                    <Glyph name="more" class="am-accessory" />
+                  </button>}
                   {control.kind === 'action' && <button type="button" class="am-chip" data-native-action={control.message}>{control.label}</button>}
                   {control.kind === 'terminalHelper' && <button type="button" class="am-chip" data-terminal-helper disabled={!nav}>Install…</button>}
                   {control.kind === 'number' && <span class="am-number-wrap"><input class="am-number" type="number" min={control.min} max={control.max} step="1" value={control.value} aria-label={label} data-number-setting={id} disabled={!nav} /><span>%</span></span>}
@@ -89,6 +92,10 @@ const groups = settingGroups.map((group) => ({ ...group, rows: group.rows.map((r
               {note && <p class="am-note" data-language-notice={id === 'language' ? true : undefined}>{note}</p>}
             </>
           ))}
+          {g.id === 'debug' && <div class="am-item am-debug-actions">
+            {g.rows.map(({ control }) => control.kind === 'action' &&
+              <button type="button" class="am-chip" data-native-action={control.message}>{control.label}</button>)}
+          </div>}
           {g.id === 'conditions' && <>
             <div class="am-alert-columns"><span>Condition</span><span>Show in Priority</span><span>Receive Alerts</span></div>
             {alertConditions.map((condition) => <div class="am-alert-columns">

@@ -15,7 +15,7 @@ final class LocalUsageServerSettingsTests: XCTestCase {
         XCTAssertNil(first.boundPort)
         first.isEnabled = true
         first.isEnabled = false
-        let restored = LocalUsageServer(defaults: defaults, port: 0) {
+        let restored = LocalUsageServer(defaults: defaults, labsAvailable: true, port: 0) {
             .init(enabledOrderedIDs: [], knownIDs: [], snapshots: [:])
         }
         defer { restored.isEnabled = false }
@@ -30,6 +30,23 @@ final class LocalUsageServerSettingsTests: XCTestCase {
         XCTAssertEqual(restored.route(head: request + "0\r\n").status, 400)
         XCTAssertTrue(server(defaults).isEnabled)
         XCTAssertFalse(restored.listenFailed)
+    }
+
+    func testLabsRequiredAtLaunchAndAfterBetaChanges() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "localHTTPAPIEnabled")
+        let api = LocalUsageServer(defaults: defaults, labsAvailable: false, port: 0) {
+            .init(enabledOrderedIDs: [], knownIDs: [], snapshots: [:])
+        }
+        api.start()
+        api.isEnabled = true
+        XCTAssertFalse(api.isEnabled)
+        XCTAssertNil(api.boundPort)
+        api.setLabsAvailable(true)
+        XCTAssertFalse(api.isEnabled)
+        XCTAssertFalse(server(defaults).isEnabled)
     }
 
     func testOptOutClosesIncompleteRequestWithoutReadingUsageAndAllowsRestart() async throws {
@@ -52,7 +69,11 @@ final class LocalUsageServerSettingsTests: XCTestCase {
             closed.fulfill()
         }
         try await waitFor { server.activeConnectionCount == 1 }
-        server.isEnabled = false
+        server.setLabsAvailable(false)
+        XCTAssertFalse(server.isEnabled)
+        XCTAssertFalse(defaults.bool(forKey: "localHTTPAPIEnabled"))
+        server.setLabsAvailable(true)
+        XCTAssertFalse(server.isEnabled)
         XCTAssertNil(server.boundPort)
         XCTAssertEqual(server.activeConnectionCount, 0)
         server.isEnabled = true
@@ -105,7 +126,7 @@ final class LocalUsageServerSettingsTests: XCTestCase {
         owner.isEnabled = true
         try await waitFor { owner.boundPort != nil }
         let port = try XCTUnwrap(owner.boundPort)
-        let other = LocalUsageServer(defaults: defaults, port: port) {
+        let other = LocalUsageServer(defaults: defaults, labsAvailable: true, port: port) {
             XCTFail("No usage should be read")
             return .init(enabledOrderedIDs: [], knownIDs: [], snapshots: [:])
         }
@@ -125,7 +146,7 @@ final class LocalUsageServerSettingsTests: XCTestCase {
     }
 
     private func server(_ defaults: UserDefaults) -> LocalUsageServer {
-        LocalUsageServer(defaults: defaults, port: 0) {
+        LocalUsageServer(defaults: defaults, labsAvailable: true, port: 0) {
             XCTFail("No usage should be read")
             return .init(enabledOrderedIDs: [], knownIDs: [], snapshots: [:])
         }

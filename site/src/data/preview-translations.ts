@@ -68,10 +68,6 @@ export const previewTranslations: Record<string, { ko: string; ja: string }> = {
     ko: '브라우저에 저장된 예시 설치 상태를 지웁니다.',
     ja: 'ブラウザーに保存したサンプルのインストール状態を削除します。',
   },
-  'Copy the actual log file path from Settings → Advanced in the Mac app.': {
-    ko: 'Mac 앱의 설정 → 고급에서 실제 로그 파일 경로를 복사하세요.',
-    ja: 'Macアプリの設定 → 詳細設定から実際のログファイルのパスをコピーしてください。',
-  },
   'Reveal the app log in Finder from the Mac app.': {
     ko: 'Mac 앱에서 Finder로 앱 로그를 여세요.',
     ja: 'MacアプリからFinderでアプリのログを表示してください。',

@@ -11,10 +11,8 @@ Debug 기록을 확인하려면 앱의 로그 레벨과 통합 로그 조회 명
 ~/Library/Logs/egasu/egasu.log
 ```
 
-**Settings → Advanced**에서 다음 동작 사용 가능:
-
-- **Copy Log Path** — 로그 파일 경로를 클립보드에 복사.
-- **Reveal in Finder** — Finder에서 로그 파일 선택.
+**설정 → 고급 → 디버그 → Finder에서 보기**로 로그 파일 선택.
+Finder에서 선택한 파일의 경로는 `⌥⌘C`로 복사 가능.
 
 Swift 테스트의 기본 로그는 프로세스별 임시 폴더의 `EgasuTests.Logs.<UUID>/egasu.log`에 기록.
 테스트 오류가 실행 중인 앱 로그에 섞이지 않으며, 테스트 종료 후에도 진단용 파일 유지.

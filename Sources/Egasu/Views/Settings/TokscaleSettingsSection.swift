@@ -10,7 +10,7 @@ struct TokscaleSettingsSection: View {
     fileprivate static let bunInstallationURL = URL(string: "https://bun.com/docs/installation")!
 
     var body: some View {
-        Section {
+        VStack(alignment: .leading, spacing: 8) {
             actionRow
             if store.phase != .idle {
                 status
@@ -18,8 +18,6 @@ struct TokscaleSettingsSection: View {
             if !store.output.isEmpty {
                 commandOutput
             }
-        } header: {
-            header
         }
         .sheet(isPresented: $isNameSheetPresented) {
             TokscaleDeviceNameSheet(store: store)
@@ -32,20 +30,17 @@ struct TokscaleSettingsSection: View {
         }
     }
 
-    private var header: some View {
-        HStack(spacing: 5) {
-            Text("Tokscale")
-            Button {
-                isNameSheetPresented = true
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .imageScale(.small)
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L10n.settings("Manage Tokscale Device Name"))
-            .disabled(store.isRunning)
+    private var deviceNameButton: some View {
+        Button {
+            isNameSheetPresented = true
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .imageScale(.small)
+                .foregroundStyle(Color.accentColor)
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.settings("Manage Tokscale Device Name"))
+        .disabled(store.isRunning)
     }
 
     /// ⓘ는 설명을 보여 주고, 누르면 Tokscale 개인정보 처리방침을 엶.
@@ -64,6 +59,7 @@ struct TokscaleSettingsSection: View {
                     .accessibilityLabel(L10n.settings("Tokscale Privacy Policy"))
                 }
                 Spacer(minLength: 8)
+                deviceNameButton
                 action
             }
             if let nextSyncAllowedAt = store.nextSyncAllowedAt {

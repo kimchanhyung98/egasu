@@ -18,7 +18,11 @@ test('the local HTTP API defaults off and keeps an enabled preview setting', () 
   const initial = initialPreviewState();
   assert.equal(initial.preferences.localHTTPAPI, false);
   assert.equal(restorePreviewState({ preferences: {}, activeAccounts: {} }).preferences.localHTTPAPI, false);
-  const enabled = changePreference(initial, 'localHTTPAPI', true);
+  const labs = changePreference(initial, 'betaUpdates', true);
+  const enabled = changePreference(labs, 'localHTTPAPI', true);
+  const disabled = changePreference(enabled, 'betaUpdates', false);
+  assert.equal(changePreference(disabled, 'betaUpdates', true).preferences.localHTTPAPI, false);
+  assert.equal(restorePreviewState({ preferences: { localHTTPAPI: true }, activeAccounts: {} }).preferences.localHTTPAPI, false);
   assert.equal(restorePreviewState(JSON.parse(JSON.stringify(enabled))).preferences.localHTTPAPI, true);
 });
 
@@ -156,7 +160,7 @@ test('Settings matches native control names within each tab', () => {
 test('Labs contains the same feature groups as the native app', () => {
   const labs = englishSource('Views/Settings/SettingsLabsTab.swift');
   const groups = settingGroups.filter((group) => group.tab === 'Labs');
-  assert.deepEqual(groups.map((group) => group.title), ['Soft Limit', 'Command Line']);
+  assert.deepEqual(groups.map((group) => group.title), ['Soft Limit', 'Developer Tools']);
   assert.match(labs, /SoftLimitSettingsSection\(/);
   assert.match(labs, /TerminalHelperSettingsSection\(/);
   const helper = englishSource('Views/Settings/TerminalHelperSettingsSection.swift');
@@ -201,7 +205,7 @@ test('Alerts, Soft Limit, and Tokscale expose their preview controls', () => {
     notifications: { tab: 'Alerts', rows: { quotaRecovered: 'toggle' } },
     resetProviders: { tab: 'Alerts', rows: { claudeResetAnnouncements: 'toggle', codexResetWatch: 'toggle', antigravityResetWatch: 'toggle' } },
     softLimit: { tab: 'Labs', rows: { softLimitEnabled: 'toggle', softLimitWindow: 'picker', softLimitThreshold: 'number', softLimitCommands: 'action' } },
-    tokscale: { tab: 'Advanced', rows: { usageSync: 'action' } },
+    privacy: { tab: 'Advanced', rows: { usageSync: 'action' } },
   };
   for (const [groupId, { tab, rows }] of Object.entries(expectedRows)) {
     const group = settingGroups.find((group) => group.id === groupId);
@@ -347,7 +351,8 @@ test('Settings includes the native Log Level options and app actions', () => {
   assert.equal(logLevel.kind, 'picker');
   if (logLevel.kind === 'picker') assert.deepEqual(logLevel.options, expected);
   const actions = settingGroups.flatMap((group) => group.rows).flatMap((row) => row.control.kind === 'action' ? [row.control.label] : []);
-  for (const action of ['Record Shortcut', 'Sync', 'Copy Log Path', 'Reveal in Finder', 'Copy System Information…', 'Check for Updates…']) assert.ok(actions.includes(action), action);
+  assert.ok(!actions.includes('Copy Log Path'));
+  for (const action of ['Record Shortcut', 'Sync', 'Reveal in Finder', 'Copy System Information…', 'Check for Updates…']) assert.ok(actions.includes(action), action);
 });
 
 test('Language offers the three app languages and starts in English', () => {
