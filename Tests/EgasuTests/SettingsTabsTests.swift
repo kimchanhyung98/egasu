@@ -68,7 +68,7 @@ final class SettingsTabsTests: XCTestCase {
         let suite = "EgasuTests.MenuBarSelection.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        XCTAssertEqual(DisplaySettingsStore(defaults: defaults).menuBarSelection, .runningOut)
+        XCTAssertEqual(DisplaySettingsStore(defaults: defaults).menuBarSelection, .priority)
         for legacy in [false, true] {
             defaults.set(legacy, forKey: "menuBarAlwaysShows")
             XCTAssertEqual(DisplaySettingsStore(defaults: defaults).menuBarSelection, legacy ? .priority : .runningOut)

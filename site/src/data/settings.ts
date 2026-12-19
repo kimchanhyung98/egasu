@@ -78,7 +78,7 @@ export const settingGroups: SettingGroup[] = [
     { id: 'menuBarLimit', label: 'Max Items In Menu Bar', control: { kind: 'picker', value: 'Up to 3', options: ['App Icon Only', 'Up to 1', 'Up to 2', 'Up to 3', 'Up to 4', 'Up to 5'] } },
     { id: 'menuBarItems', label: 'Menu Bar Items',
       info: 'Choose Priority or Pinned Only, then pin metrics in All Usage to show them in the menu bar.',
-      control: { kind: 'picker', value: 'Running Out', options: ['Running Out', 'Priority', 'Pinned Only'] } },
+      control: { kind: 'picker', value: 'Priority', options: ['Running Out', 'Priority', 'Pinned Only'] } },
     { id: 'menuBarExtras', label: 'Show Extra Indicators', control: { kind: 'toggle', on: true }, info: 'Show the +N count and update indicator in the menu bar' },
   ] },
   { id: 'layout', title: 'Appearance', tab: 'Display', rows: [
@@ -88,8 +88,8 @@ export const settingGroups: SettingGroup[] = [
   { id: 'usageDisplay', title: 'Usage', tab: 'Display', rows: [
     { id: 'showUsageAs', label: 'Show Usage As', control: { kind: 'picker', value: 'Used', options: ['Used', 'Left'] } },
     { id: 'resetTimes', label: 'Reset Times', control: { kind: 'picker', value: 'Exact Time', options: ['Countdown', 'Exact Time'] } },
-    { id: 'paceMarks', label: 'Pace Marks', control: { kind: 'toggle', on: false }, info: 'Where usage would be at an even pace' },
-    { id: 'showTotalSpend', label: 'Show Total Spend', control: { kind: 'toggle', on: true }, info: 'Combined spend across your providers at the top of the dashboard' },
+    { id: 'paceMarks', label: 'Pace Marks', control: { kind: 'toggle', on: true }, info: 'Where usage would be at an even pace' },
+    { id: 'showTotalSpend', label: 'Show Total Spend', control: { kind: 'toggle', on: false }, info: 'Combined spend across your providers at the top of the dashboard' },
   ] },
   { id: 'thresholds', title: 'Thresholds', tab: 'Alerts', rows: [
     { id: 'warning', label: 'Warning', control: { kind: 'picker', value: '30% left', options: Array.from({ length: 11 }, (_, i) => `${70 - i * 5}% left`) }, info: 'When remaining quota becomes low' },

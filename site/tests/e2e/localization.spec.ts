@@ -1,6 +1,6 @@
 import { settingGroups } from '../../src/data/settings';
 import type { Locator } from '@playwright/test';
-import { test, expect, accountDetail, allUsage, openHome, openSettings } from './fixtures';
+import { test, expect, accountDetail, allUsage, openHome, openHomeWithSpend, openSettings } from './fixtures';
 
 async function choose(app: Locator, id: string, value: string): Promise<void> {
   const group = settingGroups.find((group) => group.rows.some((row) => row.id === id))!;
@@ -43,7 +43,7 @@ test('subscription timer automation preview translates and restores the saved to
 });
 
 test('Korean applies immediately to settings, accounts, dashboard details, and metric settings', async ({ page }) => {
-  await openHome(page);
+  await openHomeWithSpend(page);
   const app = page.locator('[data-mock]');
   const documentStart = await page.evaluate(() => performance.timeOrigin);
   await openSettings(page);
@@ -168,7 +168,7 @@ test('Korean remains applied after display changes and restores on reload', asyn
 });
 
 test('language cycles through Korean, Japanese, and English across interactive and tour screens', async ({ page }) => {
-  await openHome(page);
+  await openHomeWithSpend(page);
   const app = page.locator('[data-mock]');
   const tour = page.locator('[data-tour-mock]');
   const sheet = page.locator('[data-tour-sheet]');

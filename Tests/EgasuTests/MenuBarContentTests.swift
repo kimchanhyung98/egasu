@@ -232,7 +232,7 @@ final class MenuBarContentTests: XCTestCase {
         XCTAssertTrue(MenuBarContentBuilder.build(board: board, limit: .iconOnly, style: .bars, now: now).isEmpty)
     }
 
-    func testDefaultShowsOnlyRunningOutUpToTheLimitWithOverflow() {
+    func testRunningOutSelectionRespectsLimitAndCountsOverflow() {
         let board = makeBoard(lines: [
             line("codex.weekly", used: 95),
             line("codex.session", used: 85),
@@ -240,12 +240,12 @@ final class MenuBarContentTests: XCTestCase {
             line("codex.sparkWeekly", used: 72),
             line("codex.credits", used: 10),
         ])
-        let content = MenuBarContentBuilder.build(board: board, limit: .upToThree, now: now)
+        let content = MenuBarContentBuilder.build(board: board, limit: .upToThree, selection: .runningOut, now: now)
         XCTAssertEqual(content.items.map(\.id), ["codex.weekly", "codex.session", "codex.spark"])
         XCTAssertEqual(content.overflow, 1, "+N은 소진 임박만 셈")
     }
 
-    func testPrioritySelectionFollowsPriorityOrder() {
+    func testDefaultSelectionFollowsPriorityOrder() {
         var board = makeBoard(lines: [
             line("codex.weekly", used: 95), line("codex.session", used: 100), line("codex.credits", used: 10),
         ])
@@ -259,7 +259,7 @@ final class MenuBarContentTests: XCTestCase {
             pinned: ["codex.credits"],
             now: now
         )
-        let content = MenuBarContentBuilder.build(board: board, limit: .upToFive, selection: .priority, now: now)
+        let content = MenuBarContentBuilder.build(board: board, limit: .upToFive, now: now)
         XCTAssertEqual(content.items.map(\.id), ["codex.credits", "codex.weekly", "codex.session"], "고정 → 소진 임박 → 소진됨")
     }
 
@@ -430,7 +430,7 @@ final class MenuBarContentTests: XCTestCase {
                 burningFast: BurningFast(),
                 now: now
             )
-            let content = MenuBarContentBuilder.build(board: board, limit: .upToThree, now: now)
+            let content = MenuBarContentBuilder.build(board: board, limit: .upToThree, selection: .runningOut, now: now)
             XCTAssertEqual(content.items.map(\.id), ["codex.weekly"])
             XCTAssertEqual(content.nextInvalidation, now.addingTimeInterval(MenuBarContentBuilder.rankingTick))
             let priority = MenuBarContentBuilder.build(board: board, limit: .upToThree, selection: .priority, now: now)

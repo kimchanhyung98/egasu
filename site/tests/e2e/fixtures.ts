@@ -47,6 +47,14 @@ export async function openHome(page: Page): Promise<void> {
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 }
 
+export async function openHomeWithSpend(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const key = 'openusage.site.preview.v1';
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ preferences: { showTotalSpend: true }, activeAccounts: {} }));
+  });
+  await openHome(page);
+}
+
 export async function openSettings(page: Page): Promise<void> {
   const app = page.locator('[data-mock]');
   await app.getByRole('button', { name: 'Options', exact: true }).click();

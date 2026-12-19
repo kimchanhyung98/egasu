@@ -1,7 +1,6 @@
 // 앱 재현 그래픽의 데모 입력값과 파생 규칙.
 // 원칙 — 손으로 적는 것은 앱이 실제로 받는 입력뿐이고, 화면에 보이는 문자열은 전부 여기서 계산.
 // 라벨을 직접 적으면 상태가 늘어날 때마다 어긋남.
-import { cards } from './dashboard.ts';
 
 // ---------- 포맷터. 전부 en_US 고정 — 앱이 로케일과 무관하게 en_US로 찍음 ----------
 
@@ -266,16 +265,3 @@ export function spendView(period: SpendPeriodId, metric: SpendMetricId): SpendVi
     })),
   };
 }
-
-// ---------- 메뉴 막대 스트립 ----------
-
-// 기본 Running Out 선택의 공개 한도 예시. Used Up는 제외.
-const stripGroups = cards.filter((card) => card.provider === 'claude' || card.provider === 'codex').map((card) => ({
-  icon: card.icon,
-  fractions: card.always.flatMap((row) => row.kind === 'bounded' && row.used / row.limit >= 0.7 && row.used < row.limit ? [row.used / row.limit] : []),
-}));
-
-export const strip = {
-  text: stripGroups.map((group) => ({ icon: group.icon, values: group.fractions.map((fraction) => `${Math.round(fraction * 100)}%`) })),
-  bars: stripGroups.flatMap((group) => group.fractions),
-};

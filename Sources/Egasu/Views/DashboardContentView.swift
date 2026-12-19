@@ -12,7 +12,7 @@ struct DashboardContentView: View {
     @Binding var reorderLift: ReorderLift?
     @Binding var scrollPosition: ScrollPosition
 
-    @AppStorage(TotalSpendSetting.key) private var showTotalSpend = true
+    @AppStorage(TotalSpendSetting.key) private var showTotalSpend = TotalSpendSetting.defaultValue
     @State private var retainedResetClaims: [String: CodexResetClaimBinding] = [:]
 
     /// 내용과 옆 바가 각각 가지는 간격 — 둘을 합친 값이 바와 내용 사이 간격.

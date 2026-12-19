@@ -3,22 +3,26 @@
 // Text: provider 그룹 간 11, 마크↔값 4, 마크 16, 값 1개는 12/bold·2개는 9/semibold 2줄.
 // Bars: 18×18 캔버스, 최대 4줄. 화면 공유 중에는 마크 + "egasu"만.
 // 스트립은 template 이미지라 macOS가 색을 입힘 — 다크 메뉴 막대에서는 밝게 보임.
-import { strip } from '../../data/demo';
+import { menuBarItems } from '../../data/preview-dashboard';
+import { initialPreviewState } from '../../data/preview-state';
 
 interface Props { mode: 'text' | 'bars' | 'private' }
 const { mode } = Astro.props;
+const items = menuBarItems(initialPreviewState()).items.flatMap(({ provider, row }) =>
+  row.kind === 'bounded' ? [{ provider, percent: Math.round(row.used / row.limit * 100) }] : []);
+const groups = Map.groupBy(items, (item) => item.provider);
 ---
 
 {
   mode === 'text' && (
     <span class="am-strip">
-      {strip.text.map((g) => (
+      {Array.from(groups, ([provider, metrics]) => (
         <span class="am-strip-seg">
-          <svg class="am-mark" viewBox="0 0 24 24" aria-hidden="true"><use href={`#pi-${g.icon}`} /></svg>
-          {g.values.length === 1 ? (
-            <span class="am-strip-one">{g.values[0]}</span>
+          <svg class="am-mark" viewBox="0 0 24 24" aria-hidden="true"><use href={`#pi-${provider}`} /></svg>
+          {metrics.length === 1 ? (
+            <span class="am-strip-one">{metrics[0].percent}%</span>
           ) : (
-            <span class="am-strip-two">{g.values.map((v) => <span>{v}</span>)}</span>
+            <span class="am-strip-two">{metrics.map((item) => <span>{item.percent}%</span>)}</span>
           )}
         </span>
       ))}
@@ -29,9 +33,9 @@ const { mode } = Astro.props;
   mode === 'bars' && (
     <span class="am-strip">
       <span class="am-bars">
-        {strip.bars.map((f) => (
+        {items.map((item) => (
           <i>
-            <b class={`am-w${Math.round(f * 100)}`} />
+            <b class={`am-w${item.percent}`} />
           </i>
         ))}
       </span>

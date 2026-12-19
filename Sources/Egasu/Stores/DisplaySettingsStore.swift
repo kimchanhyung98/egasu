@@ -122,7 +122,7 @@ final class DisplaySettingsStore {
         menuBarStyle = defaults.enumValue(forKey: Self.menuBarStyleKey, default: .text)
         menuBarLimit = defaults.enumValue(forKey: Self.menuBarLimitKey, default: .upToThree)
         let legacySelection: MenuBarSelection =
-            defaults.bool(forKey: Self.legacyMenuBarAlwaysShowsKey, default: false) ? .priority : .runningOut
+            defaults.bool(forKey: Self.legacyMenuBarAlwaysShowsKey, default: true) ? .priority : .runningOut
         menuBarSelection = defaults.enumValue(forKey: Self.menuBarSelectionKey, default: legacySelection)
         showsMenuBarMetricLabels = defaults.bool(forKey: Self.menuBarMetricLabelsKey, default: true)
         showsMenuBarAccountNames = defaults.bool(forKey: Self.menuBarAccountNamesKey, default: false)
@@ -139,6 +139,6 @@ final class DisplaySettingsStore {
         showsPaceMarks =
             defaults.object(forKey: Self.paceMarksKey) as? Bool
             ?? defaults.object(forKey: Self.legacyAlwaysShowPacingKey) as? Bool
-            ?? false
+            ?? true
     }
 }

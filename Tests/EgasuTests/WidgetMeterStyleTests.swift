@@ -178,7 +178,8 @@ final class WidgetMeterStyleTests: XCTestCase {
         let store = makeEmptyStore(makeUserDefaults("default"))
         XCTAssertEqual(store.meterStyle, .used)
         XCTAssertEqual(store.resetDisplayMode, .absolute)
-        XCTAssertFalse(store.alwaysShowPacing)
+        XCTAssertTrue(store.alwaysShowPacing)
+        XCTAssertFalse(TotalSpendSetting.defaultValue)
     }
 
     func testMeterStylePersistsAcrossStoreInstances() {

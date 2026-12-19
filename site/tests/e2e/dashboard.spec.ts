@@ -1,4 +1,4 @@
-import { test, expect, openHome, openSettings, chooseSetting, allUsage, accountDetail } from './fixtures';
+import { test, expect, openHome, openHomeWithSpend, openSettings, chooseSetting, allUsage, accountDetail } from './fixtures';
 
 test('turning off every Priority condition shows only All Usage and preserves alerts and the selected tab', async ({ page }) => {
   await openHome(page);
@@ -77,7 +77,7 @@ test('provider context menu exposes links and restores focus to its header', asy
 });
 
 test('selected spend periods remain readable in the Light theme', async ({ page }) => {
-  await openHome(page);
+  await openHomeWithSpend(page);
   await openSettings(page);
   await chooseSetting(page, 'Theme', 'Light');
   const app = page.locator('[data-mock]');
@@ -107,7 +107,7 @@ test('the active account name remains readable in the Light theme', async ({ pag
 });
 
 test('spend cycles from its round center or legend and persists the selected metric', async ({ page }) => {
-  await openHome(page);
+  await openHomeWithSpend(page);
   const card = page.locator('[data-mock] .am-spend-card');
   const center = card.locator('[data-state="today:tokens"] .am-ring-center');
   await center.scrollIntoViewIfNeeded();
@@ -129,7 +129,7 @@ test('spend cycles from its round center or legend and persists the selected met
 });
 
 test('spend periods switch on click without scrolling the page', async ({ page }) => {
-  await openHome(page);
+  await openHomeWithSpend(page);
   const periods = page.getByRole('radiogroup', { name: 'Total Spend Period' });
   const initialY = await page.evaluate(() => scrollY);
   for (const name of ['Yesterday', '30 Days', 'Today']) {
@@ -258,7 +258,7 @@ test('a menu closes on a later content scroll and restores its trigger focus', a
 });
 
 test('spend period radios support arrow keys without scrolling the page', async ({ page }) => {
-  await openHome(page);
+  await openHomeWithSpend(page);
   const periods = page.getByRole('radiogroup', { name: 'Total Spend Period' });
   await periods.getByRole('radio', { name: 'Today', exact: true }).focus();
   const initialY = await page.evaluate(() => scrollY);
@@ -359,7 +359,7 @@ test('the saved default tab applies on load and ordinary tab changes remain temp
 
 for (const period of ['yesterday', 'last30']) {
   test(`spend focus falls back to the center when Cursor leaves ${period}`, async ({ page }) => {
-    await openHome(page);
+    await openHomeWithSpend(page);
     const card = page.locator('[data-mock] .am-spend-card');
     await card.locator(`[data-period="${period}"]`).click();
     await expect(card.locator(`[data-state="${period}:tokens"] [data-spend-provider="cursor"]`)).toHaveCount(0);
