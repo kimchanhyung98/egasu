@@ -162,8 +162,6 @@
 "Up to %d" = "Up to %d";
 
 "%lld%% left" = "%lld%% left";
-"Alert when Reset Watch expects Antigravity limits to reset soon" = "Alert when Reset Watch expects Antigravity limits to reset soon";
-"Alert when Reset Watch expects Codex limits to reset soon" = "Alert when Reset Watch expects Codex limits to reset soon";
 "Check Automatically" = "Check Automatically";
 "Codex" = "Codex";
 "Combined spend across your providers at the top of the dashboard" = "Combined spend across your providers at the top of the dashboard";
@@ -175,7 +173,11 @@
 "Menu Bar Icons" = "Menu Bar Icons";
 "Menu Bar Preview" = "Menu Bar Preview";
 "Notifications are off for egasu in %@." = "Notifications are off for egasu in %@.";
-"Other Notifications" = "Other Notifications";
+"Resets" = "Resets";
+"Provider" = "Provider";
+"Credit Expiry" = "Credit Expiry";
+"Notify 24 and 12 hours before an unused reset credit expires. For Antigravity, only banked credits count." = "Notify 24 and 12 hours before an unused reset credit expires. For Antigravity, only banked credits count.";
+"Notify when a new limit reset forecast or announcement is published." = "Notify when a new limit reset forecast or announcement is published.";
 "Over 50% left a day before its reset" = "Over 50% left a day before its reset";
 "Pace Marks" = "Pace Marks";
 "Local HTTP API" = "Local HTTP API";
@@ -221,7 +223,8 @@
 "Suggest another Claude or Codex account. Switching always requires confirmation." = "Suggest another Claude or Codex account. Switching always requires confirmation.";
 "Suggest switching when any current base quota reaches this usage." = "Suggest switching when any current base quota reaches this usage.";
 "Every applicable base quota on a candidate must be below this usage." = "Every applicable base quota on a candidate must be below this usage.";
-"Weekly and Monthly Reset Reminders" = "Weekly and Monthly Reset Reminders";
+"Limit Reset Reminder" = "Limit Reset Reminder";
+"Quota Recovery Alert" = "Quota Recovery Alert";
 "Notify 24 and 12 hours before weekly or monthly limits reset for Claude, Codex, and Cursor." = "Notify 24 and 12 hours before weekly or monthly limits reset for Claude, Codex, and Cursor.";
 "Weekly Limit Reset" = "Weekly Limit Reset";
 "Monthly Limit Reset" = "Monthly Limit Reset";
@@ -230,12 +233,9 @@
 "Show Account Names" = "Show Account Names";
 "Show Reset Countdown" = "Show Reset Countdown";
 "Claude Reset Credit Expiry" = "Claude Reset Credit Expiry";
-"Notify 24 and 12 hours before an unused Claude reset credit expires." = "Notify 24 and 12 hours before an unused Claude reset credit expires.";
 "Codex Reset Credit Expiry" = "Codex Reset Credit Expiry";
-"Notify 24 and 12 hours before an unused Codex reset credit expires." = "Notify 24 and 12 hours before an unused Codex reset credit expires.";
 "An unused reset credit expires in %lld hours." = "An unused reset credit expires in %lld hours.";
 "Antigravity Banked Reset Expiry" = "Antigravity Banked Reset Expiry";
-"Notify 24 and 12 hours before an unused Antigravity banked reset expires." = "Notify 24 and 12 hours before an unused Antigravity banked reset expires.";
 "One or more unused resets expire in %lld hours." = "One or more unused resets expire in %lld hours.";
 "Example" = "Example";
 "Privacy Mode is hiding usage while the screen is shared or recorded." = "Privacy Mode is hiding usage while the screen is shared or recorded.";

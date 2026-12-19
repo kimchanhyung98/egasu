@@ -10,20 +10,21 @@ struct IconSource: Hashable {
     }
 }
 
-/// `IconSource`의 monochrome(`Theme.iconGray`) 렌더 — glass popover에서 아이콘 색은 noise로 읽히고, provider 식별은 옆의 이름이 담당.
+/// 프로바이더 아이콘 — 별도 색을 지정하지 않으면 공통 회색 사용.
 struct ProviderIcon: View {
     let source: IconSource
     /// vector provider mark 주변 여백 — `ProviderIconShape`로 전달.
     /// 기본값은 리스트 문맥용; mark가 box를 채워야 하는 호출자는 더 작은 값 전달.
     var inset: CGFloat = 0.14
+    var tint = Theme.iconGray
 
     var body: some View {
         if let mark = ProviderMarks.mark(for: source.providerID) {
             ProviderIconShape(pathData: mark.path, inset: inset)
-                .fill(Theme.iconGray)
+                .fill(tint)
         } else {
             Image(systemName: ProviderMarks.symbolFallback(for: source.providerID))
-                .foregroundStyle(Theme.iconGray)
+                .foregroundStyle(tint)
                 .accessibilityHidden(true)
         }
     }

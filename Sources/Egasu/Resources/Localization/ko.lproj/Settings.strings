@@ -162,8 +162,6 @@
 "Up to %d" = "최대 %d개";
 
 "%lld%% left" = "%lld%% 남음";
-"Alert when Reset Watch expects Antigravity limits to reset soon" = "Reset Watch가 Antigravity 한도 초기화가 곧 있을 것으로 예상하면 알림";
-"Alert when Reset Watch expects Codex limits to reset soon" = "Reset Watch가 Codex 한도 초기화가 곧 있을 것으로 예상하면 알림";
 "Check Automatically" = "자동으로 확인";
 "Codex" = "Codex";
 "Combined spend across your providers at the top of the dashboard" = "대시보드 상단에 프로바이더 전체 지출 합계 표시";
@@ -175,7 +173,11 @@
 "Menu Bar Icons" = "메뉴 막대 아이콘";
 "Menu Bar Preview" = "메뉴 막대 미리보기";
 "Notifications are off for egasu in %@." = "%@에서 egasu 알림이 꺼져 있습니다.";
-"Other Notifications" = "별도 알림";
+"Resets" = "초기화";
+"Provider" = "프로바이더";
+"Credit Expiry" = "초기화권 만료";
+"Notify 24 and 12 hours before an unused reset credit expires. For Antigravity, only banked credits count." = "사용하지 않은 초기화권이 만료되기 24시간 전과 12시간 전에 알려줍니다. Antigravity는 보관 초기화권에만 적용됩니다.";
+"Notify when a new limit reset forecast or announcement is published." = "새 한도 초기화 예측이나 공지가 올라오면 알려줍니다.";
 "Over 50% left a day before its reset" = "초기화 하루 전에 50% 넘게 남음";
 "Pace Marks" = "사용 속도 표시";
 "Local HTTP API" = "로컬 HTTP API";
@@ -221,7 +223,8 @@
 "Suggest another Claude or Codex account. Switching always requires confirmation." = "다른 Claude 또는 Codex 계정을 추천합니다. 전환 전에는 항상 승인이 필요합니다.";
 "Suggest switching when any current base quota reaches this usage." = "현재 계정의 기본 구독 한도 중 하나가 이 사용률에 도달하면 전환을 추천합니다.";
 "Every applicable base quota on a candidate must be below this usage." = "후보 계정의 모든 기본 구독 한도 사용률이 이 값 미만이어야 합니다.";
-"Weekly and Monthly Reset Reminders" = "주간·월간 한도 초기화 알림";
+"Limit Reset Reminder" = "한도 초기화 예정 알림";
+"Quota Recovery Alert" = "한도 회복 알림";
 "Notify 24 and 12 hours before weekly or monthly limits reset for Claude, Codex, and Cursor." = "Claude·Codex·Cursor의 주간·월간 한도가 초기화되기 24시간 전과 12시간 전에 알려줍니다.";
 "Weekly Limit Reset" = "주간 한도 초기화";
 "Monthly Limit Reset" = "월간 한도 초기화";
@@ -230,12 +233,9 @@
 "Show Account Names" = "계정명 표시";
 "Show Reset Countdown" = "초기화까지 남은 시간 표시";
 "Claude Reset Credit Expiry" = "Claude 초기화권 만료 알림";
-"Notify 24 and 12 hours before an unused Claude reset credit expires." = "미사용 Claude 초기화권이 만료되기 24시간 전과 12시간 전에 알립니다.";
 "Codex Reset Credit Expiry" = "Codex 초기화권 만료 알림";
-"Notify 24 and 12 hours before an unused Codex reset credit expires." = "미사용 Codex 초기화권이 만료되기 24시간 전과 12시간 전에 알립니다.";
 "An unused reset credit expires in %lld hours." = "미사용 초기화권이 %lld시간 후 만료됩니다.";
 "Antigravity Banked Reset Expiry" = "Antigravity 보관 초기화권 만료 알림";
-"Notify 24 and 12 hours before an unused Antigravity banked reset expires." = "Antigravity에 보관된 초기화권이 만료되기 24시간 전과 12시간 전에 알립니다.";
 "One or more unused resets expire in %lld hours." = "미사용 초기화권이 %lld시간 후 만료됩니다.";
 "Example" = "예시";
 "Privacy Mode is hiding usage while the screen is shared or recorded." = "화면 공유 또는 녹화 중에는 개인정보 보호 모드가 사용량을 숨깁니다.";
