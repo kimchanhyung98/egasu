@@ -5,7 +5,7 @@ import Foundation
 struct CopilotToken: Hashable, Sendable {
     var value: String
 
-    /// 서버 대기 중 같은 로그인인지 확인하는 메모리 전용 값.
+    /// 이전 한도와 서버 대기가 같은 로그인에 속하는지 확인하는 메모리 전용 값.
     var retryIdentity: Data { Data(SHA256.hash(data: Data(value.utf8))) }
 }
 
@@ -107,8 +107,10 @@ struct CopilotAuthStore: Sendable {
             return token
         }
 
-        for (key, value) in object where key == "github.com" || key.hasPrefix("github.com:") {
-            if let token = token(in: value) { return token }
+        // 사전 순회 순서가 달라져도 같은 로그인 선택. 기본 호스트 우선, 이후 앱 ID 오름차순.
+        if let token = token(in: object["github.com"]) { return token }
+        for key in object.keys.sorted() where key.hasPrefix("github.com:") {
+            if let token = token(in: object[key]) { return token }
         }
         return nil
     }

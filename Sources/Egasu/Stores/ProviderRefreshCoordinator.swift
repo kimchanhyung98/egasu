@@ -25,6 +25,7 @@ final class ProviderRefreshCoordinator {
     private var invalidatedAuthentication: Set<String> = []
     @ObservationIgnored private var credentialGenerations: [String: Int] = [:]
     @ObservationIgnored private var providersNeedingCredentialRefresh: Set<String> = []
+    @ObservationIgnored private var copilotRequestIdentity: Data?
     private var queuedRefreshBatches: [UUID: (providerIDs: Set<String>, force: Bool, trigger: RefreshTrigger)] = [:]
 
     var localSnapshots: [String: ProviderSnapshot] { snapshotStore.localSnapshots }
@@ -200,6 +201,7 @@ final class ProviderRefreshCoordinator {
     func credentialsDidChange(for providerID: String) -> Int {
         let generation = credentialGenerations[providerID, default: 0] + 1
         credentialGenerations[providerID] = generation
+        if providerID == "copilot" { copilotRequestIdentity = nil }
         if providersByID[providerID] is DeepSeekProvider || providersByID[providerID] is OpenAICostsProvider
             || providersByID[providerID] is CopilotProvider,
             snapshotStore.discardMismatchedReading(
@@ -320,21 +322,6 @@ final class ProviderRefreshCoordinator {
     ) async -> RefreshOutcome {
         guard !Task.isCancelled, isCurrent(), isProviderEnabled(providerID) else { return .skipped }
         guard isRefreshSuspended?(providerID, trigger) != true else { return .skipped }
-        if !force, let retry = refreshSchedule.activeServerRetry(for: providerID), let identity = retry.identity,
-            let copilot = providersByID[providerID] as? CopilotProvider
-        {
-            guard !refreshingProviderIDs.contains(providerID), !refreshWork.isPending(copilot) else { return .skipped }
-            let current = await loadOffMainActor { [auth = copilot.authStore] in
-                auth.loadToken(allowInteraction: false)?.retryIdentity
-            }
-            guard !Task.isCancelled, isCurrent(), isProviderEnabled(providerID),
-                isRefreshSuspended?(providerID, trigger) != true, providersByID[providerID] === copilot,
-                !refreshingProviderIDs.contains(providerID), !refreshWork.isPending(copilot),
-                refreshSchedule.activeServerRetry(for: providerID) == retry
-            else { return .skipped }
-            guard let current, current != identity else { return .backedOff }
-            credentialsDidChange(for: providerID)
-        }
         let family = AppLog.providerFamily(providerID)
         var cacheIdentity = snapshotStore.identityKeys[providerID]
         if !force || providerID == "openai-api",
@@ -354,12 +341,37 @@ final class ProviderRefreshCoordinator {
                 rebuildRenderedSnapshots()
             }
         }
-        if let cached = refreshCacheHit(
+        var cached = refreshCacheHit(
             providerID: providerID,
             force: force,
             trigger: trigger,
             currentIdentityKey: cacheIdentity
-        ) {
+        )
+        let retry = refreshSchedule.activeServerRetry(for: providerID)
+        if !force, let copilot = providersByID[providerID] as? CopilotProvider,
+            let identity = retry?.identity ?? copilotRequestIdentity,
+            retry != nil || cached != nil
+        {
+            guard !refreshingProviderIDs.contains(providerID), !refreshWork.isPending(copilot) else { return .skipped }
+            let generation = credentialGenerations[providerID]
+            let local = snapshotStore.localSnapshots[providerID]
+            let current = await loadOffMainActor { [auth = copilot.authStore] in
+                auth.loadToken(allowInteraction: false)?.retryIdentity
+            }
+            guard !Task.isCancelled, isCurrent(), isProviderEnabled(providerID),
+                isRefreshSuspended?(providerID, trigger) != true, providersByID[providerID] === copilot,
+                !refreshingProviderIDs.contains(providerID), !refreshWork.isPending(copilot),
+                generation == credentialGenerations[providerID], snapshotStore.localSnapshots[providerID] == local,
+                refreshSchedule.activeServerRetry(for: providerID) == retry
+            else { return .skipped }
+            if let current, current != identity {
+                credentialsDidChange(for: providerID)
+                cached = nil
+            } else if retry != nil {
+                return .backedOff
+            }
+        }
+        if let cached {
             // 값이 같으면 재할당 생략 — Observable의 불필요한 메뉴 막대 재렌더링 방지.
             AppLog.debug(.refresh, "cache hit \(family)")
             if snapshotStore.useCachedSnapshot(cached) { rebuildRenderedSnapshots() }
@@ -393,9 +405,20 @@ final class ProviderRefreshCoordinator {
             let result = await refreshWork.run(
                 lease,
                 refresh: {
-                    if force, let copilot = provider as? CopilotProvider {
-                        // 시간 초과로 응답을 폐기해도 실제 요청의 로그인으로 기존 대기 해제 여부 판정.
-                        return await copilot.refresh { requestIdentity = $0 }
+                    if let copilot = provider as? CopilotProvider {
+                        return await copilot.refresh { identity in
+                            guard !Task.isCancelled, isCurrent(), self.isProviderEnabled(providerID),
+                                self.catalogGeneration == boundGeneration,
+                                self.authenticationGenerations[providerID, default: 0] == authenticationGeneration,
+                                self.credentialGenerations[providerID, default: 0] == boundCredentialGeneration
+                            else { return }
+                            // 새 한도 관측 시각보다 먼저 이전 로그인의 한도와 서버 대기를 무효화.
+                            if let previous = self.copilotRequestIdentity, previous != identity {
+                                boundCredentialGeneration = self.credentialsDidChange(for: providerID)
+                            }
+                            self.copilotRequestIdentity = identity
+                            requestIdentity = identity
+                        }
                     }
                     return await provider.refresh()
                 },
@@ -480,12 +503,6 @@ final class ProviderRefreshCoordinator {
                     "The refreshed account no longer matches the reset confirmation. Refresh usage before trying again."
                 )
             )
-        }
-        // 강제 조회는 별도 키체인 확인 없이 실제 요청에 사용한 로그인으로 이전 대기 해제.
-        if force, let current = snapshot.failureRetryIdentity,
-            let previous = refreshSchedule.activeServerRetry(for: providerID)?.identity, current != previous
-        {
-            credentialsDidChange(for: providerID)
         }
         refreshSchedule.attempted(providerID, trigger: trigger)
         let durationMs = durationMilliseconds(since: start)
