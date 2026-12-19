@@ -32,7 +32,7 @@ test('settings tooltips stay open while the mouse moves from the info button ont
   await alerts.click();
   for (const [name, edge] of [
     ['When remaining quota becomes low', 'left'],
-    ['Alert when Reset Watch expects Codex limits to reset soon', 'right'],
+    ['Notify when a new limit reset forecast or announcement is published.', 'right'],
   ]) {
     const button = app.getByRole('button', { name, exact: true });
     const tooltip = button.locator('[role="tooltip"]');
@@ -61,7 +61,7 @@ test('settings tooltips stay inside the popover near its left and bottom edges',
   const app = page.locator('[data-mock]');
   await app.getByRole('tab', { name: 'Alerts', exact: true }).click();
   const body = app.locator('[data-scr="settings"] .am-body');
-  for (const name of ['When remaining quota becomes low', 'Alert when Reset Watch expects Codex limits to reset soon']) {
+  for (const name of ['When remaining quota becomes low', 'Notify when a new limit reset forecast or announcement is published.']) {
     const info = app.getByRole('button', { name, exact: true });
     await info.focus();
     const tooltip = info.locator('[role="tooltip"]');
@@ -144,7 +144,8 @@ test('Soft Limit validates percentages, mirrors its guide, and keeps forecast me
   await expect(threshold).toHaveValue('95');
 });
 
-for (const name of ['Quota Available Again', 'Codex Reset Watch']) {
+const publicAlerts = ['Quota Recovery Alert', 'Claude, Reset Forecast', 'Codex, Reset Forecast', 'Antigravity, Reset Forecast'];
+for (const name of publicAlerts) {
   test(`${name} enables notifications independently of other alerts`, async ({ page }) => {
     await openHome(page);
     await allUsage(page);
@@ -155,8 +156,8 @@ for (const name of ['Quota Available Again', 'Codex Reset Watch']) {
     await expect(setting).toHaveAttribute('aria-checked', 'false');
     await setting.click();
     await expect(app.getByRole('button', { name: 'Allow Notifications', exact: true })).toBeVisible();
-    const other = name === 'Quota Available Again' ? 'Codex Reset Watch' : 'Quota Available Again';
-    for (const name of [other, 'Warning, Receive Alerts', 'Critical, Receive Alerts', 'Burning Fast, Receive Alerts', 'Use It or Lose It, Receive Alerts']) {
+    const others = publicAlerts.filter((label) => label !== name);
+    for (const name of [...others, 'Warning, Receive Alerts', 'Critical, Receive Alerts', 'Burning Fast, Receive Alerts', 'Use It or Lose It, Receive Alerts']) {
       await expect(app.getByRole('switch', { name, exact: true })).toHaveAttribute('aria-checked', 'false');
     }
     await page.reload();
@@ -173,16 +174,15 @@ test('reset expiry settings independently use the Mac app notification permissio
   const tab = app.getByRole('tab', { name: 'Alerts', exact: true });
   const permission = app.getByRole('button', { name: 'Allow Notifications', exact: true });
   await tab.click();
-  for (const [name, item] of [
-    ['Claude Reset Credit Expiry', 'Claude reset credit'],
-    ['Codex Reset Credit Expiry', 'Codex reset credit'],
-    ['Antigravity Banked Reset Expiry', 'Antigravity banked reset'],
-  ]) {
-    const setting = app.getByRole('switch', { name, exact: true });
+  const table = app.locator('[data-settings-group="resetProviders"]');
+  await expect(table.getByRole('switch')).toHaveCount(6);
+  await expect(table.locator('.am-setting-info')).toHaveCount(2);
+  for (const provider of ['Claude', 'Codex', 'Antigravity']) {
+    const setting = table.getByRole('switch', { name: `${provider}, Credit Expiry`, exact: true });
     await expect(setting).toHaveAttribute('aria-checked', 'false');
     await expect(permission).toBeHidden();
     await expect(app.getByRole('button', {
-      name: `Notify 24 and 12 hours before an unused ${item} expires.`, exact: true,
+      name: 'Notify 24 and 12 hours before an unused reset credit expires. For Antigravity, only banked credits count.', exact: true,
     })).toBeVisible();
 
     await setting.click();
@@ -190,8 +190,8 @@ test('reset expiry settings independently use the Mac app notification permissio
     await expect(app.locator('[data-pill]')).toHaveText('Preview value changed. Apply this setting in the Mac app.');
     await permission.click();
     await expect(app.locator('[data-pill]')).toHaveText('Allow notifications in the Mac app to receive usage alerts.');
-    await expect(app.getByRole('switch', { name: 'Quota Available Again', exact: true })).toHaveAttribute('aria-checked', 'false');
-    await expect(app.getByRole('switch', { name: 'Codex Reset Watch', exact: true })).toHaveAttribute('aria-checked', 'false');
+    await expect(app.getByRole('switch', { name: 'Quota Recovery Alert', exact: true })).toHaveAttribute('aria-checked', 'false');
+    await expect(app.getByRole('switch', { name: 'Codex, Reset Forecast', exact: true })).toHaveAttribute('aria-checked', 'false');
 
     await page.reload();
     await openSettings(page);
@@ -213,7 +213,7 @@ test('unused allowance reminders preserve their choice without enabling other al
   await expect(setting).toHaveAttribute('aria-checked', 'false');
   await setting.click();
   await expect(app.getByRole('button', { name: 'Allow Notifications', exact: true })).toBeVisible();
-  for (const name of ['Critical, Receive Alerts', 'Warning, Receive Alerts', 'Burning Fast, Receive Alerts', 'Codex Reset Watch']) {
+  for (const name of ['Critical, Receive Alerts', 'Warning, Receive Alerts', 'Burning Fast, Receive Alerts', 'Codex, Reset Forecast']) {
     await expect(app.getByRole('switch', { name, exact: true })).toHaveAttribute('aria-checked', 'false');
   }
   await page.reload();
@@ -227,8 +227,8 @@ test('Weekly and monthly reset reminders use the Mac app notification permission
   await openSettings(page);
   const app = page.locator('[data-mock]');
   const tab = app.getByRole('tab', { name: 'Alerts', exact: true });
-  const setting = app.getByRole('switch', { name: 'Weekly and Monthly Reset Reminders', exact: true });
-  const creditExpiry = app.getByRole('switch', { name: 'Codex Reset Credit Expiry', exact: true });
+  const setting = app.getByRole('switch', { name: 'Limit Reset Reminder', exact: true });
+  const creditExpiry = app.getByRole('switch', { name: 'Codex, Credit Expiry', exact: true });
   const permission = app.getByRole('button', { name: 'Allow Notifications', exact: true });
   await tab.click();
   await expect(setting).toHaveAttribute('aria-checked', 'false');
@@ -242,8 +242,8 @@ test('Weekly and monthly reset reminders use the Mac app notification permission
   await expect(app.locator('[data-pill]')).toHaveText('Preview value changed. Apply this setting in the Mac app.');
   await permission.click();
   await expect(app.locator('[data-pill]')).toHaveText('Allow notifications in the Mac app to receive usage alerts.');
-  await expect(app.getByRole('switch', { name: 'Quota Available Again', exact: true })).toHaveAttribute('aria-checked', 'false');
-  await expect(app.getByRole('switch', { name: 'Codex Reset Watch', exact: true })).toHaveAttribute('aria-checked', 'false');
+  await expect(app.getByRole('switch', { name: 'Quota Recovery Alert', exact: true })).toHaveAttribute('aria-checked', 'false');
+  await expect(app.getByRole('switch', { name: 'Codex, Reset Forecast', exact: true })).toHaveAttribute('aria-checked', 'false');
 
   await page.reload();
   await openSettings(page);

@@ -47,6 +47,7 @@ final class ResetWatchChannel {
     func observeActivity(layout: LayoutStore) {
         coordinator.observeActivity { [layout, notifications, feed] in
             notifications.configurationDidChange()
+            if feed == .claude { return notifications.isEnabled() }
             return AppContainer.needsResetWatch(
                 layout: layout,
                 notificationsEnabled: notifications.isEnabled(),

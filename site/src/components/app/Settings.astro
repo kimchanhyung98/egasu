@@ -1,7 +1,7 @@
 ---
 // 현재 앱의 탭·섹션 순서 재현. 시스템 작업은 안내만 표시.
 import Glyph from './Glyph.astro';
-import { settingGroups, settingsTabs, alertConditions, languageTags } from '../../data/settings';
+import { settingGroups, settingsTabs, alertConditions, resetColumns, resetProviders, languageTags } from '../../data/settings';
 import { initialPreviewState } from '../../data/preview-state';
 
 interface Props { nav: boolean; uid: string }
@@ -17,12 +17,28 @@ const groups = settingGroups.map((group) => ({ ...group, rows: group.rows.map((r
     {tab === 'Labs' && <p class="am-note">Experimental features may change or be removed.</p>}
     {groups.filter((group) => group.tab === tab).map((g) => (
       <div class="am-group" data-settings-group={g.id}>
-        <b>
-          {g.title}
-
-        </b>
+        {g.id === 'resetProviders' ? (
+          <div class="am-item am-alert-columns am-reset-header">
+            <span>{g.title}</span>
+            {resetColumns.map(({ label, info }) => <span>
+              {label}
+              <button type="button" class="am-setting-info" aria-label={info}>
+                <Glyph name="info" class="am-accessory" />
+                <span role="tooltip">{info}</span>
+              </button>
+            </span>)}
+          </div>
+        ) : <b>{g.title}</b>}
         <div class="am-list">
-          {g.rows.filter(() => g.id !== 'conditions').map(({ id, label, control, info, note, requires }) => (
+          {g.id === 'resetProviders' && resetProviders.map((provider) => (
+            <div class="am-alert-columns am-reset-provider">
+              <span><svg class="am-mark" viewBox="0 0 24 24" aria-hidden="true"><use href={`#pi-${provider.icon}`} /></svg>{provider.name}</span>
+              {resetColumns.map(({ key, label }) => (
+                <button type="button" class="am-toggle" role="switch" aria-checked="false" data-setting={provider[key]} aria-label={`${provider.name}, ${label}`} />
+              ))}
+            </div>
+          ))}
+          {g.rows.filter(() => g.id !== 'conditions' && g.id !== 'resetProviders').map(({ id, label, control, info, note, requires }) => (
             <>
               <div class:list={['am-item', { 'am-action-row': !label }]} data-requires={requires} hidden={Boolean(requires)}>
                 {label && <span class="am-item-label">
@@ -89,7 +105,7 @@ const groups = settingGroups.map((group) => ({ ...group, rows: group.rows.map((r
             <p class="am-note" data-soft-empty hidden>No enabled accounts support this period.</p>
           </details>}
           {g.id === 'icloud' && <p class="am-note" data-icloud-preview hidden>iCloud syncing is available in the Mac app. This preview does not share data.</p>}
-          {g.id === 'notifications' && <div class="am-item am-action-row" data-notification-permission hidden><button type="button" class="am-chip" data-native-action="Allow notifications in the Mac app to receive usage alerts.">Allow Notifications</button></div>}
+          {g.id === 'resetProviders' && <div class="am-item am-action-row" data-notification-permission hidden><button type="button" class="am-chip" data-native-action="Allow notifications in the Mac app to receive usage alerts.">Allow Notifications</button></div>}
         </div>
       </div>
     ))}

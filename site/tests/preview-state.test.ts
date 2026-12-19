@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { accountFamilies } from '../src/data/accounts.ts';
-import { settingGroups, settingsTabs, alertConditions } from '../src/data/settings.ts';
+import { settingGroups, settingsTabs, alertConditions, resetColumns, resetProviders } from '../src/data/settings.ts';
 import { providerMetrics, softLimitWindowFor, softLimitWindows } from '../src/data/metrics.ts';
 import { initialPreviewState, changePreference, activateAccount, renameAccount, restorePreviewState, previewTime } from '../src/data/preview-state.ts';
 
@@ -67,36 +67,31 @@ const source = (path: string): string => readFileSync(new URL(`../../Sources/Ega
 const englishSource = (path: string): string => source(path)
   .replace(/\bL10n\.\w+\(\s*("(?:\\.|[^"\\])*")\s*\)/g, '$1');
 
-function nativeCodexCreditExpiryLabel() {
-  const label = englishSource('Stores/CodexCreditExpiryReminders.swift')
-    .match(/static var label:\s*String\s*\{\s*"([^"]+)"\s*\}/)?.[1];
-  assert.ok(label);
-  return label;
-}
-
-test('reset expiry toggles mirror native settings and preserve independent choices', () => {
-  const alerts = englishSource('Views/Settings/SettingsAlertsTab.swift')
-    .replace('CodexCreditExpiryReminders.label', `"${nativeCodexCreditExpiryLabel()}"`);
-  const native = [...alerts.matchAll(/Toggle\(isOn:\s*\$notifications\.(\w+CreditExpiry)\)\s*\{\s*SettingsTitle\(\s*title:\s*"([^"]+)",\s*info:\s*"([^"]+)"/g)]
-    .map(([, id, label, info]) => ({ id, label, info, control: { kind: 'toggle', on: false } }));
-  const ids = ['claudeCreditExpiry', 'codexCreditExpiry', 'antigravityCreditExpiry'];
-  assert.deepEqual(native.map((row) => row.id), ids);
-  const group = settingGroups.find((group) => group.id === 'notifications');
+test('reset provider columns mirror native settings and preserve independent choices', () => {
+  const alerts = englishSource('Views/Settings/SettingsAlertsTab.swift');
+  const native = [...alerts.matchAll(/providerRow\(\s*"([^"]+)",\s*icon:\s*"([^"]+)",[^}]*?expiry:\s*\$notifications\.(\w+),\s*watch:\s*\$notifications\.(\w+)/g)]
+    .map(([, name, icon, expiry, watch]) => ({ name, icon, expiry, watch }));
+  assert.deepEqual(native.map(({ name }) => name), ['Claude', 'Codex', 'Antigravity']);
+  assert.deepEqual(resetProviders, native);
+  const headers = [...alerts.matchAll(/SettingsTitle\(\s*title:\s*"(Credit Expiry|Reset Forecast)",\s*info:\s*"([^"]+)"/g)]
+    .map(([, label, info]) => ({ label, info }));
+  assert.deepEqual(resetColumns.map(({ label, info }) => ({ label, info })), headers);
+  const ids = native.flatMap(({ expiry, watch }) => [expiry, watch]);
+  const group = settingGroups.find((group) => group.id === 'resetProviders');
   assert.ok(group);
-  const index = group.rows.findIndex((row) => row.id === 'quotaRecovered') + 1;
-  assert.deepEqual(group.rows.slice(index, index + ids.length), native);
-  assert.equal(group.rows[index + ids.length]?.id, 'codexResetWatch');
+  assert.deepEqual(group.rows.map((row) => row.id), ids);
   const store = source('Stores/NotificationSettingsStore.swift');
   const initial = initialPreviewState();
   const legacy = restorePreviewState({ preferences: { codexCreditExpiry: true }, activeAccounts: {} });
   for (const id of ids) {
     const key = id === 'codexCreditExpiry' ? 'creditExpiryKey' : `${id}Key`;
-    assert.ok(store.includes(`self.${id} = defaults.bool(forKey: Self.${key})`));
+    const fallback = id.endsWith('ResetWatch') ? ', default: false' : '';
+    assert.ok(store.includes(`self.${id} = defaults.bool(forKey: Self.${key}${fallback})`));
     assert.equal(initial.preferences[id], false);
     assert.equal(legacy.preferences[id], id === 'codexCreditExpiry');
     const changed = changePreference(initial, id, true);
     const restored = restorePreviewState(JSON.parse(JSON.stringify(changed)));
-    for (const other of [...ids, 'quotaRecovered', 'codexResetWatch']) {
+    for (const other of [...ids, 'quotaRecovered', 'weeklyMonthlyResetReminders']) {
       assert.equal(restored.preferences[other], other === id);
     }
   }
@@ -135,24 +130,6 @@ test('Settings matches native control names within each tab', () => {
   const conditions = [...alerts.matchAll(/\bconditionRow\(\s*"([^"]+)",\s*info:\s*"[^"]+",\s*shown:\s*\$[\w.]+,/g)];
   assert.deepEqual(conditions.map(([, name]) => name), ['Warning', 'Critical', 'Burning Fast', 'Use It or Lose It']);
   assert.deepEqual(conditions.map(([, name]) => name), alertConditions.map((condition) => condition.label));
-  const resetWatchLabels = englishSource('Providers/ResetWatchFeed.swift')
-    .match(/var settingLabel:\s*String\s*\{[^}]*case \.codex:\s*"([^"]+)"[^}]*case \.antigravity:\s*"([^"]+)"/)
-    ?.slice(1, 3);
-  assert.deepEqual(resetWatchLabels, ['Codex Reset Watch', 'Antigravity Reset Watch']);
-  assert.match(englishSource('Stores/CodexResetWatchNotificationEvaluator.swift'),
-    /static var settingLabel:\s*String\s*\{\s*ResetWatchFeed\.codex\.settingLabel\s*\}/);
-  assert.match(alerts,
-    /Toggle\(isOn:\s*\$notifications\.codexResetWatch\)\s*\{\s*SettingsTitle\(\s*title:\s*CodexResetWatchNotificationEvaluator\.settingLabel\b/);
-  const antigravityResetWatchInfo = alerts.match(
-    /Toggle\(isOn:\s*\$notifications\.antigravityResetWatch\)\s*\{\s*SettingsTitle\(\s*title:\s*ResetWatchFeed\.antigravity\.settingLabel,\s*info:\s*"([^"]+)"/,
-  )?.[1];
-  assert.equal(
-    settingGroups.flatMap((group) => group.rows).find((row) => row.id === 'antigravityResetWatch')?.info,
-    antigravityResetWatchInfo,
-  );
-  const recoveryLabel = englishSource('Support/PaceNotificationLogic.swift').match(/case \.quotaRecovered: return "([^"]+)"/)?.[1];
-  assert.ok(recoveryLabel);
-  assert.match(alerts, /title: PaceMilestone\.quotaRecovered\.settingLabel/);
   const tokscale = englishSource('Views/Settings/TokscaleSettingsSection.swift');
   assert.match(tokscale, /Text\(\s*"Usage Sync"\s*\)/);
   assert.match(tokscale, /Button\(\s*"Sync"\s*\)\s*\{\s*store\.startSubmit\(\)/);
@@ -160,7 +137,12 @@ test('Settings matches native control names within each tab', () => {
     const native = controlsIn(`Settings${tab}Tab`).concat(sectionsByTab[tab].flatMap(controlsIn))
       .filter((label) => !(tab === 'General' && label === 'iCloud Sync'));
     if (tab === 'Alerts') {
-      native.push(recoveryLabel, nativeCodexCreditExpiryLabel(), ...(resetWatchLabels ?? []), ...conditions.flatMap(([, name]) => [
+      for (const { label } of resetColumns) {
+        const header = native.indexOf(label);
+        assert.notEqual(header, -1, label);
+        native.splice(header, 1, ...resetProviders.map(({ name }) => `${name}, ${label}`));
+      }
+      native.push(...conditions.flatMap(([, name]) => [
         `${name}, Show in Priority`, `${name}, Receive Alerts`,
       ]));
     }
@@ -216,7 +198,8 @@ test('Alerts, Soft Limit, and Tokscale expose their preview controls', () => {
       showUseItOrLoseIt: 'toggle',
       useItOrLoseItNotification: 'toggle',
     } },
-    notifications: { tab: 'Alerts', rows: { quotaRecovered: 'toggle', codexResetWatch: 'toggle', antigravityResetWatch: 'toggle' } },
+    notifications: { tab: 'Alerts', rows: { quotaRecovered: 'toggle' } },
+    resetProviders: { tab: 'Alerts', rows: { claudeResetAnnouncements: 'toggle', codexResetWatch: 'toggle', antigravityResetWatch: 'toggle' } },
     softLimit: { tab: 'Labs', rows: { softLimitEnabled: 'toggle', softLimitWindow: 'picker', softLimitThreshold: 'number', softLimitCommands: 'action' } },
     tokscale: { tab: 'Advanced', rows: { usageSync: 'action' } },
   };

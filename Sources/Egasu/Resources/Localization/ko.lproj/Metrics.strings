@@ -47,6 +47,10 @@
 "Claude Weekly" = "Claude 주간";
 "Antigravity Reset Watch" = "Antigravity 초기화 예측";
 "Argon Weekly" = "Argon 주간";
+"Claude Reset Announcements" = "Claude 초기화 공지";
+"Reset Announcement" = "초기화 공지";
+"Claude Resets reports an upcoming limit reset. Check which plans are included." = "Claude Resets에 한도 초기화 예고가 올라왔습니다. 대상 플랜을 확인하세요.";
+"Claude Resets reports a limit reset. Check your account for availability." = "Claude Resets에 한도 초기화 공지가 올라왔습니다. 계정에서 적용 여부를 확인하세요.";
 "Codex Reset Watch" = "Codex 초기화 예측";
 "Completions" = "코드 완성";
 "Cost" = "비용";

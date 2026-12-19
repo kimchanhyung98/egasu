@@ -173,7 +173,11 @@ Spotlight에서도 `egasu`, `openusage`, `usage`로 검색해 앱 실행 가능.
   Claude·Antigravity·Kimi·Z.ai는 CLI 준비가 끝난 뒤 서버 한도를 다시 조회.
   자동 전송 시작 전에 한도 관측값·시스템 시각·실행할 카드의 계정 연결 또는 활성 상태가 바뀌면 메시지를 생략하고 예약 횟수 유지.
   계정·풀·기간별 전송 상한과 기록은 앱 재시작 뒤에도 유지하며, 상한에 도달한 타이머의 경고 복원.
-- **[알림](/docs/settings.md#alerts).** 잔량 부족·빠른 소진·기간 종료 전 남은 할당량과 Codex·Antigravity Reset Watch 통지.
+- **[알림](/docs/settings.md#알림).** 잔량 부족·빠른 소진·기간 종료 전 남은 할당량 통지.
+  **초기화**에서 한도 초기화 예정과 한도 회복 알림을 각각 설정.
+  **초기화 예측**은 프로바이더별로 설정.
+  Claude는 활성 계정이 있으면 [공개 초기화 예고와 확인 공지](/docs/providers/claude.md#공개-초기화-알림) 통지.
+  Codex·Antigravity는 공개 예측과 예정 정보 통지.
   Claude·Codex·Antigravity의 미사용 초기화권 만료 알림을 프로바이더별로 설정.
   만료 시각을 확인한 초기화권만 만료 24시간 전과 12시간 전에 통지.
   Claude와 Antigravity는 같은 시각에 만료되는 초기화권을 묶어 안내.

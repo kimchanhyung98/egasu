@@ -32,6 +32,17 @@ export const alertConditions = [
   { label: 'Use It or Lose It', shown: 'showUseItOrLoseIt', notify: 'useItOrLoseItNotification' },
 ];
 
+export const resetProviders = [
+  { name: 'Claude', icon: 'claude', expiry: 'claudeCreditExpiry', watch: 'claudeResetAnnouncements' },
+  { name: 'Codex', icon: 'codex', expiry: 'codexCreditExpiry', watch: 'codexResetWatch' },
+  { name: 'Antigravity', icon: 'antigravity', expiry: 'antigravityCreditExpiry', watch: 'antigravityResetWatch' },
+];
+
+export const resetColumns = [
+  { key: 'expiry', label: 'Credit Expiry', info: 'Notify 24 and 12 hours before an unused reset credit expires. For Antigravity, only banked credits count.' },
+  { key: 'watch', label: 'Reset Forecast', info: 'Notify when a new limit reset forecast or announcement is published.' },
+] as const;
+
 // 시스템 설정은 미리보기 안에서만 적용.
 export const settingGroups: SettingGroup[] = [
   { id: 'general', title: 'General', tab: 'General', rows: [
@@ -88,20 +99,16 @@ export const settingGroups: SettingGroup[] = [
     { id: condition.shown, label: `${condition.label}, Show in Priority`, control: { kind: 'toggle', on: true } },
     { id: condition.notify, label: `${condition.label}, Receive Alerts`, control: { kind: 'toggle', on: false } },
   ]) },
-  { id: 'notifications', title: 'Other Notifications', tab: 'Alerts', rows: [
-    { id: 'weeklyMonthlyResetReminders', label: 'Weekly and Monthly Reset Reminders', control: { kind: 'toggle', on: false },
+  { id: 'notifications', title: 'Resets', tab: 'Alerts', rows: [
+    { id: 'weeklyMonthlyResetReminders', label: 'Limit Reset Reminder', control: { kind: 'toggle', on: false },
       info: 'Notify 24 and 12 hours before weekly or monthly limits reset for Claude, Codex, and Cursor.' },
-    { id: 'quotaRecovered', label: 'Quota Available Again', control: { kind: 'toggle', on: false }, info: 'Notify when fresh Claude, Codex, or Cursor usage confirms the same account has quota again' },
-    { id: 'claudeCreditExpiry', label: 'Claude Reset Credit Expiry', control: { kind: 'toggle', on: false },
-      info: 'Notify 24 and 12 hours before an unused Claude reset credit expires.' },
-    { id: 'codexCreditExpiry', label: 'Codex Reset Credit Expiry', control: { kind: 'toggle', on: false },
-      info: 'Notify 24 and 12 hours before an unused Codex reset credit expires.' },
-    { id: 'antigravityCreditExpiry', label: 'Antigravity Banked Reset Expiry', control: { kind: 'toggle', on: false },
-      info: 'Notify 24 and 12 hours before an unused Antigravity banked reset expires.' },
-    { id: 'codexResetWatch', label: 'Codex Reset Watch', control: { kind: 'toggle', on: false }, info: 'Alert when Reset Watch expects Codex limits to reset soon' },
-    { id: 'antigravityResetWatch', label: 'Antigravity Reset Watch', control: { kind: 'toggle', on: false },
-      info: 'Alert when Reset Watch expects Antigravity limits to reset soon' },
+    { id: 'quotaRecovered', label: 'Quota Recovery Alert', control: { kind: 'toggle', on: false }, info: 'Notify when fresh Claude, Codex, or Cursor usage confirms the same account has quota again' },
   ] },
+  { id: 'resetProviders', title: 'Provider', tab: 'Alerts', rows: resetProviders.flatMap((provider) =>
+    resetColumns.map(({ key, label }): SettingRow => ({
+      id: provider[key], label: `${provider.name}, ${label}`, control: { kind: 'toggle', on: false },
+    }))),
+  },
   { id: 'privacy', title: 'Privacy', tab: 'Advanced', rows: [
     { id: 'privacyMode', label: 'Privacy Mode', control: { kind: 'toggle', on: false },
       info: 'Hides dashboard account names and disables renaming. Dashboard account actions show masked emails. Accounts stays visible and editable. During screen sharing or recording, the menu bar shows only the egasu icon.' },

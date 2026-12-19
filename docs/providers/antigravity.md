@@ -75,7 +75,7 @@ Antigravity 로그인 불필요.
 
 ### Reset Watch 알림
 
-**Settings → Alerts → Other Notifications → Antigravity Reset Watch**에서 사용 여부 선택, 기본값 꺼짐.
+**Settings → Alerts → Resets → Antigravity → Reset Forecast**에서 사용 여부 선택, 기본값 꺼짐.
 Antigravity 프로바이더가 켜져 있으면 지표를 숨겨도 알림만 사용 가능.
 판정과 중복 방지 규칙은 [Codex Reset Watch 알림](/docs/providers/codex.md#reset-watch-알림)과 같음.
 중복 방지 기록은 Codex와 따로 보관.

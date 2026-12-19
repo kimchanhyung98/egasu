@@ -197,7 +197,14 @@ egasu는 프로바이더 API 조회 외에 공개 [모델 가격 목록](/docs/p
 
 egasu는 로컬 CLI 로그로 Mac에서 지출 타일을 계산하고 일반 새로 고침이나 익명 분석으로 해당 로그를 전송하지 않음.
 
-Codex 프로바이더가 켜져 있고 **Reset Watch** 지표 표시 또는 **Codex Reset Watch** 알림이 켜져 있으면, egasu가 공개 [codex-resets.com API](https://codex-resets.com/api/docs)를 인증 없이 별도 15분 주기로 조회.
+Claude 계정이 하나 이상 활성화돼 있고 Claude의 **초기화 예측** 알림을 켜면 [Claude Resets 공개 API](https://clauderesets.com/api/openapi.json)의 `/api/v1/status`를 15분마다, 또는 수동 새로 고침 시 조회.
+기본값 꺼짐.
+Claude 인증 정보, 계정 정보, 사용량 값, 로컬 로그, Cookie는 요청에 포함하지 않음.
+독립 서비스에는 IP 주소와 egasu 사용자 에이전트 같은 일반 네트워크 정보가 전달됨.
+활성화 시각과 중복 통지 방지용 공개 이벤트 식별자는 이 Mac에만 저장.
+익명 사용 데이터 공유와 별개로 동작하며 알림을 끄거나 모든 Claude 계정을 끄면 이후 조회 중단.
+
+Codex 프로바이더가 켜져 있고 **Reset Watch** 지표 표시 또는 Codex의 **초기화 예측** 알림이 켜져 있으면, egasu가 공개 [codex-resets.com API](https://codex-resets.com/api/docs)를 인증 없이 별도 15분 주기로 조회.
 인식 가능한 출처 게시물의 활성 watch로 예측할 때는 커뮤니티 투표율 계산을 위해 같은 사이트의 `/api/watch/votes` 집계도 인증 없이 조회하며 투표는 제출하지 않음.
 유효한 리셋 예정 정보가 있으면 투표 요청 없이 상태 응답만으로 예측 표시.
 Reset Watch 활성 상태에서는 수동 Refresh(⌘R)도 같은 조회를 실행하되 재시도 대기와 이미 진행 중인 요청을 고려.
@@ -211,7 +218,7 @@ Reset Watch 알림은 기본값 꺼짐이며, 지표를 표시하지 않고 알�
 공개 이벤트의 중복 통지 방지 기록은 이 Mac에 보관하며 앱 재시작 후에도 유지.
 이 기록에는 Codex 인증 정보·계정 ID·개인 사용량을 포함하지 않고 iCloud로 동기화하지 않음.
 
-Antigravity 프로바이더가 켜져 있고 Antigravity **Reset Watch** 지표 표시 또는 **Antigravity Reset Watch** 알림이 켜져 있으면, egasu가 공개 [agyresets.com API](https://agyresets.com/api/docs)의 상태 엔드포인트를 인증 없이 별도 15분 주기로 조회.
+Antigravity 프로바이더가 켜져 있고 Antigravity **Reset Watch** 지표 표시 또는 Antigravity의 **초기화 예측** 알림이 켜져 있으면, egasu가 공개 [agyresets.com API](https://agyresets.com/api/docs)의 상태 엔드포인트를 인증 없이 별도 15분 주기로 조회.
 투표 집계는 조회하지 않음.
 요청에는 Antigravity 토큰, 계정 정보, 사용량 값, 로컬 로그, Cookie가 실리지 않음.
 독립 서비스에는 IP 주소와 egasu 사용자 에이전트 같은 일반 네트워크 메타데이터가 전달됨.

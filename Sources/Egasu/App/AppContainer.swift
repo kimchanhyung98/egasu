@@ -190,6 +190,7 @@ final class AppContainer {
         for channel in resetWatchChannels {
             let onChange: @MainActor () -> Void = { [weak channel] in channel?.notificationSettingDidChange() }
             switch channel.feed {
+            case .claude: notificationSettings.onClaudeResetAnnouncementsChange = onChange
             case .codex: notificationSettings.onCodexResetWatchChange = onChange
             case .antigravity: notificationSettings.onAntigravityResetWatchChange = onChange
             }

@@ -162,8 +162,6 @@
 "Up to %d" = "最大%d個";
 
 "%lld%% left" = "残り%lld%%";
-"Alert when Reset Watch expects Antigravity limits to reset soon" = "Reset WatchがAntigravityの上限リセットが近いと予想したときに通知";
-"Alert when Reset Watch expects Codex limits to reset soon" = "Reset WatchがCodexの上限リセットが近いと予想したときに通知";
 "Check Automatically" = "自動的に確認";
 "Codex" = "Codex";
 "Combined spend across your providers at the top of the dashboard" = "ダッシュボードの上部にプロバイダ全体の支出合計を表示";
@@ -175,7 +173,11 @@
 "Menu Bar Icons" = "メニューバーアイコン";
 "Menu Bar Preview" = "メニューバーのプレビュー";
 "Notifications are off for egasu in %@." = "%@でegasuの通知がオフになっています。";
-"Other Notifications" = "その他の通知";
+"Resets" = "リセット";
+"Provider" = "プロバイダー";
+"Credit Expiry" = "リセット権の期限";
+"Notify 24 and 12 hours before an unused reset credit expires. For Antigravity, only banked credits count." = "未使用のリセット権の有効期限の24時間前と12時間前に通知します。Antigravityでは保管中のリセット権のみが対象です。";
+"Notify when a new limit reset forecast or announcement is published." = "上限リセットの新しい予測や告知が公開されたときに通知します。";
 "Over 50% left a day before its reset" = "リセットの1日前に50%以上残っている";
 "Pace Marks" = "ペースの目安";
 "Local HTTP API" = "ローカル HTTP API";
@@ -221,7 +223,8 @@
 "Suggest another Claude or Codex account. Switching always requires confirmation." = "別のClaudeまたはCodexアカウントを提案します。切り替えには必ず確認が必要です。";
 "Suggest switching when any current base quota reaches this usage." = "現在のアカウントの基本利用枠のいずれかがこの使用率に達すると、切り替えを提案します。";
 "Every applicable base quota on a candidate must be below this usage." = "候補アカウントのすべての基本利用枠の使用率が、この値未満である必要があります。";
-"Weekly and Monthly Reset Reminders" = "週間・月間上限のリセット通知";
+"Limit Reset Reminder" = "上限リセットの事前通知";
+"Quota Recovery Alert" = "上限回復の通知";
 "Notify 24 and 12 hours before weekly or monthly limits reset for Claude, Codex, and Cursor." = "Claude、Codex、Cursor の週間・月間上限がリセットされる24時間前と12時間前に通知します。";
 "Weekly Limit Reset" = "週間上限のリセット";
 "Monthly Limit Reset" = "月間上限のリセット";
@@ -230,12 +233,9 @@
 "Show Account Names" = "アカウント名を表示";
 "Show Reset Countdown" = "リセットまでの時間を表示";
 "Claude Reset Credit Expiry" = "Claudeリセット権の有効期限";
-"Notify 24 and 12 hours before an unused Claude reset credit expires." = "未使用のClaudeリセット権の有効期限の24時間前と12時間前に通知します。";
 "Codex Reset Credit Expiry" = "Codexリセット権の有効期限";
-"Notify 24 and 12 hours before an unused Codex reset credit expires." = "未使用のCodexリセット権の有効期限の24時間前と12時間前に通知します。";
 "An unused reset credit expires in %lld hours." = "未使用のリセット権の有効期限まであと%lld時間です。";
 "Antigravity Banked Reset Expiry" = "Antigravityの保存済みリセットの有効期限";
-"Notify 24 and 12 hours before an unused Antigravity banked reset expires." = "Antigravityの保存済みリセットの有効期限の24時間前と12時間前に通知します。";
 "One or more unused resets expire in %lld hours." = "未使用のリセット権の有効期限まであと%lld時間です。";
 "Example" = "表示例";
 "Privacy Mode is hiding usage while the screen is shared or recorded." = "画面の共有中または録画中はプライバシーモードで使用量を非表示にしています。";

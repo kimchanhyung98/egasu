@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Alerts 탭 — 경고 기준·Priority 표시 조건, 사용량 알림, Codex Reset Watch.
+/// Alerts 탭 — 경고 기준·Priority 표시 조건, 한도 초기화와 공개 알림.
 /// 알림을 하나라도 켰는데 macOS 권한이 없으면 마지막 행에 안내와 권한 버튼.
 struct SettingsAlertsTab: View {
     @Environment(NotificationSettingsStore.self) private var notificationSettings
@@ -31,10 +31,10 @@ struct SettingsAlertsTab: View {
             )
         }
         SettingsAlertConditionsSection(display: display, notifications: notifications)
-        Section {
+        Section(L10n.settings("Resets")) {
             Toggle(isOn: $notifications.weeklyMonthlyResetReminders) {
                 SettingsTitle(
-                    title: L10n.settings("Weekly and Monthly Reset Reminders"),
+                    title: L10n.settings("Limit Reset Reminder"),
                     info: L10n.settings(
                         "Notify 24 and 12 hours before weekly or monthly limits reset for Claude, Codex, and Cursor."
                     )
@@ -42,45 +42,15 @@ struct SettingsAlertsTab: View {
             }
             Toggle(isOn: $notifications.quotaRecovered) {
                 SettingsTitle(
-                    title: PaceMilestone.quotaRecovered.settingLabel,
+                    title: L10n.settings("Quota Recovery Alert"),
                     info: PaceMilestone.quotaRecovered.tooltip
                 )
             }
-            Toggle(isOn: $notifications.claudeCreditExpiry) {
-                SettingsTitle(
-                    title: L10n.settings("Claude Reset Credit Expiry"),
-                    info: L10n.settings("Notify 24 and 12 hours before an unused Claude reset credit expires.")
-                )
-            }
-            Toggle(isOn: $notifications.codexCreditExpiry) {
-                SettingsTitle(
-                    title: CodexCreditExpiryReminders.label,
-                    info: L10n.settings("Notify 24 and 12 hours before an unused Codex reset credit expires.")
-                )
-            }
-            Toggle(isOn: $notifications.antigravityCreditExpiry) {
-                SettingsTitle(
-                    title: L10n.settings("Antigravity Banked Reset Expiry"),
-                    info: L10n.settings("Notify 24 and 12 hours before an unused Antigravity banked reset expires.")
-                )
-            }
-            Toggle(isOn: $notifications.codexResetWatch) {
-                SettingsTitle(
-                    title: CodexResetWatchNotificationEvaluator.settingLabel,
-                    info: L10n.settings("Alert when Reset Watch expects Codex limits to reset soon")
-                )
-            }
-            Toggle(isOn: $notifications.antigravityResetWatch) {
-                SettingsTitle(
-                    title: ResetWatchFeed.antigravity.settingLabel,
-                    info: L10n.settings("Alert when Reset Watch expects Antigravity limits to reset soon")
-                )
-            }
+        }
+        SettingsResetProvidersSection(notifications: notifications) {
             if notifications.anyEnabled, authorization != .authorized {
                 permissionNotice
             }
-        } header: {
-            Text(L10n.settings("Other Notifications"))
         }
         .onChange(of: notifications.anyEnabled) { _, isOn in
             // 첫 알림을 켤 때 권한 요청(미결정일 때만 묻는 창) 후 상태 갱신.
@@ -272,5 +242,88 @@ struct SettingsAlertConditionsSection: View {
             .labelsHidden()
             .toggleStyle(.switch)
             .controlSize(.small)
+    }
+}
+
+/// 초기화권 만료와 공개 초기화 소식은 계정별 한도 회복과 독립적으로 설정.
+struct SettingsResetProvidersSection<Notice: View>: View {
+    @Bindable var notifications: NotificationSettingsStore
+    @ViewBuilder let notice: () -> Notice
+    private let expiryWidth: CGFloat = 84
+    private let watchWidth: CGFloat = 76
+
+    var body: some View {
+        Section {
+            providerRow(
+                "Claude",
+                icon: "claude",
+                tint: Color(red: 0.85, green: 0.47, blue: 0.34),
+                expiry: $notifications.claudeCreditExpiry,
+                watch: $notifications.claudeResetAnnouncements
+            )
+            providerRow(
+                "Codex",
+                icon: "codex",
+                tint: .primary,
+                expiry: $notifications.codexCreditExpiry,
+                watch: $notifications.codexResetWatch
+            )
+            providerRow(
+                "Antigravity",
+                icon: "antigravity",
+                tint: Color(red: 0.26, green: 0.52, blue: 0.96),
+                expiry: $notifications.antigravityCreditExpiry,
+                watch: $notifications.antigravityResetWatch
+            )
+            notice()
+        } header: {
+            HStack(spacing: 6) {
+                Text(L10n.settings("Provider"))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                SettingsTitle(
+                    title: L10n.settings("Credit Expiry"),
+                    info: L10n.settings(
+                        "Notify 24 and 12 hours before an unused reset credit expires. For Antigravity, only banked credits count."
+                    )
+                )
+                .frame(width: expiryWidth)
+                SettingsTitle(
+                    title: L10n.metrics("Reset Forecast"),
+                    info: L10n.settings("Notify when a new limit reset forecast or announcement is published.")
+                )
+                .frame(width: watchWidth)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .multilineTextAlignment(.center)
+            .font(.system(size: 11))
+            .textCase(nil)
+        }
+    }
+
+    private func providerRow(
+        _ name: String,
+        icon: String,
+        tint: Color,
+        expiry: Binding<Bool>,
+        watch: Binding<Bool>
+    ) -> some View {
+        HStack(spacing: 6) {
+            HStack(spacing: 7) {
+                ProviderIcon(source: .providerMark(icon), inset: 0.04, tint: AnyShapeStyle(tint))
+                    .frame(width: 16, height: 16)
+                    .accessibilityHidden(true)
+                Text(name)
+                    .font(.body)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Toggle("\(name), \(L10n.settings("Credit Expiry"))", isOn: expiry)
+                .controlSize(.mini)
+                .frame(width: expiryWidth)
+            Toggle("\(name), \(L10n.metrics("Reset Forecast"))", isOn: watch)
+                .controlSize(.mini)
+                .frame(width: watchWidth)
+        }
+        .labelsHidden()
+        .toggleStyle(.switch)
     }
 }

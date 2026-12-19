@@ -25,6 +25,7 @@ struct CodexResetWatch: Equatable, Sendable {
 
 struct CodexResetWatchResult: Equatable, Sendable {
     var watch: CodexResetWatch?
+    var announcements: [ClaudeResetAnnouncement] = []
     var refreshFailed = false
     var isAbsent = false
     var refreshCancelled = false
@@ -44,6 +45,7 @@ actor CodexResetWatchStore {
 
     private enum Representation: Sendable {
         case watch(CodexResetWatch)
+        case announcements([ClaudeResetAnnouncement])
         case absent
     }
 
@@ -107,6 +109,9 @@ actor CodexResetWatchStore {
             staleUntil = .distantPast
         }
         if !force, readAt < freshUntil {
+            if case .announcements(let events) = representation {
+                return refreshFailed ? result(nil) : .init(announcements: events)
+            }
             return result(watchIfUsable(at: readAt, validUntil: freshUntil))
         }
         if readAt < retryNotBefore {
@@ -118,6 +123,11 @@ actor CodexResetWatchStore {
         }
         guard let refreshTask else { return result(nil) }
         return await refreshTask.value
+    }
+
+    private func successfulResult(_ representation: Representation) -> CodexResetWatchResult {
+        if case .announcements(let events) = representation { return .init(announcements: events) }
+        return result(watch(from: representation, at: now()))
     }
 
     private func result(_ watch: CodexResetWatch?) -> CodexResetWatchResult {
@@ -165,7 +175,7 @@ actor CodexResetWatchStore {
                 retryNotBefore = .distantPast
                 refreshFailed = false
                 AppDiagnostics.record(.resetWatchFetch, result: .success, providerID: feed.providerID)
-                return result(watch(from: decoded, at: now()))
+                return successfulResult(decoded)
             case 304:
                 guard let cached = representation else { throw FetchError.notModifiedWithoutCache }
                 let representation = await withCommunityVotes(cached)
@@ -181,7 +191,7 @@ actor CodexResetWatchStore {
                 retryNotBefore = .distantPast
                 refreshFailed = false
                 AppDiagnostics.record(.resetWatchFetch, result: .success, providerID: feed.providerID)
-                return result(watch(from: representation, at: now()))
+                return successfulResult(representation)
             case 429:
                 let retrySeconds =
                     Self.retryAfterSeconds(response, now: receivedAt)
@@ -286,6 +296,9 @@ actor CodexResetWatchStore {
         at date: Date,
         feed: ResetWatchFeed
     ) throws -> Representation {
+        if feed == .claude {
+            return .announcements(try ClaudeResetAnnouncement.decode(body))
+        }
         if feed == .antigravity {
             return try AntigravityResetWatchDecoder.decode(body, at: date).map(Representation.watch) ?? .absent
         }
