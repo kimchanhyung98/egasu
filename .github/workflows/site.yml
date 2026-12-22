@@ -86,6 +86,9 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
       - run: npm ci
       - run: npm run verify
       - name: 조립 결과 검증

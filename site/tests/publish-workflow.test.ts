@@ -83,6 +83,8 @@ test('Site CI는 잠금 파일의 Playwright 버전으로 컨테이너 선택', 
     assert.ok(!verify.includes('\n    concurrency:'));
     assert.ok(verify.includes('package-manager-cache: false'));
     assert.ok(!verify.includes('cache: npm'));
+    const python = verify.indexOf('uses: actions/setup-python@');
+    assert.ok(python >= 0 && python < verify.indexOf('run: npm run verify'), 'Site CI 검증 전에 Python 준비 필요');
   } finally { rmSync(temp, { recursive: true, force: true }); }
 });
 

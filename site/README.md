@@ -19,6 +19,7 @@ npm run preview  # dist/ 미리보기 — CSP·인라인 검사는 여기서만 
 사이트 Node 의존성은 `site/package.json`에서 관리.
 루트 npm 프로젝트는 Git 훅 설정용이며 사이트 의존성과 분리.
 Node 22.23.4 이상 필요, CI는 Node 24 사용.
+사이트 조립과 게시 스크립트 테스트에는 `python3` 필요.
 정적 검사에 필요한 Node 타입은 `@types/node` 개발 의존성으로 직접 선언.
 `astro check`가 사용하는 compiler API와 호환되는 TypeScript 6.0.3 사용.
 TypeScript 7은 해당 API를 제공하지 않아 설치·정적 검사 실패 — Astro 검사 도구의 지원 전까지 6.x 유지.
@@ -345,7 +346,7 @@ WebKit의 초기 화면 보정과 입력 검사 간 경합 방지.
 Chromium은 알려진 해시, WebKit은 해당 진단 문구로 확인.
 `.github/workflows/site.yml`은 GitHub Actions의 Playwright 공식 Docker 이미지에서 같은 검증과 조립 수행. 배포 동작 없음.
 `site/package-lock.json`에 기록된 `playwright-core` 버전으로 Ubuntu Noble 이미지 선택.
-Node는 24 사용.
+컨테이너에서 검증 전 Node 24와 Python 3.12 준비.
 브라우저·시스템 라이브러리는 이미지에 포함되어 CI의 별도 `playwright install` 단계 생략. 버전 조회와 검증에 같은 커밋을 사용.
 프로젝트 의존성은 `npm ci`로 설치.
 컨테이너는 GitHub Actions 홈 디렉터리와 같은 UID 1001로 실행하여 Firefox의 root·홈 소유권 충돌 방지.
