@@ -84,6 +84,17 @@ extension AppContainer {
         }
     }
 
+    /// Accounts와 All Usage에서 같은 순서 저장소 사용.
+    @discardableResult
+    func reorderAccountCard(_ move: AccountCardMove) -> Bool {
+        move.apply(
+            layout: layout,
+            presentation: accountCardPresentation,
+            profiles: accountProfiles.profiles,
+            profileID: accountProfileID(for:)
+        )
+    }
+
     /// 등록 계정 표시 대상·순서만 계산 — 런타임 catalog·CLI·HTTP API는 유지.
     func orderedAccountCardIDs(_ cardIDs: [String]) -> [String] {
         let profileOrders = Dictionary(
@@ -103,5 +114,49 @@ extension AppContainer {
             profileIDsByCardID: profileMapping
         )
     }
+}
 
+/// 같은 프로바이더 안에서는 계정 하나, 다른 프로바이더로 넘어가면 묶음 전체 이동.
+@MainActor
+enum AccountCardMove: Equatable {
+    case account(dragged: String, target: String)
+    case provider(dragged: String, target: String)
+
+    init(dragged: String, target: String) {
+        let from = AppContainer.dashboardFamilyID(for: dragged)
+        let to = AppContainer.dashboardFamilyID(for: target)
+        self = from == to ? .account(dragged: dragged, target: target) : .provider(dragged: from, target: to)
+    }
+
+    func preview(in ids: [String]) -> [String]? {
+        switch self {
+        case let .account(dragged, target):
+            return LayoutStore.reordered(ids, dragged: dragged, target: target)
+        case let .provider(dragged, target):
+            let groups = Dictionary(grouping: ids) { AppContainer.dashboardFamilyID(for: $0) }
+            var seen = Set<String>()
+            let families = ids.map { AppContainer.dashboardFamilyID(for: $0) }.filter { seen.insert($0).inserted }
+            return LayoutStore.reordered(families, dragged: dragged, target: target)?.flatMap { groups[$0] ?? [] }
+        }
+    }
+
+    func apply(
+        layout: LayoutStore,
+        presentation: AccountCardPresentationStore,
+        profiles: [AccountProfile],
+        profileID: (String) -> String?
+    ) -> Bool {
+        switch self {
+        case let .account(dragged, target):
+            guard let from = profileID(dragged), let to = profileID(target) else { return false }
+            return presentation.reorder(
+                dragged: from,
+                target: to,
+                family: AppContainer.dashboardFamilyID(for: dragged),
+                profiles: profiles
+            )
+        case let .provider(dragged, target):
+            return layout.reorderProvider(dragged: dragged, target: target)
+        }
+    }
 }

@@ -88,6 +88,58 @@ final class AccountCardLayoutSharingTests: XCTestCase {
         )
     }
 
+    func testAccountsAndAllUsageShareProviderAndAccountOrderAfterReload() {
+        let defaults = makeDefaults("SharedDragOrder")
+        let layout = makeStore(defaults: defaults)
+        layout.setMetricEnabled("codex.session", true)
+        let presentation = AccountCardPresentationStore(defaults: defaults)
+        let profiles = ["home", "work"].map {
+            AccountProfile(id: $0, family: "claude", label: $0, identityKey: $0, createdAt: .distantPast)
+        }
+        let mapping = ["claude": "home", cardID: "work"]
+        let cards = layout.orderedProviderIDs()
+
+        func apply(_ move: AccountCardMove) -> Bool {
+            move.apply(layout: layout, presentation: presentation, profiles: profiles, profileID: { mapping[$0] })
+        }
+
+        func ordered(_ ids: [String], _ store: LayoutStore, _ order: AccountCardPresentationStore) -> [String] {
+            AccountCardPresentationPlanner.orderedCardIDs(
+                ids,
+                familyOrder: store.customizeProviderRows.map(\.id),
+                orderedProfileIDsByFamily: ["claude": order.orderedProfiles(profiles, family: "claude").map(\.id)],
+                profileIDsByCardID: mapping
+            )
+        }
+
+        // Accounts에서 여러 계정이 있는 묶음 위로 이동한 뒤 All Usage의 카드 순서 확인.
+        let move = AccountCardMove(dragged: "codex", target: cardID)
+        XCTAssertTrue(apply(move))
+        let allUsage = layout.displayGroups.map(\.provider.id)
+        XCTAssertEqual(ordered(allUsage, layout, presentation), ["codex", "claude", cardID])
+        XCTAssertEqual(ordered(allUsage, layout, presentation), move.preview(in: cards))
+        XCTAssertNil(defaults.data(forKey: AccountCardPresentationStore.storageKey))
+
+        // All Usage에서 계정과 섹션을 각각 옮긴 뒤 Accounts에서 저장된 순서 복원.
+        XCTAssertTrue(apply(.account(dragged: cardID, target: "claude")))
+        XCTAssertEqual(ordered(layout.orderedProviderIDs(), layout, presentation), ["codex", cardID, "claude"])
+        XCTAssertTrue(apply(.provider(dragged: "claude", target: "codex")))
+        let reloaded = makeStore(defaults: defaults)
+        let saved = AccountCardPresentationStore(defaults: defaults)
+        XCTAssertEqual(ordered(reloaded.orderedProviderIDs(), reloaded, saved), [cardID, "claude", "codex"])
+
+        // 지표가 없어 All Usage에서 빠진 계정도 Accounts에서 바꾼 순서대로 복귀.
+        reloaded.setMetricEnabled("\(cardID).session", false)
+        XCTAssertEqual(ordered(reloaded.displayGroups.map(\.provider.id), reloaded, saved), ["claude", "codex"])
+        let hidden = AccountCardMove(dragged: cardID, target: "claude")
+        XCTAssertTrue(hidden.apply(layout: reloaded, presentation: saved, profiles: profiles) { mapping[$0] })
+        reloaded.setMetricEnabled("\(cardID).session", true)
+        XCTAssertEqual(
+            ordered(reloaded.displayGroups.map(\.provider.id), reloaded, saved),
+            ["claude", cardID, "codex"]
+        )
+    }
+
     func testProviderReorderKeepsTheAccountBlockAndExistingPriorityPins() {
         let defaults = makeDefaults("ReorderNewAccountRuntime")
         saveStored(["claude", "codex", "cursor"], forKey: "layout.providerOrder", in: defaults)

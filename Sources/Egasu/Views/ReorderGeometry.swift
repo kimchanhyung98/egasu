@@ -95,9 +95,35 @@ func reorderDragGesture(
     makeLift: @escaping (DragGesture.Value) -> ReorderLift?,
     orderedIDs: @escaping () -> [String],
     reorder: @escaping (_ target: String) -> Bool,
-    shouldHandle: @escaping () -> Bool = { true },
-    onChanged: @escaping (DragGesture.Value) -> Void = { _ in },
-    onEnded: @escaping () -> Void = {}
+    shouldHandle: @escaping () -> Bool = { true }
+) -> some Gesture {
+    reorderDragGesture(
+        id: id,
+        coordinateSpaceName: coordinateSpaceName,
+        active: active,
+        lift: lift,
+        makeLift: makeLift,
+        shouldHandle: shouldHandle,
+        update: { point in
+            guard let target = reorderTarget(at: point, in: rowFrames, excluding: id, orderedIDs: orderedIDs()) else {
+                return false
+            }
+            return reorder(target)
+        }
+    )
+}
+
+/// 저장 시점이나 좌표 보정이 다른 목록에도 같은 드래그 동작 적용.
+@MainActor
+func reorderDragGesture(
+    id: String,
+    coordinateSpaceName: String,
+    active: Binding<String?>,
+    lift: Binding<ReorderLift?>,
+    makeLift: @escaping (DragGesture.Value) -> ReorderLift?,
+    shouldHandle: @escaping () -> Bool,
+    update: @escaping (CGPoint) -> Bool,
+    onEnded: @escaping (CGPoint) -> Void = { _ in }
 ) -> some Gesture {
     DragGesture(minimumDistance: 4, coordinateSpace: .named(coordinateSpaceName))
         .onChanged { value in
@@ -107,25 +133,13 @@ func reorderDragGesture(
                 lift.wrappedValue = newLift
             }
             lift.wrappedValue?.location = value.location
-            onChanged(value)
-            guard
-                let target = reorderTarget(
-                    at: value.location,
-                    in: rowFrames,
-                    excluding: id,
-                    orderedIDs: orderedIDs()
-                )
-            else { return }
-            var moved = false
-            withAnimation(Motion.spring) {
-                moved = reorder(target)
-            }
+            let moved = withAnimation(Motion.spring) { update(value.location) }
             if moved { Haptics.snap() }
         }
-        .onEnded { _ in
+        .onEnded { value in
             active.wrappedValue = nil
             lift.wrappedValue = nil
-            onEnded()
+            onEnded(value.location)
         }
 }
 
