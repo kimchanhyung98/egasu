@@ -35,12 +35,33 @@ final class AccountsScreenTests: XCTestCase {
         XCTAssertEqual(AccountCardMove(dragged: codex[1], target: claude[0]).preview(in: ids), codex + claude)
     }
 
-    func testAccountDragCancelsOnReturnOrListChange() {
+    func testAccountDragCancelsOnReturnToSource() {
+        let ids = ["claude", "codex", "codex@profile-b"]
+        var drag = AccountListView.DragPreview(dragged: "claude", ids: ids, frames: [:])
+        XCTAssertTrue(drag.hover(over: "codex"))
+        XCTAssertTrue(drag.hover(over: "claude"))
+        XCTAssertNil(drag.pendingMove(in: ids))
+    }
+
+    func testAccountDragStaysCancelledAfterListIsRestored() {
+        let ids = ["claude", "codex", "codex@profile-b"]
+        for changed in [["claude", "codex"], ["codex", "codex@profile-b", "claude"], ids + ["cursor"]] {
+            var drag = AccountListView.DragPreview(dragged: "claude", ids: ids, frames: [:])
+            XCTAssertTrue(drag.hover(over: "codex"))
+            drag.cancelIfChanged(ids)
+            XCTAssertNotNil(drag.pendingMove(in: ids))
+            drag.cancelIfChanged(changed)
+            drag.cancelIfChanged(ids)
+            XCTAssertFalse(drag.hover(over: "codex"))
+            XCTAssertNil(drag.pendingMove(in: ids))
+        }
+    }
+
+    func testAccountDragRejectsListChangeAtDrop() {
         let ids = ["claude", "codex", "codex@profile-b"]
         var drag = AccountListView.DragPreview(dragged: "claude", ids: ids, frames: [:])
         XCTAssertTrue(drag.hover(over: "codex"))
         XCTAssertNil(drag.pendingMove(in: ["claude", "codex"]))
-        XCTAssertTrue(drag.hover(over: "claude"))
         XCTAssertNil(drag.pendingMove(in: ids))
     }
 
