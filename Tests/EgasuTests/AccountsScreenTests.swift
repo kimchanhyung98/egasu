@@ -6,17 +6,52 @@ import XCTest
 
 @MainActor
 final class AccountsScreenTests: XCTestCase {
-    // MARK: - Remove Account…
+    // MARK: - Reorder
 
-    func testProvidersMoveOnlyWhenBothHaveASingleAccount() {
-        let ids = ["claude", "codex", "codex@ab12cd34", "cursor"]
-        XCTAssertTrue(AccountListView.allowsProviderMove("cursor", onto: "claude", among: ids))
-        XCTAssertFalse(
-            AccountListView.allowsProviderMove("cursor", onto: "codex", among: ids),
-            "계정이 여럿인 묶음은 다른 프로바이더와 섞이지 않음"
-        )
-        XCTAssertFalse(AccountListView.allowsProviderMove("codex@ab12cd34", onto: "claude", among: ids))
+    func testAccountDragMovesClaudeAcrossAnyCodexRowAsOneBlock() {
+        let codex = ["codex@profile-b", "codex", "codex@profile-c"]
+        let ids = ["claude"] + codex + ["antigravity"]
+        let expected = codex + ["claude", "antigravity"]
+        for target in codex {
+            let down = AccountCardMove(dragged: "claude", target: target)
+            XCTAssertEqual(down, .provider(dragged: "claude", target: "codex"))
+            XCTAssertEqual(down.preview(in: ids), expected)
+            XCTAssertEqual(AccountCardMove(dragged: "claude", target: target).preview(in: expected), ids)
+        }
     }
+
+    func testAccountDragPastSiblingKeepsBothProvidersInternalOrder() {
+        let claude = ["claude@profile-work", "claude"]
+        let codex = ["codex", "codex@profile-b", "codex@profile-c"]
+        let ids = claude + codex
+        var drag = AccountListView.DragPreview(dragged: claude[0], ids: ids, frames: [:])
+        XCTAssertTrue(drag.hover(over: claude[1]))
+        XCTAssertEqual(drag.move, .account(dragged: claude[0], target: claude[1]))
+        XCTAssertEqual(drag.move?.preview(in: ids), [claude[1], claude[0]] + codex)
+
+        XCTAssertTrue(drag.hover(over: codex[0]))
+        XCTAssertFalse(drag.hover(over: codex[1]))
+        XCTAssertEqual(drag.pendingMove(in: ids)?.preview(in: ids), codex + claude)
+        XCTAssertEqual(AccountCardMove(dragged: codex[1], target: claude[0]).preview(in: ids), codex + claude)
+    }
+
+    func testAccountDragCancelsOnReturnOrListChange() {
+        let ids = ["claude", "codex", "codex@profile-b"]
+        var drag = AccountListView.DragPreview(dragged: "claude", ids: ids, frames: [:])
+        XCTAssertTrue(drag.hover(over: "codex"))
+        XCTAssertNil(drag.pendingMove(in: ["claude", "codex"]))
+        XCTAssertTrue(drag.hover(over: "claude"))
+        XCTAssertNil(drag.pendingMove(in: ids))
+    }
+
+    func testAccountDragBetweenSingleAccountsAndInvalidTargets() {
+        let ids = ["claude", "cursor"]
+        XCTAssertEqual(AccountCardMove(dragged: "cursor", target: "claude").preview(in: ids), ["cursor", "claude"])
+        XCTAssertNil(AccountCardMove(dragged: "claude", target: "claude").preview(in: ids))
+        XCTAssertNil(AccountCardMove(dragged: "claude", target: "codex").preview(in: ids))
+    }
+
+    // MARK: - Remove Account…
 
     func testReauthenticationRecordsASingleSavedOutcomeAfterAttemptCleanup() {
         let recorder = DiagnosticEventRecorder()

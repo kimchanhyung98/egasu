@@ -339,21 +339,8 @@ struct WidgetGroupedListView: View {
                 )
             },
             orderedIDs: { family.accounts.map(\.id) },
-            reorder: { target in reorderAccount(account.id, onto: target, family: family.id) },
+            reorder: { container.reorderAccountCard(.account(dragged: account.id, target: $0)) },
             shouldHandle: { family.accounts.count > 1 }
-        )
-    }
-
-    /// 같은 프로바이더 안 계정 순서 — 등록 계정 순서 저장소를 그대로 사용.
-    private func reorderAccount(_ dragged: String, onto target: String, family: String) -> Bool {
-        guard let draggedProfile = container.accountProfileID(for: dragged),
-            let targetProfile = container.accountProfileID(for: target)
-        else { return false }
-        return container.accountCardPresentation.reorder(
-            dragged: draggedProfile,
-            target: targetProfile,
-            family: family,
-            profiles: container.accountProfiles.profiles(family: family)
         )
     }
 
@@ -385,11 +372,7 @@ struct WidgetGroupedListView: View {
             },
             reorder: { target in
                 let targetFamilyID = String(target.dropFirst("family:".count))
-                guard let draggedID = family.accounts.first?.id,
-                    let targetID = container.dashboardFamilies(retainingResetClaims: retainedResetClaims)
-                        .first(where: { $0.id == targetFamilyID })?.accounts.first?.id
-                else { return false }
-                return layout.reorderProvider(dragged: draggedID, target: targetID)
+                return container.reorderAccountCard(.provider(dragged: family.id, target: targetFamilyID))
             }
         )
     }
